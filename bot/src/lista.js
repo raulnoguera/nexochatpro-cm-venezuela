@@ -685,12 +685,12 @@ const ORDEN_MARCAS = {
   baterias: ['Duncan', 'Fulgor', 'PGT', 'Moura', 'AC Delco', 'Marussi'],
   aceites: ['Valvoline', 'Mobil', 'Shell', 'Motul', 'Castrol', 'Inca', 'Sky', 'Voltex', 'Chronus', 'Gonher'],
 }
-const marcaBase = m => { const w = String(m || '').trim().split(/\s+/); return /^(AC|New|Pneus)$/i.test(w[0]) && w[1] ? `${w[0]} ${w[1]}` : w[0] || '' }     // misma regla que la web: «Haida HT» -> Haida
+const marcaBase = (m, cat) => { const t = String(m || '').trim(); if (cat === 'baterias') return t; const w = t.split(/\s+/); return /^(AC|New|Pneus)$/i.test(w[0]) && w[1] ? `${w[0]} ${w[1]}` : w[0] || '' }     // en baterías se respeta cada línea (Fulgor ≠ Fulgor Black); en cauchos/aceites: «Haida HT» -> Haida
 const leerCarrusel = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'carrusel.json'), 'utf8')) } catch { return {} } }
 const carruselUsa = f => Object.values(leerCarrusel()).some(l => (l || []).some(x => x.imagen === f))
 function marcasExistentes(cat) {                                             // marcas que hay en la lista de esa categoría, las más conocidas primero
   const n = new Map()
-  for (const i of leer(cat).filter(visible)) { const m = marcaBase(i.marca); if (m && !/^(AC|New)$/i.test(m)) n.set(m, (n.get(m) || 0) + 1) }
+  for (const i of leer(cat).filter(visible)) { const m = marcaBase(i.marca, cat); if (m && !(cat === 'baterias' && /^(AC|New)$/i.test(m))) n.set(m, (n.get(m) || 0) + 1) }
   const rango = m => { const k = (ORDEN_MARCAS[cat] || []).findIndex(o => o.toLowerCase() === m.toLowerCase()); return k < 0 ? 99 : k }
   return [...n.keys()].sort((a, b) => rango(a) - rango(b) || n.get(b) - n.get(a) || a.localeCompare(b, 'es'))
 }
@@ -820,8 +820,17 @@ export function montarLista(app) {
     if (!fs.existsSync(f)) return res.status(404).end()
     res.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=60' }).type('json').send(fs.readFileSync(f))
   })
-  app.use('/img', (_req, res, next) => { res.set({ 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' }); next() },
-    express.static(carpetaImg, { maxAge: '30d', immutable: true, index: false }))
+  const imgHosts = new Set((process.env.IMG_ORIGENES || 'cmvenezuela.com,www.cmvenezuela.com,crm.nexochatpro.cloud,localhost,127.0.0.1').split(',').map(s => s.trim().toLowerCase()).filter(Boolean))
+  app.use('/img', (req, res, next) => {
+    const ref = req.get('referer') || req.get('origin') || ''
+    const dest = (req.get('sec-fetch-dest') || '').toLowerCase()
+    let host = ''
+    try { host = ref ? new URL(ref).hostname.toLowerCase() : '' } catch {}
+    // Bloquea descarga directa por URL, apertura en pestaña nueva (Sec-Fetch-Dest: document) y hotlinking desde otros sitios
+    if (dest === 'document' || !imgHosts.has(host)) return res.status(403).end()
+    res.set({ 'X-Robots-Tag': 'noindex, noimageindex, noarchive', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Vary': 'Referer, Origin, Sec-Fetch-Dest' })
+    next()
+  }, express.static(carpetaImg, { maxAge: '30d', immutable: true, index: false }))
 
   montarAcceso(app)                                                         // /admin/login, /admin/salir
   app.get('/lista', (_req, res) => res.redirect('/admin'))
@@ -859,7 +868,7 @@ export function montarLista(app) {
   api.get('/compatibilidad/marcas', (_req, res) => {                           // marcas de batería para elegir en «grupo por marca»: las de la tabla y las que hay en la lista de baterías
     const n = new Map()
     for (const c of leer('compatibilidad')) for (const k of Object.keys(c.grupos || {})) n.set(k, nombreMarcaBateria(k))
-    for (const b of leer('baterias')) { const m = marcaBase(b.marca); if (m && !/^(AC|New)$/i.test(m) && ![...n.keys()].some(k => k === norm(m))) n.set(norm(m), m) }
+    for (const b of leer('baterias')) { const m = marcaBase(b.marca, 'baterias'); if (m && !/^(AC|New)$/i.test(m) && ![...n.keys()].some(k => k === norm(m))) n.set(norm(m), m) }
     res.json({ marcas: [...n.values()].sort((a, b) => a.localeCompare(b, 'es')) })
   })
   api.get('/carrusel', (_req, res) => res.json(estadoCarrusel()))

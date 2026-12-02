@@ -368,7 +368,7 @@ try {
 
   // 11) carrusel de marcas: el administrador elige las marcas, sube el logo y fija el orden
   const car0 = await api('GET', '/carrusel')
-  ok('sin configurar, el carrusel se arma solo con las marcas conocidas que hay en la lista', () => { assert.equal(car0.s, 200); assert.equal(car0.j.cauchos.personalizado, false); assert.ok(car0.j.cauchos.marcas.some(x => x.marca === 'Habilead')); assert.deepEqual(Object.keys(car0.j), ['cauchos', 'baterias', 'aceites']) })
+  ok('sin configurar, el carrusel se arma solo con las marcas conocidas que hay en la lista (y en baterías separa cada línea)', () => { assert.equal(car0.s, 200); assert.equal(car0.j.cauchos.personalizado, false); assert.ok(car0.j.cauchos.marcas.some(x => x.marca === 'Habilead')); assert.ok(car0.j.baterias.marcas.some(x => x.marca === 'Fulgor')); assert.ok(car0.j.baterias.marcas.some(x => x.marca === 'Fulgor Black')); assert.ok(car0.j.baterias.marcas.some(x => x.marca === 'Velko Basank')); assert.deepEqual(Object.keys(car0.j), ['cauchos', 'baterias', 'aceites']) })
   const raw = (ruta, cuerpo) => fetch(base + '/admin/api' + ruta, { method: 'POST', headers: { Authorization: auth, 'Content-Type': 'application/octet-stream' }, body: cuerpo }).then(async r => ({ s: r.status, j: await r.json() }))
   const logo = await raw('/carrusel/imagen', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])), notImg = await raw('/carrusel/imagen', Buffer.from('no soy una imagen'))
   ok('se sube un logo PNG y se rechaza lo que no es una imagen', () => { assert.equal(logo.s, 200); assert.match(logo.j.imagen, /^[0-9a-f]{16}\.png$/); assert.ok(fs.existsSync(path.join(tmp, 'data', 'imagenes', logo.j.imagen))); assert.equal(notImg.s, 400) })

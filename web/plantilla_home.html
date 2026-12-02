@@ -431,13 +431,13 @@ const ORDEN = {
   aceites: ['Valvoline', 'Mobil', 'Shell', 'Motul', 'Castrol', 'Inca', 'Sky', 'Voltex', 'Chronus', 'Gonher']
 };
 const DOS_PALABRAS = ['AC', 'New', 'Pneus'];                           // marcas que se escriben con dos palabras (AC Delco, New Earth, Pneus Pirelli)
-const marcaDe = p => { const w = p.m.split(' '); return DOS_PALABRAS.includes(w[0]) && w[1] ? w[0] + ' ' + w[1] : w[0]; };
+const marcaDe = (p, cat) => { const t = String(p.m || '').trim(); if (cat === 'baterias') return t; const w = t.split(/\s+/); return DOS_PALABRAS.includes(w[0]) && w[1] ? w[0] + ' ' + w[1] : w[0]; };
 function pintarMarcas(cat, lista, box, max) {
-  const g = agrupa(lista.filter(hay), marcaDe), orden = ORDEN[cat];
+  const g = agrupa(lista.filter(hay), p => marcaDe(p, cat)), orden = ORDEN[cat];
   const rango = m => { const i = orden.findIndex(o => o.toLowerCase() === m.toLowerCase()); return i < 0 ? 99 : i; };
-  const ms = Object.keys(g).sort((a, b) => rango(a) - rango(b) || g[b].length - g[a].length).slice(0, max);
+  const ms = Object.keys(g).filter(m => !(cat === 'baterias' && /^(AC|New)$/i.test(m))).sort((a, b) => rango(a) - rango(b) || g[b].length - g[a].length).slice(0, max);
   box.hidden = !ms.length;
-  box.querySelector('.chips2').innerHTML = ms.map(m => `<a href="${link({ cat, q: m })}">${esc(m)}</a>`).join('');
+  box.querySelector('.chips2').innerHTML = ms.map(m => `<a href="${link({ cat, [cat === 'baterias' ? 'marca' : 'q']: m })}">${esc(m)}</a>`).join('');
 }
 
 function pintar() {
@@ -459,6 +459,7 @@ function pintar() {
   if (COMPAT.length) { llenar('#vm', uniq(COMPAT.map(c => c.o)).sort()); $('#vehiculoBox').hidden = false; }
   ciudadElegida(CIUDAD);
 })();
+for (const ev of ['contextmenu', 'dragstart']) document.addEventListener(ev, e => { if (e.target.closest && e.target.closest('.tile, img')) e.preventDefault(); });
 </script>
 </body>
 </html>

@@ -27,7 +27,7 @@ select.marca{white-space:nowrap;text-overflow:ellipsis;width:100%;min-height:48p
 #espdlg dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0;font-size:15px}#espdlg dt{color:var(--muted)}#espdlg dd{margin:0;font-weight:700;text-align:right}#espdlg p.pend{margin:0;font-size:15px}
 #espdlg .bdib{display:block;width:100%;max-width:300px;margin:0 auto 14px;color:var(--ink)}#espdlg dt{display:flex;align-items:center;gap:7px}#espdlg .info{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--muted);background:none;color:var(--muted);font:italic 800 12px/1 inherit;font-family:Georgia,serif;cursor:pointer;padding:0}#espdlg .info[aria-expanded=true]{background:var(--y);border-color:var(--y);color:#111}#espdlg .ayuda{grid-column:1/-1;background:var(--surface2);border-radius:10px;padding:9px 11px;font-size:13.5px;line-height:1.4;color:var(--ink)}#espdlg .x{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;border:0;background:var(--surface2);color:var(--ink);font-size:20px;line-height:1;cursor:pointer}#espdlg .cerrar{margin-top:16px;width:100%}
 .askwrap{position:relative}.askmenu{top:auto;bottom:calc(100% + 6px);left:0;right:0;min-width:0}
-.card .ph.foto{display:block;height:190px;padding:0;overflow:hidden;background:#fff}.card .ph.foto img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}      /* la foto se ve completa, sin recortar ni deformar, sea cuadrada o apaisada */
+.card .ph.foto{display:block;height:190px;padding:0;overflow:hidden;background:#fff;position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.card .ph.foto img{display:block;width:100%;height:100%;object-fit:contain;object-position:center;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;-webkit-touch-callout:none}      /* la foto se ve completa, sin recortar ni deformar, y sin menú de descarga */
 .tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.tabs .chip{flex:none}
 .price .usd.consulta{font-size:26px;line-height:1.1}.price .usd .refp{font-size:.55em;letter-spacing:.04em;margin-right:2px}
 .inicio{color:#CFCFC8;font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap}.inicio:hover{color:var(--y)}
@@ -68,11 +68,11 @@ select.marca{white-space:nowrap;text-overflow:ellipsis;width:100%;min-height:48p
 .flecha:hover{background:var(--y);color:var(--y-ink)}.flecha.izq{left:0}.flecha.der{right:0}
 @media (max-width:560px){.cinta-wrap{padding:0 40px}.flecha{width:36px;height:36px;line-height:36px;font-size:24px}.logo-m{width:170px;height:110px}}
 .more[hidden]{display:none}
-.logo-m{position:relative;overflow:hidden;flex:none;width:210px;height:132px;border-radius:20px;background:var(--dark);border:1.5px solid var(--dark2);display:grid;place-items:center;padding:18px 20px;cursor:pointer;transition:transform .18s,border-color .18s}
+.logo-m{position:relative;overflow:hidden;flex:none;width:210px;height:132px;border-radius:20px;background:var(--dark);border:1.5px solid var(--dark2);display:grid;place-items:center;padding:18px 20px;cursor:pointer;transition:transform .18s,border-color .18s;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .logo-m::after{content:"";position:absolute;right:-40px;bottom:-40px;width:130px;height:130px;border-radius:50%;background:radial-gradient(closest-side,rgba(245,217,10,.25),transparent)}
 .logo-m:hover{transform:translateY(-3px);border-color:#3A3A35}
 .logo-m[aria-pressed="true"]{border-color:var(--y);box-shadow:0 0 0 2px var(--y)}
-.logo-m img{position:absolute;inset:18px 20px;z-index:1;width:calc(100% - 40px);height:calc(100% - 36px);object-fit:contain;opacity:0}
+.logo-m img{position:absolute;inset:18px 20px;z-index:1;width:calc(100% - 40px);height:calc(100% - 36px);object-fit:contain;opacity:0;pointer-events:none;-webkit-user-drag:none;-webkit-touch-callout:none}
 .logo-m.con-logo img{opacity:1}.logo-m.con-logo b{visibility:hidden}
 .logo-m b{position:relative;z-index:1;font-family:var(--display);font-size:32px;line-height:1;font-weight:800;text-transform:uppercase;color:#fff;text-align:center}
 .fbox{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fbox label{display:block;padding:0}      /* sin título encima, el select va solo (sin caja alrededor) */
@@ -158,7 +158,7 @@ const ORDEN = {
   aceites: ['Valvoline', 'Mobil', 'Shell', 'Motul', 'Castrol', 'Inca', 'Sky', 'Voltex', 'Chronus', 'Gonher']
 };
 const DOS_PALABRAS = ['AC', 'New', 'Pneus'];
-const marcaDe = p => { const w = p.m.split(' '); return DOS_PALABRAS.includes(w[0]) && w[1] ? w[0] + ' ' + w[1] : w[0]; };
+const marcaDe = (p, cat = CAT) => { const t = String(p.m || '').trim(); if (cat === 'baterias') return t; const w = t.split(/\s+/); return DOS_PALABRAS.includes(w[0]) && w[1] ? w[0] + ' ' + w[1] : w[0]; };
 const rangoMarca = (cat, m) => { const i = (ORDEN[cat] || []).findIndex(o => o.toLowerCase() === m.toLowerCase()); return i < 0 ? 99 : i; };
 // aceites: 1.º el tipo, 2.º la viscosidad, 3.º la presentación (litro o combos de 4 a 8 litros)
 const NO_ACEITE = /REFRIGERANTE|LIGAS|BUJIA|TUERCA|BORNE|ADITIVO|AMBIENTADOR|ELEVADOR|BASE DE|LIMPIA/i;
@@ -252,7 +252,7 @@ function filtrosAceites() {
 }
 // Baterías: filtros para quien ya sabe qué batería usa (grupo y marca), aparte del buscador por vehículo
 const MARCA_SUELTA = /^(AC|New)$/i;                                         // nombres cortados en la lista («AC», «New»): no son una marca
-const marcasBat = () => { const n = {}; for (const p of DATA.baterias || []) { const m = marcaDe(p); if (!MARCA_SUELTA.test(m)) n[m] = (n[m] || 0) + 1; } return Object.keys(n).sort((a, b) => rangoMarca('baterias', a) - rangoMarca('baterias', b) || n[b] - n[a]); };
+const marcasBat = () => { const n = {}; for (const p of DATA.baterias || []) { const m = marcaDe(p, 'baterias'); if (!MARCA_SUELTA.test(m)) n[m] = (n[m] || 0) + 1; } return Object.keys(n).sort((a, b) => rangoMarca('baterias', a) - rangoMarca('baterias', b) || n[b] - n[a]); };
 function filtrosBaterias() {
   const grupos = uniq((DATA.baterias || []).map(p => p.g).filter(g => g && g !== '-')).sort(num);
   return `<div class="grp sepa"><div class="fbox">
@@ -262,19 +262,19 @@ function filtrosBaterias() {
 const slug = m => m.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 function marcasCinta() {                                   // [{ m, i? }]: lo que dejó el administrador; sin configurar, baterías: todas; cauchos y aceites: las destacadas (ORDEN) que hay en la lista
   if (CARRUSEL[CAT]) return CARRUSEL[CAT];                  // lo que puso el administrador se muestra siempre, aunque aún no tenga productos
-  const hay = new Set((DATA[CAT] || []).map(marcaDe).map(m => m.toLowerCase()));
+  const hay = new Set((DATA[CAT] || []).map(p => marcaDe(p)).map(m => m.toLowerCase()));
   if (CAT === 'baterias') return marcasBat().map(m => ({ m }));
   return (ORDEN[CAT] || []).filter(m => hay.has(m.toLowerCase())).map(m => ({ m }));
 }
-function cintaMarcas() {                                     // cinta de logos que avanza sola de derecha a izquierda, con flechas; el logo va en assets/marcas/<marca>.png
+function cintaMarcas() {                                     // cinta de logos que avanza sola de derecha a izquierda, con flechas; el logo solo se pide si la marca tiene imagen cargada en el panel (sin imagen: solo el nombre, sin peticiones fallidas)
   const box = $('#cinta'), ms = ciudad() && conDatos(ciudad()) ? marcasCinta() : [], k = CAT + ':' + ms.map(x => x.m + '~' + (x.i || '')).join('|');
   if (!ms.length) { box.innerHTML = ''; box.dataset.k = ''; return; }
   if (box.dataset.k !== k) {
-    const t = (x, oculto) => `<button class="logo-m" data-marca="${esc(x.m)}" aria-label="${esc(CATS[CAT].nombre)} ${esc(x.m)}"${oculto ? ' aria-hidden="true" tabindex="-1"' : ''}><img src="${esc(x.i || 'assets/marcas/' + slug(x.m) + '.png')}" alt=""><b>${esc(x.m)}</b></button>`;
+    const t = (x, oculto) => `<button class="logo-m" data-marca="${esc(x.m)}" aria-label="${esc(CATS[CAT].nombre)} ${esc(x.m)}"${oculto ? ' aria-hidden="true" tabindex="-1"' : ''}>${x.i ? `<img src="${esc(x.i)}" alt="" draggable="false" referrerpolicy="strict-origin-when-cross-origin">` : ''}<b>${esc(x.m)}</b></button>`;
     box.innerHTML = `<div class="cinta-box"><h3>Nuestras marcas de ${esc(CATS[CAT].nombre.toLowerCase())}</h3><div class="cinta-wrap"><button class="flecha izq" data-mover="-1" aria-label="Marcas anteriores">«</button><div class="cinta"><div class="pista">${ms.map(m => t(m)).join('')}${ms.map(m => t(m, true)).join('')}</div></div><button class="flecha der" data-mover="1" aria-label="Más marcas">»</button></div></div>`;
     box.dataset.k = k; box.querySelector('.cinta').scrollLeft = 0; cintaPos = null; cintaAcc = 0;
   }
-  box.querySelectorAll('[data-marca]').forEach(b => b.setAttribute('aria-pressed', F.marca === b.dataset.marca));
+  box.querySelectorAll('[data-marca]').forEach(b => b.setAttribute('aria-pressed', String(F.marca || '').toLowerCase() === b.dataset.marca.toLowerCase()));
 }
 let cintaPausa = 0, cintaAcc = 0, cintaUlt = 0, cintaPos = null, cintaDedo = false, cintaVel = 0;
 const cintaQuieta = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -305,6 +305,7 @@ document.addEventListener('touchstart', e => { if (e.target.closest('#cinta')) {
 for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, () => { if (cintaDedo) { cintaDedo = false; pausarCinta(2500); } }, { passive: true });      // al soltar espera un poco (la inercia sigue) y reanuda suave
 document.addEventListener('error', e => { if (e.target.matches && e.target.matches('.logo-m img')) e.target.remove(); }, true);   // sin logo: queda el nombre
 document.addEventListener('load', e => { if (e.target.matches && e.target.matches('.logo-m img')) e.target.parentNode.classList.add('con-logo'); }, true);   // con logo: se oculta el nombre
+for (const ev of ['contextmenu', 'dragstart']) document.addEventListener(ev, e => { if (e.target.closest && e.target.closest('.ph, .logo-m, img')) e.preventDefault(); });   // bloquea clic derecho y arrastre sobre fotos y logos
 function marcasRapidas() {                                 // accesos directos por marca: las que tienen existencia en la ciudad, las más conocidas primero
   const ks = (CIUDADES[ciudad()] || { tiendas: [] }).tiendas, orden = ORDEN[CAT]; if (!orden) return '';
   const g = {}; for (const p of DATA[CAT] || []) if ((F.todos || ks.some(k => (p[k] ?? 0) > 0)) && !(CAT === 'aceites' && NO_ACEITE.test(p.t))) g[marcaDe(p)] = (g[marcaDe(p)] || 0) + 1;
@@ -421,7 +422,7 @@ function card(p) {
   const c = CATS[CAT], [k, t] = estado(p), tasa = TASAS[CIUDADES[ciudad()].tasa], ci = CIUDADES[ciudad()], tk = tiendaWa(p), conWa = ci.tiendas.filter(x => TIENDAS[x].wa);
   const precioBs = tasa ? `<div class="bs"><b>Bs ${bs(pb(p) * tasa)}</b> pagando en bolívares<br><span class="sub">(${ref(pb(p))} a ${ci.etiqueta})</span></div>` : '';
   const tags = c.tags(p).concat(p.x && !(CAT === 'cauchos' && /^\d+\s*lonas$/i.test(p.x.trim())) ? [p.x] : []);
-  return `<article class="card"><div class="ph${p.i ? ' foto' : ''}">${p.i ? `<img src="${esc(p.i)}" alt="${esc(p.m + ' ' + c.titulo_p(p))}" loading="lazy">` : ICONOS[CAT]}</div>${cabTarjeta(CAT === 'cauchos' ? `<h4 class="tit">${esc(tituloCaucho(p))}</h4>` : CAT === 'baterias' ? `<h4 class="tit">${esc(tituloBateria(p))}</h4>` : CAT === 'aceites' ? `<h4>${esc(corregir(p.m))}</h4><div class="brand">${esc(corregir(c.titulo_p(p)))}</div>` : `<div class="brand">${esc(corregir(p.m))}${p.mo ? ' · ' + esc(p.mo) : ''}</div><h4>${esc(corregir(c.titulo_p(p)))}</h4>`, [k, t])}${CAT === 'cauchos' ? subCaucho(p) : CAT === 'baterias' ? subBateria(p) : ''}
+  return `<article class="card"><div class="ph${p.i ? ' foto' : ''}">${p.i ? `<img src="${esc(p.i)}" alt="${esc(p.m + ' ' + c.titulo_p(p))}" loading="lazy" draggable="false" referrerpolicy="strict-origin-when-cross-origin">` : ICONOS[CAT]}</div>${cabTarjeta(CAT === 'cauchos' ? `<h4 class="tit">${esc(tituloCaucho(p))}</h4>` : CAT === 'baterias' ? `<h4 class="tit">${esc(tituloBateria(p))}</h4>` : CAT === 'aceites' ? `<h4>${esc(corregir(p.m))}</h4><div class="brand">${esc(corregir(c.titulo_p(p)))}</div>` : `<div class="brand">${esc(corregir(p.m))}${p.mo ? ' · ' + esc(p.mo) : ''}</div><h4>${esc(corregir(c.titulo_p(p)))}</h4>`, [k, t])}${CAT === 'cauchos' ? subCaucho(p) : CAT === 'baterias' ? subBateria(p) : ''}
     <div class="tags">${tags.map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div>${c.sub && c.sub(p) ? `<div class="sub">${esc(c.sub(p))}</div>` : ''}${CAT === 'aceites' ? bloqueAceite(p) : ''}
     <div class="price">${pu(p) > 0 ? `<div class="usd">${refGrande(pu(p))}<small>Oferta en divisa</small></div>${precioBs}` : '<div class="usd consulta">Consultar precio</div><div class="bs">Te lo confirmamos por WhatsApp</div>'}</div>
     ${CAT === 'cauchos' ? bloqueCaucho(p) : CAT === 'baterias' ? bloqueBateria(p) : ''}
@@ -443,7 +444,7 @@ function filtrar(paraMarcas, sinModelo) {                              // paraMa
   const defs = c.filtros(DATA[CAT]);
   return DATA[CAT].filter(p => {
     if (p.sc && ciudad() !== 'caracas') return false;                      // producto que solo se vende en Caracas
-    if (F.marca && !paraMarcas && marcaDe(p) !== F.marca) return false;
+    if (F.marca && !paraMarcas && marcaDe(p).toLowerCase() !== F.marca.toLowerCase()) return false;
     if (CAT === 'cauchos' && F.modelo && !sinModelo && !paraMarcas && modeloCaucho(p) !== F.modelo) return false;
     if (CAT === 'aceites') {
       if (F.tipo && p.t.toUpperCase() !== F.tipo.toUpperCase()) return false;
@@ -459,8 +460,8 @@ function filtrar(paraMarcas, sinModelo) {                              // paraMa
   });
 }
 const marcasDisp = d => {                                   // solo las marcas con productos disponibles en la ciudad y con los filtros ya elegidos (la marca elegida siempre se mantiene)
-  const hay = ciudad() && CIUDADES[ciudad()] ? filtrar(true) : d, m = uniq(hay.map(marcaDe).filter(x => !MARCA_SUELTA.test(x) || CAT !== 'baterias'));
-  if (F.marca && !m.includes(F.marca)) m.push(F.marca);
+  const hay = ciudad() && CIUDADES[ciudad()] ? filtrar(true) : d, m = uniq(hay.map(p => marcaDe(p)).filter(x => !MARCA_SUELTA.test(x) || CAT !== 'baterias'));
+  if (F.marca && !m.some(x => x.toLowerCase() === F.marca.toLowerCase())) m.push(F.marca);
   return m.sort((a, b) => rangoMarca(CAT, a) - rangoMarca(CAT, b) || a.localeCompare(b));
 };
 const modelosDisp = () => {                                 // modelos de la marca elegida que hay en la ciudad (con los demás filtros ya puestos); la lista sale sola de los productos
@@ -489,7 +490,7 @@ function paint() {
   const marcas = marcasDisp(d);
   const sinTitulos = CAT === 'cauchos' || CAT === 'aceites';
   $('#mgrp h3').hidden = sinTitulos; $('#mgrp').classList.toggle('sinh3', sinTitulos);                        // en cauchos el texto va dentro de la lista, sin título encima
-  $('#marca').innerHTML = `<option value="">${sinTitulos ? 'Elige la marca' : 'Todas las marcas'}</option>` + marcas.map(m => `<option ${m === F.marca ? 'selected' : ''}>${esc(m)}</option>`).join('');
+  $('#marca').innerHTML = `<option value="">${sinTitulos ? 'Elige la marca' : 'Todas las marcas'}</option>` + marcas.map(m => `<option ${m.toLowerCase() === String(F.marca || '').toLowerCase() ? 'selected' : ''}>${esc(m)}</option>`).join('');
   const mods = modelosDisp(); if (F.modelo && !mods.includes(F.modelo)) F.modelo = '';
   $('#modgrp').hidden = !mods.length; $('#modgrp h3').hidden = true;
   $('#modelo').innerHTML = '<option value="">Elige el modelo</option>' + mods.map(m => `<option ${m === F.modelo ? 'selected' : ''}>${esc(m)}</option>`).join('');
@@ -514,7 +515,7 @@ function paint() {
   $('#grid').innerHTML = orden.length ? orden.slice(0, mostrar).map(card).join('') : `<div class="empty"><b>No encontramos ese producto con existencia en ${ci.nombre}.</b><br>Prueba con otra medida o marca, o activa «Mostrar también los agotados». También puedes escribirnos por WhatsApp.</div>`;
   $('#more').hidden = orden.length <= mostrar;
 }
-const opt = (vals, cur, vacio) => `<option value="">${vacio}</option>` + vals.map(v => `<option ${String(v) === String(cur) ? 'selected' : ''}>${esc(v)}</option>`).join('');
+const opt = (vals, cur, vacio) => `<option value="">${vacio}</option>` + vals.map(v => `<option ${cur && String(v).toLowerCase() === String(cur).toLowerCase() ? 'selected' : ''}>${esc(v)}</option>`).join('');
 // Catálogo de aplicaciones (como el de Duncan): 1. marca del vehículo → 2. modelo → 3. año; el botón Buscar se activa al final
 const aniosDe = filas => { const tope = new Date().getFullYear() + 1; return uniq(filas.filter(c => c.a > 0).flatMap(c => { const fin = Math.min(c.b || tope, tope); return Array.from({ length: Math.max(0, fin - c.a + 1) }, (_, i) => fin - i); })).sort((a, b) => b - a); };
 const filasVeh = (m, d) => COMPAT.filter(c => c.o === m && c.d === d);
@@ -585,7 +586,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-cat]'); if (t) { CAT = t.dataset.cat; F = {}; V = {}; $('#q').value = ''; mostrar = PAGINA; return paint(); }
-  const mb = e.target.closest('[data-marca]'); if (mb) { F.marca = F.marca === mb.dataset.marca ? '' : mb.dataset.marca; F.modelo = ''; if (F.marca && mb.closest('#cinta') && !(DATA[CAT] || []).some(p => marcaDe(p).toLowerCase() === F.marca.toLowerCase() && nivel(p) > 0)) F.todos = true; mostrar = PAGINA; paint(); if (mb.closest('#cinta')) $('#count').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  const mb = e.target.closest('[data-marca]'); if (mb) { F.marca = String(F.marca || '').toLowerCase() === mb.dataset.marca.toLowerCase() ? '' : mb.dataset.marca; F.modelo = ''; if (F.marca && mb.closest('#cinta') && !(DATA[CAT] || []).some(p => marcaDe(p).toLowerCase() === F.marca.toLowerCase() && nivel(p) > 0)) F.todos = true; mostrar = PAGINA; paint(); if (mb.closest('#cinta')) $('#count').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const cb = e.target.closest('[data-combo]'); if (cb) { const v = cb.dataset.combo, activo = F.presentacion === v && !F.tipo && !F.atipo; F.atipo = ''; F.tipo = ''; F.presentacion = activo ? '' : v; mostrar = PAGINA; return paint(); }
   const c = e.target.closest('[data-k]'); if (c) { const k = c.dataset.k; F[k] = F[k] === c.dataset.v ? '' : c.dataset.v; mostrar = PAGINA; return paint(); }
   if (e.target.id === 'vbus' && vehListo()) { F.vm = V.vm; F.vd = V.vd; F.va = V.va || ''; mostrar = PAGINA; paint(); document.getElementById('count').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
@@ -650,7 +651,7 @@ async function tasas() {                              // Maracay usa la tasa eur
   if (CATS[P.get('cat')]) CAT = P.get('cat');
   for (const k of ['rin', 'medida', 'grupo', 'tipo', 'presentacion', 'marca', 'vm', 'vd', 'va']) if (P.get(k)) F[k] = P.get(k);
   if (F.vm) V = { vm: F.vm, vd: F.vd, va: F.va };                   // un enlace con vm/vd/va llega con el vehículo ya buscado
-  if (P.get('q')) { F.q = P.get('q'); $('#q').value = F.q; }
+  if (P.get('q')) { if (CAT === 'baterias' && !F.marca) F.marca = P.get('q'); else { F.q = P.get('q'); $('#q').value = F.q; } }
   $('#fecha').textContent = 'Lista actualizada: ' + new Date(j.actualizado + 'T12:00').toLocaleDateString('es-VE', { day: 'numeric', month: 'long', year: 'numeric' });
   paint();
 })();
