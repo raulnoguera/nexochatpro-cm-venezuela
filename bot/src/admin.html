@@ -65,6 +65,10 @@ button.del{background:transparent;border:1.5px solid var(--bad);color:var(--bad)
 .car-nm small{display:block;color:var(--muted)}.car-vis{display:flex;gap:6px;align-items:center;white-space:nowrap;font-size:14px}.car-vis input{width:auto;min-height:0}
 .car-ac{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.car-ac button{min-height:34px;padding:0 12px;font-size:13px}
 .car-add{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.car-add input{flex:1;min-width:200px}
+.car-inc{margin-top:6px;display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.car-tag{display:inline-flex;align-items:center;gap:4px;background:var(--s);border:1px solid var(--line);border-radius:99px;padding:2px 8px;font-size:12px;font-weight:600}
+.car-tag button{background:none;border:0;color:var(--muted);padding:0 2px;min-height:0;font-size:14px;line-height:1;cursor:pointer}.car-tag button:hover{color:var(--bad)}
+.car-inc-add{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.car-inc-add input{flex:1;min-width:150px;min-height:30px;padding:0 8px;font-size:12.5px}.car-inc-add button{min-height:30px;padding:0 10px;font-size:12px}
 @media(max-width:900px){.car-fila{grid-template-columns:28px 120px minmax(0,1fr)}.car-vis,.car-ac{grid-column:1/-1}.car-ac{justify-content:flex-start}}
 .vsel{display:inline-flex;background:var(--s2);border:1.5px solid var(--line);border-radius:12px;padding:3px;gap:2px}
 .vsel button{min-height:34px;padding:0 14px;border-radius:9px;background:transparent;color:inherit;font-weight:700;border:0;font-size:14px}
@@ -210,10 +214,10 @@ details summary{cursor:pointer;font-weight:700}
     <div class="chips" id="car-tabs"></div>
     <p class="muted" id="car-estado" style="margin-top:12px"></p>
     <div id="car-lista"></div>
-    <div class="car-add"><input id="car-nueva" list="car-sugeridas" maxlength="40" placeholder="Agregar una marca (ej. Haida)" autocomplete="off"><datalist id="car-sugeridas"></datalist><button class="sec" id="car-agregar" type="button">＋ Agregar marca</button></div>
+    <div class="car-add"><input id="car-nueva" list="car-sugeridas" maxlength="40" placeholder="Agregar una marca (ej. Haida)" autocomplete="off"><datalist id="car-sugeridas"></datalist><datalist id="car-todas"></datalist><button class="sec" id="car-agregar" type="button">＋ Agregar marca</button></div>
     <input type="file" id="car-file" accept="image/png,image/jpeg,image/webp" hidden>
     <p><button id="car-guardar" type="button">Guardar carrusel</button> <button class="sec" id="car-reset" type="button">Volver al automático</button> <span id="car-msg"></span></p>
-    <p class="muted">Usa logos con fondo transparente (PNG), de hasta 2 MB; se ven sobre fondo oscuro. Sin logo se muestra el nombre de la marca. Solo salen las marcas que tengan productos en esa categoría.</p>
+    <p class="muted">Usa logos con fondo transparente (PNG), de hasta 2 MB; se ven sobre fondo oscuro. Sin logo se muestra el nombre de la marca. Si quieres que un logo agrupe varias líneas (ej. Duncan + Duncan Naviera + Duncan Quattro), agrégalas en «Agrupar otra línea».</p>
   </div>
 </section>
 
@@ -676,12 +680,27 @@ function pintarCarrusel() {
   $('#car-estado').textContent = c.personalizado ? 'Este carrusel está personalizado.' : 'Todavía no lo personalizaste: la web lo arma sola con las marcas más conocidas. Al guardar, quedará exactamente como lo dejes aquí.'
   $('#car-lista').innerHTML = c.marcas.map((m, i) => `<div class="car-fila${m.visible === false ? ' ocul' : ''}" draggable="true" data-i="${i}"><span class="car-asa" title="Arrastra para cambiar el orden">⠿</span>
     <div class="car-logo">${m.imagen ? `<img src="${IMG}${m.imagen}" alt="Logo de ${esc(m.marca)}">` : `<b>${esc(m.marca)}</b>`}</div>
-    <div class="car-nm"><b>${esc(m.marca)}</b><small>${m.imagen ? 'Con logo' : 'Sin logo: se muestra el nombre'}</small>${m.sin_productos ? '<small class="car-sinp">⚠ Sin productos en la lista: se muestra en la web, pero al pulsarla no saldrá nada. Revisa que el nombre sea igual al de la lista.</small>' : ''}</div>
+    <div class="car-nm"><b>${esc(m.marca)}</b><small>${m.imagen ? 'Con logo' : 'Sin logo: se muestra el nombre'}</small>${m.sin_productos ? '<small class="car-sinp">⚠ Sin productos en la lista: se muestra en la web, pero al pulsarla no saldrá nada. Revisa que el nombre sea igual al de la lista.</small>' : ''}
+      ${(m.incluye || []).length ? `<div class="car-inc"><small style="display:inline;margin-right:2px">Incluye:</small>${m.incluye.map((k, j) => `<span class="car-tag">${esc(k)}<button type="button" data-car-qinc="${j}" title="Quitar" aria-label="Quitar ${esc(k)}">×</button></span>`).join('')}</div>` : ''}
+      <div class="car-inc-add"><input type="text" class="car-inci" list="car-todas" maxlength="80" placeholder="Agrupar otra línea (ej. Duncan Quattro)" autocomplete="off" aria-label="Agrupar otra línea en ${esc(m.marca)}"><button type="button" class="sec" data-car-ainc>＋ Agrupar</button></div></div>
     <label class="car-vis"><input type="checkbox" data-car-vis ${m.visible === false ? '' : 'checked'}> Mostrar</label>
     <div class="car-ac"><button class="sec" type="button" data-car-subir>${m.imagen ? 'Cambiar logo' : 'Subir logo'}</button>${m.imagen ? '<button class="sec" type="button" data-car-sinlogo>Quitar logo</button>' : ''}<button class="sec" type="button" data-car-mover="-1" title="Subir" ${i === 0 ? 'disabled' : ''}>↑</button><button class="sec" type="button" data-car-mover="1" title="Bajar" ${i === c.marcas.length - 1 ? 'disabled' : ''}>↓</button><button class="del" type="button" data-car-quitar>Quitar</button></div></div>`).join('') || '<p class="muted">Este carrusel no tiene marcas. Agrega la primera abajo.</p>'
   $('#car-sugeridas').innerHTML = c.sugeridas.map(m => `<option value="${esc(m)}">`).join('')
+  $('#car-todas').innerHTML = (c.todas || c.sugeridas || []).map(m => `<option value="${esc(m)}">`).join('')
 }
 const carCambio = () => { CAR_SUCIO = true; carAviso('Hay cambios sin guardar.', 'err'); pintarCarrusel() }
+function carAgregarIncluye(fila) {
+  const i = Number(fila.dataset.i), m = carMarcas()[i], inp = fila.querySelector('.car-inci')
+  const vals = (inp?.value || '').split(',').map(s => s.trim()).filter(Boolean)
+  if (!vals.length) return
+  m.incluye = Array.isArray(m.incluye) ? m.incluye : []
+  let cambio = false
+  for (const v of vals) {
+    if (v.toLowerCase() === m.marca.toLowerCase() || m.incluye.some(x => x.toLowerCase() === v.toLowerCase())) continue
+    m.incluye.push(v); cambio = true
+  }
+  if (cambio) carCambio(); else if (inp) inp.value = ''
+}
 $('#car-tabs').onclick = e => { const b = e.target.closest('[data-car-cat]'); if (!b) return; if (CAR_SUCIO && !confirm('Tienes cambios sin guardar en este carrusel. Si cambias de categoría se pierden. ¿Continuar?')) return; CAR_CAT = b.dataset.carCat; cargarCarrusel().catch(er => carAviso(er.message, 'err')) }
 $('#car-lista').onclick = e => {
   const fila = e.target.closest('.car-fila'); if (!fila) return
@@ -690,7 +709,10 @@ $('#car-lista').onclick = e => {
   else if (e.target.closest('[data-car-sinlogo]')) { l[i].imagen = null; carCambio() }
   else if (e.target.closest('[data-car-quitar]')) { l.splice(i, 1); carCambio() }
   else if (e.target.closest('[data-car-mover]')) { const j = i + Number(e.target.closest('[data-car-mover]').dataset.carMover); if (j >= 0 && j < l.length) { [l[i], l[j]] = [l[j], l[i]]; carCambio() } }
+  else if (e.target.closest('[data-car-ainc]')) { carAgregarIncluye(fila) }
+  else if (e.target.closest('[data-car-qinc]')) { const j = Number(e.target.closest('[data-car-qinc]').dataset.carQinc); if (Array.isArray(l[i].incluye)) { l[i].incluye.splice(j, 1); carCambio() } }
 }
+$('#car-lista').onkeydown = e => { if (e.key === 'Enter' && e.target.classList.contains('car-inci')) { e.preventDefault(); carAgregarIncluye(e.target.closest('.car-fila')) } }
 $('#car-lista').onchange = e => { const k = e.target.closest('[data-car-vis]'); if (k) { carMarcas()[Number(k.closest('.car-fila').dataset.i)].visible = k.checked; carCambio() } }
 $('#car-file').onchange = async () => {
   const f = $('#car-file').files[0]; if (!f || CAR_IDX == null) return
@@ -699,7 +721,7 @@ $('#car-file').onchange = async () => {
   try { const r = await api('POST', '/carrusel/imagen', f, f.type || 'application/octet-stream'); carMarcas()[CAR_IDX].imagen = r.imagen; carCambio() } catch (er) { carAviso(er.message, 'err') }
 }
 // arrastrar y soltar para fijar el orden
-$('#car-lista').ondragstart = e => { const f = e.target.closest('.car-fila'); if (f) { CAR_ARR = Number(f.dataset.i); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(CAR_ARR)) } catch (_) {} } }
+$('#car-lista').ondragstart = e => { if (e.target.closest('input, button')) { e.preventDefault(); return } const f = e.target.closest('.car-fila'); if (f) { CAR_ARR = Number(f.dataset.i); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(CAR_ARR)) } catch (_) {} } }
 $('#car-lista').ondragover = e => { if (CAR_ARR == null) return; e.preventDefault(); $$('#car-lista .car-fila').forEach(x => x.classList.toggle('arr', x === e.target.closest('.car-fila'))) }
 $('#car-lista').ondrop = e => {
   e.preventDefault(); const f = e.target.closest('.car-fila'); $$('#car-lista .car-fila').forEach(x => x.classList.remove('arr'))

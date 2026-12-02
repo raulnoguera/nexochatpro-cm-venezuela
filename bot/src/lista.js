@@ -710,15 +710,28 @@ function validarCarrusel(l) {
     vistas.add(marca.toLowerCase())
     const imagen = x.imagen ? String(x.imagen) : null
     if (imagen && !(/^[0-9a-f]{16}\.(jpg|png|webp)$/.test(imagen) && fs.existsSync(path.join(carpetaImg, imagen)))) throw new Error(`El logo de «${marca}» ya no existe: súbelo otra vez.`)
-    return { marca, imagen, visible: x.visible !== false }
+    const rawInc = Array.isArray(x?.incluye) ? x.incluye : typeof x?.incluye === 'string' ? x.incluye.split(',') : []
+    const incVistas = new Set([marca.toLowerCase()]), incluye = []
+    for (const s of rawInc) {
+      const t = String(s ?? '').trim()
+      if (!t) continue
+      if (t.length > 40) throw new Error(`Marca «${marca}»: cada marca agrupada debe tener máximo 40 letras.`)
+      if (incVistas.has(t.toLowerCase())) continue
+      incVistas.add(t.toLowerCase()); incluye.push(t)
+    }
+    if (incluye.length > 20) throw new Error(`Marca «${marca}»: máximo 20 marcas agrupadas.`)
+    return { marca, imagen, visible: x.visible !== false, ...(incluye.length && { incluye }) }
   })
 }
 const carruselParaWeb = () => Object.fromEntries(Object.entries(leerCarrusel()).filter(([c]) => CARRUSEL_CATS.includes(c))
-  .map(([c, l]) => [c, l.filter(x => x.visible !== false).map(x => ({ m: x.marca, ...(x.imagen && { i: `${PUBLICO}/img/${x.imagen}` }) }))]))
+  .map(([c, l]) => [c, l.filter(x => x.visible !== false).map(x => ({ m: x.marca, ...(x.imagen && { i: `${PUBLICO}/img/${x.imagen}` }), ...(x.incluye?.length && { g: x.incluye }) }))]))
 const estadoCarrusel = () => Object.fromEntries(CARRUSEL_CATS.map(c => {
-  const hay = new Set(marcasExistentes(c).map(m => m.toLowerCase()))                  // marcas con productos en la lista de esa categoría
-  const g = leerCarrusel()[c], marcas = (g ?? marcasAutomaticas(c).map(m => ({ marca: m, imagen: null, visible: true }))).map(x => ({ ...x, sin_productos: !hay.has(x.marca.toLowerCase()) }))
-  return [c, { personalizado: Boolean(g), marcas, sugeridas: marcasExistentes(c).filter(m => !marcas.some(x => x.marca.toLowerCase() === m.toLowerCase())) }]
+  const todas = marcasExistentes(c), hay = new Set(todas.map(m => m.toLowerCase()))                  // marcas con productos en la lista de esa categoría
+  const g = leerCarrusel()[c], marcas = (g ?? marcasAutomaticas(c).map(m => ({ marca: m, imagen: null, visible: true }))).map(x => {
+    const inc = Array.isArray(x.incluye) ? x.incluye : []
+    return { ...x, incluye: inc, sin_productos: !hay.has(x.marca.toLowerCase()) && !inc.some(k => hay.has(k.toLowerCase())) }
+  })
+  return [c, { personalizado: Boolean(g), marcas, todas, sugeridas: todas.filter(m => !marcas.some(x => x.marca.toLowerCase() === m.toLowerCase())) }]
 }))
 
 // ---------- acceso: ver acceso.js (pantalla de login, sesión y usuarios del cliente) ----------

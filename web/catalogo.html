@@ -395,11 +395,16 @@ function filtrosBaterias() {
     <label><select id="bmarca" aria-label="Marca de batería">${opt(marcasDisp(DATA.baterias || []), F.marca, 'Elige la marca')}</select></label></div></div>`;
 }
 const slug = m => m.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-function marcasCinta() {                                   // [{ m, i? }]: lo que dejó el administrador; sin configurar, baterías: todas; cauchos y aceites: las destacadas (ORDEN) que hay en la lista
+function marcasCinta() {                                   // [{ m, i?, g? }]: lo que dejó el administrador; sin configurar, baterías: todas; cauchos y aceites: las destacadas (ORDEN) que hay en la lista
   if (CARRUSEL[CAT]) return CARRUSEL[CAT];                  // lo que puso el administrador se muestra siempre, aunque aún no tenga productos
   const hay = new Set((DATA[CAT] || []).map(p => marcaDe(p)).map(m => m.toLowerCase()));
   if (CAT === 'baterias') return marcasBat().map(m => ({ m }));
   return (ORDEN[CAT] || []).filter(m => hay.has(m.toLowerCase())).map(m => ({ m }));
+}
+function marcasDeFiltro(marca) {                            // si la marca del carrusel agrupa varias líneas (g), devuelve todas; si no, solo ella
+  const m = String(marca || '').trim(); if (!m) return [];
+  const it = (CARRUSEL[CAT] || []).find(x => x.m.toLowerCase() === m.toLowerCase());
+  return uniq([m, ...(it && Array.isArray(it.g) ? it.g : [])].map(x => x.toLowerCase()));
 }
 function cintaMarcas() {                                     // cinta de logos que avanza sola de derecha a izquierda, con flechas; el logo solo se pide si la marca tiene imagen cargada en el panel (sin imagen: solo el nombre, sin peticiones fallidas)
   const box = $('#cinta'), ms = ciudad() && conDatos(ciudad()) ? marcasCinta() : [], k = CAT + ':' + ms.map(x => x.m + '~' + (x.i || '')).join('|');
@@ -576,10 +581,10 @@ const sirveAlVehiculo = p => {                                           // ¿es
 };
 function filtrar(paraMarcas, sinModelo) {                              // paraMarcas: ignora la marca elegida y el texto escrito (sirve para saber qué marcas ofrecer)
   const c = CATS[CAT], tok = CAT === 'baterias' || paraMarcas ? [] : (F.q || '').split(/\s+/).map(norm).filter(Boolean);   // baterías: sin búsqueda escrita (el amperaje solo no indica si le sirve al vehículo)
-  const defs = c.filtros(DATA[CAT]);
+  const defs = c.filtros(DATA[CAT]), fm = F.marca && !paraMarcas ? marcasDeFiltro(F.marca) : null;
   return DATA[CAT].filter(p => {
     if (p.sc && ciudad() !== 'caracas') return false;                      // producto que solo se vende en Caracas
-    if (F.marca && !paraMarcas && marcaDe(p).toLowerCase() !== F.marca.toLowerCase()) return false;
+    if (fm && !fm.includes(marcaDe(p).toLowerCase())) return false;
     if (CAT === 'cauchos' && F.modelo && !sinModelo && !paraMarcas && modeloCaucho(p) !== F.modelo) return false;
     if (CAT === 'aceites') {
       if (F.tipo && p.t.toUpperCase() !== F.tipo.toUpperCase()) return false;
@@ -721,7 +726,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-cat]'); if (t) { CAT = t.dataset.cat; F = {}; V = {}; $('#q').value = ''; mostrar = PAGINA; return paint(); }
-  const mb = e.target.closest('[data-marca]'); if (mb) { F.marca = String(F.marca || '').toLowerCase() === mb.dataset.marca.toLowerCase() ? '' : mb.dataset.marca; F.modelo = ''; if (F.marca && mb.closest('#cinta') && !(DATA[CAT] || []).some(p => marcaDe(p).toLowerCase() === F.marca.toLowerCase() && nivel(p) > 0)) F.todos = true; mostrar = PAGINA; paint(); if (mb.closest('#cinta')) $('#count').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  const mb = e.target.closest('[data-marca]'); if (mb) { F.marca = String(F.marca || '').toLowerCase() === mb.dataset.marca.toLowerCase() ? '' : mb.dataset.marca; F.modelo = ''; if (F.marca && mb.closest('#cinta') && !(DATA[CAT] || []).some(p => marcasDeFiltro(F.marca).includes(marcaDe(p).toLowerCase()) && nivel(p) > 0)) F.todos = true; mostrar = PAGINA; paint(); if (mb.closest('#cinta')) $('#count').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const cb = e.target.closest('[data-combo]'); if (cb) { const v = cb.dataset.combo, activo = F.presentacion === v && !F.tipo && !F.atipo; F.atipo = ''; F.tipo = ''; F.presentacion = activo ? '' : v; mostrar = PAGINA; return paint(); }
   const c = e.target.closest('[data-k]'); if (c) { const k = c.dataset.k; F[k] = F[k] === c.dataset.v ? '' : c.dataset.v; mostrar = PAGINA; return paint(); }
   if (e.target.id === 'vbus' && vehListo()) { F.vm = V.vm; F.vd = V.vd; F.va = V.va || ''; mostrar = PAGINA; paint(); document.getElementById('count').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
