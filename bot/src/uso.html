@@ -20,7 +20,7 @@ th{background:#1a1a1a;color:#fff;font-weight:600;font-size:13px}
 const n=x=>x.toLocaleString('es-VE');
 // Precio por millón de tokens (lista pública de Google); lo que está en caché se cobra al 10 % de la entrada. Es una estimación.
 const hora=t=>new Date(t).toLocaleString('es-VE',{timeZone:'America/Caracas',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
-const costo=(m,v)=>{const p=/lite/i.test(m)?[0.25,1.5]:[0.5,3],c=v.cache||0;return (((v.entrada-c)*p[0]+c*p[0]*0.1+((v.salida||0)+(v.pensando||0))*p[1])/1e6).toFixed(3)};
+const costo=(m,v)=>{if(typeof v.usd==='number')return v.usd.toFixed(4);if(/:free$/i.test(m))return '0.0000';const p=/lite|nano/i.test(m)?[0.25,1.5]:/deepseek/i.test(m)?[0.28,0.42]:/gpt-4o-mini/i.test(m)?[0.15,0.6]:[0.5,3],c=v.cache||0;return (((v.entrada-c)*p[0]+c*p[0]*0.1+((v.salida||0)+(v.pensando||0))*p[1])/1e6).toFixed(3)};
 fetch('/admin/api/uso/presupuesto').then(r=>r.json()).then(p=>{
   const el=document.getElementById('pres'),alto=p.pct>=100;
   el.textContent=`Semana desde el ${p.desde} (lunes a domingo): US$ ${p.gasto.toFixed(2)} de US$ ${p.tope} (${p.pct.toFixed(0)} %).`+(alto?' Tope alcanzado: Nexo no responde y pasa las conversaciones a un asesor.':p.pct>=80?' Cerca del tope.':'')+` Límite por cliente: ${p.limite_hora} mensajes por hora y ${p.limite_dia} por día.`;

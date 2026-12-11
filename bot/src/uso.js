@@ -11,7 +11,11 @@ const dia = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Ca
 export function registrarUso(modelo, usage, estado = 'ok') {
   const d = (datos[dia()] ??= {})
   const m = (d[modelo] ??= { llamadas: 0, entrada: 0, salida: 0, errores: 0, limite: 0, cache: 0, pensando: 0 })
-  if (estado === 'ok') { m.llamadas++; m.entrada += usage?.prompt_tokens || 0; m.salida += usage?.completion_tokens || 0; m.cache = (m.cache || 0) + (usage?.cache || 0); m.pensando = (m.pensando || 0) + (usage?.pensando || 0) }
+  if (estado === 'ok') {
+    m.llamadas++; m.entrada += usage?.prompt_tokens || 0; m.salida += usage?.completion_tokens || 0
+    m.cache = (m.cache || 0) + (usage?.cache || 0); m.pensando = (m.pensando || 0) + (usage?.pensando || 0)
+    if (typeof usage?.usd === 'number' && Number.isFinite(usage.usd)) m.usd = (m.usd || 0) + usage.usd
+  }
   else if (estado === '429') m.limite++
   else m.errores++
   try { fs.writeFileSync(archivo + '.tmp', JSON.stringify(datos)); fs.renameSync(archivo + '.tmp', archivo) } catch (e) { console.error('Uso:', e.message) }
@@ -19,9 +23,12 @@ export function registrarUso(modelo, usage, estado = 'ok') {
 
 export const usoPorDia = () => datos
 
-// Precio por millón de tokens (lista pública de Google); lo que está en caché se cobra al 10 % de la entrada. Es una estimación.
+// Si el proveedor (OpenRouter) devolvió el costo real exacto en USD, se usa ese; si no, se estima con precios de lista.
 export const costo = (modelo, v) => {
-  const [pe, ps] = /lite/i.test(modelo) ? [0.25, 1.5] : [0.5, 3], c = v.cache || 0
+  if (typeof v?.usd === 'number' && Number.isFinite(v.usd)) return v.usd
+  if (/:free$/i.test(modelo)) return 0
+  const [pe, ps] = /lite|nano/i.test(modelo) ? [0.25, 1.5] : /deepseek/i.test(modelo) ? [0.28, 0.42] : /gpt-4o-mini/i.test(modelo) ? [0.15, 0.6] : [0.5, 3]
+  const c = v.cache || 0
   return ((v.entrada - c) * pe + c * pe * 0.1 + ((v.salida || 0) + (v.pensando || 0)) * ps) / 1e6
 }
 

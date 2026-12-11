@@ -2,10 +2,18 @@
 // Uso (dentro del contenedor del bot): docker cp scripts/medir_consumo.mjs nexochatpro-bot:/app/ && docker exec -e LLM_MODEL=gemini-3-flash-preview nexochatpro-bot node medir_consumo.mjs
 // Usa conversationId 0, así que no queda en el registro de gasto por conversación.
 import { responder } from './src/agent.js'
-import { usoPorDia } from './src/uso.js'
-const M = process.env.LLM_MODEL
+import { usoPorDia, costo } from './src/uso.js'
 const dia = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Caracas' })
-const snap = () => { const v = usoPorDia()[dia()]?.[M] || {}; return { l: v.llamadas || 0, e: v.entrada || 0, s: v.salida || 0, err: (v.errores || 0) + (v.limite || 0), p: v.pensando || 0, c: v.cache || 0 } }
+const snap = () => {
+  const hoy = usoPorDia()[dia()] || {}
+  const acc = { l: 0, e: 0, s: 0, err: 0, p: 0, c: 0, usd: 0 }
+  for (const [m, v] of Object.entries(hoy)) {
+    acc.l += v.llamadas || 0; acc.e += v.entrada || 0; acc.s += v.salida || 0
+    acc.err += (v.errores || 0) + (v.limite || 0); acc.p += v.pensando || 0; acc.c += v.cache || 0
+    acc.usd += costo(m, v)
+  }
+  return acc
+}
 const E = [
   ['cauchos (7 mensajes)', 'maracay', ['Hola buenas', 'necesito 4 cauchos 195/65R15', 'cuales son los mas baratos?', 'me llevo los de $40, soy Carlos y tengo un Aveo 2010', 'cuanto saldrian los 4?', 'tienen otra marca mas economica?', 'gracias, lo pienso']],
   ['batería (4)', 'maracay', ['buenas, necesito una bateria', 'grupo 24', 'cuanto da de garantia?', 'ok gracias']],
@@ -26,7 +34,7 @@ for (const [nombre, tienda, msgs] of E) {
   }
   const d = snap()
   const x = { nombre, llamadas: d.l - antes.l, entrada: d.e - antes.e, cache: d.c - antes.c, salida: d.s - antes.s, pensando: d.p - antes.p, errores: d.err - antes.err, ultima: hist.at(-1).content.replace(/\s+/g, ' ').slice(0, 170) }
-  x.usd = +(((x.entrada - x.cache) * 0.5 + x.cache * 0.05 + (x.salida + x.pensando) * 3) / 1e6).toFixed(4)
+  x.usd = +(d.usd - antes.usd).toFixed(4)
   res.push(x)
 }
 for (const x of res) console.log(JSON.stringify(x))
