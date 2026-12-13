@@ -24,12 +24,15 @@ const TEXTOS = {
     '¡Gracias por comentar{nombre}! Revisa tus mensajes: ya te escribimos con los detalles 📩',
     '¡Hola{nombre}! Te enviamos la info por mensaje privado 🚗',
   ],
-  mensaje_privado: `Hola{nombre}, soy Nexo, el asistente virtual de ${MARCA}. 🚗 Vi tu comentario en nuestra publicación. ¿Qué medida de caucho buscas (viene en el lateral, ej. 195/65R15) o para qué vehículo? Te doy precio y disponibilidad al momento.`,
+  mensaje_privado: `Hola{nombre}, soy Nexo, el asistente virtual de {marca}. 🚗 Vi tu comentario en nuestra publicación. ¿Qué medida de caucho buscas (viene en el lateral, ej. 195/65R15) o para qué vehículo? Te doy precio y disponibilidad al momento.`,
   ignorar_palabras: [],
 }
 // Los textos se pueden cambiar sin tocar el código: data/comentarios.json con las mismas claves
 const textos = () => { try { return { ...TEXTOS, ...JSON.parse(fs.readFileSync(archivo, 'utf8')) } } catch { return TEXTOS } }
-const llenar = (t, nombre) => t.replaceAll('{nombre}', nombre ? ' ' + nombre : '')
+// Marca por cuenta de Instagram (id de la cuenta -> nombre); se puede cambiar con META_MARCAS='{"id":"nombre"}'. Si no está, se usa META_MARCA.
+const MARCAS = { '17841404836995267': 'Master Cauchos', '17841400323117905': 'CM Maracay', '17841422211413947': 'CM Caracas', '209137959180828': 'Master Cauchos', '310202832187115': 'CM Maracay', '1238640729313099': 'CM Caracas' }
+try { Object.assign(MARCAS, JSON.parse(process.env.META_MARCAS || '{}')) } catch { console.error('META_MARCAS no es un JSON válido') }
+const llenar = (t, nombre, marca) => t.replaceAll('{nombre}', nombre ? ' ' + nombre : '').replaceAll('{marca}', marca || MARCA)
 const elegir = lista => lista[Math.floor(Math.random() * lista.length)]
 
 const vistos = new Map()      // comentario -> hora: Meta puede reenviar el mismo aviso
@@ -37,10 +40,35 @@ const personas = new Map()    // persona -> hora del último privado: máximo un
 let ventana = { desde: Date.now(), n: 0 }
 const MAX_POR_MINUTO = 20
 
-async function graph(ruta, cuerpo) {
+// Facebook: cada página (Master Cauchos, CM Maracay, CM Caracas) tiene su token en Chatwoot; el servidor los copia a data/tokens_facebook.json ({ "<id de la página>": "<token>" }).
+const archivoTokensFB = path.resolve('data', 'tokens_facebook.json')
+let cacheFB = { t: 0, v: {} }
+function tokenPagina(pagina) {
+  if (!pagina || pagina === META_PAGE_ID) return META_PAGE_TOKEN
+  if (Date.now() - cacheFB.t > 60000) { try { cacheFB = { t: Date.now(), v: JSON.parse(fs.readFileSync(archivoTokensFB, 'utf8')) } } catch { cacheFB = { t: Date.now(), v: {} } } }
+  return cacheFB.v[pagina] || null
+}
+async function graph(ruta, cuerpo, token = META_PAGE_TOKEN) {
   if (SECO) { console.log('[meta simulacro]', ruta, JSON.stringify(cuerpo)); return { simulacro: true } }
-  const r = await fetch(G + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${META_PAGE_TOKEN}` }, body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(15000) })
+  const r = await fetch(G + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(15000) })
   if (!r.ok) throw new Error(`Meta ${ruta} -> ${r.status} ${await r.text()}`)
+  return r.json()
+}
+
+// Instagram con inicio de sesión de Instagram: cada cuenta (Master Cauchos, CM Maracay, CM Caracas) tiene su propio token, que guarda Chatwoot.
+// El servidor los copia a data/tokens_instagram.json ({ "<id de la cuenta>": "<token>" }) y los renueva con exportar-tokens-instagram.sh.
+const archivoTokensIG = path.resolve('data', 'tokens_instagram.json')
+let cacheIG = { t: 0, v: {} }
+function tokenInstagram(cuenta) {
+  if (!cuenta) return null
+  if (Date.now() - cacheIG.t > 60000) { try { cacheIG = { t: Date.now(), v: JSON.parse(fs.readFileSync(archivoTokensIG, 'utf8')) } } catch { cacheIG = { t: Date.now(), v: {} } } }
+  return cacheIG.v[cuenta] || null
+}
+const GIG = `https://graph.instagram.com/${process.env.META_GRAPH_VERSION || 'v23.0'}`
+async function graphIG(token, ruta, cuerpo) {
+  if (SECO) { console.log('[meta simulacro IG]', ruta, JSON.stringify(cuerpo)); return { simulacro: true } }
+  const r = await fetch(GIG + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(15000) })
+  if (!r.ok) throw new Error(`Instagram ${ruta} -> ${r.status} ${await r.text()}`)
   return r.json()
 }
 
@@ -58,11 +86,11 @@ export function comentarios(body) {
   for (const entry of body?.entry || []) for (const ch of entry.changes || []) {
     const v = ch.value || {}
     if (body.object === 'page' && ch.field === 'feed' && v.item === 'comment' && v.verb === 'add') {
-      if (v.from?.id === META_PAGE_ID || (v.parent_id && v.parent_id !== v.post_id)) continue
-      lista.push({ red: 'facebook', id: v.comment_id, texto: v.message, persona: v.from?.id, nombre: (v.from?.name || '').split(' ')[0] })
+      if (v.from?.id === META_PAGE_ID || v.from?.id === entry.id || (v.parent_id && v.parent_id !== v.post_id)) continue      // entry.id = la página que recibió el comentario
+      lista.push({ red: 'facebook', cuenta: entry.id, id: v.comment_id, texto: v.message, persona: v.from?.id, nombre: (v.from?.name || '').split(' ')[0] })
     } else if (body.object === 'instagram' && ch.field === 'comments') {
-      if (v.from?.id === META_IG_ID || v.parent_id) continue
-      lista.push({ red: 'instagram', id: v.id, texto: v.text, persona: v.from?.id, nombre: '' })
+      if (v.from?.id === META_IG_ID || v.from?.id === entry.id || v.parent_id) continue      // entry.id = la cuenta de Instagram que recibió el comentario
+      lista.push({ red: 'instagram', cuenta: entry.id, id: v.id, texto: v.text, persona: v.from?.id, nombre: '' })
     }
   }
   return lista
@@ -79,11 +107,18 @@ export async function atender(c) {
   if (PRODUCCION && c.persona && Date.now() - (personas.get(c.persona) || 0) < 24 * 3600 * 1000) return console.log('Comentario ya atendido hoy para esta persona:', c.id)
   const t = textos()
   try {
+    // Instagram: con el token de la cuenta que recibió el comentario; si no hay token y es la cuenta de siempre, el método anterior
+    const tokIG = c.red === 'instagram' ? tokenInstagram(c.cuenta) : null
+    if (c.red === 'instagram' && !tokIG && c.cuenta && c.cuenta !== META_IG_ID) return console.error('Comentario sin token de Instagram para la cuenta', c.cuenta, c.id)
+    const tokFB = c.red === 'facebook' ? tokenPagina(c.cuenta) : null
+    if (c.red === 'facebook' && !tokFB) return console.error('Comentario sin token de Facebook para la página', c.cuenta, c.id)
+    const pagina = c.red === 'facebook' ? (c.cuenta || META_PAGE_ID) : null
+    const msg = (ruta, cuerpo) => tokIG ? graphIG(tokIG, ruta, cuerpo) : graph(ruta, cuerpo, tokFB || META_PAGE_TOKEN)
     // primero el privado: si no se puede entregar (la persona no acepta mensajes), no se promete en público
-    const priv = await graph(c.red === 'facebook' ? `/${META_PAGE_ID}/messages` : `/${META_IG_ID}/messages`, { recipient: { comment_id: c.id }, message: { text: llenar(t.mensaje_privado, c.nombre) } })
+    const priv = await msg(c.red === 'facebook' ? `/${pagina}/messages` : `/${tokIG ? c.cuenta : META_IG_ID}/messages`, { recipient: { comment_id: c.id }, message: { text: llenar(t.mensaje_privado, c.nombre, MARCAS[c.cuenta]) } })
     console.log('Comentario', c.red, c.id, 'privado enviado:', JSON.stringify(priv))
     if (c.persona) personas.set(c.persona, Date.now())
-    const pub = await graph(c.red === 'facebook' ? `/${c.id}/comments` : `/${c.id}/replies`, { message: llenar(elegir(t.respuesta_publica), c.nombre) })
+    const pub = await msg(c.red === 'facebook' ? `/${c.id}/comments` : `/${c.id}/replies`, { message: llenar(elegir(t.respuesta_publica), c.nombre) })
     console.log('Comentario', c.red, c.id, 'respuesta pública:', JSON.stringify(pub))
   } catch (e) { console.error('Comentario no atendido', c.red, c.id, e.message) }
 }

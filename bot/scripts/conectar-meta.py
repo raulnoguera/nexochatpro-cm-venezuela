@@ -65,7 +65,7 @@ guardar("META_PAGE_TOKEN", pag["access_token"])
 if ig.get("id"):
     guardar("META_IG_ID", ig["id"])
 print("3) Credenciales guardadas en el servidor. Reiniciando el bot...")
-subprocess.run(["docker", "compose", "up", "-d"], cwd="/opt/nexochatpro/bot", capture_output=True)
+subprocess.run(["docker", "compose", "up", "-d", "--force-recreate"], cwd="/opt/nexochatpro/bot", capture_output=True)
 time.sleep(6)
 
 print("4) Suscribiendo la página a los comentarios...")

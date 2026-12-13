@@ -26,11 +26,19 @@ const PERMITIDAS = new Set((process.env.BOT_INBOX_IDS || '').split(',').map(x =>
 const SOLO_PRUEBA = new Set((process.env.BOT_PRUEBA_INBOX_IDS || '').split(',').map(x => x.trim()).filter(Boolean).map(Number))
 // Contactos de prueba (ids de Chatwoot, BOT_PRUEBA_CONTACT_IDS="6"): en las bandejas en prueba Nexo siempre les responde, aunque la conversación sea nueva y no tenga etiqueta.
 const CONTACTOS_PRUEBA = new Set((process.env.BOT_PRUEBA_CONTACT_IDS || '').split(',').map(x => x.trim()).filter(Boolean).map(Number))
+const CLAVE_PRUEBA_MSG = (process.env.META_CLAVE_PRUEBA || '#prueba').toLowerCase()
 const fallos = new Map()
 async function revisar() {
   for (const c of await cw.abiertas()) {
     if (!PERMITIDAS.has(c.inbox_id)) continue
-    if (SOLO_PRUEBA.has(c.inbox_id) && !c.labels?.includes('prueba') && !CONTACTOS_PRUEBA.has(c.meta?.sender?.id)) continue
+    if (SOLO_PRUEBA.has(c.inbox_id) && !c.labels?.includes('prueba') && !CONTACTOS_PRUEBA.has(c.meta?.sender?.id)) {
+      // Los revisores de Meta y las pruebas pueden activar a Nexo escribiendo la clave (#prueba) en el mensaje: se etiqueta sola.
+      const u = c.last_non_activity_message
+      if (u && u.message_type === 0 && !u.private && String(u.content || '').toLowerCase().includes(CLAVE_PRUEBA_MSG)) {
+        await cw.addLabels(c.id, ['prueba']).catch(e => console.error('No se pudo etiquetar prueba', c.id, e.message))
+        c.labels = [...(c.labels || []), 'prueba']
+      } else continue
+    }
     if (procesando.has(c.id) || c.labels?.includes(HUMANO)) continue
     const ult = c.last_non_activity_message
     if (ult && ult.message_type === 1 && !ult.private) { seguimiento(c, ult).catch(e => console.error('Seguimiento', c.id, e.message)); continue }
