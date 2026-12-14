@@ -124,7 +124,7 @@ async function atender(c) {
   const texto = await responder(payload, ctx)
   if (!texto) throw new Error('respuesta vacía del modelo')   // se reintenta; nunca dejamos al cliente sin respuesta
   const partes = texto.split(/\n\s*-{3,}\s*\n/).map(x => x.trim()).filter(Boolean)     // «---» separa mensajes distintos (precios en divisa, precios en bolívares, enlace)
-  for (const [n, parte] of partes.entries()) { if (n) await new Promise(r => setTimeout(r, 800)); await cw.sendMessage(c.id, parte) }
+  for (const [n, parte] of partes.entries()) { if (n) await new Promise(r => setTimeout(r, 1800)); await cw.sendMessage(c.id, parte) }
 }
 
 setInterval(() => revisar().catch(e => console.error('Poll:', e.message)), 2000)

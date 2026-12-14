@@ -387,7 +387,7 @@ export function quiereListaDivisas(textoCliente, mensajes = []) {
   const turnoBot = previos.slice(idxPrevCliente + 1).filter(m => m.message_type === 1)
   const ofrecioDivisas = turnoBot.some(m => /pagos\s+(?:en\s+)?divisas\?/i.test(m.content || ''))
   if (!ofrecioDivisas) return false
-  return n.split(' ').length <= 8 && /\b(si|sip|claro|dale|ok|okay|vale|por favor|porfa|envia\w*|manda\w*|muestra\w*|pasa\w*|ver\w*|descuento)\b/.test(n)
+  return n.split(' ').length <= 12 && /\b(si|sip|claro|dale|ok|okay|vale|perfecto|excelente|fino|chevere|listo|bueno|correcto|afirmativo|aja|de una|como no|por favor|porfa|envi[ae]\w*|mand[ae]\w*|muestr[ae]\w*|pas[ae]\w*|dig[ae]\w*|dam[ae]\w*|ver\w*|descuento)\b/.test(n)
 }
 
 // Ensambla de forma 100 % determinística en código las burbujas de lista de cauchos (evita que el LLM mezcle REF/divisa/Bs o agregue texto encima de 🛞)
@@ -451,7 +451,8 @@ async function conversar(payload, ctx, acum) {
     }
     if (!llamadas.length) {
       if (ctx?.listasCauchos?.length) {
-        return formatearListasCauchos(ctx.listasCauchos, quiereListaDivisas(ultimoCliente?.content, mensajes), payload)
+        const enDivisas = quiereListaDivisas(ultimoCliente?.content, mensajes) || /OFERTA EXCLUSIVA|BINANCE Y ZELLE/i.test(texto)
+        return formatearListasCauchos(ctx.listasCauchos, enDivisas, payload)
       }
       return conEnlace(sinCierreRepetido(texto.replace(/^.*https?:\/\/\S*catalogo\.html\S*.*$/gm, '').replace(/\n{3,}/g, '\n\n').trim(), payload, ctx), payload, ctx)    // el enlace lo pone el sistema, nunca el modelo
     }

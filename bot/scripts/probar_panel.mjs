@@ -512,6 +512,8 @@ try {
     assert.equal(quiereListaDivisas('Quiero también precio de 165/70/13', [...hPrev, { message_type: 0, content: 'Quiero también precio de 165/70/13' }]), false)
     assert.equal(quiereListaDivisas('Quiero 4 Sportrak', [...hPrev, { message_type: 0, content: 'Quiero 4 Sportrak' }]), false)
     assert.equal(quiereListaDivisas('Sí, envíamela por favor', [...hPrev, { message_type: 0, content: 'Sí, envíamela por favor' }]), true)
+    assert.equal(quiereListaDivisas('Perfecto, envíeme la', [...hPrev, { message_type: 0, content: 'Perfecto, envíeme la' }]), true)
+    assert.equal(quiereListaDivisas('Fino, mándemela', [...hPrev, { message_type: 0, content: 'Fino, mándemela' }]), true)
     const paso1 = formatearListasCauchos(ctxDet.listasCauchos, false, []).split(/\n\s*-{3,}\s*\n/)
     assert.equal(paso1.length, 3)
     assert.equal(paso1[0], b13.mensaje_lista_bs)
@@ -521,6 +523,11 @@ try {
     assert.equal(paso2.length, 2)
     assert.equal(paso2[0], b13.mensaje_lista_divisas)
     assert.equal(paso2[1], '¿Cuántas unidades necesita y qué marca prefiere?')
+  })
+  const bPegada = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '1856514' }, { conversationId: 0 })
+  ok('acepta medidas pegadas de 7 dígitos sin separador como 1856514', () => {
+    assert.equal(bPegada.resultados.length, 1)
+    assert.equal(bPegada.resultados[0].medida, '185/65R14')
   })
 
   console.log(`\n${n} comprobaciones correctas`)
