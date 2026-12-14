@@ -18,15 +18,15 @@ export async function precio(lista, tienda, usdBs) {
   }
 }
 
-// Existencias por sede -> estado para la tienda del cliente. Las cantidades negativas (traslados sin cargar) cuentan como 0.
+// Existencias por sede -> estado para la tienda del cliente.
+// En ciudades con varias sedes (Maracay: CM + Master Cauchos), la disponibilidad real es la suma algebraica (ej. -1 en CM y +1 en MC = 0 disponibles).
 export function disponibilidad(stock, tienda) {
   const t = tiendas()[tienda]
   const sedes = Object.keys(t.sedes)
   if (!sedes.some(s => stock?.[s] !== undefined)) return { estado: 'por_confirmar', detalle: 'Sin datos de existencia para esta ciudad; confirmar con la tienda' }
-  const hay = sedes.filter(s => (stock?.[s] ?? 0) > 0)
-  const negativo = sedes.some(s => (stock?.[s] ?? 0) < 0)
-  if (!hay.length) return { estado: negativo ? 'por_confirmar' : 'agotado', detalle: negativo ? 'Puede haber mercancía en traslado; confirmar con la tienda' : 'Sin existencia en esta ciudad' }
-  const donde = sedes.length > 1 ? t.nombre : t.sedes[hay[0]]                     // en Maracay da igual si está en CM o en Master Cauchos
+  const total = sedes.reduce((acc, s) => acc + (Number(stock?.[s]) || 0), 0)
+  if (total <= 0) return { estado: 'agotado', detalle: 'Sin existencia en esta ciudad' }
+  const donde = sedes.length > 1 ? t.nombre : t.sedes[sedes[0]]
   return { estado: 'disponible', detalle: `Disponible en ${donde}` }
 }
 

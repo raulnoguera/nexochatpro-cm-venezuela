@@ -25,7 +25,7 @@ const txt = v => String(celda(v) ?? '').replace(/\s+/g, ' ').trim()
 const norm = s => String(s).toUpperCase().replace(/[^A-Z0-9]/g, '')
 const sinEmoji = s => s.replace(/^[^\p{L}\p{N}]+/u, '').trim()
 const nivel = q => (q <= 0 ? 0 : 2)                           // 0 agotado · 2 disponible (nunca se muestran cantidades)
-const entero = v => Math.max(0, Math.floor(Number(v) || 0))
+const entero = v => Math.trunc(Number(v) || 0)                // conserva negativos (-1 + 1 = 0 en disponibilidad neta entre tiendas)
 
 // ---------- lectura de cada hoja del Excel ----------
 function medidaYRin(t) {
@@ -119,10 +119,24 @@ export const conDimensiones = (items, dims) => items.map(i => {
   const d = dims.get(claveMedida(i.medida))
   return d ? { ...i, espec: [...d, ...(i.espec || []).filter(e => !NOMBRES_DIMENSION.has(e.k))] } : i
 })
+const normalizarCantMinima = v => (/^PAR(ES)?\b/i.test(txt(v)) ? 'PAR' : 'UNIDAD')
+// Regla de venta en par: si CANT MINIMA = PAR, se vende solo en cantidades pares (2, 4, 6…), EXCEPTO cuando el inventario
+// total disponible en esa ciudad es impar (1, 3, 5…), caso especial en que sí se habilita vender cantidad impar.
+export function stockTotalCiudad(stock, tienda) {
+  if (!stock) return 0
+  if (tienda === 'caracas') return Math.trunc(Number(stock.caracas) || 0)
+  return Math.trunc(Number(stock.tienda_1) || 0) + Math.trunc(Number(stock.tienda_2) || 0)
+}
+export function soloEnPar(item, tienda) {
+  if (item?.cant_minima !== 'PAR') return false
+  const total = stockTotalCiudad(item.stock, tienda)
+  return total <= 0 || total % 2 === 0
+}
 const armarCaucho = v => {
   const med = txt(v('MEDIDA')), marca = txt(v('MARCA')), [medida, rin] = med ? medidaYRin(med) : ['', null]
   const lonas = Number((txt(v('LONAS')).match(/\d+/) || [])[0]), espec = especDe(v, ESPEC_CAUCHO), servicios = serviciosDeCelda(v('SERVICIOS'))
-  const item = { marca, modelo: txt(v('MODELO')), tipo: txt(v('TIPO')), ...(lonas > 0 && { lonas }), medida, rin }
+  const cantMin = normalizarCantMinima(v('CANTMINIMA') ?? v('CANTIDADMINIMA') ?? v('VENTAMINIMA'))
+  const item = { marca, modelo: txt(v('MODELO')), tipo: txt(v('TIPO')), ...(lonas > 0 && { lonas }), ...(cantMin === 'PAR' && { cant_minima: 'PAR' }), medida, rin }
   if (med !== medida) item.detalle = med
   if (espec.length) item.espec = espec
   if (servicios.length) item.servicios = servicios
@@ -233,8 +247,15 @@ const armarOtro = v => {                                                 // pest
   return { desc: `${nombre} ${descripcion}`.trim(), falta: !nombre ? 'nombre' : '', item: { marca: nombre, descripcion } }
 }
 const filasOtros = (ws, op) => (esNuevo(ws) ? filasConCodigo(ws, armarOtro, op) : { items: [], omitidas: ['La pestaña de otros artículos necesita las columnas CODIGO CM, CODIGO MC, NOMBRE, DESCRIPCION, Precio, Bs, CM y MC.'] })
+// Las bicicletas solo están disponibles en Master Cauchos (tienda_2); en CM Maracay y CM Caracas no se manejan.
+const soloStockMaster = st => ({ tienda_1: 0, tienda_2: st?.tienda_2 === SIN_CANTIDAD ? SIN_CANTIDAD : Math.trunc(Number(st?.tienda_2) || 0) })
 function filasBicicletas(ws, op) {                                           // «🚲RIN 20 MODELO 130 (NIÑO)» | precio | bs | # unidades en CM | colores | MC (hay en Master Cauchos)
-  if (esNuevo(ws)) return filasConCodigo(ws, armarBicicleta, op)
+  if (op?.tienda === 'caracas') return { items: [], omitidas: [] }
+  if (esNuevo(ws)) {
+    const r = filasConCodigo(ws, armarBicicleta, op)
+    for (const i of r.items) i.stock = soloStockMaster(i.stock)
+    return r
+  }
   const items = [], omitidas = [], sku = unicos()
   const verdadero = v => ['TRUE', 'VERDADERO', '1', 'SI', 'SÍ'].includes(String(celda(v)).trim().toUpperCase())
   ws.eachRow((row, n) => {
@@ -246,7 +267,7 @@ function filasBicicletas(ws, op) {                                           // 
     if (!rin || !modelo) { omitidas.push(`Fila ${n}: ${t} (no se reconoce el rin o el modelo)`); return }
     const usd = parseFloat(String(c(1) ?? '').replace(',', '.')), bs = Number(c(2)), para = ((t.match(/\(([^)]*)\)/) || [])[1] || '').trim()
     const colores = txt(c(4)).replace(/[¿?]+/g, '').replace(/^[. ]+|[. ]+$/g, '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)).join(', ')
-    const item = { sku: sku('BIC' + rin + norm(modelo)), marca: 'Bicicleta', rin: Number(rin), modelo, usd: usd > 0 ? usd : 0, usd_bs: usd > 0 ? (bs > 0 ? bs : Math.ceil(usd * 1.05 - 1e-6)) : 0, stock: { tienda_1: entero(String(c(3) ?? '').replace(/[^\d]/g, '')), tienda_2: verdadero(c(5)) ? SIN_CANTIDAD : 0 } }
+    const item = { sku: sku('BIC' + rin + norm(modelo)), marca: 'Bicicleta', rin: Number(rin), modelo, usd: usd > 0 ? usd : 0, usd_bs: usd > 0 ? (bs > 0 ? bs : Math.ceil(usd * 1.05 - 1e-6)) : 0, stock: { tienda_1: 0, tienda_2: verdadero(c(5)) ? SIN_CANTIDAD : 0 } }
     if (para) item.para = para
     if (colores) item.colores = colores
     items.push(item)
@@ -420,14 +441,16 @@ const extra = i => {
   if ((i.nota || '').startsWith('Diseño')) t.push(i.nota)
   return t.map(x => (x === x.toUpperCase() ? x[0] + x.slice(1).toLowerCase() : x)).join(' · ')
 }
-const comun = i => ({ m: i.marca, u: i.usd, b: i.usd_bs, ...(i.usd_c > 0 && { uc: i.usd_c, bc: i.usd_bs_c }), ...(i.solo === 'caracas' && { sc: 1 }), t1: nivel(i.stock.tienda_1), t2: nivel(i.stock.tienda_2), ...(i.stock.caracas != null && { c: nivel(i.stock.caracas) }), x: extra(i), ...(i.imagen && { i: `${PUBLICO}/img/${i.imagen}` }) })
+// En Maracay la disponibilidad neta es CM + MC: si una sede tiene -1 y la otra +1, el neto es 0 (agotado en ambas).
+const netoMaracay = i => Math.trunc(Number(i.stock?.tienda_1) || 0) + Math.trunc(Number(i.stock?.tienda_2) || 0)
+const comun = i => ({ m: i.marca, u: i.usd, b: i.usd_bs, ...(i.usd_c > 0 && { uc: i.usd_c, bc: i.usd_bs_c }), ...(i.solo === 'caracas' && { sc: 1 }), t1: netoMaracay(i) > 0 ? nivel(i.stock.tienda_1) : 0, t2: netoMaracay(i) > 0 ? nivel(i.stock.tienda_2) : 0, ...(i.stock.caracas != null && { c: nivel(i.stock.caracas) }), x: extra(i), ...(i.imagen && { i: `${PUBLICO}/img/${i.imagen}` }) })
 
 // Cada categoría: archivo, hoja del Excel, cómo se lee, cómo se muestra y qué campos tiene el formulario
 export const CATS = {
   cauchos: {
     archivo: 'inventario.json', hoja: 'CAUCHOS', leer: filasCauchos,
     nombre: i => `${i.marca} ${i.medida}`,
-    web: (i, aj) => ({ ...comun(i), z: i.medida, r: i.rin, ...(serviciosDe(i, aj).length && { sv: serviciosDe(i, aj) }), ...(i.modelo && { mo: i.modelo }), ...(i.tipo && { ti: i.tipo }), ...(i.lonas && { lo: i.lonas }), ...(i.espec?.length && { e: Object.fromEntries(i.espec.map(x => [x.k, x.v])) }) }),
+    web: (i, aj) => ({ ...comun(i), z: i.medida, r: i.rin, ...(soloEnPar(i, 'maracay') && { pm: 1 }), ...(soloEnPar(i, 'caracas') && { pc: 1 }), ...(serviciosDe(i, aj).length && { sv: serviciosDe(i, aj) }), ...(i.modelo && { mo: i.modelo }), ...(i.tipo && { ti: i.tipo }), ...(i.lonas && { lo: i.lonas }), ...(i.espec?.length && { e: Object.fromEntries(i.espec.map(x => [x.k, x.v])) }) }),
     orden: (a, b) => (a.r ?? 0) - (b.r ?? 0) || a.z.localeCompare(b.z) || a.u - b.u,
     campos: b => {
       const medida = String(b.medida ?? '').trim()
@@ -440,9 +463,10 @@ export const CATS = {
       const servicios = lineas(b.servicios)
       if (servicios.length > 12) throw new Error('Máximo 12 servicios por producto.')
       if (servicios.some(x => x.length > 61)) throw new Error('Cada servicio debe tener máximo 60 letras.')
-      return { medida, rin: b.rin === '' || b.rin == null ? medidaYRin(medida)[1] : Number(b.rin), modelo, tipo, lonas, espec: especDeTexto(b.espec), servicios }
+      const cantMin = normalizarCantMinima(b.cant_minima)
+      return { medida, rin: b.rin === '' || b.rin == null ? medidaYRin(medida)[1] : Number(b.rin), modelo, tipo, lonas, cant_minima: cantMin === 'PAR' ? 'PAR' : undefined, espec: especDeTexto(b.espec), servicios }
     },
-    vista: i => ({ medida: i.medida, rin: i.rin, modelo: i.modelo ?? '', tipo: i.tipo ?? '', lonas: i.lonas ?? '', espec: especATexto(i.espec), servicios: (i.servicios || []).join('\n') }),
+    vista: i => ({ medida: i.medida, rin: i.rin, modelo: i.modelo ?? '', tipo: i.tipo ?? '', lonas: i.lonas ?? '', cant_minima: i.cant_minima === 'PAR' ? 'PAR' : 'UNIDAD', espec: especATexto(i.espec), servicios: (i.servicios || []).join('\n') }),
   },
   baterias: {
     archivo: 'baterias.json', hoja: 'BATERIAS', leer: filasBaterias,
@@ -488,7 +512,7 @@ export const CATS = {
 CATS.bicicletas = {
   archivo: 'bicicletas.json', hoja: 'BICICLETAS', leer: filasBicicletas,
   nombre: i => `Bicicleta rin ${i.rin} modelo ${i.modelo}`,
-  web: i => ({ ...comun(i), r: i.rin, d: i.modelo, ...(i.para && { p: i.para }), ...(i.colores && { co: i.colores }) }),
+  web: i => ({ ...comun(i), t1: 0, t2: nivel(i.stock.tienda_2), c: undefined, r: i.rin, d: i.modelo, ...(i.para && { p: i.para }), ...(i.colores && { co: i.colores }) }),
   orden: (a, b) => a.r - b.r || String(a.d).localeCompare(String(b.d), 'es', { numeric: true }) || a.u - b.u,
   campos: b => {
     const rin = Math.round(Number(b.rin)), modelo = String(b.modelo ?? '').trim()
@@ -595,7 +619,7 @@ export async function leerExcel(buffer, op = {}) {
 // En un archivo de Caracas solo cambian los datos propios de Caracas (el resto del producto sigue siendo el de Maracay)
 const valoresCaracas = i => ({ 'Código CCS': i.codigo_ccs, 'Precio en Caracas': precioTxt(i), 'Precio en Caracas pagando en bolívares (equivale a)': i.usd_bs > 0 ? 'REF ' + i.usd_bs : '', 'Existencia Caracas': i.stock?.caracas })
 const valoresComparables = (cat, i, tienda = 'maracay') => tienda === 'caracas' ? valoresCaracas(i) : ({
-  Marca: i.marca, Modelo: i.modelo, Tipo: i.tipo, Lonas: i.lonas, Medida: i.medida, Rin: i.rin, Descripción: i.descripcion, Grupo: i.grupo, Amperaje: i.amp, 'Garantía (meses)': i.garantia,
+  Marca: i.marca, Modelo: i.modelo, Tipo: i.tipo, Lonas: i.lonas, ...(cat === 'cauchos' && { 'Cantidad mínima': i.cant_minima || 'UNIDAD' }), Medida: i.medida, Rin: i.rin, Descripción: i.descripcion, Grupo: i.grupo, Amperaje: i.amp, 'Garantía (meses)': i.garantia,
   Presentación: i.presentacion, Para: i.para, Colores: i.colores, 'Código CM': i.codigo_cm, 'Código MC': i.codigo_mc,
   ...(CATS[cat].sinProductos ? { 'Grupos por marca de batería': Object.entries(i.grupos || {}).map(([k, g]) => `${k}: ${g}`).join(' · ') }
     : { Precio: precioTxt(i), 'Precio pagando en bolívares (equivale a)': i.usd_bs > 0 ? 'REF ' + i.usd_bs : '', 'Existencia CM': i.stock?.tienda_1, 'Existencia MC': i.stock?.tienda_2 }),
@@ -745,6 +769,7 @@ function validar(cat, b, previo = {}) {
   const usd_bs = usd === 0 ? 0 : Number(b.usd_bs) > 0 ? Number(b.usd_bs) : Math.ceil(usd * 1.05 - 1e-6)    // equivalente en dólares si paga en bolívares
   const stock = { tienda_1: entero(b.cm), tienda_2: entero(b.mc) }
   if (b.cc !== '' && b.cc != null) stock.caracas = entero(b.cc)               // vacío = todavía sin dato de Caracas
+  if (cat === 'bicicletas') { stock.tienda_1 = 0; delete stock.caracas }      // bicicletas: exclusivas de Master Cauchos
   const item = { ...previo, marca, ...propios, usd, usd_bs, stock }
   const usdc = b.usd_c === '' || b.usd_c == null ? 0 : Number(b.usd_c)                  // precio propio de Caracas (vacío o 0 = sin precio en Caracas)
   if (!(usdc >= 0)) throw new Error('Escribe el precio de Caracas en dólares (vacío si todavía no tiene).')
@@ -810,7 +835,7 @@ const especTxt = i => (i.espec || []).map(x => `${x.k}: ${x.v}`).join(' · ')
 // Columnas de la tabla de revisión de cada categoría
 const TABLA_REVISION = {
   cauchos: { cab: ['Código', 'Medida', 'Marca', 'Modelo', 'Tipo', 'Precio', 'Existencia', 'Especificaciones', 'Servicios'],
-    fila: (i, tienda) => [codigoDe(i), i.medida, i.marca, i.modelo || '', [i.tipo, i.lonas && i.lonas + ' lonas'].filter(Boolean).join(' '), precioTxt(i), existencia(i.stock, tienda), especTxt(i), (i.servicios || []).join(' · ')] },
+    fila: (i, tienda) => [codigoDe(i), i.medida, i.marca, i.modelo || '', [i.tipo, i.lonas && i.lonas + ' lonas', i.cant_minima === 'PAR' && 'Venta en par'].filter(Boolean).join(' · '), precioTxt(i), existencia(i.stock, tienda), especTxt(i), (i.servicios || []).join(' · ')] },
   baterias: { cab: ['Código', 'Marca', 'Grupo', 'Descripción', 'Precio', 'Existencia', 'Garantía', 'Especificaciones'],
     fila: (i, tienda) => [codigoDe(i), i.marca, i.grupo, i.descripcion, precioTxt(i), existencia(i.stock, tienda), i.garantia ? i.garantia + ' meses' : '', especTxt(i)] },
   aceites: { cab: ['Código', 'Tipo', 'Presentación', 'Marca', 'Precio', 'Existencia'], fila: (i, tienda) => [codigoDe(i), i.tipo, i.presentacion, i.marca, precioTxt(i), existencia(i.stock, tienda)] },
@@ -936,7 +961,7 @@ export function montarLista(app) {
         total: items.length,
         sin_foto: items.filter(i => !i.imagen).length,
         sin_precio: items.filter(i => !(i.usd > 0)).length,
-        agotados: items.filter(i => (i.stock?.tienda_1 ?? 0) + (i.stock?.tienda_2 ?? 0) + (i.stock?.caracas ?? 0) <= 0).length,
+        agotados: items.filter(i => Math.max(0, (i.stock?.tienda_1 ?? 0) + (i.stock?.tienda_2 ?? 0)) + Math.max(0, i.stock?.caracas ?? 0) <= 0).length,
         sin_caracas: items.filter(i => i.stock?.caracas == null).length,
         sin_precio_caracas: items.filter(i => !(i.usd_c > 0)).length,
       }
@@ -1039,6 +1064,7 @@ export function montarLista(app) {
       }
       for (const [campo, tienda] of [['cm', 'tienda_1'], ['mc', 'tienda_2']]) if (campo in b) it.stock[tienda] = entero(b[campo])
       if ('cc' in b) { if (b.cc === '' || b.cc == null) delete it.stock.caracas; else it.stock.caracas = entero(b.cc) }
+      if (c === 'bicicletas') { it.stock.tienda_1 = 0; delete it.stock.caracas }
       it.modificado_panel = new Date().toISOString(); items[i] = it; guardar(c, items); res.json(vista(c, it))
     } catch (e) { res.status(400).json({ error: e.message }) }
   })

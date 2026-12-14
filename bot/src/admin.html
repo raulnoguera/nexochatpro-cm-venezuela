@@ -259,6 +259,7 @@ details summary{cursor:pointer;font-weight:700}
     <label class="c c-cauchos"><span class="l">Modelo (opcional)</span><input id="cmodelo" maxlength="40" placeholder="SP726" autocomplete="off"></label>
     <label class="c c-cauchos"><span class="l">Tipo (opcional)</span><input id="ctipo" maxlength="30" list="tiposcaucho" placeholder="HT, AT, MT…" autocomplete="off"></label>
     <label class="c c-cauchos"><span class="l">Lonas (opcional)</span><input id="clonas" type="number" min="0" max="40" step="1" inputmode="numeric" placeholder="16"></label>
+    <label class="c c-cauchos"><span class="l">Cantidad mínima de venta</span><select id="ccant_minima"><option value="UNIDAD">Unidad (1 en adelante)</option><option value="PAR">Par (2, 4, 6… salvo stock impar)</option></select></label>
     <label class="c c-cauchos w"><span class="l">Servicios solo de este caucho (opcional, uno por línea; con «-» delante se quita uno general, ej. «-Balanceo»)</span><textarea id="cservicios" rows="3" placeholder="Alineación gratis"></textarea></label>
     <label class="c c-cauchos w"><span class="l">Especificaciones (opcional, una por línea: «Nombre: valor»)</span><textarea id="cespec" rows="4" placeholder="Índice de carga: 91&#10;Índice de velocidad: H"></textarea></label>
     <label class="c c-baterias c-otros"><span class="l">Descripción</span><input id="descripcion" maxlength="80" placeholder="1000 AMP / 24R" autocomplete="off"></label>
@@ -297,9 +298,9 @@ details summary{cursor:pointer;font-weight:700}
     <label class="p"><span class="l">Equivalente en $ si paga en bolívares</span><input id="usd_bs" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Automático (+5 %)"></label>
     <label class="p"><span class="l">Precio en dólares en Caracas (vacío = sin precio en Caracas)</span><input id="usd_c" type="number" step="0.01" min="0" inputmode="decimal"></label>
     <label class="p"><span class="l">Equivalente en $ en Caracas si paga en bolívares</span><input id="usd_bs_c" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Automático (+5 %)"></label>
-    <label class="p"><span class="l">Hay en CM Maracay (unidades)</span><input id="cm" type="number" min="0" step="1" inputmode="numeric" value="0"></label>
-    <label class="p"><span class="l">Hay en Master Cauchos (unidades)</span><input id="mc" type="number" min="0" step="1" inputmode="numeric" value="0"></label>
-    <label class="p"><span class="l">Hay en CM Caracas (vacío = aún sin dato)</span><input id="cc" type="number" min="0" step="1" inputmode="numeric" placeholder="Sin dato"></label>
+    <label class="p"><span class="l">Hay en CM Maracay (unidades)</span><input id="cm" type="number" step="1" inputmode="numeric" value="0"></label>
+    <label class="p"><span class="l">Hay en Master Cauchos (unidades)</span><input id="mc" type="number" step="1" inputmode="numeric" value="0"></label>
+    <label class="p"><span class="l">Hay en CM Caracas (vacío = aún sin dato)</span><input id="cc" type="number" step="1" inputmode="numeric" placeholder="Sin dato"></label>
     <label class="w p"><span class="l">Texto extra que se ve en la web (opcional, ej. Con set)</span><input id="etiqueta" maxlength="60"></label>
     <div class="sec-t p">Foto</div>
     <div class="w p" style="display:flex;gap:14px;align-items:center"><img class="prev" id="pv" alt="Foto"><div style="flex:1">
@@ -327,7 +328,7 @@ const PAG = 40, IMG = 'https://crm.nexochatpro.cloud/img/'
 let CAT = 'cauchos', ITEMS = [], pag = 0, edit = null, quitar = false, FILTRO = '', NUEVO_AL_ABRIR = false
 const esCompat = () => CAT === 'compatibilidad'
 const CFG = {   // campos propios de cada categoría, cómo se titula cada fila y por cuáles se busca
-  cauchos: { campos: ['medida', 'modelo', 'tipo', 'lonas', 'servicios', 'espec'], titulo: i => i.medida, detalle: i => [i.modelo, i.tipo, i.lonas && `${i.lonas} lonas`].filter(Boolean).join(' · '), buscar: i => i.marca + i.medida + (i.modelo || '') + (i.tipo || '') },
+  cauchos: { campos: ['medida', 'modelo', 'tipo', 'lonas', 'cant_minima', 'servicios', 'espec'], titulo: i => i.medida, detalle: i => [i.modelo, i.tipo, i.lonas && `${i.lonas} lonas`, i.cant_minima === 'PAR' && 'Venta en par'].filter(Boolean).join(' · '), buscar: i => i.marca + i.medida + (i.modelo || '') + (i.tipo || '') + (i.cant_minima || '') },
   baterias: { campos: ['descripcion', 'grupo', 'amp', 'garantia', 'polaridad', 'chatarra_usd', 'chatarra_bs', 'servicios', 'espec'], titulo: i => i.descripcion, detalle: i => [i.grupo, i.garantia && 'garantía ' + i.garantia + ' m'].filter(Boolean).join(' · '), buscar: i => i.marca + i.descripcion + i.grupo },
   compatibilidad: { campos: ['modelo', 'desde', 'hasta', 'grupo', 'polaridad', 'amp_min', 'grupos'], titulo: i => i.modelo, detalle: i => `${i.desde || 'cualquier año'}${i.hasta ? '–' + i.hasta : i.desde ? ' en adelante' : ''} · batería: ${i.por_marca || i.grupo}`, buscar: i => i.marca + i.modelo + i.grupo + (i.por_marca || '') },
   bicicletas: { campos: ['rin', 'modelo', 'para', 'colores', 'caracteristicas'], titulo: i => `Rin ${i.rin} · Modelo ${i.modelo}${i.para ? ' (' + i.para + ')' : ''}`, detalle: i => i.colores || '', buscar: i => 'rin' + i.rin + i.modelo + i.para + i.colores },
@@ -336,7 +337,7 @@ const CFG = {   // campos propios de cada categoría, cómo se titula cada fila 
 }
 
 // ---------- navegación ----------
-const total = i => (i.cm || 0) + (i.mc || 0) + (Number(i.cc) || 0)
+const total = i => Math.max(0, (Number(i.cm) || 0) + (Number(i.mc) || 0)) + Math.max(0, Number(i.cc) || 0)
 const FILTROS = {
   sin_foto: { t: 'Sin foto', corto: 'sin foto', fn: i => !i.imagen },
   sin_precio: { t: 'Sin precio', corto: 'sin precio', fn: i => !(i.usd > 0) },
@@ -402,7 +403,7 @@ const num = v => (v === '' || v == null ? '' : v)
 function fila(i, c) {
   const etiq = i.etiqueta ? ` <span class="tag">${esc(i.etiqueta)}</span>` : '', det = c.detalle(i)
   const avisos = (i.usd > 0 ? '' : '<span class="tag a">Consultar precio</span>') + (total(i) <= 0 ? '<span class="tag r">Agotado</span>' : '') + (i.manual ? '<span class="tag">a mano</span>' : '')
-  const cel = (f, t, v, step, ph = '') => `<label class="cel"><span>${t}</span><input data-f="${f}" type="number" min="0" step="${step}" inputmode="decimal" value="${esc(num(v))}" placeholder="${ph}" aria-label="${t} de ${esc(i.marca)}"></label>`
+  const cel = (f, t, v, step, ph = '') => `<label class="cel"><span>${t}</span><input data-f="${f}" type="number"${['cm', 'mc', 'cc'].includes(f) ? '' : ' min="0"'} step="${step}" inputmode="decimal" value="${esc(num(v))}" placeholder="${ph}" aria-label="${t} de ${esc(i.marca)}"></label>`
   return `<div class="fila" data-sku="${i.sku}">
     ${i.imagen ? `<img class="th" src="${IMG}${i.imagen}" alt="" loading="lazy">` : '<div class="th">Sin foto</div>'}
     <div class="nm"><b>${esc(i.marca)} · ${esc(c.titulo(i))}</b><small>${esc(det)}${etiq}</small> ${avisos}</div>
@@ -416,14 +417,14 @@ const codigoDeFila = i => i.codigo_cm || i.codigo_mc || i.codigo_ccs || ''
 const COLS_PRECIO = [{ t: 'Precio $', f: 'usd', step: '0.01', v: i => i.usd }, { t: 'Bs', f: 'usd_bs', step: '0.01', v: i => i.usd_bs }, { t: 'CM', f: 'cm', step: '1', v: i => i.cm }, { t: 'MC', f: 'mc', step: '1', v: i => i.mc },
   { t: 'Precio Caracas $', f: 'usd_c', step: '0.01', v: i => i.usd_c, ph: '—' }, { t: 'Bs Caracas', f: 'usd_bs_c', step: '0.01', v: i => i.usd_bs_c, ph: '—' }, { t: 'CCS', f: 'cc', step: '1', v: i => i.cc, ph: '—' }]
 const COLS = {
-  cauchos: [{ t: 'Código', v: codigoDeFila }, { t: 'Medida', v: i => i.medida }, { t: 'Marca', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Tipo', v: i => i.tipo }, { t: 'Lonas', n: 1, v: i => i.lonas }, ...COLS_PRECIO],
+  cauchos: [{ t: 'Código', v: codigoDeFila }, { t: 'Medida', v: i => i.medida }, { t: 'Marca', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Tipo', v: i => i.tipo }, { t: 'Lonas', n: 1, v: i => i.lonas }, { t: 'Cant. mín.', v: i => i.cant_minima || 'UNIDAD' }, ...COLS_PRECIO],
   baterias: [{ t: 'Código', v: codigoDeFila }, { t: 'Marca', v: i => i.marca }, { t: 'Grupo', v: i => i.grupo }, { t: 'Descripción', v: i => i.descripcion }, { t: 'Polaridad', v: i => i.polaridad }, { t: 'AMP', n: 1, v: i => i.amp }, { t: 'Garantía (m)', n: 1, v: i => i.garantia }, ...COLS_PRECIO],
   aceites: [{ t: 'Código', v: codigoDeFila }, { t: 'Aceite', v: i => i.tipo }, { t: 'Combo', v: i => i.presentacion }, { t: 'Marca', v: i => i.marca }, ...COLS_PRECIO],
   bicicletas: [{ t: 'Código', v: codigoDeFila }, { t: 'Rin', n: 1, v: i => i.rin }, { t: 'Modelo', v: i => i.modelo }, { t: 'Para', v: i => i.para }, { t: 'Colores', v: i => i.colores }, ...COLS_PRECIO],
   otros: [{ t: 'Código', v: codigoDeFila }, { t: 'Nombre', v: i => i.marca }, { t: 'Descripción', v: i => i.descripcion }, ...COLS_PRECIO],
   compatibilidad: [{ t: 'Marca', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Año desde', n: 1, v: i => i.desde }, { t: 'Año hasta', n: 1, v: i => i.hasta }, { t: 'Grupo(s)', v: i => i.grupo }, { t: 'Grupo por marca de batería', v: i => i.por_marca || '' }],
 }
-const celdaTabla = (c, i) => c.f ? `<td class="ed num${c.f === 'usd' && !(Number(i.usd) > 0) ? ' falta' : ''}"><input data-f="${c.f}" type="number" min="0" step="${c.step}" inputmode="decimal" value="${esc(num(c.v(i)))}" placeholder="${c.ph || ''}" aria-label="${c.t} de ${esc(i.marca)}"></td>` : `<td class="${c.n ? 'num' : ''}" title="${esc(c.v(i) ?? '')}">${esc(c.v(i) ?? '')}</td>`
+const celdaTabla = (c, i) => c.f ? `<td class="ed num${c.f === 'usd' && !(Number(i.usd) > 0) ? ' falta' : ''}"><input data-f="${c.f}" type="number"${['cm', 'mc', 'cc'].includes(c.f) ? '' : ' min="0"'} step="${c.step}" inputmode="decimal" value="${esc(num(c.v(i)))}" placeholder="${c.ph || ''}" aria-label="${c.t} de ${esc(i.marca)}"></td>` : `<td class="${c.n ? 'num' : ''}" title="${esc(c.v(i) ?? '')}">${esc(c.v(i) ?? '')}</td>`
 const filaTabla = (i, cols, n) => `<tr data-sku="${i.sku}" data-n="${n}"${total(i) <= 0 ? ' class="ago"' : ''}><td class="rn">${n}</td>${cols.map(c => celdaTabla(c, i)).join('')}<td class="ac"><button class="sec" data-e="${i.sku}">Editar</button><button class="del" data-d="${i.sku}">Eliminar</button></td></tr>`
 // columnas que el usuario quiere ver (se recuerdan por categoría) y orden por columna (se toca el título)
 const ocultas = () => { try { return JSON.parse(localStorage.getItem('cols_ocultas_' + CAT) || '[]') } catch (_) { return [] } }
@@ -515,7 +516,7 @@ const reducir = file => new Promise((ok, no) => {                    // la foto 
 })
 const COMUNES = ['marca', 'codigo_cm', 'codigo_mc', 'codigo_ccs', 'usd', 'usd_bs', 'usd_c', 'usd_bs_c', 'cm', 'mc', 'cc', 'etiqueta']
 const camposDe = () => (esCompat() ? ['marca', ...CFG.compatibilidad.campos] : [...COMUNES, ...CFG[CAT].campos])
-const CAUCHO_ID = ['modelo', 'tipo', 'lonas', 'servicios', 'espec']                     // en cauchos estos campos llevan otro id para no chocar con los de bicicletas y aceites
+const CAUCHO_ID = ['modelo', 'tipo', 'lonas', 'cant_minima', 'servicios', 'espec']       // en cauchos estos campos llevan otro id para no chocar con los de bicicletas y aceites
 const BATERIA_ID = ['servicios', 'espec', 'polaridad', 'chatarra_usd', 'chatarra_bs']      // en baterías también llevan otro id
 const idc = k => (esCompat() && k !== 'marca' ? 'v' + k : CAT === 'cauchos' && CAUCHO_ID.includes(k) ? 'c' + k : CAT === 'baterias' && BATERIA_ID.includes(k) ? 'b' + k : k)
 function abrir(i) {
@@ -524,9 +525,10 @@ function abrir(i) {
   $$('.c').forEach(x => x.classList.toggle('on', x.classList.contains('c-' + CAT)))
   $$('.p').forEach(x => x.classList.toggle('off', esCompat()))
   $('#usd').required = !esCompat()                                  // los vehículos no llevan precio: un campo oculto y obligatorio bloquearía el guardado sin avisar
-  for (const k of camposDe()) $('#' + idc(k)).value = i ? (i[k] ?? '') : (k === 'cm' || k === 'mc' ? 0 : '')
+  for (const k of camposDe()) $('#' + idc(k)).value = i ? (i[k] ?? (k === 'cant_minima' ? 'UNIDAD' : '')) : (k === 'cm' || k === 'mc' ? 0 : k === 'cant_minima' ? 'UNIDAD' : '')
   $('#marca').closest('label').querySelector('.l').textContent = CAT === 'otros' ? 'Artículo (bujías, bornes, tuercas…)' : 'Marca'
-  const bici = CAT === 'bicicletas'; $('#marca').closest('label').hidden = bici; $('#marca').required = !bici; if (bici && !$('#marca').value) $('#marca').value = 'Bicicleta'   // las bicicletas no llevan marca
+  const bici = CAT === 'bicicletas'; $('#marca').closest('label').hidden = bici; $('#marca').required = !bici; if (bici && !$('#marca').value) $('#marca').value = 'Bicicleta'   // las bicicletas no llevan marca y solo están en Master Cauchos
+  for (const id of ['#cm', '#cc', '#usd_c', '#usd_bs_c', '#codigo_cm', '#codigo_ccs']) $(id).closest('label').hidden = bici
   $('#pv').src = i?.imagen ? IMG + i.imagen : 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#ddd"/></svg>')
   $('#qfoto').hidden = !i?.imagen; actualizarMarca(); if (esCompat()) cargarMarcas()
   $('#dlg').showModal()

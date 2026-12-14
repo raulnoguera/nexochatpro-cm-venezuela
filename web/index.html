@@ -411,7 +411,8 @@ const link = o => 'catalogo.html?' + new URLSearchParams(CIUDAD ? { ciudad: CIUD
 $('#wa').href = WA + encodeURIComponent('Hola, quiero consultar un producto');
 // WhatsApp de la barra: sin ciudad elegida salen las tres tiendas; con ciudad, solo las de esa ciudad (Maracay dos, Caracas una)
 const WA_T = [{ n: 'CM Maracay', c: 'maracay', wa: '584144540116', d: 'Av. Bolívar, diagonal al C.C. Global La Barraca' }, { n: 'Master Cauchos', c: 'maracay', wa: '584144885724', d: 'Av. Bolívar Este, diagonal al C.C. Parque Aragua' }, { n: 'CM Caracas', c: 'caracas', wa: '584243188302', d: 'Dos Caminos, Caracas' }];
-const waDe = () => CIUDAD ? WA_T.filter(t => t.c === CIUDAD) : WA_T;
+const enBicis = () => { const p = $('#pBicis'); return p && !p.hidden; };
+const waDe = () => enBicis() ? WA_T.filter(t => t.wa === '584144885724') : CIUDAD ? WA_T.filter(t => t.c === CIUDAD) : WA_T;
 const WA_ICO = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2z"/></svg>';
 const waItems = (ts, msg) => ts.map(t => t.wa ? `<a href="https://wa.me/${t.wa}?text=${msg}" target="_blank" rel="noopener">${WA_ICO}<span>${t.n}<small>${t.d}</small></span></a>` : `<div class="off">${WA_ICO}<span>${t.n}<small>${t.d} · WhatsApp próximamente</small></span></div>`).join('');
 // Tarjeta «Servicios»: con ciudad elegida abre el WhatsApp de esa ciudad (en Maracay, un menú para escoger la tienda); sin ciudad, el menú con todas
@@ -476,10 +477,11 @@ function pintarCauchos() {                                        // 1.º el rin
 $('#frin').addEventListener('change', () => { $('#fmed').value = ''; pintarCauchos(); });
 $('#goCauchos').addEventListener('click', () => { if (pedirCiudad()) return; const o = { cat: 'cauchos' }; if ($('#frin').value) o.rin = $('#frin').value; if ($('#fmed').value) o.medida = $('#fmed').value; location.href = link(o); });
 $('#goBaterias').addEventListener('click', () => { if (pedirCiudad()) return; const o = { cat: 'baterias' }; if ($('#vm').value && $('#vd').value) { o.vm = $('#vm').value; o.vd = $('#vd').value; if ($('#va').value) o.va = $('#va').value; } location.href = link(o); });
-function pintarBicis() {                                           // rines de bicicleta con existencia en la ciudad elegida
-  const rines = CIUDAD ? uniq(bic.filter(p => stockEn(p) > 0).map(p => String(p.r))).sort(asc) : [], cur = rines.includes($('#brin').value) ? $('#brin').value : '';
+function pintarBicis() {                                           // bicicletas: exclusivas de Master Cauchos (t2)
+  const rines = CIUDAD === 'maracay' ? uniq(bic.filter(p => (p.t2 ?? 0) > 0).map(p => String(p.r))).sort(asc) : [], cur = rines.includes($('#brin').value) ? $('#brin').value : '';
   $('#brin').innerHTML = '<option value="">Todos los rines</option>' + rines.map(r => `<option ${r === cur ? 'selected' : ''}>${esc(r)}</option>`).join('');
-  $('#notaBici').textContent = CIUDAD && !rines.length ? (CIUDAD === 'caracas' ? 'Estamos cargando el inventario de Caracas.' : 'Todavía no tenemos bicicletas con existencia en ' + NOMBRES[CIUDAD] + '.') : '';
+  $('#brin').disabled = CIUDAD === 'caracas'; $('#goBicis').disabled = CIUDAD === 'caracas';
+  $('#notaBici').innerHTML = CIUDAD === 'caracas' ? `Las bicicletas están disponibles únicamente en <b>Master Cauchos (Maracay)</b> · <a href="https://wa.me/584144885724?text=${encodeURIComponent('Hola, quiero consultar por bicicletas')}" target="_blank" rel="noopener" style="color:inherit;font-weight:700;text-decoration:underline">WhatsApp +58 414-4885724</a>` : CIUDAD === 'maracay' ? (rines.length ? 'Disponibles exclusivamente en Master Cauchos (diagonal al C.C. Parque Aragua).' : 'Todavía no tenemos bicicletas con existencia en Master Cauchos.') : '';
 }
 $('#goOtros').addEventListener('click', () => { if (pedirCiudad()) return; location.href = link({ cat: 'otros' }); });
 $('#goBicis').addEventListener('click', () => { if (pedirCiudad()) return; const o = { cat: 'bicicletas' }; if ($('#brin').value) o.rin = $('#brin').value; location.href = link(o); });
@@ -580,6 +582,11 @@ function pintar() {
   const fmt = n => n.toLocaleString('es-VE');
   const sinDatos = CIUDAD === 'caracas' && ![...cau, ...bat, ...ace, ...bic].some(p => p.c != null);   // el inventario de Caracas todavía no está cargado
   document.querySelectorAll('[data-n]').forEach(e => {
+    if (e.dataset.n === 'bicicletas') {
+      const disp = bic.filter(p => (p.t2 ?? 0) > 0).length;
+      e.textContent = CIUDAD === 'caracas' ? 'Solo en Master Cauchos' : CIUDAD === 'maracay' ? fmt(disp) + ' en Master Cauchos' : fmt(bic.length) + ' productos';
+      return;
+    }
     const lista = { cauchos: cau, baterias: bat, aceites: ace, bicicletas: bic }[e.dataset.n];
     e.textContent = sinDatos ? 'Próximamente' : CIUDAD ? fmt(lista.filter(p => stockEn(p) > 0).length) + ' disponibles' : fmt(lista.length) + ' productos';
   });

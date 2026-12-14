@@ -4,7 +4,7 @@ import { inventario, baterias, aceites, bicicletas, otros, compatibilidad, servi
 import { precio, disponibilidad, nombreTienda, horarioDe, ahoraCaracas } from './precios.js'
 import * as cw from './chatwoot.js'
 import { traspasar } from './equipos.js'
-import { gruposDe, serviciosDe, marcasConGrupos, gruposParaBateria, sirvePolaridad } from './lista.js'
+import { gruposDe, serviciosDe, marcasConGrupos, gruposParaBateria, sirvePolaridad, soloEnPar, stockTotalCiudad } from './lista.js'
 
 const MAX_RESULTADOS = 6
 const MAX_CAUCHOS = 14        // el protocolo de la tienda lista TODAS las opciones de una medida
@@ -122,13 +122,13 @@ export const definiciones = [
 // Formato de la lista de cauchos: en una medida, la misma marca y tipo con el mismo precio sale una sola vez, sin modelo;
 // con precios distintos cada una lleva su modelo. Las marcas de data/formato_cauchos.json siempre llevan el modelo.
 const siempreModelo = () => { try { return JSON.parse(fs.readFileSync(path.resolve('data', 'formato_cauchos.json'), 'utf8')).marcas_con_modelo.map(norm) } catch { return [] } }
-const grupoKey = x => [x.medida, x.marca, x.tipo ?? '', x.lonas ?? ''].map(norm).join('|')        // las lonas distintas no se unen en una sola línea
+const grupoKey = (x, tienda) => [x.medida, x.marca, x.tipo ?? '', x.lonas ?? '', soloEnPar(x, tienda) ? 'PAR' : ''].map(norm).join('|')     // las lonas o reglas de par distintas no se unen
 const agrupaModelos = (r, tienda) => {
   const fijas = siempreModelo(), por = new Map(), usados = new Set()
-  for (const x of r) por.set(grupoKey(x), [...(por.get(grupoKey(x)) || []), x])
+  for (const x of r) por.set(grupoKey(x, tienda), [...(por.get(grupoKey(x, tienda)) || []), x])
   return r.filter(x => {
     if (fijas.includes(norm(x.marca))) return true
-    const g = por.get(grupoKey(x)), k = grupoKey(x) + '|' + usdDe(x, tienda) + '|' + usdBsDe(x, tienda)
+    const g = por.get(grupoKey(x, tienda)), k = grupoKey(x, tienda) + '|' + usdDe(x, tienda) + '|' + usdBsDe(x, tienda)
     x.modelo_oculto = new Set(g.map(y => usdDe(y, tienda) + '|' + usdBsDe(y, tienda))).size === 1          // un solo precio en el grupo: sin modelo
     return !usados.has(k) && usados.add(k)                                           // una línea por precio distinto
   })
@@ -149,6 +149,26 @@ const conTotales = (resultados, cantidad) => {
   if (!(q > 1)) return
   const por = v => Math.round(v * q * 100) / 100
   for (const r of resultados) if (r.pagando_en_dolares_usd !== undefined) r.totales = { cantidad: q, pagando_en_dolares_usd: por(r.pagando_en_dolares_usd), ...(r.pagando_en_bolivares_equivale_usd && { pagando_en_bolivares_equivale_usd: por(r.pagando_en_bolivares_equivale_usd) }), pagando_en_bolivares_bs: por(r.pagando_en_bolivares_bs) }
+}
+const conTotalesCauchos = (resultados, cantidad) => {
+  const q = Math.floor(Number(cantidad))
+  const por = (v, n) => Math.round(v * n * 100) / 100
+  for (const r of resultados) {
+    const maxSt = r._stock_total; delete r._stock_total
+    if (!(q >= 1) || r.pagando_en_dolares_usd === undefined) continue
+    if (r.venta_minima === 'solo_en_par' && q % 2 === 1) {
+      const cand = q === 1 ? [2] : [q - 1, q + 1]
+      let pares = cand.filter(p => maxSt <= 0 || maxSt >= 999 || p <= maxSt)
+      if (!pares.length) pares = maxSt >= 2 && maxSt % 2 === 0 ? [maxSt] : [2]
+      r.cantidad_impar_no_permitida = {
+        cantidad_solicitada: q,
+        motivo: 'Este caucho solo está disponible para venta en cantidades pares (2, 4, 6…). No des monto total para cantidad impar; explícale al cliente que se vende en par y ofrécele el total en cantidad par.',
+        opciones_en_par: pares.map(p => ({ cantidad: p, pagando_en_dolares_usd: por(r.pagando_en_dolares_usd, p), ...(r.pagando_en_bolivares_equivale_usd && { pagando_en_bolivares_equivale_usd: por(r.pagando_en_bolivares_equivale_usd, p) }), pagando_en_bolivares_bs: por(r.pagando_en_bolivares_bs, p) })),
+      }
+    } else if (q > 1) {
+      r.totales = { cantidad: q, pagando_en_dolares_usd: por(r.pagando_en_dolares_usd, q), ...(r.pagando_en_bolivares_equivale_usd && { pagando_en_bolivares_equivale_usd: por(r.pagando_en_bolivares_equivale_usd, q) }), pagando_en_bolivares_bs: por(r.pagando_en_bolivares_bs, q) }
+    }
+  }
 }
 // La cita debe tener fecha y hora válidas, no estar en el pasado y caer dentro del horario de la tienda (el modelo no lo cumplía solo)
 const aMin = h => { const m = String(h).match(/^(\d{1,2}):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : null }
@@ -180,10 +200,17 @@ export async function ejecutar(nombre, input, ctx) {
     const resultados = []
     const orden = { disponible: 0, pocas_unidades: 0, por_confirmar: 1, agotado: 2 }
     const todos = r.map(x => ({ x, d: disponibilidad(x.stock, tienda) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, tienda) - sinPrecio(b.x, tienda) || usdDe(a.x, tienda) - usdDe(b.x, tienda))
-    for (const { x, d } of todos.slice(0, MAX_CAUCHOS)) resultados.push({ marca: x.marca, ...(x.modelo && modeloVisible(x, input) && { modelo: x.modelo }), ...(x.tipo && { tipo: x.tipo }), ...(x.lonas && { lonas: x.lonas }), ...(serviciosDe(x).length && { servicios_incluidos: serviciosDe(x) }), ...(x.espec?.length && { especificaciones: x.espec.map(e => `${e.k}: ${e.v}`).join('; ') }), medida: x.medida, ...(x.detalle && { presentacion: x.detalle }), ...(x.nota && { nota: x.nota }), ...(await precioONada(x, tienda)), disponibilidad: d })
-    conTotales(resultados, input.cantidad)
+    for (const { x, d } of todos.slice(0, MAX_CAUCHOS)) resultados.push({ marca: x.marca, ...(x.modelo && modeloVisible(x, input) && { modelo: x.modelo }), ...(x.tipo && { tipo: x.tipo }), ...(x.lonas && { lonas: x.lonas }), ...(soloEnPar(x, tienda) && { venta_minima: 'solo_en_par' }), _stock_total: stockTotalCiudad(x.stock, tienda), ...(serviciosDe(x).length && { servicios_incluidos: serviciosDe(x) }), ...(x.espec?.length && { especificaciones: x.espec.map(e => `${e.k}: ${e.v}`).join('; ') }), medida: x.medida, ...(x.detalle && { presentacion: x.detalle }), ...(x.nota && { nota: x.nota }), ...(await precioONada(x, tienda)), disponibilidad: d })
+    conTotalesCauchos(resultados, input.cantidad)
+    const disp = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd !== undefined)
+    const enPar = disp.filter(x => x.venta_minima === 'solo_en_par')
+    const avisoPar = !input.cantidad && enPar.length
+      ? (enPar.length === disp.length
+          ? 'Mantén las líneas de precios limpias (solo el precio unitario, sin texto extra). Cuando preguntes al cliente cuántas unidades necesita, indícale que esta medida disponible se vende en cantidades pares (2, 4, 6…).'
+          : `Mantén las líneas de precios limpias (solo el precio unitario, sin texto extra). Cuando preguntes al cliente cuántas unidades necesita, indícale que ${enPar.map(x => [x.marca, x.modelo, x.tipo].filter(Boolean).join(' ')).join(', ')} está disponible solo para venta en cantidades pares (2, 4, 6…).`)
+      : undefined
     if (resultados.some(x => x.pagando_en_dolares_usd)) { const med = unico(r.map(x => ({ m: x.medida })), 'm'), rin = unico(r.map(x => ({ r: x.rin })), 'r'); ctx.enlace = enlaceWeb('cauchos', { ...(med && { medida: med }), ...(rin && { rin }) }, tienda) }
-    return { tienda: nombreTienda(tienda), acepta_cashea: t.cashea, etiqueta_tasa: t.etiqueta_tasa, ...agrupaTasa(resultados), total_coincidencias: r.length, resultados, nota: !r.length ? 'Sin coincidencias en inventario' : r.length > MAX_CAUCHOS ? `Se muestran ${MAX_CAUCHOS} de ${r.length}; pide medida o marca para afinar` : undefined }
+    return { tienda: nombreTienda(tienda), acepta_cashea: t.cashea, etiqueta_tasa: t.etiqueta_tasa, ...agrupaTasa(resultados), ...(avisoPar && { aviso_venta_en_par: avisoPar }), total_coincidencias: r.length, resultados, nota: !r.length ? 'Sin coincidencias en inventario' : r.length > MAX_CAUCHOS ? `Se muestran ${MAX_CAUCHOS} de ${r.length}; pide medida o marca para afinar` : undefined }
   }
   if (nombre === 'buscar_baterias' || nombre === 'buscar_aceites') {
     if (!tienda) return FALTA_TIENDA
@@ -217,18 +244,31 @@ export async function ejecutar(nombre, input, ctx) {
     return { tienda: nombreTienda(tienda), acepta_cashea: t.cashea, etiqueta_tasa: t.etiqueta_tasa, ...agrupaTasa(resultados), ...(compat && { compatibilidad: compat, aviso: 'Dile que confirme con la batería actual (grupo y polaridad) antes de comprar.' }), total_coincidencias: r.length, resultados, nota: !r.length ? 'Sin coincidencias en inventario' : r.length > MAX_RESULTADOS ? `Se muestran ${MAX_RESULTADOS} de ${r.length}; pide grupo, marca o presentación para afinar` : undefined }
   }
   if (nombre === 'buscar_bicicletas') {
-    if (!tienda) return FALTA_TIENDA
-    let r = bicicletas().filter(x => enCiudad(x, tienda))
+    // Las bicicletas están disponibles únicamente en la sede Master Cauchos (Maracay, +58 414-4885724)
+    let r = bicicletas().filter(x => enCiudad(x, 'maracay'))
     if (input.rin) r = r.filter(x => x.rin === Number(input.rin))
     if (input.modelo) r = r.filter(x => norm(x.modelo) === norm(input.modelo))
+    const dispMaster = st => ((st?.tienda_2 ?? 0) > 0
+      ? { estado: 'disponible', detalle: 'Disponible únicamente en Master Cauchos (Maracay)' }
+      : { estado: 'agotado', detalle: 'Sin existencia en Master Cauchos' })
     const orden = { disponible: 0, pocas_unidades: 0, por_confirmar: 1, agotado: 2 }
-    const todos = r.map(x => ({ x, d: disponibilidad(x.stock, tienda) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, tienda) - sinPrecio(b.x, tienda) || usdDe(a.x, tienda) - usdDe(b.x, tienda))
+    const todos = r.map(x => ({ x, d: dispMaster(x.stock) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, 'maracay') - sinPrecio(b.x, 'maracay') || usdDe(a.x, 'maracay') - usdDe(b.x, 'maracay'))
     const resultados = []
-    for (const { x, d } of todos.slice(0, MAX_RESULTADOS)) resultados.push({ modelo: x.modelo, rin: x.rin, ...(x.para && { para: x.para }), ...(x.colores && { colores: x.colores }), ...(await precioONada(x, tienda)), disponibilidad: d })
+    for (const { x, d } of todos.slice(0, MAX_RESULTADOS)) resultados.push({ modelo: x.modelo, rin: x.rin, ...(x.para && { para: x.para }), ...(x.colores && { colores: x.colores }), ...(await precioONada(x, 'maracay')), disponibilidad: d })
     conTotales(resultados, input.cantidad)
-    if (resultados.some(x => x.pagando_en_dolares_usd)) { const rin = unico(r.map(x => ({ r: x.rin })), 'r'); ctx.enlace = enlaceWeb('bicicletas', rin ? { rin } : {}, tienda) }
-    const t = (await import('./store.js')).tiendas()[tienda]
-    return { tienda: nombreTienda(tienda), etiqueta_tasa: t.etiqueta_tasa, ...agrupaTasa(resultados), total_coincidencias: r.length, resultados, nota: !r.length ? 'Sin coincidencias en inventario' : r.length > MAX_RESULTADOS ? `Se muestran ${MAX_RESULTADOS} de ${r.length}; pide el rin para afinar` : undefined }
+    if (resultados.some(x => x.pagando_en_dolares_usd)) { const rin = unico(r.map(x => ({ r: x.rin })), 'r'); ctx.enlace = enlaceWeb('bicicletas', rin ? { rin } : {}, 'maracay') }
+    const t = (await import('./store.js')).tiendas().maracay
+    const esMaster = /master/i.test(ctx?.marca || '')
+    return {
+      tienda: 'Master Cauchos (Maracay)',
+      sede_exclusiva: 'Master Cauchos · Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay · WhatsApp +58 414-4885724',
+      ...(!esMaster && { aviso_sede: 'Las bicicletas están disponibles únicamente en nuestra sede Master Cauchos en Maracay (diagonal al C.C. Parque Aragua). Acláraselo al cliente y dale el contacto directo de Master Cauchos: +58 414-4885724.' }),
+      etiqueta_tasa: t.etiqueta_tasa,
+      ...agrupaTasa(resultados),
+      total_coincidencias: r.length,
+      resultados,
+      nota: !r.length ? 'Sin coincidencias en inventario' : r.length > MAX_RESULTADOS ? `Se muestran ${MAX_RESULTADOS} de ${r.length}; pide el rin para afinar` : undefined,
+    }
   }
   if (nombre === 'buscar_otros') {
     if (!tienda) return FALTA_TIENDA

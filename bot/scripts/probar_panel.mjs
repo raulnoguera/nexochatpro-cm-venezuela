@@ -385,5 +385,72 @@ try {
   const reset = await api('DELETE', '/carrusel/cauchos')
   ok('«volver al automático» quita el carrusel personalizado y borra el logo que ya no se usa', () => { assert.equal(reset.s, 200); assert.equal(reset.j.personalizado, false); assert.ok(!('cauchos' in catalogo().carrusel)); assert.ok(!fs.existsSync(path.join(tmp, 'data', 'imagenes', logo.j.imagen))) })
 
+  // 12) CANT MINIMA (UNIDAD / PAR con excepción de inventario impar) y Bicicletas exclusivas de Master Cauchos
+  const libroPar = new ExcelJS.Workbook(), wsPar = libroPar.addWorksheet('CAUCHOS')
+  wsPar.addRow(['CODIGO CM', 'CODIGO MC', 'MEDIDA', 'MARCA', 'MODELO', 'TIPO', 'CANT MINIMA', 'Precio', 'Bs', 'CM', 'MC'])
+  wsPar.addRow(['CP1', 'MP1', '185/65R14', 'Vinmax', 'V1', 'HT', 'PAR', 50, 53, 2, 2])      // total = 4 (par) -> solo en par
+  wsPar.addRow(['CU1', 'MU1', '185/65R14', 'Arietis', 'A1', 'HT', 'UNIDAD', 48, 50, 2, 2])  // UNIDAD -> desde 1
+  const bufPar = Buffer.from(await libroPar.xlsx.writeBuffer())
+  const revPar = await raw('/excel/revisar', bufPar); assert.equal(revPar.s, 200)
+  await api('POST', '/excel/publicar', { categorias: ['cauchos'] })
+  ok('Excel lee CANT MINIMA = PAR/UNIDAD y publica pm=1 solo en el caucho PAR con stock par', () => {
+    const wc2 = catalogo().cauchos
+    assert.equal(wc2.find(x => x.m === 'Vinmax').pm, 1)
+    assert.equal(wc2.find(x => x.m === 'Arietis').pm, undefined)
+  })
+  const bPar0 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65R14' }, { conversationId: 0 })
+  ok('con inventario par (4), buscar_cauchos marca venta_minima=solo_en_par solo en Vinmax y agrega aviso_venta_en_par', () => {
+    assert.equal(bPar0.resultados.find(x => x.marca === 'Vinmax').venta_minima, 'solo_en_par')
+    assert.equal(bPar0.resultados.find(x => x.marca === 'Arietis').venta_minima, undefined)
+    assert.match(bPar0.aviso_venta_en_par, /Vinmax/)
+  })
+  const bImpar1 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65R14', marca: 'Vinmax', cantidad: 1 }, { conversationId: 0 })
+  const bImpar3 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65R14', marca: 'Vinmax', cantidad: 3 }, { conversationId: 0 })
+  const bPar2 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65R14', marca: 'Vinmax', cantidad: 2 }, { conversationId: 0 })
+  ok('con inventario par (4), rechaza 1 y 3 unidades ofreciendo totales pares (2 y 4), y acepta 2 unidades', () => {
+    assert.equal(bImpar1.resultados[0].totales, undefined)
+    assert.deepEqual(bImpar1.resultados[0].cantidad_impar_no_permitida.opciones_en_par.map(o => o.cantidad), [2])
+    assert.deepEqual(bImpar3.resultados[0].cantidad_impar_no_permitida.opciones_en_par.map(o => o.cantidad), [2, 4])
+    assert.equal(bPar2.resultados[0].totales.cantidad, 2)
+    assert.equal(bPar2.resultados[0].totales.pagando_en_dolares_usd, 100)
+  })
+  await api('PATCH', '/cauchos/items/CM-CP1', { cm: 3, mc: 2 })    // total = 5 (impar) -> se habilita venta impar
+  const bStock5 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65R14', marca: 'Vinmax', cantidad: 3 }, { conversationId: 0 })
+  const bStock5Lista = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65R14' }, { conversationId: 0 })
+  ok('con inventario impar (5), se habilita automáticamente vender en cantidad impar y desaparece la restricción de par', () => {
+    assert.equal(catalogo().cauchos.find(x => x.m === 'Vinmax').pm, undefined)
+    assert.equal(bStock5Lista.resultados.find(x => x.marca === 'Vinmax').venta_minima, undefined)
+    assert.equal(bStock5Lista.aviso_venta_en_par, undefined)
+    assert.equal(bStock5.resultados[0].cantidad_impar_no_permitida, undefined)
+    assert.equal(bStock5.resultados[0].totales.cantidad, 3)
+    assert.equal(bStock5.resultados[0].totales.pagando_en_dolares_usd, 150)
+  })
+  const biM = await api('POST', '/bicicletas/items', { marca: 'Bicicleta', usd: 110, cm: 4, mc: 3, cc: 2, rin: 24, modelo: '550' })
+  const resBiciCM = await ejecutar('buscar_bicicletas', { tienda: 'maracay', rin: 24 }, { conversationId: 0, marca: 'CM Venezuela' })
+  const resBiciMC = await ejecutar('buscar_bicicletas', { tienda: 'maracay', rin: 24 }, { conversationId: 0, marca: 'Master Cauchos' })
+  ok('bicicletas: existencia exclusiva en Master Cauchos y aviso de sede cuando escriben a CM Maracay o Caracas', () => {
+    assert.equal(biM.j.cm, 0); assert.equal(biM.j.mc, 3); assert.equal(biM.j.cc, '')
+    assert.match(resBiciCM.aviso_sede, /Master Cauchos.*4885724/)
+    assert.equal(resBiciMC.aviso_sede, undefined)
+  })
+  // 13) Existencias negativas entre tiendas: CM = -1 y MC = +1 suma 0 (no disponible en Maracay); CM = -1 y MC = +4 suma 3 (impar)
+  await api('PATCH', '/cauchos/items/CM-CP1', { cm: -1, mc: 1 })
+  const bNeto0 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65R14', marca: 'Vinmax' }, { conversationId: 0 })
+  await api('PATCH', '/cauchos/items/CM-CP1', { cm: -1, mc: 1, cc: 2, usd_c: 52 })
+  const bNeto0ConCcs = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65R14', marca: 'Vinmax' }, { conversationId: 0 })
+  ok('existencia negativa (-1 en CM y +1 en MC = 0 neto): desaparece si no hay en Caracas, y con Caracas queda agotado en Maracay (t1=0, t2=0)', () => {
+    assert.equal(bNeto0.resultados.length, 0)
+    const wc0 = catalogo().cauchos.find(x => x.m === 'Vinmax')
+    assert.equal(wc0.t1, 0); assert.equal(wc0.t2, 0); assert.equal(wc0.c, 2)
+    assert.equal(bNeto0ConCcs.resultados[0].disponibilidad.estado, 'agotado')
+  })
+  await api('PATCH', '/cauchos/items/CM-CP1', { cm: -1, mc: 4, cc: '' })    // neto = 3 (impar) -> habilita venta impar
+  const bNeto3 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65R14', marca: 'Vinmax', cantidad: 3 }, { conversationId: 0 })
+  ok('existencia negativa (-1 en CM y +4 en MC = 3 neto impar): calcula la paridad sobre el neto real (3) y permite venta impar', () => {
+    assert.equal(catalogo().cauchos.find(x => x.m === 'Vinmax').pm, undefined)
+    assert.equal(bNeto3.resultados[0].disponibilidad.estado, 'disponible')
+    assert.equal(bNeto3.resultados[0].totales.cantidad, 3)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
