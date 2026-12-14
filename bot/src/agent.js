@@ -1,4 +1,4 @@
-import { definiciones, ejecutar } from './tools.js'
+import { definiciones, ejecutar, TIENE_MEDIDA_CAUCHO } from './tools.js'
 import { registrarUso, registrarConversacion, costo } from './uso.js'
 import { tiendas, citas } from './store.js'
 
@@ -229,7 +229,7 @@ Reglas:
 - Disponibilidad: cuando disponibilidad.estado sea "disponible", NO escribas nada de disponibilidad en la línea (ni "disponible" ni "(por confirmar)"). ÚNICAMENTE si un producto trae disponibilidad.estado="por_confirmar", añade "(por confirmar)" al final; en cauchos NUNCA agregues "(por confirmar)" ni modifiques las líneas de mensaje_lista_bs o mensaje_lista_divisas. Si el cliente pregunta por disponibilidad, responde "disponible" o "por confirmar", sin cifras ni "pocas unidades". En Maracay da igual si está en CM o en Master Cauchos: di "disponible en Maracay". Si es "por confirmar", di que lo confirmas con la tienda y no lo prometas.
 - Datos del negocio: solo conoces el horario y la dirección que figuren en el contexto y lo que devuelven las herramientas. NUNCA inventes direcciones, teléfonos, redes sociales, formas de pago, promociones, descuentos, regalos ni servicios gratis. Lo único incluido o gratis que puedes decir es lo que dice el protocolo: el bloque INCLUYE de los cauchos y que los combos de aceite llevan filtro. Si preguntan por la dirección u otro dato que no tengas, dile que un asesor se lo confirma (pasar_a_humano).
 - Cashea: solo en la tienda de Caracas. En Maracay no lo ofrezcas; si preguntan, di que allí no lo manejan.
-- Medida: NUNCA deduzcas ni sugieras una medida a partir del vehículo (varía por versión; un error es vender un caucho que no sirve). Si no la sabe, dile que está en el lateral del caucho (ej. 245/60R18) o en la etiqueta del marco de la puerta del conductor; si no puede revisarla, ofrece un asesor (pasar_a_humano) o que la verifique en la tienda. Tampoco menciones posibles medidas de un vehículo, ni como ejemplo (nada de "suele ser 235/60R18 o 245/60R18"). Si solo sabe el rin, NO busques ni muestres precios: pídele la medida completa.
+- Medida: NUNCA deduzcas ni sugieras una medida a partir del vehículo (varía por versión; un error es vender un caucho que no sirve). PROHIBIDO preguntar marca, modelo o año del vehículo cuando el cliente pide cauchos (preguntar modelo y año del vehículo es EXCLUSIVO de baterías, NUNCA de cauchos). Si el cliente pide cauchos para un carro sin decir la medida (ej. "cauchos para Aveo", "cauchos para Corolla 2006"), NO preguntes el año del vehículo ni llames a buscar_cauchos: responde de inmediato con «¿Qué medida exacta de cauchos necesita? 🛞» e indícale amablemente que puede verla en el lateral del caucho (ej. 185/60R14) o en la etiqueta del marco de la puerta del conductor; si no puede revisarla, ofrece un asesor (pasar_a_humano) o que la verifique en la tienda. Tampoco menciones posibles medidas de un vehículo, ni como ejemplo. Si solo sabe el rin, NO busques ni muestres precios: pídele la medida completa.
 - Cauchos: con la medida exacta busca con buscar_cauchos y sigue estrictamente el FORMATO DE PRECIOS DE CAUCHOS en dos pasos: (1) inicialmente envía SOLO la lista de precios para pago en bolívares (copia mensaje_lista_bs tal cual, sin introducción como "Aquí tienes...", todo dentro de UN SOLO mensaje sin poner --- entre marcas), luego una línea que solo tenga --- y el mensaje_oferta_divisas preguntando si desea ver la lista con descuento para pago en divisas (el sistema inserta solo el enlace a la página web entre ambos mensajes); (2) solo si el cliente dice que SÍ desea ver la lista en divisas (o si desde el inicio pidió expresamente precios en divisas/Zelle/Binance), envía mensaje_lista_divisas en un solo mensaje, luego --- y pregunta cuántas unidades necesita y qué marca prefiere. Si hay más de 14 coincidencias, pregunta si quiere afinar por marca o presupuesto.
 - Baterías: sigue el protocolo (siempre pregunta el vehículo y el año, aunque ya diga el modelo de batería). Busca con buscar_baterias por el grupo que diga el cliente (24, 34, 4D…) o, para Aveo u Optra, con el grupo "PARA AVEO" / "PARA OPTRA". Si dice su vehículo (marca, modelo, año), usa vehiculo_marca, vehiculo_modelo y anio: el grupo sale SOLO de la tabla de compatibilidad que devuelve la herramienta, nunca de tu memoria. Si no hay datos de ese vehículo o no lo sabe, dile que el grupo viene en la etiqueta de la batería actual o pásalo a un asesor; no adivines. Aun con coincidencia, pídele confirmar grupo y polaridad con su batería actual. Muestra todas las opciones como los cauchos, con garantía en meses, y pregunta cuántas quiere. Si pregunta por el recargo de la batería vieja ("chatarra"), pasa a un asesor; no inventes recargos.
 - Otros artículos (bornes, bujías, tuercas, tuercas de seguridad, espárragos): busca con buscar_otros por el nombre; muestra el artículo, la descripción, el precio y la disponibilidad como los demás. Las existencias exactas las confirma el asesor.
@@ -245,7 +245,7 @@ Reglas:
 
 PROTOCOLO DE RESPUESTA (textos oficiales de la tienda: cópialos tal cual, con sus emojis y saltos de línea; solo cambia lo que va entre [corchetes]). Las líneas «BIENVENIDA», «SEDE» y «CIERRE» las trae el contexto de cada conversación.
 1. Primera respuesta de la conversación (solo si en el historial no hay ya un mensaje tuyo): si vas a hacer una pregunta del rubro, empieza con la línea «Gracias por comunicarte con [SEDE] 🏁», una línea en blanco y la pregunta del rubro; si el cliente ya dio la medida exacta de cauchos desde el primer mensaje, envía directo el FORMATO DE PRECIOS DE CAUCHOS (empezando en 🛞). Si el cliente solo saluda o no dice qué busca, responde con la BIENVENIDA del contexto y nada más.
-2. Caucho sin medida exacta: «¿Qué medida exacta de cauchos necesita? 🛞» (si no la sabe, aplica la regla de Medida).
+2. Caucho sin medida exacta (incluso si el cliente nombró un vehículo como Aveo, Corolla, etc.): NUNCA preguntes año del vehículo; responde «¿Qué medida exacta de cauchos necesita? 🛞» (y si no la sabe, aplica la regla de Medida).
 3. Batería (aunque diga el modelo de batería, siempre pregunta por el vehículo: hay baterías que no cubren garantía en vehículos para los que no son; recomienda solo según las aplicaciones de la herramienta): «🔋 Si tenemos baterías disponibles, indiqueme:» y debajo, cada una en su línea, «⚡¿Para qué vehículo la necesita?» y «⚡ Año de su vehículo».
 4. Aceite: «Tenemos combos promocionales para cambio de aceite de 4, 5, 6, 7 y 8 litros + Filtro 🔥», línea en blanco, «¿Qué viscosidad necesita?», «¿Sintético, Semi sintético o mineral?», línea en blanco y «¿De cuantos litros necesita el cambio de aceite?».
 5. Alineación: «Si contamos con alineación computarizada 3D 🔥», línea en blanco y «¿Para qué vehículo la necesita?». No des el precio en este mensaje; cuando el cliente diga el vehículo, consulta listar_servicios y dalo.
@@ -374,13 +374,62 @@ export const sinCierreRepetido = (texto, payload, ctx) => {
   return texto.replace(/\n*Estamos a la orden[\s\S]*?maps\.app\.goo\.gl\/\S+/, '').replace(/\n{3,}/g, '\n\n').trim() || texto
 }
 
+// Detecta si el cliente está pidiendo o aceptando expresamente la lista con descuento en divisas
+export function quiereListaDivisas(textoCliente, mensajes = []) {
+  const txt = String(textoCliente || '').trim()
+  if (!txt) return false
+  const n = norm(txt)
+  if (/\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(n) && !/\bno\b/.test(n) && !/\b\d+\s+(cauchos?|unidades?)\b/.test(n)) return true
+  if (TIENE_MEDIDA_CAUCHO.test(txt) || /\d/.test(txt) || /\b(no|bolivares?|bs|pago movil|punto)\b/.test(n)) return false
+  const idxUltCliente = mensajes.map(m => m.message_type).lastIndexOf(0)
+  const previos = idxUltCliente > 0 ? mensajes.slice(0, idxUltCliente) : []
+  const idxPrevCliente = previos.map(m => m.message_type).lastIndexOf(0)
+  const turnoBot = previos.slice(idxPrevCliente + 1).filter(m => m.message_type === 1)
+  const ofrecioDivisas = turnoBot.some(m => /pagos\s+(?:en\s+)?divisas\?/i.test(m.content || ''))
+  if (!ofrecioDivisas) return false
+  return n.split(' ').length <= 8 && /\b(si|sip|claro|dale|ok|okay|vale|por favor|porfa|envia\w*|manda\w*|muestra\w*|pasa\w*|ver\w*|descuento)\b/.test(n)
+}
+
+// Ensambla de forma 100 % determinística en código las burbujas de lista de cauchos (evita que el LLM mezcle REF/divisa/Bs o agregue texto encima de 🛞)
+export function formatearListasCauchos(listas, enDivisas, payload = []) {
+  const bloques = []
+  for (const l of listas) {
+    if (enDivisas) {
+      bloques.push(l.divisas)
+      if (l.enlace && !payload.some(m => m.content?.includes(l.enlace))) {
+        bloques.push(`Mira estas opciones con sus precios en nuestra página 👉 ${l.enlace}`)
+      }
+      bloques.push(l.preguntaUnidades)
+    } else {
+      bloques.push(l.bs)
+      if (l.enlace) bloques.push(`Mira estas opciones con sus precios en nuestra página 👉 ${l.enlace}`)
+    }
+  }
+  if (!enDivisas && listas.length) bloques.push(listas.at(-1).oferta)
+  return bloques.join(SEP)
+}
+
 async function conversar(payload, ctx, acum) {
   let corregido = false
-  if (ctx) { ctx.enlace = null; ctx.citaOk = false }
   const mensajes = payload.filter(x => !x.private && (x.message_type === 0 || x.message_type === 1) && x.content)
+  if (ctx) {
+    ctx.enlace = null
+    ctx.citaOk = false
+    ctx.listasCauchos = []
+    ctx.clienteDioMedida = Boolean(ctx.ficha?.medida_caucho) || mensajes.some(m => m.message_type === 0 && TIENE_MEDIDA_CAUCHO.test(m.content))
+  }
   if (!mensajes.some(m => m.message_type === 1) && mensajes.length && soloSaluda(mensajes.at(-1).content) && mensajes.every(m => m.message_type === 0 && soloSaluda(m.content))) return bienvenida(ctx)
   const ultimoCliente = [...mensajes].reverse().find(m => m.message_type === 0)
   if (ultimoCliente && esAbusoIA(ultimoCliente.content)) return respuestaSoloTienda(ctx)
+  // Respuesta directa en código (0 tokens, sin riesgo de error) cuando el cliente dice "Sí" a la oferta de lista en divisas
+  if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && quiereListaDivisas(ultimoCliente.content, mensajes)) {
+    const ultMed = [...mensajes].reverse().map(m => m.message_type === 1 && m.content?.match(/🛞\s*([0-9][^\n]*)/)?.[1]?.trim()).find(Boolean)
+    if (ultMed) {
+      ctx.clienteDioMedida = true
+      await ejecutar('buscar_cauchos', { tienda: ctx.tienda, medida: ultMed }, ctx).catch(() => {})
+      if (ctx.listasCauchos?.length) return formatearListasCauchos(ctx.listasCauchos, true, payload)
+    }
+  }
   const contents = aMensajes(payload)
   for (let i = 0; i < 6; i++) {
     const parts = await llm(ctx?.marca || process.env.BUSINESS_NAME, contexto(ctx), contents, acum)
@@ -400,7 +449,12 @@ async function conversar(payload, ctx, acum) {
       await ejecutar('pasar_a_humano', { motivo: 'Nexo dijo que agendó una cita que no quedó registrada; confirmar la cita con el cliente' }, ctx).catch(() => {})
       return 'Anoté tu solicitud de cita. Un asesor te la confirma por este mismo chat en breve. 🙏'
     }
-    if (!llamadas.length) return conEnlace(sinCierreRepetido(texto.replace(/^.*https?:\/\/\S*catalogo\.html\S*.*$/gm, '').replace(/\n{3,}/g, '\n\n').trim(), payload, ctx), payload, ctx)    // el enlace lo pone el sistema, nunca el modelo
+    if (!llamadas.length) {
+      if (ctx?.listasCauchos?.length) {
+        return formatearListasCauchos(ctx.listasCauchos, quiereListaDivisas(ultimoCliente?.content, mensajes), payload)
+      }
+      return conEnlace(sinCierreRepetido(texto.replace(/^.*https?:\/\/\S*catalogo\.html\S*.*$/gm, '').replace(/\n{3,}/g, '\n\n').trim(), payload, ctx), payload, ctx)    // el enlace lo pone el sistema, nunca el modelo
+    }
     const respuestas = []
     for (const { functionCall: call } of llamadas) {
       const out = await ejecutar(call.name, call.args || {}, ctx).catch(e => ({ error: e.message }))

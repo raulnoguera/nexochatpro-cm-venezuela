@@ -794,10 +794,19 @@ async function tasas() {                              // Maracay usa la tasa eur
   const ci = P.get('ciudad') || guardada; if (CIUDADES[ci]) $('#ciudad').value = ci;       // la ciudad viene de la portada o de la última visita; la portada también enlaza con filtros: ?cat=cauchos&rin=18&medida=265/60R18
   if (CATS[P.get('cat')]) CAT = P.get('cat');
   for (const k of ['rin', 'medida', 'grupo', 'tipo', 'presentacion', 'marca', 'vm', 'vd', 'va']) if (P.get(k)) F[k] = P.get(k);
+  if (CAT === 'cauchos' && F.medida) {
+    const nm = s => String(s || '').toUpperCase().replace(/(\d{2,3})\s*[\/\-R\s]+\s*(\d{2,3})\s*[\/\-R\s]+R?\s*(\d{2}(?:\.5)?)(?!\d)/g, '$1/$2R$3').replace(/[^0-9A-Z.]/g, '');
+    const hit = (DATA.cauchos || []).find(p => p.z === F.medida || nm(p.z) === nm(F.medida));
+    if (hit) { F.medida = hit.z; if (!F.rin && hit.r) F.rin = String(hit.r); }
+    else if (!P.get('q')) { F.q = F.medida; $('#q').value = F.q; F.medida = ''; F.rin = ''; }
+  }
   if (F.vm) V = { vm: F.vm, vd: F.vd, va: F.va };                   // un enlace con vm/vd/va llega con el vehículo ya buscado
   if (P.get('q')) { if (CAT === 'baterias' && !F.marca) F.marca = P.get('q'); else { F.q = P.get('q'); $('#q').value = F.q; } }
   $('#fecha').textContent = 'Lista actualizada: ' + new Date(j.actualizado + 'T12:00').toLocaleDateString('es-VE', { day: 'numeric', month: 'long', year: 'numeric' });
   paint();
+  if (hayBusqueda() && ['rin', 'medida', 'grupo', 'tipo', 'presentacion', 'marca', 'vm', 'q'].some(k => P.get(k))) {
+    requestAnimationFrame(() => document.getElementById('count')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
 })();
 </script>
 </body>

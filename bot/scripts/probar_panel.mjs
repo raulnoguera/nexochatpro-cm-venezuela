@@ -17,7 +17,7 @@ process.chdir(tmp)
 process.env.LISTA_CLAVE = 'clave-de-prueba'
 const { montarLista, aCatalogo, leerExcel } = await import(pathToFileURL(path.join(aqui, '../src/lista.js')).href)
 const { ejecutar } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
-const { conEnlace } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
+const { conEnlace, formatearListasCauchos, quiereListaDivisas } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
 const app = express(); app.use(express.json()); montarLista(app)
 const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`
 const auth = 'Basic ' + Buffer.from('x:clave-de-prueba').toString('base64')
@@ -491,6 +491,36 @@ try {
     assert.equal(burbujas[0], b13.mensaje_lista_bs)
     assert.match(burbujas[1], /^Mira estas opciones con sus precios en nuestra página 👉 https:\/\/cmvenezuela\.com\/catalogo\.html\?/)
     assert.equal(burbujas[2], b13.mensaje_oferta_divisas)
+  })
+  const ctxSinMed = { conversationId: 0, listasCauchos: [] }
+  const sinM1 = await ejecutar('buscar_cauchos', { tienda: 'maracay' }, ctxSinMed)
+  const sinM2 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: 'Aveo 2006' }, ctxSinMed)
+  const sinM3 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '165/70R13' }, { conversationId: 0, clienteDioMedida: false })
+  ok('bloquea en código buscar_cauchos sin medida, con vehículo o con medida inventada por el modelo, sin generar enlace roto', () => {
+    assert.equal(sinM1.sin_medida, true); assert.equal(sinM2.sin_medida, true); assert.equal(sinM3.sin_medida, true)
+    assert.equal(ctxSinMed.enlace, undefined); assert.equal(ctxSinMed.listasCauchos.length, 0)
+  })
+  const ctxDet = { conversationId: 0, listasCauchos: [] }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '165/70/13' }, ctxDet)
+  ok('formatearListasCauchos y quiereListaDivisas arman en código las 3 burbujas en Bs (con medida y rin en el enlace) y las 2 burbujas al decir Sí', () => {
+    const hPrev = [
+      { message_type: 0, content: '165/70/13' },
+      { message_type: 1, content: ctxDet.listasCauchos[0].bs },
+      { message_type: 1, content: `Mira estas opciones con sus precios en nuestra página 👉 ${ctxDet.listasCauchos[0].enlace}` },
+      { message_type: 1, content: ctxDet.listasCauchos[0].oferta },
+    ]
+    assert.equal(quiereListaDivisas('Quiero también precio de 165/70/13', [...hPrev, { message_type: 0, content: 'Quiero también precio de 165/70/13' }]), false)
+    assert.equal(quiereListaDivisas('Quiero 4 Sportrak', [...hPrev, { message_type: 0, content: 'Quiero 4 Sportrak' }]), false)
+    assert.equal(quiereListaDivisas('Sí, envíamela por favor', [...hPrev, { message_type: 0, content: 'Sí, envíamela por favor' }]), true)
+    const paso1 = formatearListasCauchos(ctxDet.listasCauchos, false, []).split(/\n\s*-{3,}\s*\n/)
+    assert.equal(paso1.length, 3)
+    assert.equal(paso1[0], b13.mensaje_lista_bs)
+    assert.match(paso1[1], /medida=165%2F70R13&rin=13$/)
+    assert.equal(paso1[2], b13.mensaje_oferta_divisas)
+    const paso2 = formatearListasCauchos(ctxDet.listasCauchos, true, hPrev).split(/\n\s*-{3,}\s*\n/)
+    assert.equal(paso2.length, 2)
+    assert.equal(paso2[0], b13.mensaje_lista_divisas)
+    assert.equal(paso2[1], '¿Cuántas unidades necesita y qué marca prefiere?')
   })
 
   console.log(`\n${n} comprobaciones correctas`)

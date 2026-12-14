@@ -13,13 +13,14 @@ const WEB = (process.env.WEB_URL || 'https://cmvenezuela.com').replace(/\/$/, ''
 const enlaceWeb = (cat, params, tienda) => `${WEB}/catalogo.html?${new URLSearchParams({ ciudad: tienda, cat, ...params })}`
 const unico = (rs, campo) => { const v = [...new Set(rs.map(r => r[campo]).filter(Boolean))]; return v.length === 1 ? v[0] : null }
 const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
-const normMed = s => String(s || '').toUpperCase().replace(/(\d{2,3})\s*[\/\-R\s]+\s*(\d{2,3})\s*[\/\-R\s]+R?\s*(\d{2})(?!\d)/g, '$1/$2R$3').replace(/[^A-Z0-9]/g, '')
+const normMed = s => String(s || '').toUpperCase().replace(/(\d{2,3})\s*[\/\-R\s]+\s*(\d{2,3})\s*[\/\-R\s]+R?\s*(\d{2}(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/(\b1[789]5)\s*[\/\-R\s]+R?\s*(1[45])(?!\d)/g, '$1/$2').replace(/[^A-Z0-9]/g, '')
+export const TIENE_MEDIDA_CAUCHO = /\b[123]\d{2}\s*[\/\-R\s]\s*\d{2}\s*[\/\-R\s]*R?\s*[12]\d(?:[.,]5)?(?!\d)|\b1[789]5\s*(?:[\/\-]\s*1[45]|R\s*1[45])(?!\d)|\b3[0-7]\s*[xX*\/ ]\s*\d{1,2}[.,]\d{1,2}\s*[\/\-R\s]*1[567](?!\d)|\b(?:[789][.,]\d{1,2}|700|750|825)\s*[\/\-R\s]+R?\s*(?:1[567]|20)(?:[.,]5)?(?!\d)/i
 const TIENDA = { type: 'string', enum: ['maracay', 'caracas'], description: 'Ciudad donde el cliente comprará. Si no la sabes, pregúntala antes.' }
 
 export const definiciones = [
   {
     name: 'buscar_cauchos',
-    description: 'Busca cauchos en inventario por medida (ej. 195/65R15 o "195 65 15"), rin o marca. Devuelve precio en dólares (con descuento) y en bolívares según la tienda, y la disponibilidad en esa ciudad.',
+    description: 'Busca cauchos en inventario por medida exacta dada por el cliente (ej. 165/70R13 o "165/70/13") o por código exacto. PROHIBIDO llamarla sin medida ni código (nunca busques ni deduzcas cauchos por marca/modelo/año de vehículo ni solo por rin).',
     input_schema: {
       type: 'object',
       properties: {
@@ -190,7 +191,12 @@ export async function ejecutar(nombre, input, ctx) {
 
   if (nombre === 'buscar_cauchos') {
     if (!tienda) return FALTA_TIENDA
-    if (input.rin && !input.medida && !input.marca) return { sin_medida: true, instruccion: 'El cliente solo dio el rin. Pídele la medida completa (viene en el lateral del caucho, ej. 235/60R18); no muestres precios ni sugieras medidas.' }
+    if (!input.codigo && (!input.medida || !TIENE_MEDIDA_CAUCHO.test(String(input.medida)) || ctx?.clienteDioMedida === false)) {
+      return {
+        sin_medida: true,
+        instruccion: 'PROHIBIDO buscar o sugerir cauchos sin que el cliente haya dado la medida completa (nunca deduzcas medida por modelo o año del vehículo, ni busques solo por rin o marca). Responde pidiendo únicamente la medida exacta: «¿Qué medida exacta de cauchos necesita? 🛞» (si el cliente nombró su vehículo y no sabe la medida, indícale que está en el lateral del caucho o en la etiqueta del marco de la puerta del conductor). No muestres precios ni sugieras medidas.',
+      }
+    }
     let r = inventario().filter(x => enCiudad(x, tienda))
     if (input.medida) r = r.filter(x => normMed(x.medida).includes(normMed(input.medida)))
     if (input.rin) r = r.filter(x => x.rin === input.rin)
@@ -200,6 +206,13 @@ export async function ejecutar(nombre, input, ctx) {
       // En listas por medida nunca se mezclan opciones agotadas ni sin precio cuando sí hay opciones disponibles con precio
       const vendibles = r.filter(x => usdDe(x, tienda) > 0 && disponibilidad(x.stock, tienda).estado === 'disponible')
       if (vendibles.length) r = vendibles
+      const medidasUnicas = [...new Set(r.map(x => x.medida).filter(Boolean))]
+      if (medidasUnicas.length > 1) {
+        return {
+          medida_incompleta: true,
+          instruccion: 'La medida indicada coincide con varias medidas distintas. Pídele al cliente la medida exacta completa con su rin (viene en el lateral del caucho); no muestres precios aún.',
+        }
+      }
       r = agrupaModelos(r, tienda)
     }
     const t = (await import('./store.js')).tiendas()[tienda]
@@ -216,18 +229,19 @@ export async function ejecutar(nombre, input, ctx) {
     }
     conTotalesCauchos(resultados, input.cantidad)
     const disp = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd !== undefined)
+    const nom = x => [x.marca, x.modelo && !norm(x.marca).includes(norm(x.modelo)) ? x.modelo : '', x.tipo].filter(Boolean).join(' ')
     const enPar = disp.filter(x => x.venta_minima === 'solo_en_par')
     const avisoPar = !input.cantidad && enPar.length
       ? (enPar.length === disp.length
           ? 'Mantén las líneas de precios limpias (solo el precio unitario, sin texto extra). Cuando preguntes al cliente cuántas unidades necesita, indícale que esta medida disponible se vende en cantidades pares (2, 4, 6…).'
-          : `Mantén las líneas de precios limpias (solo el precio unitario, sin texto extra). Cuando preguntes al cliente cuántas unidades necesita, indícale que ${enPar.map(x => [x.marca, x.modelo, x.tipo].filter(Boolean).join(' ')).join(', ')} está disponible solo para venta en cantidades pares (2, 4, 6…).`)
+          : `Mantén las líneas de precios limpias (solo el precio unitario, sin texto extra). Cuando preguntes al cliente cuántas unidades necesita, indícale que ${enPar.map(nom).join(', ')} está disponible solo para venta en cantidades pares (2, 4, 6…).`)
       : undefined
     const med = unico(r.map(x => ({ m: x.medida })), 'm'), rin = unico(r.map(x => ({ r: x.rin })), 'r')
-    if (disp.length) ctx.enlace = enlaceWeb('cauchos', { ...(med && { medida: med }), ...(rin && { rin }) }, tienda)
+    const enlaceMedida = disp.length && (med || rin) ? enlaceWeb('cauchos', { ...(med && { medida: med }), ...(rin && { rin }) }, tienda) : null
+    if (enlaceMedida) ctx.enlace = enlaceMedida
     let listas = {}
     if (!input.cantidad && med && disp.length) {
       const tit = `🛞 ${med.replace(/R/i, '/')}`
-      const nom = x => [x.marca, x.modelo && !norm(x.marca).includes(norm(x.modelo)) ? x.modelo : '', x.tipo].filter(Boolean).join(' ')
       const incluye = '✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.'
       const ordBs = [...disp].sort((a, b) => (a.pagando_en_bolivares_equivale_usd ?? a.pagando_en_dolares_usd) - (b.pagando_en_bolivares_equivale_usd ?? b.pagando_en_dolares_usd))
       const ordUsd = [...disp].sort((a, b) => a.pagando_en_dolares_usd - b.pagando_en_dolares_usd)
@@ -239,6 +253,21 @@ export async function ejecutar(nombre, input, ctx) {
         mensaje_lista_bs: `${tit}\n\n${ordBs.map(x => `-${nom(x)} = ${x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd}`).join('\n')}\n\n${incluye}\n\n${pieBs}`,
         mensaje_lista_divisas: `${tit}\n\n${ordUsd.map(x => `-${nom(x)} = ${x.pagando_en_dolares_usd}`).join('\n')}\n\n${incluye}\n\n${pieUsd}`,
         mensaje_oferta_divisas: 'Si desea cancelar en divisas podemos realizarle un descuento adicional ✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?',
+      }
+      if (!input.marca && !input.codigo && Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.medida === med)) {
+        const preguntaUnidades = enPar.length
+          ? (enPar.length === disp.length
+              ? '¿Cuántas unidades necesita y qué marca prefiere?\n(Esta medida disponible se vende en cantidades pares: 2, 4, 6…).'
+              : `¿Cuántas unidades necesita y qué marca prefiere?\n(${enPar.map(nom).join(', ')} está disponible solo para venta en cantidades pares: 2, 4, 6…).`)
+          : '¿Cuántas unidades necesita y qué marca prefiere?'
+        ctx.listasCauchos.push({
+          medida: med,
+          enlace: enlaceMedida,
+          bs: listas.mensaje_lista_bs,
+          divisas: listas.mensaje_lista_divisas,
+          oferta: listas.mensaje_oferta_divisas,
+          preguntaUnidades,
+        })
       }
     }
     return { tienda: nombreTienda(tienda), acepta_cashea: t.cashea, etiqueta_tasa: t.etiqueta_tasa, ...agrupaTasa(resultados), ...listas, ...(avisoPar && { aviso_venta_en_par: avisoPar }), total_coincidencias: r.length, resultados, nota: !r.length ? 'Sin coincidencias en inventario' : r.length > MAX_CAUCHOS ? `Se muestran ${MAX_CAUCHOS} de ${r.length}; pide medida o marca para afinar` : undefined }
