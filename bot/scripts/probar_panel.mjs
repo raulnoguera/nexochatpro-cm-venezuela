@@ -530,5 +530,29 @@ try {
     assert.equal(bPegada.resultados[0].medida, '185/65R14')
   })
 
+  // 15) Filtros de aceite + combos de aceite con el mismo código Valery
+  fs.copyFileSync(path.join(aqui, '../data/compatibilidad_filtros.json'), path.join(tmp, 'data', 'compatibilidad_filtros.json'))
+  const libroFO = new ExcelJS.Workbook()
+  const wsAc = libroFO.addWorksheet('INVENTARIO DE ACEITES')
+  wsAc.addRow(['CODIGO CM', 'CODIGO MC', 'Aceite', 'Linea', 'Combo', 'Marca', 'Precio', 'Bs', 'CM', 'MC'])
+  wsAc.addRow(['MEXLUB 25W-50', '', '25W-50 MINERAL', '', 'Litro', 'Mexlub', 10, 11, 5, 0])
+  wsAc.addRow(['MEXLUB 25W-50', '', '25W-50 MINERAL', '', '4 Litros', 'Mexlub', 37, 41, 1, 0])
+  const wsFi = libroFO.addWorksheet('FILTROS DE ACEITE')
+  wsFi.addRow(['CODIGO CM', 'CODIGO MC', 'MARCA', 'MODELO FILTRO', 'EQUIVALENCIA MILLARD', 'TIPO DE FILTRO', 'Precio', 'Bs', 'CM', 'MC'])
+  wsFi.addRow(['ML-3593 MILLARD', 'ML-3593 MILLARD', 'MILLARD', 'ML-3593', 'ML-3593', 'DE ROSCA', 8, 8, 5, 2])
+  wsFi.addRow(['KL-3593 KEYSTONE', '', 'KEYSTONE', 'KL-3593', 'ML-3593', 'DE ROSCA', 6, 6, 4, 0])
+  const bufFO = Buffer.from(await libroFO.xlsx.writeBuffer())
+  const revFO = await raw('/excel/revisar', bufFO); assert.equal(revFO.s, 200)
+  await api('POST', '/excel/publicar', { categorias: ['aceites', 'filtros'] })
+  const resFil = await ejecutar('buscar_filtros', { tienda: 'maracay', vehiculo_marca: 'Acura', vehiculo_modelo: 'ADX', anio: 2025 }, { conversationId: 0 })
+  ok('carga combos de aceite que comparten código Valery y busca filtros de aceite por vehículo en catálogo Millard (REF 6 y Millard REF 8)', () => {
+    assert.equal(revFO.j.aceites.total, 2)
+    assert.equal(revFO.j.filtros.total, 2)
+    assert.equal(resFil.resultados.length, 2)
+    assert.equal(resFil.resultados[0].pagando_en_dolares_usd, 6)
+    assert.equal(resFil.resultados[1].marca, 'MILLARD')
+    assert.equal(resFil.resultados[1].pagando_en_dolares_usd, 8)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

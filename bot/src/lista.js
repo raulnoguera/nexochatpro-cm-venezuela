@@ -6,6 +6,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import express from 'express'
 import ExcelJS from 'exceljs'
+import JSZip from 'jszip'
 import { usoPorDia, usoPorConversacion } from './uso.js'
 import { estadoPresupuesto, LIMITE_HORA, LIMITE_DIA } from './limites.js'
 import { visible, conCodigo } from './store.js'
@@ -64,7 +65,7 @@ const serviciosDeCelda = t => String(t ?? '').split(/[\n;]/).map(x => x.trim()).
 // (sin código, como la lista anterior) y, si ni CM, MC ni el total traen número, como «hay» en las dos tiendas de Maracay cuando tienen precio
 // cargado; sin precio cargado quedan agotadas (el cliente confirmó que un producto sin precio es porque no hay).
 function filasConCodigo(ws, armar, op = {}) {
-  const items = [], omitidas = [], vistos = new Map(), h = cabecera(ws), car = op.tienda === 'caracas'      // car: archivo de CM Caracas (mismo formato; código CODIGO CCS y existencia en la columna CCS)
+  const items = [], omitidas = [], vistos = new Map(), filasExactas = new Map(), skusUsados = new Map(), h = cabecera(ws), car = op.tienda === 'caracas'      // car: archivo de CM Caracas (mismo formato; código CODIGO CCS y existencia en la columna CCS)
   ws.eachRow((row, n) => {
     if (n === 1) return
     const v = k => (h[k] ? celda(row.getCell(h[k]).value) : null)
@@ -72,23 +73,32 @@ function filasConCodigo(ws, armar, op = {}) {
     if (!r.desc && !id) return                                                         // fila separadora
     if (!id && !op.sinCodigo) { omitidas.push(`Fila ${n}: ${r.desc} (sin código ${car ? 'CCS' : 'CM ni MC'}, no se publica)`); return }
     if (r.falta) { omitidas.push(`Fila ${n}: código ${id} sin ${r.falta}`); return }
-    for (const k of [cm && 'CM:' + cm, mc && 'MC:' + mc, ccs && 'CCS:' + ccs].filter(Boolean)) {
-      if (vistos.has(k)) { omitidas.push(`Fila ${n}: código ${k.slice(k.indexOf(':') + 1)} repetido (ya está en la fila ${vistos.get(k)}), no se carga`); return }
-    }
     const precio = Number(v('PRECIO')) > 0 ? Number(v('PRECIO')) : 0, bs = Number(v('BS')), total = entero(v('TOTALINVENTARIO'))
+    const firmaFila = [cm, mc, ccs, JSON.stringify(r.item), precio, bs].join('|')
+    if (id && filasExactas.has(firmaFila)) { omitidas.push(`Fila ${n}: código ${id} repetido con los mismos datos (ya está en la fila ${filasExactas.get(firmaFila)}), no se carga`); return }
+    if (id) filasExactas.set(firmaFila, n)
     const sinDato = op.sinCodigo && !id && (car ? ['CCS', 'CARACAS', 'TOTALINVENTARIO'] : ['CM', 'MC', 'TOTALINVENTARIO']).every(k => v(k) == null || v(k) === '')
+    const stockEnBlanco = !op.sinCodigo && id && (car ? ['CCS', 'CARACAS', 'TOTALINVENTARIO'] : ['CM', 'MC', 'TOTALINVENTARIO']).every(k => v(k) == null || v(k) === '')
     const hay = precio > 0 ? SIN_CANTIDAD : 0                                           // sin dato de existencia: con precio cargado «hay»; sin precio cargado es que no hay (agotado)
     const stock = car ? { tienda_1: 0, tienda_2: 0, caracas: sinDato ? hay : entero(h.CCS ? v('CCS') : h.CARACAS ? v('CARACAS') : v('TOTALINVENTARIO')) }
       : sinDato ? { tienda_1: hay, tienda_2: hay } : h.CM || h.MC ? { tienda_1: entero(v('CM')), tienda_2: entero(v('MC')) } : { tienda_1: cm ? total : 0, tienda_2: cm ? 0 : total }   // sin columnas CM y MC: el total es de la tienda del código
-    const item = { sku: car ? 'CCS-' + (ccs || 'FILA-' + n) : cm ? 'CM-' + cm : mc ? 'MC-' + mc : 'FILA-' + n, ...r.item, usd: precio, usd_bs: precio ? (bs > 0 ? bs : Math.ceil(precio * 1.05 - 1e-6)) : 0, stock }
+    const baseSku = car ? 'CCS-' + (ccs || 'FILA-' + n) : cm ? 'CM-' + cm : mc ? 'MC-' + mc : 'FILA-' + n
+    const repSku = (skusUsados.get(baseSku) || 0) + 1; skusUsados.set(baseSku, repSku)
+    const sku = repSku === 1 ? baseSku : `${baseSku}__${repSku}`
+    const usdBsDef = op.bsIgualPrecio ? precio : Math.ceil(precio * 1.05 - 1e-6)
+    const item = { sku, ...r.item, usd: precio, usd_bs: precio ? (bs > 0 ? bs : usdBsDef) : 0, stock, ...(stockEnBlanco && { _stock_vacio: true }) }
     if (cm) item.codigo_cm = cm
     if (mc) item.codigo_mc = mc
     if (ccs) item.codigo_ccs = ccs
-    for (const k of [cm && 'CM:' + cm, mc && 'MC:' + mc, ccs && 'CCS:' + ccs].filter(Boolean)) vistos.set(k, n)
+    for (const k of [cm && 'CM:' + cm, mc && 'MC:' + mc, ccs && 'CCS:' + ccs].filter(Boolean)) if (!vistos.has(k)) vistos.set(k, n)
     items.push(item)
   })
   const parecidos = new Map()                                                          // códigos que solo se diferencian en espacios o mayúsculas: se avisa, no se unen
-  for (const i of items) for (const k of [i.codigo_cm && 'CM' + norm(i.codigo_cm), i.codigo_mc && 'MC' + norm(i.codigo_mc), i.codigo_ccs && 'CCS' + norm(i.codigo_ccs)].filter(Boolean)) parecidos.set(k, [...(parecidos.get(k) || []), i.codigo_cm || i.codigo_mc || i.codigo_ccs])
+  for (const i of items) for (const k of [i.codigo_cm && 'CM' + norm(i.codigo_cm), i.codigo_mc && 'MC' + norm(i.codigo_mc), i.codigo_ccs && 'CCS' + norm(i.codigo_ccs)].filter(Boolean)) {
+    const val = k.startsWith('CM') ? i.codigo_cm : k.startsWith('MC') ? i.codigo_mc : i.codigo_ccs
+    const prev = parecidos.get(k) || []
+    if (!prev.includes(val)) parecidos.set(k, [...prev, val])
+  }
   for (const l of parecidos.values()) if (l.length > 1) omitidas.push(`Aviso (sí se cargaron): los códigos «${l.join('», «')}» solo se diferencian en espacios o mayúsculas; revisa que sean productos distintos`)
   return { items, omitidas }
 }
@@ -96,8 +106,8 @@ function filasConCodigo(ws, armar, op = {}) {
 // Columnas opcionales que el cliente llena; salen como especificaciones en la ventana «Ver especificaciones» de la web
 const ESPEC_CAUCHO = [['COSTEDEMONTURA', 'Costo de montura'], ['GARANTIA', 'Garantía'], ['CONSTRUCCION', 'Construcción'], ['INDICEDECARGA', 'Índice de carga'], ['INDICEDECARGADUAL', 'Índice de carga dual'],
   ['CODIGODEVELOCIDAD', 'Código de velocidad'], ['PRESIONMAXIMA', 'Presión máxima'], ['TLTT', 'TL/TT']]
-const ESPEC_BATERIA = [['ANCHO', 'Ancho'], ['LARGO', 'Largo'], ['ALTO', 'Alto'], ['VOLTAJE', 'Voltaje'], ['AMPERIOSDEARRANQUECA', 'Amperios de arranque (CA)'],
-  ['ARRANQUEENFRIOCCA', 'Arranque en frío (CCA)'], ['AMPERIOSPORHORAAH', 'Amperios por hora (AH)'], ['CAPACIDADDERESERVACR', 'Capacidad de reserva (CR)']]
+const ESPEC_BATERIA = [['ANCHO', 'Ancho'], ['LARGO', 'Largo'], ['ALTO', 'Alto'], ['PESO', 'Peso'], ['VOLTAJE', 'Voltaje'], ['AMPERIOSDEARRANQUECA', 'Amperios de arranque (CA)'],
+  ['ARRANQUEENFRIOCCA', 'Arranque en frío (CCA)'], ['AMPERIOSPORHORAAH', 'Amperios por hora (AH)'], ['CAPACIDAD20HORASAH', 'Capacidad 20 horas (AH)'], ['CAPACIDADDERESERVACR', 'Capacidad de reserva (CR)']]
 
 // Hoja «DIMENSIONES DE CAUCHOS»: MEDIDA | ANCHO | ALTO | DIAMETRO. Se suman a las especificaciones del caucho de esa medida (al principio de la lista).
 const DIMENSIONES = [['ANCHO', 'Ancho'], ['ALTO', 'Alto'], ['DIAMETRO', 'Diámetro']]
@@ -147,9 +157,11 @@ const filasCauchosNuevo = (ws, op) => filasConCodigo(ws, armarCaucho, op)
 const NOMBRES_AYUDA = new Map(ESPEC_CAUCHO.map(([, n]) => [norm(n), n]))
 export function ayudasDeHoja(ws) {
   const celdas = []; ws.eachRow(row => { const t = txt(celda(row.getCell(23).value)); if (t) celdas.push(t) })
+  if (!celdas.length || !/[:=]/.test(celdas[0])) return {}
   const out = {}
   for (let i = 0; i + 1 < celdas.length; i += 2) {
     const titulo = celdas[i].replace(/:\s*$/, '').trim(), texto = celdas[i + 1].replace(/\s*\n\s*/g, ' ').trim()
+    if (!titulo || /^(true|false|c2?)$/i.test(titulo)) continue
     if (/^(TL|TT)\s*=/i.test(titulo)) out['TL/TT'] = [out['TL/TT'], `${titulo}: ${texto}`.replace(/\.$/, '.')].filter(Boolean).join(' ')
     else out[NOMBRES_AYUDA.get(norm(titulo)) || titulo] = texto
   }
@@ -186,7 +198,8 @@ const armarBateria = v => {                                              // el g
   const marca = txt(v('MARCA')), grupo = txt(v('MODELO')), amp = Number(v('AMP')) > 0 ? Math.round(Number(v('AMP'))) : 0
   const garantia = Math.round(Number(v('GARANTIA'))), servicios = serviciosDeCelda(v('SERVICIO')), espec = especDe(v, ESPEC_BATERIA)
   const chatarra = { usd: Number(v('CHATARRADIVISA')) || 0, bs: Number(v('CHATARRABS')) || 0 }
-  const item = { marca, descripcion: [amp && `${amp} AMP`, txt(v('NOMENCLATURA')), txt(v('POSICION'))].filter(Boolean).join(' / ') || grupo, grupo }
+  const pol = txt(v('POLARIDAD') ?? v('POSICION'))
+  const item = { marca, descripcion: [amp && `${amp} AMP`, txt(v('NOMENCLATURA')), pol].filter(Boolean).join(' / ') || grupo, grupo }
   if (amp) item.amp = amp
   if (garantia > 0) item.garantia = garantia
   if (servicios.length) item.servicios = servicios
@@ -237,11 +250,21 @@ function filasAceites(ws, op) {
 const armarBicicleta = v => {                                            // «RIN 20» | «MODELO 130 (NIÑO)»
   const rinTxt = txt(v('RIN')), modTxt = txt(v('MODELO')), rin = Number((rinTxt.match(/\d+/) || [])[0]), para = ((modTxt.match(/\(([^)]*)\)/) || [])[1] || '').trim()
   const modelo = modTxt.replace(/\(.*?\)/g, '').replace(/^MODELO\s*/i, '').trim(), caracteristicas = txt(v('CARACTERISTICAS'))
+  const colores = txt(v('COLOR') ?? v('COLORES')).replace(/[¿?]+/g, '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)).join(', ')
   const item = { marca: 'Bicicleta', rin, modelo }
   if (para) item.para = para
+  if (colores) item.colores = colores
   if (caracteristicas) item.caracteristicas = caracteristicas
   return { desc: `${rinTxt} ${modTxt}`.trim(), falta: !rin || !modelo ? 'rin o modelo' : '', item }
 }
+const armarFiltro = v => {                                               // pestaña «FILTROS DE ACEITE»: MARCA | MODELO FILTRO | EQUIVALENCIA MILLARD | TIPO DE FILTRO
+  const marca = txt(v('MARCA')), modelo = txt(v('MODELOFILTRO') ?? v('MODELO'))
+  const equivalencia = txt(v('EQUIVALENCIAMILLARD') ?? v('EQUIVALENCIA') ?? v('REFERENCIAMILLARD')).toUpperCase()
+  const tipo = txt(v('TIPODEFILTRO') ?? v('TIPO')).toUpperCase()
+  const item = { marca, modelo: modelo || equivalencia, ...(equivalencia && { equivalencia }), ...(tipo && { tipo }) }
+  return { desc: `${marca} ${modelo || equivalencia}`.trim(), falta: !marca ? 'marca' : (!modelo && !equivalencia) ? 'modelo o equivalencia' : '', item }
+}
+const filasFiltros = (ws, op) => (esNuevo(ws) ? filasConCodigo(ws, armarFiltro, { ...op, bsIgualPrecio: true }) : { items: [], omitidas: ['La pestaña de filtros necesita las columnas CODIGO CM, CODIGO MC, MARCA, MODELO FILTRO, EQUIVALENCIA MILLARD, Precio y Bs.'] })
 const armarOtro = v => {                                                 // pestaña «OTROS ARTICULOS»: NOMBRE (bujías, bornes…) y DESCRIPCION (marca, presentación…)
   const nombre = txt(v('NOMBRE')), descripcion = txt(v('DESCRIPCION'))
   return { desc: `${nombre} ${descripcion}`.trim(), falta: !nombre ? 'nombre' : '', item: { marca: nombre, descripcion } }
@@ -523,6 +546,20 @@ CATS.bicicletas = {
   vista: i => ({ rin: i.rin, modelo: i.modelo, para: i.para ?? '', colores: i.colores ?? '', caracteristicas: i.caracteristicas ?? '' }),
 }
 
+CATS.filtros = {
+  archivo: 'filtros.json', hoja: 'FILTROS DE ACEITE', leer: filasFiltros,
+  nombre: i => `${i.marca} ${i.modelo}${i.equivalencia && i.equivalencia !== i.modelo ? ' (' + i.equivalencia + ')' : ''}`,
+  web: i => ({ ...comun(i), mo: i.modelo, ...(i.equivalencia && { eq: i.equivalencia }), ...(i.tipo && { ti: i.tipo }) }),
+  orden: (a, b) => String(a.eq || a.mo || '').localeCompare(String(b.eq || b.mo || ''), 'es', { numeric: true }) || a.u - b.u,
+  campos: b => {
+    const modelo = String(b.modelo ?? '').trim(), equivalencia = String(b.equivalencia ?? '').trim().toUpperCase(), tipo = String(b.tipo ?? '').trim().toUpperCase()
+    if (!modelo && !equivalencia) throw new Error('Escribe el modelo del filtro o su equivalencia Millard (ej. ML-3593).')
+    if (modelo.length > 40 || equivalencia.length > 30 || tipo.length > 30) throw new Error('El modelo o la equivalencia son muy largos.')
+    return { modelo: modelo || equivalencia, ...(equivalencia && { equivalencia }), ...(tipo && { tipo }) }
+  },
+  vista: i => ({ modelo: i.modelo ?? '', equivalencia: i.equivalencia ?? '', tipo: i.tipo ?? '' }),
+}
+
 CATS.otros = {                                                             // bornes, bujías, tuercas…: «marca» guarda el nombre del artículo
   archivo: 'otros.json', hoja: 'OTROS', leer: filasOtros,
   nombre: i => `${i.marca} ${i.descripcion}`,
@@ -596,10 +633,39 @@ const respaldar = cat => {
 
 // ---------- Excel ----------
 // Nombres con que el cliente puede llamar a cada pestaña («INVENTARIO CAUCHOS», «INVENTARIO DE BATERIA», «Copia de BICICLETAS»…); «DIMENSIONES DE CAUCHOS» no cuenta
-const HOJAS = { cauchos: /^(inventario\s+(de\s+)?)?caucho/i, baterias: /^(inventario\s+(de\s+)?)?bater/i, aceites: /^(inventario\s+(de\s+)?)?aceite/i, bicicletas: /bicicleta/i, otros: /^otros?\b/i, compatibilidad: /compat/i }
+// Google Sheets al exportar a .xlsx incluye tablas/comentarios/formato condicional que rompen el parser XML de ExcelJS: si falla, se sanea el zip en memoria y se reintenta.
+async function cargarLibroXlsx(buffer) {
+  const wb1 = new ExcelJS.Workbook()
+  try { await wb1.xlsx.load(buffer); return wb1 } catch {}
+  try {
+    const zip = await JSZip.loadAsync(buffer)
+    for (const k of Object.keys(zip.files)) {
+      if (/^xl\/(tables|comments|threadedComments|documenttasks|persons|drawings)\b|^xl\/comments\d*\.xml$|^xl\/worksheets\/_rels\//.test(k)) zip.remove(k)
+      else if (/^xl\/worksheets\/sheet\d+\.xml$/.test(k)) {
+        const xml = await zip.file(k).async('string')
+        zip.file(k, xml
+          .replace(/<conditionalFormatting\b[\s\S]*?<\/conditionalFormatting>/g, '')
+          .replace(/<dataValidations\b[\s\S]*?<\/dataValidations>/g, '')
+          .replace(/<tableParts\b[\s\S]*?<\/tableParts>/g, '')
+          .replace(/<extLst\b[\s\S]*?<\/extLst>/g, '')
+          .replace(/<(?:legacyDrawing|drawing)\b[^>]*\/>/g, ''))
+      } else if (k === '[Content_Types].xml') {
+        const ct = await zip.file(k).async('string')
+        zip.file(k, ct.replace(/<Override\b[^>]*PartName="\/xl\/(?:tables|comments|threadedComments|documenttasks|persons|drawings)[^"]*"[^>]*\/>/g, ''))
+      }
+    }
+    const limpio = await zip.generateAsync({ type: 'nodebuffer' })
+    const wb2 = new ExcelJS.Workbook()
+    await wb2.xlsx.load(limpio)
+    return wb2
+  } catch {
+    throw new Error('No se pudo leer el archivo. Debe ser un Excel .xlsx.')
+  }
+}
+
+const HOJAS = { cauchos: /^(inventario\s+(de\s+)?)?caucho/i, baterias: /^(inventario\s+(de\s+)?)?bater/i, aceites: /^(inventario\s+(de\s+)?)?aceite/i, filtros: /^(inventario\s+(de\s+)?)?filtros?\b/i, bicicletas: /bicicleta/i, otros: /^otros?\b/i, compatibilidad: /compat/i }
 export async function leerExcel(buffer, op = {}) {
-  const wb = new ExcelJS.Workbook()
-  try { await wb.xlsx.load(buffer) } catch { throw new Error('No se pudo leer el archivo. Debe ser un Excel .xlsx.') }
+  const wb = await cargarLibroXlsx(buffer)
   const out = {}
   for (const [cat, c] of Object.entries(CATS)) { if (op.tienda === 'caracas' && c.sinProductos) continue; const ws = wb.getWorksheet(c.hoja) || wb.worksheets.find(w => HOJAS[cat]?.test(w.name.trim())); if (ws) out[cat] = c.leer(ws, op) }
   if (out.cauchos) { const hc = wb.getWorksheet(CATS.cauchos.hoja) || wb.worksheets.find(w => HOJAS.cauchos?.test(w.name.trim())); const ay = hc ? ayudasDeHoja(hc) : {}; if (Object.keys(ay).length) out.cauchos.ayudas = ay }
@@ -653,7 +719,7 @@ function comparar(cat, antes, despues, diff = cambiosDe(cat, antes, despues)) {
 // lo ya publicado por ese código o, si no hay, por los datos del producto; los productos que solo se venden en Caracas llevan solo: 'caracas'.
 const CLAVE_NATURAL = {
   cauchos: i => [i.medida, i.marca, i.modelo, i.tipo], baterias: i => [i.marca, i.grupo, i.amp], aceites: i => [i.tipo, i.presentacion, i.marca],
-  bicicletas: i => [i.rin, i.modelo], otros: i => [i.marca, i.descripcion],
+  filtros: i => [i.marca, i.modelo, i.equivalencia], bicicletas: i => [i.rin, i.modelo], otros: i => [i.marca, i.descripcion],
 }
 const claveNat = (cat, i) => (CLAVE_NATURAL[cat] ? CLAVE_NATURAL[cat](i).map(x => norm(x ?? '')).join('|') : null)
 const tieneCaracas = i => Boolean(i.codigo_ccs || i.usd_c > 0 || i.stock?.caracas != null || i.solo === 'caracas')
@@ -675,12 +741,13 @@ function fusionarCaracas(cat, actual, nuevos) {
   const { pares, sinPar } = emparejarCaracas(cat, base, nuevos), unidos = new Map(), creados = [], sueltos = new Set(sinPar.map(i => i.sku))
   for (const { nuevo: n, existente: e } of pares) {
     if (e) {
-      const x = { ...e, stock: { ...e.stock, caracas: n.stock.caracas } }
+      const ccsSt = n._stock_vacio && e.codigo_ccs && e.stock?.caracas != null ? e.stock.caracas : n.stock.caracas
+      const x = { ...e, stock: { ...e.stock, caracas: ccsSt } }
       if (n.usd > 0) { x.usd_c = n.usd; x.usd_bs_c = n.usd_bs } else { delete x.usd_c; delete x.usd_bs_c }
       if (n.codigo_ccs) x.codigo_ccs = n.codigo_ccs
       unidos.set(e.sku, x)
     } else {
-      const { usd, usd_bs, stock, sku, ...resto } = n
+      const { usd, usd_bs, stock, sku, _stock_vacio, ...resto } = n
       creados.push({ sku, ...resto, usd: 0, usd_bs: 0, ...(usd > 0 && { usd_c: usd, usd_bs_c: usd_bs }), stock: { tienda_1: 0, tienda_2: 0, caracas: stock.caracas }, solo: 'caracas' })
     }
   }
@@ -766,20 +833,20 @@ function validar(cat, b, previo = {}) {
   if (!marca || marca.length > 60) throw new Error('Escribe la marca (máximo 60 letras).')
   const propios = CATS[cat].campos(b)
   if (!(usd >= 0)) throw new Error('Escribe el precio en dólares (0 si el precio se consulta).')
-  const usd_bs = usd === 0 ? 0 : Number(b.usd_bs) > 0 ? Number(b.usd_bs) : Math.ceil(usd * 1.05 - 1e-6)    // equivalente en dólares si paga en bolívares
+  const usd_bs = usd === 0 ? 0 : Number(b.usd_bs) > 0 ? Number(b.usd_bs) : cat === 'filtros' ? usd : Math.ceil(usd * 1.05 - 1e-6)    // equivalente en dólares si paga en bolívares
   const stock = { tienda_1: entero(b.cm), tienda_2: entero(b.mc) }
   if (b.cc !== '' && b.cc != null) stock.caracas = entero(b.cc)               // vacío = todavía sin dato de Caracas
   if (cat === 'bicicletas') { stock.tienda_1 = 0; delete stock.caracas }      // bicicletas: exclusivas de Master Cauchos
   const item = { ...previo, marca, ...propios, usd, usd_bs, stock }
   const usdc = b.usd_c === '' || b.usd_c == null ? 0 : Number(b.usd_c)                  // precio propio de Caracas (vacío o 0 = sin precio en Caracas)
   if (!(usdc >= 0)) throw new Error('Escribe el precio de Caracas en dólares (vacío si todavía no tiene).')
-  if (usdc > 0) { item.usd_c = usdc; item.usd_bs_c = Number(b.usd_bs_c) > 0 ? Number(b.usd_bs_c) : Math.ceil(usdc * 1.05 - 1e-6) } else { delete item.usd_c; delete item.usd_bs_c }
+  if (usdc > 0) { item.usd_c = usdc; item.usd_bs_c = Number(b.usd_bs_c) > 0 ? Number(b.usd_bs_c) : cat === 'filtros' ? usdc : Math.ceil(usdc * 1.05 - 1e-6) } else { delete item.usd_c; delete item.usd_bs_c }
   item.etiqueta = String(b.etiqueta ?? '').trim().slice(0, 60)
   for (const [campo, nombre] of [['codigo_cm', 'CM'], ['codigo_mc', 'MC'], ['codigo_ccs', 'CCS']]) {      // códigos del inventario (como las columnas CODIGO CM / MC / CCS del Excel); vacío = sin código
     if (!(campo in b)) continue
     const c = String(b[campo] ?? '').trim()
     if (c.length > 30) throw new Error(`El código ${nombre} es muy largo (máximo 30 caracteres).`)
-    if (c && leer(cat).some(x => x.sku !== previo.sku && norm(x[campo] || '') === norm(c))) throw new Error(`El código ${nombre} «${c}» ya lo tiene otro producto de esta lista.`)
+    if (c && cat !== 'aceites' && leer(cat).some(x => x.sku !== previo.sku && norm(x[campo] || '') === norm(c))) throw new Error(`El código ${nombre} «${c}» ya lo tiene otro producto de esta lista.`)
     if (c) item[campo] = c; else delete item[campo]
   }
   return item
@@ -791,34 +858,45 @@ const extension = b => TIPOS.find(([m]) => m.every((x, i) => b[i] === x))?.[1]
 const enUso = f => carruselUsa(f) || Object.keys(CATS).some(cat => leer(cat).some(i => i.imagen === f))
 const borrarSiSobra = f => { if (f && !enUso(f)) fs.rmSync(path.join(carpetaImg, f), { force: true }) }
 
-// Reemplaza las listas leídas del Excel conservando las fotos y los productos creados a mano. También la usa scripts/cargar_excel.mjs.
+// Reemplaza las listas leídas del Excel conservando las fotos, existencias vivas sincronizadas de Valery (cuando CM/MC vienen en blanco) y productos creados a mano.
 export function aplicarLista(porCategoria) {
   const totales = {}
   for (const [c, nuevos] of Object.entries(porCategoria)) {
     const actual = leer(c)
-    const imagenes = new Map(actual.filter(i => i.imagen).map(i => [i.sku, i.imagen]))
+    const imgSku = new Map(actual.filter(i => i.imagen).map(i => [i.sku, i.imagen]))
+    const imgNat = new Map(actual.filter(i => i.imagen && claveNat(c, i)).map(i => [claveNat(c, i), i.imagen]))
+    const imgBatGrupo = c === 'baterias' ? new Map(actual.filter(i => i.imagen).map(i => [`${norm(i.marca)}|${norm(i.grupo)}`, i.imagen])) : new Map()
+    const stockVivoSku = new Map(actual.filter(conCodigo).map(i => [i.sku, i.stock]))
     const manuales = actual.filter(i => i.sku.startsWith('MAN-'))                // los productos creados a mano no los toca el Excel
-    const conC = new Map(actual.filter(i => !i.sku.startsWith('MAN-') && tieneCaracas(i)).map(i => [i.sku, i])), skus = new Set(nuevos.map(i => i.sku))
-    const unir = i => {                                                          // el archivo de Maracay no trae Caracas: se conservan su precio, su existencia y su código CCS
-      const x = imagenes.has(i.sku) ? { ...i, imagen: imagenes.get(i.sku) } : i, e = conC.get(i.sku)
+    const conC = new Map(actual.filter(i => !i.sku.startsWith('MAN-') && tieneCaracas(i)).map(i => [i.sku, i]))
+    const conCNat = new Map(actual.filter(i => !i.sku.startsWith('MAN-') && tieneCaracas(i) && claveNat(c, i)).map(i => [claveNat(c, i), i]))
+    const skus = new Set(nuevos.map(i => i.sku))
+    const unir = raw => {                                                        // el archivo de Maracay no trae Caracas: se conservan su precio, su existencia y su código CCS
+      const { _stock_vacio, ...i } = raw
+      const kn = claveNat(c, i)
+      const foto = imgSku.get(i.sku) || (kn && imgNat.get(kn)) || (c === 'baterias' && imgBatGrupo.get(`${norm(i.marca)}|${norm(i.grupo)}`)) || null
+      const prevSt = _stock_vacio ? stockVivoSku.get(i.sku) : null
+      const stBase = prevSt ? { ...i.stock, tienda_1: prevSt.tienda_1 ?? 0, tienda_2: prevSt.tienda_2 ?? 0 } : i.stock
+      const x = { ...i, stock: stBase, ...(foto && { imagen: foto }) }
+      const e = conC.get(i.sku) || (kn && conCNat.get(kn))
       return e ? { ...x, ...(e.usd_c > 0 && { usd_c: e.usd_c, usd_bs_c: e.usd_bs_c }), ...(e.codigo_ccs && { codigo_ccs: e.codigo_ccs }), stock: { ...x.stock, ...(e.stock?.caracas != null && { caracas: e.stock.caracas }) } } : x
     }
-    const soloC = actual.filter(i => !i.sku.startsWith('MAN-') && !skus.has(i.sku) && tieneCaracas(i))     // ya no están en Maracay pero sí en Caracas: quedan como productos de Caracas
+    const usadosC = new Set(nuevos.map(i => (conC.get(i.sku) || (claveNat(c, i) && conCNat.get(claveNat(c, i))))?.sku).filter(Boolean))
+    const soloC = actual.filter(i => !i.sku.startsWith('MAN-') && !skus.has(i.sku) && !usadosC.has(i.sku) && tieneCaracas(i))     // ya no están en Maracay pero sí en Caracas: quedan como productos de Caracas
       .map(i => (i.solo === 'caracas' ? i : (({ codigo_cm, codigo_mc, ...r }) => ({ ...r, solo: 'caracas', usd: 0, usd_bs: 0, stock: { tienda_1: 0, tienda_2: 0, caracas: i.stock?.caracas } }))(i)))
     respaldar(c)
     guardar(c, [...nuevos.map(unir), ...soloC, ...manuales])
     totales[c] = nuevos.length + soloC.length + manuales.length
   }
   fs.mkdirSync(carpetaImg, { recursive: true })
-  for (const f of fs.readdirSync(carpetaImg)) borrarSiSobra(f)
   console.log('Lista publicada:', JSON.stringify(totales))
   return totales
 }
+export const regenerarCatalogo = () => escribir('catalogo.json', aCatalogo({}))
 
 // Pone las dimensiones de la hoja DIMENSIONES DE CAUCHOS en los cauchos ya publicados, sin tocar precios, existencias ni fotos
 export async function cargarDimensiones(buffer) {
-  const wb = new ExcelJS.Workbook()
-  try { await wb.xlsx.load(buffer) } catch { throw new Error('No se pudo leer el archivo. Debe ser un Excel .xlsx.') }
+  const wb = await cargarLibroXlsx(buffer)
   const dims = leerDimensiones(wb)
   if (!dims.size) throw new Error('No se encontró la hoja DIMENSIONES DE CAUCHOS con las columnas MEDIDA, ANCHO, ALTO y DIAMETRO.')
   const items = leer('cauchos'), nuevos = conDimensiones(items, dims)
@@ -839,6 +917,7 @@ const TABLA_REVISION = {
   baterias: { cab: ['Código', 'Marca', 'Grupo', 'Descripción', 'Precio', 'Existencia', 'Garantía', 'Especificaciones'],
     fila: (i, tienda) => [codigoDe(i), i.marca, i.grupo, i.descripcion, precioTxt(i), existencia(i.stock, tienda), i.garantia ? i.garantia + ' meses' : '', especTxt(i)] },
   aceites: { cab: ['Código', 'Tipo', 'Presentación', 'Marca', 'Precio', 'Existencia'], fila: (i, tienda) => [codigoDe(i), i.tipo, i.presentacion, i.marca, precioTxt(i), existencia(i.stock, tienda)] },
+  filtros: { cab: ['Código', 'Marca', 'Modelo', 'Equivalencia Millard', 'Tipo', 'Precio', 'Existencia'], fila: (i, tienda) => [codigoDe(i), i.marca, i.modelo || '', i.equivalencia || '', i.tipo || '', precioTxt(i), existencia(i.stock, tienda)] },
   bicicletas: { cab: ['Código', 'Rin', 'Modelo', 'Para', 'Precio', 'Existencia'], fila: (i, tienda) => [codigoDe(i), i.rin, i.modelo, i.para || '', precioTxt(i), existencia(i.stock, tienda)] },
   otros: { cab: ['Código', 'Artículo', 'Descripción', 'Precio', 'Existencia'], fila: (i, tienda) => [codigoDe(i), i.marca, i.descripcion, precioTxt(i), existencia(i.stock, tienda)] },
   compatibilidad: { cab: ['Vehículo', 'Años', 'Grupos', 'Por marca de batería'],

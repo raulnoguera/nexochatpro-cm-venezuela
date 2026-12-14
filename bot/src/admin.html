@@ -138,6 +138,7 @@ details summary{cursor:pointer;font-weight:700}
   <a href="#cauchos" data-v="cauchos"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/></svg>Cauchos<span class="n" id="n-cauchos"></span></a>
   <a href="#baterias" data-v="baterias"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="M6 7V4h3v3M15 7V4h3v3M6 13.5h4M16 11.5v4M14 13.5h4"/></svg>Baterías<span class="n" id="n-baterias"></span></a>
   <a href="#aceites" data-v="aceites"><svg viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z"/></svg>Aceites<span class="n" id="n-aceites"></span></a>
+  <a href="#filtros" data-v="filtros"><svg viewBox="0 0 24 24"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg>Filtros<span class="n" id="n-filtros"></span></a>
   <a href="#otros" data-v="otros"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Otros<span class="n" id="n-otros"></span></a>
   <a href="#bicicletas" data-v="bicicletas"><svg viewBox="0 0 24 24"><circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-8h5l3 8M10 8H8"/></svg>Bicicletas<span class="n" id="n-bicicletas"></span></a>
   <a href="#compatibilidad" data-v="compatibilidad"><svg viewBox="0 0 24 24"><path d="M5 16l1.5-5.5A2 2 0 018.4 9h7.2a2 2 0 011.9 1.5L19 16M4 16h16v3H4zM7 19v1.5M17 19v1.5"/></svg>Vehículos → batería<span class="n" id="n-compatibilidad"></span></a>
@@ -289,6 +290,9 @@ details summary{cursor:pointer;font-weight:700}
     <label class="c c-bicicletas w"><span class="l">Características (opcional)</span><input id="caracteristicas" maxlength="300" placeholder="Aluminio, frenos V-brake…" autocomplete="off"></label>
     <label class="c c-aceites"><span class="l">Tipo / viscosidad</span><input id="tipo" maxlength="60" list="tipos" placeholder="20W-50 MINERAL" autocomplete="off"></label>
     <label class="c c-aceites"><span class="l">Presentación</span><input id="presentacion" maxlength="40" list="presentaciones" placeholder="Litro, 4 Litros…" autocomplete="off"></label>
+    <label class="c c-filtros"><span class="l">Modelo del filtro</span><input id="fmodelo" maxlength="40" placeholder="ML-3593, WL-7570…" autocomplete="off"></label>
+    <label class="c c-filtros"><span class="l">Equivalencia Millard</span><input id="fequivalencia" maxlength="30" placeholder="ML-3593" autocomplete="off"></label>
+    <label class="c c-filtros"><span class="l">Tipo de filtro (opcional)</span><select id="ftipo"><option value="">Sin dato</option><option value="DE ROSCA">De rosca</option><option value="DE ELEMENTO">De elemento</option></select></label>
     <div class="sec-t p">Códigos del inventario (opcional)</div>
     <label class="p"><span class="l">Código CM Maracay</span><input id="codigo_cm" maxlength="30" autocomplete="off"></label>
     <label class="p"><span class="l">Código Master Cauchos</span><input id="codigo_mc" maxlength="30" autocomplete="off"></label>
@@ -322,8 +326,8 @@ const api = async (m, p, body, raw) => {
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No se pudo completar la acción.'); return j
 }
 const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3500) }
-const NOMBRES = { cauchos: 'Cauchos', baterias: 'Baterías', aceites: 'Aceites', bicicletas: 'Bicicletas', otros: 'Otros', compatibilidad: 'Vehículos → batería' }
-const ICONOS = { otros: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>', cauchos: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>', baterias: '<rect x="2" y="7" width="20" height="13" rx="2"/><path d="M6 7V4h3v3M15 7V4h3v3M6 13.5h4M16 11.5v4M14 13.5h4"/>', aceites: '<path d="M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z"/>', bicicletas: '<circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-8h5l3 8M10 8H8"/>', compatibilidad: '<path d="M5 16l1.5-5.5A2 2 0 018.4 9h7.2a2 2 0 011.9 1.5L19 16M4 16h16v3H4zM7 19v1.5M17 19v1.5"/>' }
+const NOMBRES = { cauchos: 'Cauchos', baterias: 'Baterías', aceites: 'Aceites', filtros: 'Filtros', bicicletas: 'Bicicletas', otros: 'Otros', compatibilidad: 'Vehículos → batería' }
+const ICONOS = { otros: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>', cauchos: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>', baterias: '<rect x="2" y="7" width="20" height="13" rx="2"/><path d="M6 7V4h3v3M15 7V4h3v3M6 13.5h4M16 11.5v4M14 13.5h4"/>', aceites: '<path d="M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z"/>', filtros: '<path d="M4 5h16l-6 7v6l-4 2v-8z"/>', bicicletas: '<circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-8h5l3 8M10 8H8"/>', compatibilidad: '<path d="M5 16l1.5-5.5A2 2 0 018.4 9h7.2a2 2 0 011.9 1.5L19 16M4 16h16v3H4zM7 19v1.5M17 19v1.5"/>' }
 const PAG = 40, IMG = 'https://crm.nexochatpro.cloud/img/'
 let CAT = 'cauchos', ITEMS = [], pag = 0, edit = null, quitar = false, FILTRO = '', NUEVO_AL_ABRIR = false
 const esCompat = () => CAT === 'compatibilidad'
@@ -334,6 +338,7 @@ const CFG = {   // campos propios de cada categoría, cómo se titula cada fila 
   bicicletas: { campos: ['rin', 'modelo', 'para', 'colores', 'caracteristicas'], titulo: i => `Rin ${i.rin} · Modelo ${i.modelo}${i.para ? ' (' + i.para + ')' : ''}`, detalle: i => i.colores || '', buscar: i => 'rin' + i.rin + i.modelo + i.para + i.colores },
   otros: { campos: ['descripcion'], titulo: i => i.descripcion, detalle: i => '', buscar: i => i.marca + i.descripcion },
   aceites: { campos: ['tipo', 'presentacion'], titulo: i => `${i.tipo} · ${i.presentacion}`, detalle: i => '', buscar: i => i.marca + i.tipo + i.presentacion },
+  filtros: { campos: ['modelo', 'equivalencia', 'tipo'], titulo: i => i.modelo || i.equivalencia, detalle: i => [i.equivalencia && i.equivalencia !== i.modelo && `Equiv. ${i.equivalencia}`, i.tipo].filter(Boolean).join(' · '), buscar: i => i.marca + (i.modelo || '') + (i.equivalencia || '') + (i.tipo || '') },
 }
 
 // ---------- navegación ----------
@@ -374,7 +379,7 @@ async function cargarInicio() {
   const fecha = r.actualizado ? new Date(r.actualizado + 'T12:00').toLocaleDateString('es-VE', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'
   $('#ini-sub').textContent = `${r.actualizado ? `Catálogo actualizado el ${fecha}. ` : ''}Todo lo que cambias aquí se ve enseguida en la web y en Nexo.`
   const chip = (c, f, n, malo) => `<button class="${n ? (malo ? 'mal' : '') : 'bien'}" data-go="${c}/${f}">${n ? `${n} ${FILTROS[f].corto}` : `0 ${FILTROS[f].corto} ✓`}</button>`
-  $('#ini-cats').innerHTML = ['cauchos', 'baterias', 'aceites', 'otros', 'bicicletas'].map(c => { const k = r.categorias[c]; return `<div class="k"><div class="t"><svg viewBox="0 0 24 24">${ICONOS[c]}</svg>${NOMBRES[c]}</div>
+  $('#ini-cats').innerHTML = ['cauchos', 'baterias', 'aceites', 'filtros', 'otros', 'bicicletas'].map(c => { const k = r.categorias[c]; return `<div class="k"><div class="t"><svg viewBox="0 0 24 24">${ICONOS[c]}</svg>${NOMBRES[c]}</div>
     <div class="g">${k.total}<small>productos</small></div>
     <div class="av">${k.total ? chip(c, 'sin_foto', k.sin_foto, true) + chip(c, 'sin_precio', k.sin_precio, true) + chip(c, 'agotados', k.agotados, false) + chip(c, 'sin_caracas', k.sin_caracas, false) + chip(c, 'sin_precio_caracas', k.sin_precio_caracas, false) : '<span class="muted">Todavía sin productos</span>'}</div>
     <div class="av"><button data-go="${c}/">Ver todos</button></div></div>` }).join('')
@@ -420,6 +425,7 @@ const COLS = {
   cauchos: [{ t: 'Código', v: codigoDeFila }, { t: 'Medida', v: i => i.medida }, { t: 'Marca', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Tipo', v: i => i.tipo }, { t: 'Lonas', n: 1, v: i => i.lonas }, { t: 'Cant. mín.', v: i => i.cant_minima || 'UNIDAD' }, ...COLS_PRECIO],
   baterias: [{ t: 'Código', v: codigoDeFila }, { t: 'Marca', v: i => i.marca }, { t: 'Grupo', v: i => i.grupo }, { t: 'Descripción', v: i => i.descripcion }, { t: 'Polaridad', v: i => i.polaridad }, { t: 'AMP', n: 1, v: i => i.amp }, { t: 'Garantía (m)', n: 1, v: i => i.garantia }, ...COLS_PRECIO],
   aceites: [{ t: 'Código', v: codigoDeFila }, { t: 'Aceite', v: i => i.tipo }, { t: 'Combo', v: i => i.presentacion }, { t: 'Marca', v: i => i.marca }, ...COLS_PRECIO],
+  filtros: [{ t: 'Código', v: codigoDeFila }, { t: 'Marca', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Equivalencia Millard', v: i => i.equivalencia }, { t: 'Tipo', v: i => i.tipo }, ...COLS_PRECIO],
   bicicletas: [{ t: 'Código', v: codigoDeFila }, { t: 'Rin', n: 1, v: i => i.rin }, { t: 'Modelo', v: i => i.modelo }, { t: 'Para', v: i => i.para }, { t: 'Colores', v: i => i.colores }, ...COLS_PRECIO],
   otros: [{ t: 'Código', v: codigoDeFila }, { t: 'Nombre', v: i => i.marca }, { t: 'Descripción', v: i => i.descripcion }, ...COLS_PRECIO],
   compatibilidad: [{ t: 'Marca', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Año desde', n: 1, v: i => i.desde }, { t: 'Año hasta', n: 1, v: i => i.hasta }, { t: 'Grupo(s)', v: i => i.grupo }, { t: 'Grupo por marca de batería', v: i => i.por_marca || '' }],
@@ -518,7 +524,8 @@ const COMUNES = ['marca', 'codigo_cm', 'codigo_mc', 'codigo_ccs', 'usd', 'usd_bs
 const camposDe = () => (esCompat() ? ['marca', ...CFG.compatibilidad.campos] : [...COMUNES, ...CFG[CAT].campos])
 const CAUCHO_ID = ['modelo', 'tipo', 'lonas', 'cant_minima', 'servicios', 'espec']       // en cauchos estos campos llevan otro id para no chocar con los de bicicletas y aceites
 const BATERIA_ID = ['servicios', 'espec', 'polaridad', 'chatarra_usd', 'chatarra_bs']      // en baterías también llevan otro id
-const idc = k => (esCompat() && k !== 'marca' ? 'v' + k : CAT === 'cauchos' && CAUCHO_ID.includes(k) ? 'c' + k : CAT === 'baterias' && BATERIA_ID.includes(k) ? 'b' + k : k)
+const FILTRO_ID = ['modelo', 'equivalencia', 'tipo']
+const idc = k => (esCompat() && k !== 'marca' ? 'v' + k : CAT === 'cauchos' && CAUCHO_ID.includes(k) ? 'c' + k : CAT === 'baterias' && BATERIA_ID.includes(k) ? 'b' + k : CAT === 'filtros' && FILTRO_ID.includes(k) ? 'f' + k : k)
 function abrir(i) {
   edit = i; quitar = false; $('#emsg').textContent = ''; $('#foto').value = ''; $('#cmarca').checked = false
   $('#dt').textContent = (i ? 'Editar ' : 'Nuevo ') + (esCompat() ? 'vehículo' : 'producto') + (i ? ' · ' + i.marca : '')

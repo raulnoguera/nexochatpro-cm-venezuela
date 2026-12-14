@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { inventario, baterias, aceites, bicicletas, otros, compatibilidad, servicios, addCita, updateCita, citas, tiendas } from './store.js'
+import { inventario, baterias, aceites, filtros, bicicletas, otros, compatibilidad, compatibilidadFiltros, servicios, addCita, updateCita, citas, tiendas } from './store.js'
 import { precio, disponibilidad, nombreTienda, horarioDe, ahoraCaracas } from './precios.js'
 import * as cw from './chatwoot.js'
 import { traspasar } from './equipos.js'
@@ -61,6 +61,23 @@ export const definiciones = [
         tipo: { type: 'string', description: 'Viscosidad y/o tipo, ej. 20W-50, SEMISINTETICO, ATF, 2 Tiempos' },
         presentacion: { type: 'string', description: 'Ej. Litro, "4 Litros"' },
         marca: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'buscar_filtros',
+    description: 'Busca filtros de aceite disponibles en inventario según el vehículo del cliente (marca, modelo, año y motor opcional, usando el catálogo oficial Millard Venezuela) o por código/referencia del filtro (ej. ML-3593, 51348, WL-7570). Solo se venden filtros de aceite.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        tienda: TIENDA,
+        cantidad: { type: 'integer', description: 'Unidades si el cliente compra filtros por separado.' },
+        vehiculo_marca: { type: 'string', description: 'Marca del vehículo, ej. Chevrolet, Toyota, Ford' },
+        vehiculo_modelo: { type: 'string', description: 'Modelo del vehículo, ej. Aveo, Corolla, Fiesta' },
+        anio: { type: 'integer', description: 'Año del vehículo, ej. 2012' },
+        motor: { type: 'string', description: 'Cilindrada o motor si el cliente lo indica, ej. 1.6, 1.8, V6' },
+        referencia: { type: 'string', description: 'Código o modelo del filtro si el cliente lo da, ej. ML-3593, 51348, PH3614' },
+        marca: { type: 'string', description: 'Marca del filtro (ej. Millard, Wix, Boss), no del vehículo' },
       },
     },
   },
@@ -288,7 +305,12 @@ export async function ejecutar(nombre, input, ctx) {
       r = r.filter(x => filas.some(c => gruposParaBateria(c, x.marca, conDatos).some(g => gruposDe(x.grupo).includes(g)) && sirvePolaridad(c.polaridad, x.grupo, x.descripcion)))      // el grupo depende de la marca de la batería
     }
     if (bat) { if (input.grupo) r = tiene('grupo', input.grupo); if (input.amperaje) r = r.filter(x => x.amp === input.amperaje) }
-    else { if (input.tipo) r = tiene('tipo', input.tipo); if (input.presentacion) r = r.filter(x => norm(x.presentacion) === norm(input.presentacion) || norm(x.presentacion).startsWith(norm(input.presentacion))) }
+    else {
+      if (input.tipo) r = tiene('tipo', input.tipo)
+      if (input.presentacion) r = r.filter(x => norm(x.presentacion) === norm(input.presentacion) || norm(x.presentacion).startsWith(norm(input.presentacion)))
+      const vendibles = r.filter(x => usdDe(x, tienda) > 0 && disponibilidad(x.stock, tienda).estado === 'disponible')
+      if (vendibles.length) r = vendibles
+    }
     const t = (await import('./store.js')).tiendas()[tienda]
     const orden = { disponible: 0, pocas_unidades: 0, por_confirmar: 1, agotado: 2 }
     const todos = r.map(x => ({ x, d: disponibilidad(x.stock, tienda) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, tienda) - sinPrecio(b.x, tienda) || usdDe(a.x, tienda) - usdDe(b.x, tienda))
@@ -302,6 +324,71 @@ export async function ejecutar(nombre, input, ctx) {
       ctx.enlace = enlaceWeb(bat ? 'baterias' : 'aceites', { ...(g && { grupo: g }), ...(ti && { tipo: ti }), ...(pr && { presentacion: pr }) }, tienda)
     }
     return { tienda: nombreTienda(tienda), acepta_cashea: t.cashea, etiqueta_tasa: t.etiqueta_tasa, ...agrupaTasa(resultados), ...(compat && { compatibilidad: compat, aviso: 'Dile que confirme con la batería actual (grupo y polaridad) antes de comprar.' }), total_coincidencias: r.length, resultados, nota: !r.length ? 'Sin coincidencias en inventario' : r.length > MAX_RESULTADOS ? `Se muestran ${MAX_RESULTADOS} de ${r.length}; pide grupo, marca o presentación para afinar` : undefined }
+  }
+  if (nombre === 'buscar_filtros') {
+    if (!tienda) return FALTA_TIENDA
+    let r = filtros().filter(x => enCiudad(x, tienda))
+    let compatFiltro = null
+    if (input.vehiculo_marca || input.vehiculo_modelo) {
+      const toksMod = String(input.vehiculo_modelo || '').split(/\s+/).map(norm).filter(Boolean)
+      let filas = compatibilidadFiltros().filter(c => {
+        if (input.vehiculo_marca && !norm(c.marca).includes(norm(input.vehiculo_marca))) return false
+        if (toksMod.length && !toksMod.every(tk => norm(`${c.marca} ${c.modelo} ${c.motor || ''}`).includes(tk))) return false
+        if (input.anio && !((c.desde || 0) <= input.anio && input.anio <= (c.hasta || 9999))) return false
+        return true
+      })
+      if (input.motor && filas.length) {
+        const porMotor = filas.filter(c => norm(c.motor).includes(norm(input.motor)))
+        if (porMotor.length) filas = porMotor
+      }
+      if (!filas.length) {
+        return {
+          tienda: nombreTienda(tienda),
+          sin_datos_compatibilidad: true,
+          instruccion: 'Ese vehículo/año no aparece en el catálogo Millard Venezuela de filtros de aceite. NUNCA adivines el filtro: pídele al cliente el código del filtro que tiene puesto actualmente o pasa la conversación a un asesor (pasar_a_humano).',
+        }
+      }
+      const refs = [...new Set(filas.map(c => norm(c.referencia)).filter(Boolean))]
+      compatFiltro = {
+        vehiculos: [...new Set(filas.slice(0, 8).map(c => `${c.marca} ${c.modelo}${c.motor ? ' (' + c.motor + ')' : ''} [${c.desde || ''}-${c.hasta || ''}] -> ${c.referencia}`))],
+        referencias_millard: [...new Set(filas.map(c => c.referencia))],
+        ...(refs.length > 1 && { aviso_motor: 'Este modelo tiene más de una referencia de filtro según la versión/motor. Indícale las opciones disponibles y pídele confirmar el motor o su filtro actual.' }),
+      }
+      r = r.filter(x => refs.includes(norm(x.equivalencia)) || refs.includes(norm(x.modelo)))
+    }
+    if (input.referencia) {
+      const q = norm(input.referencia)
+      const exactas = r.filter(x => norm(x.equivalencia) === q || norm(x.modelo) === q || norm(x.equivalencia) === 'ML' + q)
+      r = exactas.length ? exactas : r.filter(x => [x.modelo, x.equivalencia, x.codigo_cm, x.codigo_mc, x.codigo_ccs].some(v => norm(v).includes(q)))
+    }
+    if (input.marca) r = r.filter(x => norm(x.marca).includes(norm(input.marca)))
+    const vendibles = r.filter(x => usdDe(x, tienda) > 0 && disponibilidad(x.stock, tienda).estado === 'disponible')
+    if (vendibles.length) r = vendibles
+    const t = (await import('./store.js')).tiendas()[tienda]
+    const orden = { disponible: 0, pocas_unidades: 0, por_confirmar: 1, agotado: 2 }
+    const todos = r.map(x => ({ x, d: disponibilidad(x.stock, tienda) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, tienda) - sinPrecio(b.x, tienda) || usdDe(a.x, tienda) - usdDe(b.x, tienda))
+    const resultados = []
+    for (const { x, d } of todos.slice(0, MAX_RESULTADOS + 2)) {
+      resultados.push({
+        marca: x.marca,
+        modelo_filtro: x.modelo,
+        ...(x.equivalencia && { equivalencia_millard: x.equivalencia }),
+        ...(x.tipo && { tipo_filtro: x.tipo }),
+        ...(await precioONada(x, tienda)),
+        disponibilidad: d,
+      })
+    }
+    conTotales(resultados, input.cantidad)
+    return {
+      tienda: nombreTienda(tienda),
+      etiqueta_tasa: t.etiqueta_tasa,
+      ...agrupaTasa(resultados),
+      ...(compatFiltro && { compatibilidad: compatFiltro }),
+      regla_filtros: 'Solo vendemos filtros de aceite. Todas las marcas cuestan REF 6 excepto Millard que cuesta REF 8 (si el cliente lleva combo de cambio de aceite y quiere filtro marca Millard, cancela solo REF 2 adicionales).',
+      total_coincidencias: r.length,
+      resultados,
+      nota: !r.length ? 'Sin existencia disponible de ese filtro en esta ciudad' : undefined,
+    }
   }
   if (nombre === 'buscar_bicicletas') {
     // Las bicicletas están disponibles únicamente en la sede Master Cauchos (Maracay, +58 414-4885724)

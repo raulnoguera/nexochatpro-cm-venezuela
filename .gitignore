@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 .chatwoot.env
+.valery.env
 *.pem
 *.key
 id_*
@@ -19,6 +20,7 @@ bot/data/*
 !bot/data/servicios.json
 !bot/data/tiendas.json
 !bot/data/formato_cauchos.json
+!bot/data/compatibilidad_filtros.json
 
 # ---- Documentos comerciales y material pesado ----
 Cotizacion_*.pdf
