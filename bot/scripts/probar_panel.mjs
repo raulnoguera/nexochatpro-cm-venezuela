@@ -12,10 +12,12 @@ const aqui = path.dirname(new URL(import.meta.url).pathname)
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'panel-'))
 fs.mkdirSync(path.join(tmp, 'data'))
 fs.copyFileSync(path.join(aqui, '../data/tiendas.json'), path.join(tmp, 'data', 'tiendas.json'))
+fs.copyFileSync(path.join(aqui, '../data/formato_cauchos.json'), path.join(tmp, 'data', 'formato_cauchos.json'))
 process.chdir(tmp)
 process.env.LISTA_CLAVE = 'clave-de-prueba'
 const { montarLista, aCatalogo, leerExcel } = await import(pathToFileURL(path.join(aqui, '../src/lista.js')).href)
 const { ejecutar } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
+const { conEnlace } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
 const app = express(); app.use(express.json()); montarLista(app)
 const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`
 const auth = 'Basic ' + Buffer.from('x:clave-de-prueba').toString('base64')
@@ -450,6 +452,45 @@ try {
     assert.equal(catalogo().cauchos.find(x => x.m === 'Vinmax').pm, undefined)
     assert.equal(bNeto3.resultados[0].disponibilidad.estado, 'disponible')
     assert.equal(bNeto3.resultados[0].totales.cantidad, 3)
+  })
+
+  // 14) Formato WhatsApp de lista de cauchos: primero Bs ordenado de menor a mayor, sin HT en rin 13/14 (sí AT y sí HT en rin 15+), enlace web de 2do mensaje y oferta divisas de 3ro
+  fs.writeFileSync(path.join(tmp, 'data', 'inventario.json'), JSON.stringify([
+    { sku: 'R13-4', marca: 'Firestone', modelo: 'Multihawk', tipo: 'HT', medida: '165/70R13', rin: 13, usd: 60, usd_bs: 66, stock: { tienda_1: 4, tienda_2: 0 } },
+    { sku: 'R13-2', marca: 'Sportrak', modelo: 'SP716', tipo: 'HT', medida: '165/70R13', rin: 13, usd: 33, usd_bs: 37, stock: { tienda_1: 4, tienda_2: 0 } },
+    { sku: 'R13-0', marca: 'Sportrak', modelo: 'SP708', tipo: 'HT', medida: '165/70R13', rin: 13, usd: 0, usd_bs: 0, stock: { tienda_1: 0, tienda_2: 0 } },
+    { sku: 'R13-1', marca: 'Cotechoo HT', modelo: '', tipo: 'HT', medida: '165/70R13', rin: 13, usd: 29, usd_bs: 32, stock: { tienda_1: 4, tienda_2: 0 } },
+    { sku: 'R13-3', marca: 'Habilead', modelo: 'RS21', tipo: 'AT', medida: '165/70R13', rin: 13, usd: 42, usd_bs: 47, stock: { tienda_1: 4, tienda_2: 0 } },
+    { sku: 'R14-1', marca: 'Milemax', modelo: 'CH105', tipo: 'HT', medida: '185/65R14', rin: 14, usd: 35, usd_bs: 39, stock: { tienda_1: 4, tienda_2: 0 } },
+    { sku: 'R15-1', marca: 'Haida', modelo: 'HD667', tipo: 'HT', medida: '195/65R15', rin: 15, usd: 45, usd_bs: 50, stock: { tienda_1: 4, tienda_2: 0 } },
+  ]))
+  const ctx13 = { conversationId: 0 }
+  const b13 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '165/70/13' }, ctx13)
+  const b14 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65/14' }, { conversationId: 0 })
+  const b15 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '195/65/15' }, { conversationId: 0 })
+  ok('rin 13 y rin 14 omiten HT (pero conservan AT), rin 15 conserva HT, y se excluyen agotados/sin precio de la lista', () => {
+    assert.equal(b13.resultados.length, 4)
+    assert.ok(b13.resultados.every(x => x.modelo !== 'SP708'))
+    assert.equal(b13.resultados.find(x => x.marca === 'Cotechoo').tipo, undefined)
+    assert.equal(b13.resultados.find(x => x.marca === 'Habilead').tipo, 'AT')
+    assert.equal(b14.resultados[0].tipo, undefined)
+    assert.equal(b15.resultados[0].tipo, 'HT')
+  })
+  ok('mensaje_lista_bs y mensaje_lista_divisas salen ordenados de menor a mayor, con modelos visibles de Sportrak/Firestone y pie exacto', () => {
+    assert.match(b13.mensaje_lista_bs, /^🛞 165\/70\/13\n\n-Cotechoo = 32\n-Sportrak SP716 = 37\n-Habilead AT = 47\n-Firestone Multihawk = 66\n\n✅ INCLUYE:/)
+    assert.match(b13.mensaje_lista_bs, /BCV\/€\.$/)
+    assert.match(b13.mensaje_lista_divisas, /^🛞 165\/70\/13\n\n-Cotechoo = 29\n-Sportrak SP716 = 33\n-Habilead AT = 42\n-Firestone Multihawk = 60\n\n✅ INCLUYE:/)
+    assert.match(b13.mensaje_lista_divisas, /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE\.$/)
+    assert.match(b13.mensaje_oferta_divisas, /descuento adicional ✨[\s\S]*pagos en divisas\?$/)
+  })
+  ok('conEnlace une cualquier --- accidental entre marcas e inserta el enlace web como 2do mensaje antes de la oferta en divisas', () => {
+    const malCortado = b13.mensaje_lista_bs.replace('\n-Sportrak', '\n---\n-Sportrak') + '\n---\n' + b13.mensaje_oferta_divisas
+    const salida = conEnlace(malCortado, [], ctx13)
+    const burbujas = salida.split(/\n\s*-{3,}\s*\n/)
+    assert.equal(burbujas.length, 3)
+    assert.equal(burbujas[0], b13.mensaje_lista_bs)
+    assert.match(burbujas[1], /^Mira estas opciones con sus precios en nuestra página 👉 https:\/\/cmvenezuela\.com\/catalogo\.html\?/)
+    assert.equal(burbujas[2], b13.mensaje_oferta_divisas)
   })
 
   console.log(`\n${n} comprobaciones correctas`)
