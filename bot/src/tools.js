@@ -66,7 +66,7 @@ export const definiciones = [
   },
   {
     name: 'buscar_filtros',
-    description: 'Busca filtros de aceite disponibles en inventario según el vehículo del cliente (marca, modelo, año y motor opcional, usando el catálogo oficial Millard Venezuela) o por código/referencia del filtro (ej. ML-3593, 51348, WL-7570). Solo se venden filtros de aceite.',
+    description: 'Busca filtros de aceite disponibles en inventario según el vehículo del cliente (puedes llamarla solo con vehiculo_modelo y anio aunque no haya dicho la marca, ej. Aveo 2007, Optra 2011, Corolla 2015, usando el catálogo oficial Millard Venezuela) o por código/referencia del filtro (ej. ML-3593, 51348, WL-7570). Solo se venden filtros de aceite.',
     input_schema: {
       type: 'object',
       properties: {
@@ -262,6 +262,7 @@ const ALIAS_VEHICULO = [
 function canonVeh(s) {
   let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\([^)]*\)/g, ' ')
   for (const [re, rep] of ALIAS_VEHICULO) u = u.replace(re, rep)
+  u = u.replace(/\b(VEHICULOS?|CARROS?|AUTOS?|AUTOMOVIL(?:ES)?|COCHES?|CAMIONETAS?|DESCONOCID[OA]|PENDIENTE|GENERAL|CUALQUIER[A]?|NO\s+INDICA\w*|SIN\s+ESPECIFICAR|NONE|NULL)\b/g, ' ')
   return u.replace(/[^A-Z0-9]+/g, ' ').trim()
 }
 function buscarFilaAlineacion(filas, vMarca, vModelo) {
@@ -332,7 +333,10 @@ async function ejecutarServicios(input, tienda, ctx) {
   }
   const pie = pieServicio(tienda)
   const reglaDivisas = 'En todos los servicios del taller aplica exactamente el mismo monto nominal tanto en bolívares (a tasa oficial BCV/€) como para pagos en divisas (no hay descuento adicional en divisas).'
+  const txtUltSrv = String(ctx?.ultimoTextoCliente || '')
   let modo = input.tipo_consulta || ''
+  if (/\brevisi[oó]n\b/i.test(txtUltSrv) && !/\balineaci[oó]n\b/i.test(txtUltSrv)) modo = 'revision'
+  else if (/\b(monturas?|balanceos?|rotaci[oó]n(?:es)?)\b/i.test(txtUltSrv) && !/\balineaci[oó]n\b/i.test(txtUltSrv)) modo = 'ruedas'
   if (!modo) {
     if (input.rin || input.cant_montura || input.cant_balanceo || input.cant_rotacion) modo = 'ruedas'
     else if (input.vehiculo_marca || input.vehiculo_modelo) modo = 'alineacion'
@@ -340,7 +344,7 @@ async function ejecutarServicios(input, tienda, ctx) {
 
   // 1) REVISIÓN DE TREN DELANTERO / TRASERO
   if (modo === 'revision') {
-    const esTrasero = input.eje === 'trasero'
+    const esTrasero = input.eje === 'trasero' || /\btrasero\b/i.test(txtUltSrv)
     const buscado = esTrasero ? 'REVISION DE TREN TRASERO' : 'REVISION DE TREN DELANTERO'
     const fila = tablasSrv.find(x => normSrv(x.marca).includes(esTrasero ? 'TRASERO' : 'DELANTERO') && normSrv(x.marca).includes('REVISION')) || { marca: buscado, usd: 6 }
     const monto = fmtMontoSrv(fila.usd || 6)
@@ -469,9 +473,14 @@ async function ejecutarServicios(input, tienda, ctx) {
     let filas = delRin.filter(x => coincideTipoCarro(x.tipo_carro, tipoPedido, rin))
     if (!filas.length) filas = delRin
 
-    const qMont = Math.max(0, Math.trunc(Number(input.cant_montura) || 0))
-    const qBal = Math.max(0, Math.trunc(Number(input.cant_balanceo) || 0))
-    const qRot = Math.max(0, Math.trunc(Number(input.cant_rotacion) || 0))
+    const txtCli = String(ctx?.ultimoTextoCliente || '')
+    const mMont = txtCli.match(/\b(\d+)\s*monturas?\b/i)?.[1]
+    const mBal = txtCli.match(/\b(\d+)\s*balanceos?\b/i)?.[1]
+    const mRot = txtCli.match(/\b(\d+)\s*rotaci[oó]n(?:es)?\b/i)?.[1]
+    const mAmbos = txtCli.match(/\b(\d+)\s*monturas?\s+y\s+balanceos?\b/i)?.[1]
+    const qMont = Math.max(0, Math.trunc(Number(input.cant_montura || mMont || mAmbos) || 0))
+    const qBal = Math.max(0, Math.trunc(Number(input.cant_balanceo || mBal || mAmbos) || 0))
+    const qRot = Math.max(0, Math.trunc(Number(input.cant_rotacion || mRot) || 0))
     if (qMont + qBal + qRot > 0) {
       const buscarPrecio = srv => {
         const f = filas.find(x => normSrv(x.marca) === srv && !x.no_aplica && x.usd > 0)
@@ -719,10 +728,13 @@ export async function ejecutar(nombre, input, ctx) {
     }
     // Si el cliente indicó cantidad pero aún NO eligió marca y hay varias marcas en la medida, nunca reenviar toda la lista multiplicada
     if (input.cantidad && !input.marca && !input.codigo && r.length > 1) {
+      const q = Math.floor(Number(input.cantidad))
+      const mensaje_oficial = `Perfecto 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál marca le interesa para confirmarle disponibilidad de las ${q} unidades y su monto total.`
       return {
         falta_elegir_marca: true,
-        cantidad_solicitada: Math.floor(Number(input.cantidad)),
-        instruccion: 'PROHIBIDO enviar una lista de todas las marcas multiplicadas por la cantidad. Pídele al cliente en una sola frase breve que consulte las opciones en el enlace enviado arriba y nos indique qué marca le interesa para confirmarle disponibilidad de esas unidades y su total exacto. No uses REF ni ofrezcas asesor.',
+        cantidad_solicitada: q,
+        mensaje_oficial,
+        instruccion: `NO vuelvas a llamar a buscar_cauchos en este turno. Responde al cliente exactamente con: «${mensaje_oficial}»`,
       }
     }
     const t = (await import('./store.js')).tiendas()[tienda]
@@ -749,6 +761,16 @@ export async function ejecutar(nombre, input, ctx) {
     const med = unico(r.map(x => ({ m: x.medida })), 'm'), rin = unico(r.map(x => ({ r: x.rin })), 'r')
     const enlaceMedida = disp.length && (med || rin) ? enlaceWeb('cauchos', { ...(med && { medida: med }), ...(rin && { rin }) }, tienda) : null
     if (enlaceMedida) ctx.enlace = enlaceMedida
+    if ((input.marca || input.codigo) && input.cantidad && disp.length === 1 && disp[0].disponibilidad_cantidad === 'confirmada') {
+      const u = disp[0], q = Math.floor(Number(input.cantidad))
+      const totBs = q > 1 ? (u.totales?.pagando_en_bolivares_equivale_usd ?? u.totales?.pagando_en_dolares_usd) : (u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd)
+      const totUsd = q > 1 ? u.totales?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
+      const etiqBs = t.moneda_bs === 'EUR' ? 'Total a tasa BCV/€' : 'Total a tasa BCV'
+      const incluye = '✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.'
+      if (ctx) {
+        ctx.mensajeTotalCauchos = `🛞 ${(u.medida || '').replace(/R/i, '/')} — ${nom(u)} (${q} ${q === 1 ? 'unidad disponible' : 'unidades disponibles'})\n\n-${etiqBs} = ${totBs}\n-Total con descuento en divisas = ${totUsd}\n\n${incluye}\n---\n¿Desea reservarlos o agendar su instalación? Indíquenos su nombre y vehículo 🙌`
+      }
+    }
     let listas = {}
     if (!input.cantidad && med && disp.length) {
       const tit = `🛞 ${med.replace(/R/i, '/')}`
@@ -786,21 +808,26 @@ export async function ejecutar(nombre, input, ctx) {
     if (!tienda) return FALTA_TIENDA
     const bat = nombre === 'buscar_baterias'
     if (bat && !input.vehiculo_marca && !input.vehiculo_modelo && !input.grupo && !input.marca) {
+      const mensaje_oficial = '🔋 Si tenemos baterías disponibles, indiqueme:\n⚡¿Para qué vehículo la necesita?\n⚡ Año de su vehículo'
       return {
         falta_vehiculo_bateria: true,
-        instruccion: 'PROHIBIDO mostrar baterías sin conocer el vehículo o el grupo, y PROHIBIDO ofrecer asesor. Responde únicamente con el texto del protocolo:\n🔋 Si tenemos baterías disponibles, indiqueme:\n⚡¿Para qué vehículo la necesita?\n⚡ Año de su vehículo',
+        mensaje_oficial,
+        instruccion: `PROHIBIDO mostrar baterías sin conocer el vehículo o el grupo, y PROHIBIDO ofrecer asesor. Responde únicamente con: «${mensaje_oficial}»`,
       }
     }
     if (!bat && !input.tipo && !input.marca) {
+      const mensaje_oficial = 'Tenemos combos promocionales para cambio de aceite de 4, 5, 6, 7 y 8 litros + Filtro 🔥\n\n¿Qué viscosidad necesita?\n¿Sintético, Semi sintético o mineral?\n\n¿De cuantos litros necesita el cambio de aceite?'
       return {
         falta_tipo_aceite: true,
-        instruccion: 'PROHIBIDO mostrar aceites sin saber la viscosidad/tipo y los litros, y PROHIBIDO ofrecer asesor. Responde con el texto oficial del protocolo de aceite preguntando viscosidad, si es sintético/semi sintético/mineral y de cuántos litros necesita el cambio.',
+        mensaje_oficial,
+        instruccion: `PROHIBIDO mostrar aceites sin saber la viscosidad/tipo y los litros, y PROHIBIDO ofrecer asesor. Responde exactamente con: «${mensaje_oficial}»`,
       }
     }
     let r = (bat ? baterias() : aceites()).filter(x => enCiudad(x, tienda))
     const tiene = (campo, v) => r.filter(x => norm(x[campo]).includes(norm(v)))
     if (input.marca) r = r.filter(x => norm(x.marca).includes(norm(input.marca)) || norm(x.linea || x.descripcion).includes(norm(input.marca)))
     let compat, filasCompatBat = []
+    const anioBat = bat && ctx?.clienteDioAnio === false ? undefined : input.anio
     if (bat && (input.vehiculo_marca || input.vehiculo_modelo)) {                     // el grupo sale SOLO de la tabla de compatibilidad, nunca de la memoria del modelo
       const rawMod = String(input.vehiculo_modelo || '')
       const pidioBase = /\b(NORMAL|SENCILL[OA]|BASIC[OA]|ESTANDAR|STANDARD|TRADICIONAL|CLASIC[OA])\b/i.test(rawMod)
@@ -818,7 +845,7 @@ export async function ejecutar(nombre, input, ctx) {
         const sinGrand = filasSinAnio.filter(c => !canonCompatBat(c.modelo).split(' ').includes('GRAND'))
         if (sinGrand.length) filasSinAnio = sinGrand
       }
-      let filas = input.anio ? filasSinAnio.filter(c => input.anio >= c.desde && input.anio <= c.hasta) : filasSinAnio
+      let filas = anioBat ? filasSinAnio.filter(c => anioBat >= c.desde && anioBat <= c.hasta) : filasSinAnio
       if (!filas.length) return { tienda: nombreTienda(tienda), sin_datos_compatibilidad: true, instruccion: 'Ese vehículo/año no aparece en la tabla de compatibilidad. No adivines el grupo ni ofrezcas asesor de entrada: pídele amablemente al cliente el grupo o código que aparece en la etiqueta de su batería actual.' }
       if (pidioBase && qMod) {
         const exactasBase = filas.filter(c => canonCompatBat(c.modelo) === qMod)
@@ -826,21 +853,21 @@ export async function ejecutar(nombre, input, ctx) {
       }
       const firmaGrupos = c => `${c.polaridad || ''}|${JSON.stringify(c.grupos || c.grupo || '')}`
       const modelosUnicos = [...new Set(filas.map(c => c.modelo))]
-      if (!input.anio && (modelosUnicos.length > 1 || new Set(filas.map(firmaGrupos)).size > 1)) {
+      if (!anioBat && (modelosUnicos.length > 1 || new Set(filas.map(firmaGrupos)).size > 1)) {
         return {
           tienda: nombreTienda(tienda),
           falta_anio_vehiculo: true,
           ...(modelosUnicos.length > 1 && { versiones_disponibles: modelosUnicos }),
-          instruccion: `PROHIBIDO mostrar baterías sin conocer el año del vehículo${modelosUnicos.length > 1 ? ` y su versión específica (${modelosUnicos.join(', ')})` : ''}, y PROHIBIDO ofrecer asesor. Pídele brevemente al cliente el año${modelosUnicos.length > 1 ? ' y cuál de esas versiones es su vehículo' : ''}.`,
+          instruccion: `PROHIBIDO mostrar baterías sin conocer el año del vehículo${modelosUnicos.length > 1 ? ` y su versión específica (${modelosUnicos.join(', ')})` : ''}, y PROHIBIDO ofrecer asesor. Pídele brevemente al cliente el año de su vehículo${modelosUnicos.length > 1 ? ` y cuál versión tiene (${modelosUnicos.join(', ')})` : ''}.`,
         }
       }
       if (modelosUnicos.length > 1) {
         return {
           tienda: nombreTienda(tienda),
           falta_version_vehiculo: true,
-          anio: input.anio || null,
+          anio: anioBat || null,
           versiones_disponibles: modelosUnicos,
-          instruccion: `Para ese vehículo${input.anio ? ' del año ' + input.anio : ''} existen varias versiones en la tabla: ${modelosUnicos.join(', ')}. Pregúntale brevemente al cliente cuál versión específica tiene antes de recomendar y mostrar la lista de baterías. PROHIBIDO mostrar precios todavía y PROHIBIDO ofrecer asesor.`,
+          instruccion: `Para ese vehículo${anioBat ? ' del año ' + anioBat : ''} existen varias versiones en la tabla: ${modelosUnicos.join(', ')}. Pregúntale brevemente al cliente cuál versión específica tiene antes de recomendar y mostrar la lista de baterías. PROHIBIDO mostrar precios todavía y PROHIBIDO ofrecer asesor.`,
         }
       }
       filasCompatBat = filas
@@ -885,7 +912,7 @@ export async function ejecutar(nombre, input, ctx) {
       if (bat) {
         const vm = unico(filasCompatBat.map(c => ({ m: c.marca })), 'm'), vd = unico(filasCompatBat.map(c => ({ d: c.modelo })), 'd')
         const g = !vm ? unico(r.map(x => ({ g: x.grupo })), 'g') : null
-        enlaceCat = enlaceWeb('baterias', { ...(vm && vd ? { vm, vd, ...(input.anio && { va: String(input.anio) }) } : g ? { grupo: g } : {}) }, tienda)
+        enlaceCat = enlaceWeb('baterias', { ...(vm && vd ? { vm, vd, ...(anioBat && { va: String(anioBat) }) } : g ? { grupo: g } : {}) }, tienda)
       } else {
         const ti = unico(r.map(x => ({ t: x.tipo })), 't'), pr = unico(r.map(x => ({ p: x.presentacion })), 'p')
         enlaceCat = enlaceWeb('aceites', { ...(ti && { tipo: ti }), ...(pr && { presentacion: pr }) }, tienda)
@@ -898,7 +925,7 @@ export async function ejecutar(nombre, input, ctx) {
     const dispItems = todos.filter(o => o.d.estado === 'disponible' && usdDe(o.x, tienda) > 0).map(o => o.x)
     if (bat && !cantEfectiva && !input.marca && dispItems.length && (filasCompatBat.length || input.grupo)) {
       const modUnico = unico(filasCompatBat.map(c => ({ d: c.modelo })), 'd') || (filasCompatBat[0]?.modelo || '')
-      const sufAnio = input.anio ? ` (${input.anio})` : ''
+      const sufAnio = anioBat ? ` (${anioBat})` : ''
       const gTxt = String(input.grupo || '').trim().toUpperCase().replace(/^GRUPO\s+/i, '')
       const tituloBat = modUnico
         ? `BATERIAS PARA ${modUnico}${sufAnio} NUEVAS`

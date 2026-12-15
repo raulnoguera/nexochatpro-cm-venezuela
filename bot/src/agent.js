@@ -236,7 +236,7 @@ Reglas:
 - Otros artículos (bornes, bujías, tuercas, tuercas de seguridad, espárragos): busca con buscar_otros por el nombre; muestra el artículo, la descripción y el precio.
 - Bicicletas: están disponibles ÚNICAMENTE en la sede Master Cauchos (La Pirelli de Parque Aragua, Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay · WhatsApp +58 414-4885724); en CM Maracay y CM Caracas no hay bicicletas. Pide el rin (12, 16, 20, 24, 26 o 29) o el modelo y busca con buscar_bicicletas. Si la conversación NO es de Master Cauchos (cuando buscar_bicicletas trae aviso_sede), aclara con cordialidad que las bicicletas solo están disponibles en Master Cauchos y comparte su WhatsApp +58 414-4885724.
 - Aceites: sigue siempre el protocolo (pregunta viscosidad, si es sintético/semi sintético/mineral y de cuántos litros necesita el cambio). Cuando tengas viscosidad/tipo y litros, busca SIEMPRE con buscar_aceites poniendo los litros del combo en presentacion (ej. presentacion="4 Litros" o "5 Litros", NUNCA en cantidad y NUNCA respondas de memoria con mensajes viejos del chat) y sigue el mismo protocolo en dos pasos: (1) copia mensaje_lista_bs tal cual (🛢️ con todas las marcas disponibles de menor a mayor), luego --- y mensaje_oferta_divisas (el sistema inserta el enlace a la web en el medio); (2) si dice que SÍ desea la lista en divisas, envía mensaje_lista_divisas, luego --- y pregúntale qué marca del enlace/lista le interesa (NO preguntes disponibilidad ni cantidad adicional en combos de aceite, ya la lista muestra solo los disponibles para esa cantidad de litros). Cuando el cliente elija una marca de aceite, caucho o batería (ej. "Me interesa el aceite Speed 7"), NO vuelvas a llamar herramientas de otros productos consultados antes en la conversación. Si no sabe qué viscosidad usa su carro, indícale que aparece en la tapa del aceite o en el manual, sin ofrecer asesor de entrada.
-- Filtros de aceite: solo vendemos filtros de aceite (no vendemos filtros de aire, gasolina ni cabina). Si el cliente consulta si hay filtro disponible para su vehículo o por separado, pide marca, modelo y año (o código del filtro) y busca con buscar_filtros. Por separado todas las marcas cuestan REF 6 excepto Millard que cuesta REF 8; con combo promocional el filtro estándar ya viene incluido y si desea filtro Millard solo cancela REF 2 adicionales. Si el vehículo no aparece en la tabla, pídele el código del filtro actual sin ofrecer asesor de entrada.
+- Filtros de aceite: solo vendemos filtros de aceite (no vendemos filtros de aire, gasolina ni cabina). Si el cliente consulta si hay filtro disponible para su vehículo o por separado, busca directamente con buscar_filtros pasando vehiculo_modelo y anio (NO hace falta pedir la marca si ya dijo un modelo conocido como Aveo, Optra, Corolla, Fiesta, Orinoco, Hilux, etc.; solo pide modelo y año o código del filtro si aún no los dio). Por separado todas las marcas cuestan REF 6 excepto Millard que cuesta REF 8; con combo promocional el filtro estándar ya viene incluido y si desea filtro Millard solo cancela REF 2 adicionales. Si el vehículo no aparece en la tabla, pídele el código del filtro actual sin ofrecer asesor de entrada.
 - Cantidad y disponibilidad final (SOLO para cauchos): únicamente en cauchos se valida cantidad y disponibilidad al final cuando el cliente ya indicó TANTO la marca que le interesa COMO cuántas unidades necesita. Si algún resultado de esa medida trae venta_minima="solo_en_par", ten presente que se vende en cantidades pares (2, 4, 6…). Cuando tengas marca + cantidad, llama buscar_cauchos con medida, marca y cantidad: si devuelve cantidad_impar_no_permitida, explícale amablemente que ese caucho se vende en par y dale el total de opciones_en_par; si devuelve stock_insuficiente_para_cantidad, indícale sin dar cifras internas de stock que de esa marca no alcanzan las unidades solicitadas y ofrécele elegir otra marca de la lista; si devuelve disponibilidad_cantidad="confirmada", confírmale que sí están disponibles y dale el total limpio de esa marca.
 - Captura de datos: cuando el cliente ya eligió marca/opción concreta y quiere reservar o agendar, pide con naturalidad nombre y vehículo (el teléfono solo si el contexto dice que no lo tienes) en un solo mensaje corto. Guárdalos con guardar_cliente apenas los dé.
 - Citas: confirma servicio, fecha y hora, y recién ahí usa agendar_cita, solo dentro del horario (recuerda: alineación y revisión de tren es de 8:00 am a 4:00 pm) y sin horas ya pasadas hoy. Nunca digas que la cita quedó agendada si agendar_cita no devolvió ok en esta misma respuesta.
@@ -427,20 +427,26 @@ async function recuperarListaDivisas(mensajes, ctx) {
   return null
 }
 
+const DICE_LISTA_SIN_TOOL = /[🛞🔋🛢️]|(?:^|\n)\s*-[A-Za-zÁÉÍÓÚÑa-z0-9 ()./-]{2,35}=\s*\d+(?:\s*\n\s*-[A-Za-zÁÉÍÓÚÑa-z0-9 ()./-]{2,35}=\s*\d+){2,}/m
+const sinMarkdown = s => String(s || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,4}\s+/gm, '')
+
 async function conversar(payload, ctx, acum) {
-  let corregido = false
+  let corregido = false, corregidoLista = false
   const mensajes = payload.filter(x => !x.private && (x.message_type === 0 || x.message_type === 1) && x.content)
+  const ultimoCliente = [...mensajes].reverse().find(m => m.message_type === 0)
   if (ctx) {
     ctx.enlace = null
     ctx.citaOk = false
     ctx.listasCauchos = []
     ctx.mensajeServicioOficial = null
+    ctx.mensajeTotalCauchos = null
     ctx.soloServicios = true
+    ctx.ultimoTextoCliente = ultimoCliente?.content || ''
     ctx.yaMostroAlineacion = mensajes.some(m => m.message_type === 1 && /Alineaci[oó]n computarizada 3D/i.test(m.content || ''))
     ctx.clienteDioMedida = Boolean(ctx.ficha?.medida_caucho) || mensajes.some(m => m.message_type === 0 && TIENE_MEDIDA_CAUCHO.test(m.content))
+    ctx.clienteDioAnio = Boolean(ctx.ficha?.vehiculo && /\b(19[6-9]\d|20[0-2]\d)\b/.test(ctx.ficha.vehiculo)) || mensajes.some(m => m.message_type === 0 && /\b(19[6-9]\d|20[0-2]\d)\b/.test(m.content))
   }
   if (!mensajes.some(m => m.message_type === 1) && mensajes.length && soloSaluda(mensajes.at(-1).content) && mensajes.every(m => m.message_type === 0 && soloSaluda(m.content))) return bienvenida(ctx)
-  const ultimoCliente = [...mensajes].reverse().find(m => m.message_type === 0)
   if (ultimoCliente && esAbusoIA(ultimoCliente.content)) return respuestaSoloTienda(ctx)
   // Respuesta directa en código (0 tokens, sin riesgo de error) cuando el cliente dice "Sí" a la oferta de lista en divisas (cauchos, baterías o aceites)
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && quiereListaDivisas(ultimoCliente.content, mensajes)) {
@@ -466,6 +472,12 @@ async function conversar(payload, ctx, acum) {
       await ejecutar('pasar_a_humano', { motivo: 'Nexo dijo que agendó una cita que no quedó registrada; confirmar la cita con el cliente' }, ctx).catch(() => {})
       return 'Anoté tu solicitud de cita. Un asesor te la confirma por este mismo chat en breve. 🙏'
     }
+    const faltoToolServicio = !ctx?.mensajeServicioOficial && /\b(revisi[oó]n|alineaci[oó]n|monturas?|balanceos?|rotaci[oó]n)\b/i.test(ctx?.ultimoTextoCliente || '') && /\b(asesor|confirmar[aá]|tarifa)\b/i.test(texto)
+    if (!llamadas.length && !corregidoLista && !ctx?.listasCauchos?.length && !ctx?.mensajeServicioOficial && !ctx?.mensajeTotalCauchos && (DICE_LISTA_SIN_TOOL.test(texto) || faltoToolServicio)) {
+      corregidoLista = true
+      contents.push({ role: 'user', parts: [{ text: '[Sistema] PROHIBIDO responder precios o decir que un asesor confirmará la tarifa sin haber llamado a la herramienta correspondiente en este turno. Llama AHORA a buscar_cauchos, buscar_baterias, buscar_aceites o listar_servicios según lo que preguntó el cliente.' }] })
+      continue
+    }
     if (!llamadas.length) {
       if (ctx?.listasCauchos?.length) {
         const enDivisas = quiereListaDivisas(ultimoCliente?.content, mensajes) || /OFERTA EXCLUSIVA|BINANCE [YO] ZELLE/i.test(texto)
@@ -476,16 +488,26 @@ async function conversar(payload, ctx, acum) {
           return formatearListasCauchos(usar, enDivisas, payload)
         }
       }
+      if (ctx?.mensajeTotalCauchos && !ctx.citaOk && !ctx.handoff) {
+        return ctx.mensajeTotalCauchos
+      }
       if (ctx?.mensajeServicioOficial && ctx.soloServicios && !ctx.citaOk && !ctx.handoff && !/\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(norm(ultimoCliente?.content))) {
         return ctx.mensajeServicioOficial
       }
-      return conEnlace(sinCierreRepetido(texto.replace(/^.*https?:\/\/\S*catalogo\.html\S*.*$/gm, '').replace(/\n{3,}/g, '\n\n').trim(), payload, ctx), payload, ctx)    // el enlace lo pone el sistema, nunca el modelo
+      return conEnlace(sinCierreRepetido(sinMarkdown(texto).replace(/^.*https?:\/\/\S*catalogo\.html\S*.*$/gm, '').replace(/\n{3,}/g, '\n\n').trim(), payload, ctx), payload, ctx)    // el enlace lo pone el sistema, nunca el modelo
     }
     const respuestas = []
     for (const { functionCall: call } of llamadas) {
       if (ctx && !['listar_servicios', 'guardar_cliente'].includes(call.name)) ctx.soloServicios = false
       const out = await ejecutar(call.name, call.args || {}, ctx).catch(e => ({ error: e.message }))
       respuestas.push({ functionResponse: { id: call.id, name: call.name, response: out } })
+    }
+    if (llamadas.length === 1) {
+      const r0 = respuestas[0].functionResponse.response
+      if ((r0?.falta_elegir_marca || r0?.falta_vehiculo_bateria || r0?.falta_tipo_aceite || r0?.falta_vehiculo) && r0?.mensaje_oficial) {
+        const esPrimero = !mensajes.some(m => m.message_type === 1)
+        return (esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + r0.mensaje_oficial
+      }
     }
     contents.push({ role: 'user', parts: respuestas })
   }
