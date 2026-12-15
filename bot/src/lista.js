@@ -319,11 +319,12 @@ export const sirvePolaridad = (polaridadVehiculo, grupoBateria, descripcionBater
 }
 export const marcasConGrupos = filas => new Set(filas.flatMap(c => Object.keys(c.grupos || {})))
 // Grupos que le sirven a este vehículo con una batería de esa marca: la columna de su marca (la más larga que empieza igual: «Marussi Plus Limit» -> MARUSSIPLUS)
-// Líneas con designación propia: no heredan el grupo de la marca madre (Fulgor Everlite no usa el grupo de Fulgor); solo valen si el archivo trae su propia columna
-export const LINEAS_PROPIAS = ['EVERLITE']
+// Líneas con designación propia: no heredan el grupo de la marca madre (Fulgor Everlite y Fulgor Supremo no usan el grupo de Fulgor); solo valen si el archivo trae su propia columna
+export const LINEAS_PROPIAS = ['EVERLITE', 'SUPREMO']
 export const gruposParaBateria = (c, marcaBateria, conDatos) => {
   if (!c.grupos) return gruposDe(c.grupo)
-  const m = norm(marcaBateria), k = [...conDatos].filter(x => m.startsWith(x) && (!LINEAS_PROPIAS.some(l => m.includes(l)) || LINEAS_PROPIAS.some(l => x.includes(l)))).sort((a, b) => b.length - a.length)[0]
+  const m = norm(marcaBateria)
+  const k = [...conDatos].filter(x => (m.startsWith(x) || LINEAS_PROPIAS.some(l => m.includes(l) && x.includes(l))) && LINEAS_PROPIAS.every(l => !m.includes(l) || x.includes(l))).sort((a, b) => b.length - a.length)[0]
   return k ? gruposDe(c.grupos[k]) : conDatos.size ? [] : gruposDe(c.grupo)
 }
 function filasCompat(ws) {
@@ -744,7 +745,7 @@ async function cargarLibroXlsx(buffer) {
   }
 }
 
-const HOJAS = { cauchos: /^(inventario\s+(de\s+)?)?caucho/i, baterias: /^(inventario\s+(de\s+)?)?bater/i, aceites: /^(inventario\s+(de\s+)?)?aceite/i, filtros: /^(inventario\s+(de\s+)?)?filtros?\b/i, bicicletas: /bicicleta/i, otros: /^otros?\b/i, servicios_vehiculos: /^servicios?\s+(de\s+)?veh[ií]culos?$|^servicios$/i, alineacion: /alineaci[oó]n/i, compatibilidad: /compat/i }
+const HOJAS = { cauchos: /^(inventario\s+(de\s+)?)?caucho/i, baterias: /^(inventario\s+(de\s+)?)?bater/i, aceites: /^(inventario\s+(de\s+)?)?aceite/i, filtros: /^(inventario\s+(de\s+)?)?filtros?\b/i, bicicletas: /bicicleta/i, otros: /^otros?\b/i, servicios_vehiculos: /^servicios?\s+(de\s+)?veh[ií]culos?$|^servicios$/i, alineacion: /alineaci[oó]n/i, compatibilidad: /compat|aplicaci[oó]n/i }
 export async function leerExcel(buffer, op = {}) {
   const wb = await cargarLibroXlsx(buffer)
   const out = {}

@@ -616,5 +616,23 @@ try {
     assert.match(citaTarde.error, /4:00 pm/)
   })
 
+  // 17) Fulgor Supremo: no hereda el grupo de Fulgor y cruza con columna FULGOR SUPREMO o SUPREMO en hoja APLICACIONES DE BATERIAS
+  const { gruposParaBateria, marcasConGrupos } = await import(pathToFileURL(path.join(aqui, '../src/lista.js')).href)
+  const libroBatSup = new ExcelJS.Workbook()
+  const wsAp = libroBatSup.addWorksheet('APLICACIONES DE BATERIAS')
+  wsAp.addRow(['MARCA', 'MODELO', 'DESDE', 'HASTA', 'FULGOR', 'SUPREMO', 'POLARIDAD'])
+  wsAp.addRow(['TOYOTA', 'COROLLA', 2009, 2019, '24', '34', 'DERECHA'])
+  wsAp.addRow(['CHEVROLET', 'SPARK', 2006, 2015, '42', '', 'IZQUIERDA'])
+  const leidoSup = await leerExcel(Buffer.from(await libroBatSup.xlsx.writeBuffer()))
+  ok('reconoce pestaña APLICACIONES DE BATERIAS y separa Fulgor Supremo de Fulgor', () => {
+    assert.equal(leidoSup.compatibilidad.items.length, 2)
+    const conD = marcasConGrupos(leidoSup.compatibilidad.items)
+    const [corolla, spark] = leidoSup.compatibilidad.items
+    assert.deepEqual(gruposParaBateria(corolla, 'Fulgor', conD), ['24'])
+    assert.deepEqual(gruposParaBateria(corolla, 'Fulgor Supremo', conD), ['34'])
+    assert.deepEqual(gruposParaBateria(spark, 'Fulgor', conD), ['42'])
+    assert.deepEqual(gruposParaBateria(spark, 'Fulgor Supremo', conD), [])
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
