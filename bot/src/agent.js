@@ -501,8 +501,17 @@ async function conversar(payload, ctx, acum) {
       }
       if (ctx?.listasCauchos?.length) {
         const enDivisas = quiereListaDivisas(ultimoCliente?.content, mensajes) || /OFERTA EXCLUSIVA|BINANCE [YO] ZELLE/i.test(texto)
-        const nuevas = enDivisas ? ctx.listasCauchos : ctx.listasCauchos.filter(l => !mensajes.some(m => m.message_type === 1 && m.content === l.bs))
-        const usar = nuevas.length ? nuevas : (/[🛞🔋🛢️]/.test(texto) ? ctx.listasCauchos : [])
+        let candidatas = ctx.listasCauchos
+        if (!enDivisas && candidatas.length > 1) {
+          const tU = ultimoCliente?.content || ''
+          const soloCau = TIENE_MEDIDA_CAUCHO.test(tU) && !/\b(aceites?|bater[ií]as?)\b/i.test(tU)
+          const soloAc = !TIENE_MEDIDA_CAUCHO.test(tU) && !/\bbater[ií]as?\b/i.test(tU) && (/\baceites?\b|\b(0|5|10|15|20|25)\s*w?\s*[-/ ]\s*(20|30|40|50|60)\b|\b[4-8]\s*litros?\b/i.test(tU))
+          const soloBat = !TIENE_MEDIDA_CAUCHO.test(tU) && !/\baceites?\b/i.test(tU) && /\bbater[ií]as?\b/i.test(tU)
+          const catPedida = soloCau ? 'cauchos' : soloAc ? 'aceites' : soloBat ? 'baterias' : null
+          if (catPedida && candidatas.some(l => l.categoria === catPedida)) candidatas = candidatas.filter(l => l.categoria === catPedida)
+        }
+        const nuevas = enDivisas ? candidatas : candidatas.filter(l => !mensajes.some(m => m.message_type === 1 && m.content === l.bs))
+        const usar = nuevas.length ? nuevas : (/[🛞🔋🛢️]/.test(texto) ? candidatas : [])
         if (usar.length) {
           if (!enDivisas) guardarUltimasListas(ctx.conversationId, usar)
           return formatearListasCauchos(usar, enDivisas, payload)
@@ -536,10 +545,12 @@ async function conversar(payload, ctx, acum) {
       respuestas.push({ functionResponse: { id: call.id, name: call.name, response: out } })
     }
     const txtUlt = ctx?.ultimoTextoCliente || ''
+    const todasResp = respuestas.map(x => x.functionResponse.response)
+    const respFaltaMarca = todasResp.find(r => r?.falta_elegir_marca && r?.mensaje_oficial)
     const respAceiteProto = /\baceites?\b/i.test(txtUlt) && !/\bbater[ií]a/i.test(txtUlt)
-      ? respuestas.map(x => x.functionResponse.response).find(r => r?.falta_tipo_aceite && r?.mensaje_oficial)
+      ? todasResp.find(r => r?.falta_tipo_aceite && r?.mensaje_oficial)
       : null
-    const respDirecta = respAceiteProto || (llamadas.length === 1 ? respuestas[0].functionResponse.response : null)
+    const respDirecta = respFaltaMarca || respAceiteProto || (llamadas.length === 1 ? todasResp[0] : null)
     if ((respDirecta?.falta_elegir_marca || respDirecta?.falta_vehiculo_bateria || respDirecta?.falta_tipo_aceite || respDirecta?.falta_vehiculo) && respDirecta?.mensaje_oficial) {
       const esPrimero = !mensajes.some(m => m.message_type === 1)
       return (esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + respDirecta.mensaje_oficial
