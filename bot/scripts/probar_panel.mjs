@@ -651,6 +651,8 @@ try {
 
   fs.writeFileSync(path.join(tmp, 'data', 'compatibilidad.json'), JSON.stringify([
     { sku: 'COMP-AVEO', marca: 'CHEVROLET', modelo: 'AVEO', desde: 2005, hasta: 2015, polaridad: 'IZQUIERDA', grupo: '22, 42, 86', grupos: { DURFEN: '42', MARUSSIADVANCE: '22', PGT: '42, 24', ACPOWER: '22', FULGOR: '86', FULGORBLACK: '86', VELKOTRONIKS: '42', ENERGON: '42', TITAN: '42', DUNCAN: '22, 42' } },
+    { sku: 'COMP-OPTRADES', marca: 'CHEVROLET', modelo: 'OPTRA DESING', desde: 2009, hasta: 2011, polaridad: 'IZQUIERDA', grupo: '34, 22, 86', grupos: { DUNCAN: '22', FULGOR: '86', FULGORBLACK: '86', MARUSSIADVANCE: '22', ACPOWER: '22' } },
+    { sku: 'COMP-OPTRALIM', marca: 'CHEVROLET', modelo: 'OPTRA LIMITED', desde: 2008, hasta: 2012, polaridad: 'IZQUIERDA', grupo: '34, 22, 86', grupos: { DUNCAN: '22', FULGOR: '86', FULGORBLACK: '86', MARUSSIADVANCE: '22' } },
   ]))
   fs.writeFileSync(path.join(tmp, 'data', 'baterias.json'), JSON.stringify([
     { sku: 'BAT-D22', marca: 'Duncan', grupo: '22', descripcion: '850 AMP / M / IZQUIERDA', amp: 850, garantia: 18, chatarra: { usd: 10, bs: 13 }, usd: 80, usd_bs: 88, stock: { tienda_1: 2, tienda_2: 0 } },
@@ -668,15 +670,23 @@ try {
   const ctxBatAveo = { conversationId: 910, tienda: 'maracay', listasCauchos: [] }
   const batSinVeh = await ejecutar('buscar_baterias', { tienda: 'maracay' }, { conversationId: 0 })
   const batAveo = await ejecutar('buscar_baterias', { tienda: 'maracay', vehiculo_marca: 'Chevrolet', vehiculo_modelo: 'Aveo', anio: 2007 }, ctxBatAveo)
+  const batOptraAmbiguo = await ejecutar('buscar_baterias', { tienda: 'maracay', vehiculo_modelo: 'Optra', anio: 2011 }, { conversationId: 0 })
+  const batOptraDes = await ejecutar('buscar_baterias', { tienda: 'maracay', vehiculo_modelo: 'Optra Design', anio: 2011 }, { conversationId: 0, listasCauchos: [] })
+  const batOptraLim = await ejecutar('buscar_baterias', { tienda: 'maracay', vehiculo_modelo: 'Optra Limited', anio: 2011 }, { conversationId: 0, listasCauchos: [] })
   const paso1Bat = formatearListasCauchos(ctxBatAveo.listasCauchos, false, [])
   const histBat = paso1Bat.split(/\n\s*-{3,}\s*\n/).map(c => ({ message_type: 1, content: c }))
   const respSiBat = await responder([{ message_type: 0, content: 'Aveo 2007' }, ...histBat, { message_type: 0, content: 'Sí por favor' }], { conversationId: 911, tienda: 'maracay' })
-  ok('baterías: agrupa por AMP de menor a mayor y precio ascendente, con emojis de marca, códigos cortos, chatarra, garantías y enlace filtrado por vehículo/año', () => {
+  ok('baterías: incluye (año) en el título, exige versión específica cuando coinciden Optra Desing y Optra Limited, y agrupa por AMP con emojis/chatarra/garantías', () => {
     assert.equal(batSinVeh.falta_vehiculo_bateria, true)
-    assert.match(batAveo.mensaje_lista_bs, /^🔋BATERIAS PARA AVEO NUEVAS🔋\n\n🔋 800 AMP\n🇩🇪Durfen 42M = 50\n🇮🇹Marussi Advance 22M = 55\n🔥PGT 42M = 61\n🔴Velko Troniks 42M = 64\n🟠Energon 42M = 66\n⚡Titan 42M = 68\n\n🔋 850 AMP\n✨AC Power 22XA = 74\n💪Fulgor 86 = 83\n⚡Duncan 22M = 88\n\n🔋 900 AMP\n🔥PGT 24BI = 81\n🐈‍⬛Fulgor Black 86 = 86/)
+    assert.match(batAveo.mensaje_lista_bs, /^🔋BATERIAS PARA AVEO \(2007\) NUEVAS🔋\n\n🔋 800 AMP\n🇩🇪Durfen 42M = 50\n🇮🇹Marussi Advance 22M = 55\n🔥PGT 42M = 61\n🔴Velko Troniks 42M = 64\n🟠Energon 42M = 66\n⚡Titan 42M = 68\n\n🔋 850 AMP\n✨AC Power 22XA = 74\n💪Fulgor 86 = 83\n⚡Duncan 22M = 88\n\n🔋 900 AMP\n🔥PGT 24BI = 81\n🐈‍⬛Fulgor Black 86 = 86/)
     assert.match(batAveo.mensaje_lista_bs, /Sin chatarra \+ 13\n\nGarantías:\n-6 Meses Durfen, PGT 42M\n-12 Meses Marussi Advance, Velko Troniks, Energon, Titan, PGT 24BI\n-16 Meses AC Power\n-18 Meses Fulgor, Duncan\n-21 Meses Fulgor Black/)
     assert.match(batAveo.mensaje_lista_divisas, /🇩🇪Durfen 42M = 45[\s\S]*Sin Chatarra \+ 10[\s\S]*BINANCE O ZELLE\.$/)
     assert.match(ctxBatAveo.enlace, /cat=baterias&vm=CHEVROLET&vd=AVEO&va=2007$/)
+    assert.equal(batOptraAmbiguo.falta_version_vehiculo, true)
+    assert.deepEqual(batOptraAmbiguo.versiones_disponibles, ['OPTRA DESING', 'OPTRA LIMITED'])
+    assert.match(batOptraDes.mensaje_lista_bs, /^🔋BATERIAS PARA OPTRA DESING \(2011\) NUEVAS🔋[\s\S]*✨AC Power 22XA = 74/)
+    assert.match(batOptraLim.mensaje_lista_bs, /^🔋BATERIAS PARA OPTRA LIMITED \(2011\) NUEVAS🔋/)
+    assert.ok(!/AC Power/.test(batOptraLim.mensaje_lista_bs))
     const burbSiBat = respSiBat.split(/\n\s*-{3,}\s*\n/)
     assert.equal(burbSiBat.length, 2)
     assert.equal(burbSiBat[0], batAveo.mensaje_lista_divisas)
@@ -702,6 +712,7 @@ try {
   }
   wsAc10.addRow(['AC-11', '', '20W-50 MINERAL', '', '5 Litros', 'Preston', 35, 39, 3, 0])
   wsAc10.addRow(['AC-12', '', '20W-50 SEMISINTETICO', '', '4 Litros', 'Preston', 30, 33, 3, 0])
+  wsAc10.addRow(['AC-13', '', '15W-40 SEMISINTETICO', '', '4 Litros', 'Voltex', 34, 38, 3, 0])
   const revAc10 = await raw('/excel/revisar', Buffer.from(await libroAc10.xlsx.writeBuffer()))
   assert.equal(revAc10.s, 200)
   await api('POST', '/excel/publicar', { categorias: ['aceites'] })
@@ -709,17 +720,21 @@ try {
   const acSinLitros = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '20W-50 MINERAL' }, { conversationId: 0 })
   const acSinBase = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '20W-50', presentacion: '4 litros' }, { conversationId: 0 })
   const ctxAc4 = { conversationId: 920, tienda: 'maracay', listasCauchos: [] }
-  const ac4 = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: 'Aceite 20w 50 mineral', presentacion: 'Combo de 4 litros' }, ctxAc4)
+  const ac4 = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '20 50 mineral', presentacion: 'Litro', cantidad: 4 }, ctxAc4)
+  const ac1540 = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '15 40 semisintético de 4 litros' }, { conversationId: 0, listasCauchos: [] })
+  const ac5Cant = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '20 50 mineral', presentacion: '5 Litros', cantidad: 5 }, { conversationId: 0, listasCauchos: [] })
   const paso1Ac = formatearListasCauchos(ctxAc4.listasCauchos, false, [])
   const histAc = paso1Ac.split(/\n\s*-{3,}\s*\n/).map(c => ({ message_type: 1, content: c }))
   const respSiAc = await responder([{ message_type: 0, content: '4 litros' }, ...histAc, { message_type: 0, content: 'Sí envíamela' }], { conversationId: 921, tienda: 'maracay' })
-  ok('aceites: lee columna Línea en Excel/web, resuelve "4 litros" con las 10 marcas completas ordenadas, exige litros/base si faltan y responde Sí a divisas en 0 tokens', () => {
+  ok('aceites: acepta viscosidad sin W ("15 40", "20 50") y cantidad=4..8 del LLM, lee columna Línea, lista las 10 marcas y responde Sí en 0 tokens', () => {
     assert.equal(catalogo().aceites.find(x => x.m === 'Shell').l, 'Helix HX5')
     assert.equal(acSinLitros.falta_especificar_aceite, true)
     assert.equal(acSinBase.falta_especificar_aceite, true)
     assert.equal(ac4.resultados.length, 10)
     assert.match(ac4.mensaje_lista_bs, /^🛢️ 20W-50 MINERAL\nIncluye: 4 Litros \+ filtro \+ servicio de cambio gratis\n\n-Preston = 31\n-Lubrichampion = 33[\s\S]*-Sky Evolub = 47[\s\S]*-Shell Helix HX5 = 57\n\nOferta válida por 12 horas/)
     assert.match(ac4.mensaje_lista_divisas, /-Preston = 28[\s\S]*-Shell Helix HX5 = 52\n\nOferta válida por 12 horas\.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE\.$/)
+    assert.match(ac1540.mensaje_lista_bs, /^🛢️ 15W-40 SEMISINTETICO\nIncluye: 4 Litros \+ filtro \+ servicio de cambio gratis\n\n-Voltex = 38/)
+    assert.match(ac5Cant.mensaje_lista_bs, /^🛢️ 20W-50 MINERAL\nIncluye: 5 Litros \+ filtro \+ servicio de cambio gratis\n\n-Preston = 39/)
     const burbSiAc = respSiAc.split(/\n\s*-{3,}\s*\n/)
     assert.equal(burbSiAc.length, 2)
     assert.equal(burbSiAc[0], ac4.mensaje_lista_divisas)

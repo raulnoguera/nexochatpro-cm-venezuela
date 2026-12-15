@@ -57,10 +57,10 @@ export const definiciones = [
       type: 'object',
       properties: {
         tienda: TIENDA,
-        cantidad: { type: 'integer', description: 'Unidades que quiere el cliente. Pásala cuando ya eligió una opción: cada resultado trae entonces los totales exactos.' },
-        tipo: { type: 'string', description: 'Viscosidad y/o tipo, ej. 20W-50, SEMISINTETICO, ATF, 2 Tiempos' },
-        presentacion: { type: 'string', description: 'Ej. Litro, "4 Litros"' },
-        marca: { type: 'string' },
+        cantidad: { type: 'integer', description: 'Déjalo VACÍO al consultar listas o combos de 4, 5, 6, 7 u 8 litros (los litros del combo van SIEMPRE en presentacion, NUNCA en cantidad). Úsalo solo cuando el cliente ya eligió una marca específica y pide varios envases.' },
+        tipo: { type: 'string', description: 'Viscosidad y base, ej. "20W-50 MINERAL", "15W-40 SEMISINTETICO", "5W-30 SINTETICO", "ATF-3", "2 Tiempos"' },
+        presentacion: { type: 'string', description: 'Combo o presentación: "4 Litros", "5 Litros", "6 Litros", "7 Litros", "8 Litros", "Litro", "galón" o "Paila"' },
+        marca: { type: 'string', description: 'Marca específica de aceite solo cuando el cliente ya eligió una marca (ej. Speed7, Valvoline, Shell)' },
       },
     },
   },
@@ -633,10 +633,23 @@ function armarListasBaterias(items, tienda, t, tituloEncabezado) {
   }
 }
 
+const ALIAS_COMPAT_BAT = [
+  ...ALIAS_VEHICULO,
+  [/\bDESING\b/g, 'DESIGN'],
+  [/\bCILINDROS?\b/g, 'CIL'],
+]
+function canonCompatBat(s) {
+  let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[().,/-]+/g, ' ')
+  for (const [re, rep] of ALIAS_COMPAT_BAT) u = u.replace(re, rep)
+  return u.replace(/[^A-Z0-9]+/g, ' ').trim()
+}
+
 function canonTokensTipoAceite(s) {
   let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
   u = u.replace(/\bSEMI\s*[-]?\s*SINTETICO\b/g, 'SEMISINTETICO')
-  u = u.replace(/\b(\d{1,2}W)\s*[-]?\s*(\d{2})\b/g, '$1-$2')
+  u = u.replace(/\b(\d{1,2})W\s*[-/]?\s*(\d{2,3})\b/g, '$1W-$2')
+  u = u.replace(/\b(0|5|10|15|20|25)\s*[-/ ]\s*(20|30|40|50|60)\b/g, '$1W-$2')
+  u = u.replace(/\b(75|80|85)\s*[-/ ]\s*(80|90|140)\b/g, '$1W-$2')
   u = u.replace(/\b[4-8]\s*(LITROS?|LTS?|L)\b/g, ' ')
   u = u.replace(/\b(ACEITES?|LUBRICANTES?|DE|PARA|MOTOR|COMBOS?|CAMBIO|PRESENTACION)\b/g, ' ')
   return u.split(/[^A-Z0-9-]+/).filter(Boolean)
@@ -789,14 +802,54 @@ export async function ejecutar(nombre, input, ctx) {
     if (input.marca) r = r.filter(x => norm(x.marca).includes(norm(input.marca)) || norm(x.linea || x.descripcion).includes(norm(input.marca)))
     let compat, filasCompatBat = []
     if (bat && (input.vehiculo_marca || input.vehiculo_modelo)) {                     // el grupo sale SOLO de la tabla de compatibilidad, nunca de la memoria del modelo
-      const filas = compatibilidad().filter(c => (!input.vehiculo_marca || norm(c.marca).includes(norm(input.vehiculo_marca))) && (!input.vehiculo_modelo || norm(c.modelo).includes(norm(input.vehiculo_modelo))) && (!input.anio || (input.anio >= c.desde && input.anio <= c.hasta)))
-      if (!filas.length) return { tienda: nombreTienda(tienda), sin_datos_compatibilidad: true, instruccion: 'Ese vehículo no aparece en la tabla de compatibilidad. No adivines el grupo ni ofrezcas asesor de entrada: pídele amablemente al cliente el grupo o código que aparece en la etiqueta de su batería actual.' }
+      const rawMod = String(input.vehiculo_modelo || '')
+      const pidioBase = /\b(NORMAL|SENCILL[OA]|BASIC[OA]|ESTANDAR|STANDARD|TRADICIONAL|CLASIC[OA])\b/i.test(rawMod)
+      const qMar = canonCompatBat(input.vehiculo_marca)
+      const qMod = canonCompatBat(rawMod.replace(/\b(NORMAL|SENCILL[OA]|BASIC[OA]|ESTANDAR|STANDARD|TRADICIONAL|CLASIC[OA])\b/gi, ' '))
+      const toksMod = qMod.split(' ').filter(Boolean)
+      let filasSinAnio = compatibilidad().filter(c => {
+        if (input.modelo_exacto && input.vehiculo_modelo) return c.modelo === input.vehiculo_modelo && (!qMar || canonCompatBat(c.marca) === qMar)
+        const marC = canonCompatBat(c.marca), modC = canonCompatBat(c.modelo), fullC = `${marC} ${modC}`.trim()
+        if (qMar && !marC.includes(qMar) && !fullC.split(' ').includes(qMar)) return false
+        if (toksMod.length && !toksMod.every(tk => fullC.split(' ').some(w => w === tk || (tk.length >= 4 && w.startsWith(tk))))) return false
+        return true
+      })
+      if (toksMod.length && !toksMod.includes('GRAND')) {
+        const sinGrand = filasSinAnio.filter(c => !canonCompatBat(c.modelo).split(' ').includes('GRAND'))
+        if (sinGrand.length) filasSinAnio = sinGrand
+      }
+      let filas = input.anio ? filasSinAnio.filter(c => input.anio >= c.desde && input.anio <= c.hasta) : filasSinAnio
+      if (!filas.length) return { tienda: nombreTienda(tienda), sin_datos_compatibilidad: true, instruccion: 'Ese vehículo/año no aparece en la tabla de compatibilidad. No adivines el grupo ni ofrezcas asesor de entrada: pídele amablemente al cliente el grupo o código que aparece en la etiqueta de su batería actual.' }
+      if (pidioBase && qMod) {
+        const exactasBase = filas.filter(c => canonCompatBat(c.modelo) === qMod)
+        if (exactasBase.length) filas = exactasBase
+      }
+      const firmaGrupos = c => `${c.polaridad || ''}|${JSON.stringify(c.grupos || c.grupo || '')}`
+      const modelosUnicos = [...new Set(filas.map(c => c.modelo))]
+      if (!input.anio && (modelosUnicos.length > 1 || new Set(filas.map(firmaGrupos)).size > 1)) {
+        return {
+          tienda: nombreTienda(tienda),
+          falta_anio_vehiculo: true,
+          ...(modelosUnicos.length > 1 && { versiones_disponibles: modelosUnicos }),
+          instruccion: `PROHIBIDO mostrar baterías sin conocer el año del vehículo${modelosUnicos.length > 1 ? ` y su versión específica (${modelosUnicos.join(', ')})` : ''}, y PROHIBIDO ofrecer asesor. Pídele brevemente al cliente el año${modelosUnicos.length > 1 ? ' y cuál de esas versiones es su vehículo' : ''}.`,
+        }
+      }
+      if (modelosUnicos.length > 1) {
+        return {
+          tienda: nombreTienda(tienda),
+          falta_version_vehiculo: true,
+          anio: input.anio || null,
+          versiones_disponibles: modelosUnicos,
+          instruccion: `Para ese vehículo${input.anio ? ' del año ' + input.anio : ''} existen varias versiones en la tabla: ${modelosUnicos.join(', ')}. Pregúntale brevemente al cliente cuál versión específica tiene antes de recomendar y mostrar la lista de baterías. PROHIBIDO mostrar precios todavía y PROHIBIDO ofrecer asesor.`,
+        }
+      }
       filasCompatBat = filas
       const conDatos = marcasConGrupos(compatibilidad())
       const porMarca = {}; for (const c of filas) for (const [k, t] of Object.entries(c.grupos || {})) porMarca[k] = [...new Set([...(porMarca[k] || []), ...gruposDe(t)])]
       compat = { vehiculo: [...new Set(filas.map(c => `${c.marca} ${c.modelo}`))].join(', '), ...([...new Set(filas.map(c => c.polaridad).filter(Boolean))].length && { polaridad_vehiculo: [...new Set(filas.map(c => c.polaridad).filter(Boolean))].join(' / '), nota_polaridad: 'Solo se muestran baterías de esa polaridad; los grupos 30H, 30HCT, 4D y 8D no dependen de la polaridad.' }), ...(Object.keys(porMarca).length ? { grupo_segun_marca_de_bateria: porMarca, aviso: 'El grupo depende de la marca de la batería: no mezcles grupos de otras marcas.' } : { grupos_compatibles: [...new Set(filas.map(c => c.grupo))] }) }
       r = r.filter(x => filas.some(c => gruposParaBateria(c, x.marca, conDatos).some(g => gruposDe(x.grupo).includes(g)) && sirvePolaridad(c.polaridad, x.grupo, x.descripcion)))      // el grupo depende de la marca de la batería
     }
+    const cantNumAceite = !bat ? Math.trunc(Number(input.cantidad) || 0) : 0
     if (bat) {
       if (input.grupo) r = tiene('grupo', input.grupo)
       if (input.amperaje) r = r.filter(x => x.amp === input.amperaje)
@@ -807,6 +860,7 @@ export async function ejecutar(nombre, input, ctx) {
     } else {
       let presBuscada = canonPresAceite(input.presentacion)
       if (!presBuscada && input.tipo && /\b[4-8]\s*(litros?|lts?|l)\b/i.test(input.tipo)) presBuscada = canonPresAceite(input.tipo)
+      if (!input.marca && cantNumAceite >= 4 && cantNumAceite <= 8 && (!presBuscada || presBuscada === 'LITRO')) presBuscada = `${cantNumAceite} LITROS`
       if (input.tipo) {
         const toks = canonTokensTipoAceite(input.tipo)
         if (toks.length) r = r.filter(x => { const xt = canonTokensTipoAceite(x.tipo); return toks.every(tk => xt.some(w => w === tk || (tk.length >= 4 && tk !== 'SINTETICO' && w.includes(tk)))) })
@@ -815,15 +869,16 @@ export async function ejecutar(nombre, input, ctx) {
       const vendibles = r.filter(x => usdDe(x, tienda) > 0 && disponibilidad(x.stock, tienda).estado === 'disponible')
       if (vendibles.length) r = vendibles
     }
+    const cantEfectiva = !bat && !input.marca ? undefined : input.cantidad
     const t = (await import('./store.js')).tiendas()[tienda]
     const orden = { disponible: 0, pocas_unidades: 0, por_confirmar: 1, agotado: 2 }
     const todos = r.map(x => ({ x, d: disponibilidad(x.stock, tienda) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, tienda) - sinPrecio(b.x, tienda) || (usdBsDe(a.x, tienda) || usdDe(a.x, tienda)) - (usdBsDe(b.x, tienda) || usdDe(b.x, tienda)) || usdDe(a.x, tienda) - usdDe(b.x, tienda))
-    const limite = !input.marca && !input.cantidad ? 60 : MAX_RESULTADOS
+    const limite = !input.marca && !cantEfectiva ? 60 : MAX_RESULTADOS
     const resultados = []
     for (const { x, d } of todos.slice(0, limite)) resultados.push({
       marca: x.marca, ...(bat ? { descripcion: x.descripcion, grupo: x.grupo, ...(x.amp && { amperaje: x.amp }), ...(x.garantia && { garantia_meses: x.garantia }), ...(x.chatarra && { chatarra: x.chatarra }), ...((x.servicios || []).filter(z => !z.startsWith('-')).length && { servicios_incluidos: x.servicios.filter(z => !z.startsWith('-')) }), ...(x.espec?.length && { especificaciones: x.espec.map(e => `${e.k}: ${e.v}`).join('; ') }) } : { ...(x.linea && { linea: x.linea }), tipo: x.tipo, presentacion: x.presentacion }),
       ...(x.nota && { nota: x.nota }), ...(await precioONada(x, tienda)), disponibilidad: d })
-    conTotales(resultados, input.cantidad)
+    conTotales(resultados, cantEfectiva)
 
     let enlaceCat = null
     if (resultados.some(x => x.pagando_en_dolares_usd)) {
@@ -841,10 +896,15 @@ export async function ejecutar(nombre, input, ctx) {
     // Listas deterministas en 2 pasos (Bs -> enlace -> oferta divisas -> lista divisas) para Baterías y Aceites
     let listas = {}
     const dispItems = todos.filter(o => o.d.estado === 'disponible' && usdDe(o.x, tienda) > 0).map(o => o.x)
-    if (bat && !input.cantidad && !input.marca && dispItems.length && (filasCompatBat.length || input.grupo)) {
-      const modUnico = unico(filasCompatBat.map(c => ({ d: c.modelo })), 'd')
+    if (bat && !cantEfectiva && !input.marca && dispItems.length && (filasCompatBat.length || input.grupo)) {
+      const modUnico = unico(filasCompatBat.map(c => ({ d: c.modelo })), 'd') || (filasCompatBat[0]?.modelo || '')
+      const sufAnio = input.anio ? ` (${input.anio})` : ''
       const gTxt = String(input.grupo || '').trim().toUpperCase().replace(/^GRUPO\s+/i, '')
-      const tituloBat = modUnico ? `BATERIAS PARA ${modUnico} NUEVAS` : /^PARA\s+/i.test(gTxt) ? `BATERIAS ${gTxt} NUEVAS` : `BATERIAS GRUPO ${gTxt} NUEVAS`
+      const tituloBat = modUnico
+        ? `BATERIAS PARA ${modUnico}${sufAnio} NUEVAS`
+        : gTxt
+          ? (/^PARA\s+/i.test(gTxt) ? `BATERIAS ${gTxt} NUEVAS` : `BATERIAS GRUPO ${gTxt} NUEVAS`)
+          : 'BATERIAS NUEVAS'
       listas = armarListasBaterias(dispItems, tienda, t, tituloBat)
       const clave = `baterias:${tituloBat}`
       if (Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.clave === clave)) {
@@ -858,7 +918,7 @@ export async function ejecutar(nombre, input, ctx) {
           preguntaUnidades: 'Puede revisar su foto y detalles en el enlace enviado arriba. ¿Cuál opción le interesa? 🙌',
         })
       }
-    } else if (!bat && !input.cantidad && !input.marca && dispItems.length) {
+    } else if (!bat && !cantEfectiva && !input.marca && dispItems.length) {
       const tiposDisp = [...new Set(dispItems.map(x => x.tipo).filter(Boolean))]
       const presDisp = [...new Set(dispItems.map(x => x.presentacion).filter(Boolean))]
       if (tiposDisp.length > 1 || presDisp.length > 1) {
