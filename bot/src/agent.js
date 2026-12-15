@@ -443,6 +443,7 @@ async function conversar(payload, ctx, acum) {
     ctx.mensajeTotalCauchos = null
     ctx.mensajeOtros = null
     ctx.llamoServiciosEnTurno = false
+    ctx.llamoBusquedaEnTurno = false
     ctx.soloServicios = true
     ctx.soloOtros = true
     ctx.ultimoTextoCliente = ultimoCliente?.content || ''
@@ -476,14 +477,21 @@ async function conversar(payload, ctx, acum) {
       await ejecutar('pasar_a_humano', { motivo: 'Nexo dijo que agendó una cita que no quedó registrada; confirmar la cita con el cliente' }, ctx).catch(() => {})
       return 'Anoté tu solicitud de cita. Un asesor te la confirma por este mismo chat en breve. 🙏'
     }
+    const txtCliGuard = ctx?.ultimoTextoCliente || ''
     const enHiloServicio = mensajes.slice(-4).some(m => m.message_type === 1 && /Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN/i.test(m.content || ''))
     const faltoToolServicio = !ctx?.llamoServiciosEnTurno && (
-      (/\b(revisi[oó]n|alineaci[oó]n|monturas?|balanceos?|rotaci[oó]n)\b/i.test(ctx?.ultimoTextoCliente || '') && /\b(asesor|confirmar[aá]|tarifa|no se alinea|no realizamos)\b/i.test(texto)) ||
+      (/\b(revisi[oó]n|alineaci[oó]n|monturas?|balanceos?|rotaci[oó]n)\b/i.test(txtCliGuard) && /\b(asesor|confirmar[aá]|tarifa|no se alinea|no realizamos)\b/i.test(texto)) ||
       (enHiloServicio && /\b(no se alinea|no realizamos|asesor le confirmar[aá])\b/i.test(texto))
     )
-    if (!llamadas.length && !corregidoLista && !ctx?.listasCauchos?.length && !ctx?.mensajeServicioOficial && !ctx?.mensajeTotalCauchos && (DICE_LISTA_SIN_TOOL.test(texto) || faltoToolServicio)) {
+    const negoSinBuscar = !ctx?.llamoBusquedaEnTurno && /\b(no tenemos|no contamos|no hay disponibilidad|sin disponibilidad|sin existencia|agotad[oa]s?|no disponemos)\b/i.test(texto) && !/\b(cashea|filtro de aire|filtro de gasolina|filtro de cabina)\b/i.test(texto)
+    const dioDatoSinBuscar = !ctx?.llamoBusquedaEnTurno && (
+      TIENE_MEDIDA_CAUCHO.test(txtCliGuard) ||
+      /\b(0|5|10|15|20|25)\s*w?\s*[-/ ]\s*(20|30|40|50|60)\b/i.test(txtCliGuard) ||
+      /\b[4-8]\s*(litros?|lts?)\b/i.test(txtCliGuard)
+    )
+    if (!llamadas.length && !corregidoLista && !ctx?.listasCauchos?.length && !ctx?.mensajeServicioOficial && !ctx?.mensajeTotalCauchos && (DICE_LISTA_SIN_TOOL.test(texto) || faltoToolServicio || negoSinBuscar || dioDatoSinBuscar)) {
       corregidoLista = true
-      contents.push({ role: 'user', parts: [{ text: '[Sistema] PROHIBIDO responder precios, negar disponibilidad de un servicio o decir que un asesor confirmará la tarifa sin haber llamado a la herramienta correspondiente en este turno. Llama AHORA a buscar_cauchos, buscar_baterias, buscar_aceites o listar_servicios según lo que preguntó el cliente.' }] })
+      contents.push({ role: 'user', parts: [{ text: '[Sistema] IGNORA cualquier respuesta vieja del historial sobre disponibilidad o precios: el inventario se actualiza en vivo. PROHIBIDO decir que no hay disponibilidad o dar precios sin llamar a la herramienta en ESTE turno. Llama AHORA MISMO a buscar_aceites, buscar_cauchos, buscar_baterias, buscar_filtros o listar_servicios con los datos del último mensaje del cliente.' }] })
       continue
     }
     if (!llamadas.length) {
@@ -520,6 +528,7 @@ async function conversar(payload, ctx, acum) {
     }
     const respuestas = []
     for (const { functionCall: call } of llamadas) {
+      if (ctx && /^buscar_|^listar_servicios$/.test(call.name)) ctx.llamoBusquedaEnTurno = true
       if (ctx && call.name === 'listar_servicios') ctx.llamoServiciosEnTurno = true
       if (ctx && !['listar_servicios', 'guardar_cliente'].includes(call.name)) ctx.soloServicios = false
       if (ctx) ctx.soloOtros = (ctx.soloOtros ?? true) && ['buscar_otros', 'guardar_cliente'].includes(call.name)
