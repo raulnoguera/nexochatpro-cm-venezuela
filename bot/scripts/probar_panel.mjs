@@ -650,12 +650,16 @@ try {
   })
 
   fs.writeFileSync(path.join(tmp, 'data', 'compatibilidad.json'), JSON.stringify([
-    { sku: 'COMP-AVEO', marca: 'CHEVROLET', modelo: 'AVEO', desde: 2005, hasta: 2015, polaridad: 'IZQUIERDA', grupo: '22, 42, 86', grupos: { DURFEN: '42', MARUSSIADVANCE: '22', PGT: '42, 24', ACPOWER: '22', FULGOR: '86', DUNCAN: '22, 42' } },
+    { sku: 'COMP-AVEO', marca: 'CHEVROLET', modelo: 'AVEO', desde: 2005, hasta: 2015, polaridad: 'IZQUIERDA', grupo: '22, 42, 86', grupos: { DURFEN: '42', MARUSSIADVANCE: '22', PGT: '42, 24', ACPOWER: '22', FULGOR: '86', FULGORBLACK: '86', VELKOTRONIKS: '42', ENERGON: '42', TITAN: '42', DUNCAN: '22, 42' } },
   ]))
   fs.writeFileSync(path.join(tmp, 'data', 'baterias.json'), JSON.stringify([
     { sku: 'BAT-D22', marca: 'Duncan', grupo: '22', descripcion: '850 AMP / M / IZQUIERDA', amp: 850, garantia: 18, chatarra: { usd: 10, bs: 13 }, usd: 80, usd_bs: 88, stock: { tienda_1: 2, tienda_2: 0 } },
     { sku: 'BAT-P42', marca: 'PGT', grupo: '42', descripcion: '800 AMP / M / IZQUIERDA', amp: 800, garantia: 6, chatarra: { usd: 10, bs: 13 }, usd: 55, usd_bs: 61, stock: { tienda_1: 3, tienda_2: 0 } },
+    { sku: 'BAT-VT42', marca: 'Velko Troniks', grupo: '42', descripcion: '800 AMP / M / IZQUIERDA', amp: 800, garantia: 12, chatarra: { usd: 10, bs: 13 }, usd: 58, usd_bs: 64, stock: { tienda_1: 2, tienda_2: 0 } },
+    { sku: 'BAT-EN42', marca: 'Energon', grupo: '42', descripcion: '800 AMP / M / IZQUIERDA', amp: 800, garantia: 12, chatarra: { usd: 10, bs: 13 }, usd: 60, usd_bs: 66, stock: { tienda_1: 2, tienda_2: 0 } },
+    { sku: 'BAT-TI42', marca: 'Titan', grupo: '42', descripcion: '800 AMP / M / IZQUIERDA', amp: 800, garantia: 12, chatarra: { usd: 10, bs: 13 }, usd: 62, usd_bs: 68, stock: { tienda_1: 2, tienda_2: 0 } },
     { sku: 'BAT-P24', marca: 'PGT', grupo: '24', descripcion: '900 AMP / BI / IZQUIERDA', amp: 900, garantia: 12, chatarra: { usd: 10, bs: 13 }, usd: 73, usd_bs: 81, stock: { tienda_1: 2, tienda_2: 0 } },
+    { sku: 'BAT-FB86', marca: 'Fulgor Black', grupo: '86', descripcion: '900 AMP / IZQUIERDA', amp: 900, garantia: 21, chatarra: { usd: 10, bs: 13 }, usd: 78, usd_bs: 86, stock: { tienda_1: 2, tienda_2: 0 } },
     { sku: 'BAT-DU42', marca: 'Durfen', grupo: '42', descripcion: '800 AMP / M / IZQUIERDA', amp: 800, garantia: 6, chatarra: { usd: 10, bs: 13 }, usd: 45, usd_bs: 50, stock: { tienda_1: 4, tienda_2: 0 } },
     { sku: 'BAT-MA22', marca: 'Marussi Advance', grupo: '22', descripcion: '800 AMP / M / IZQUIERDA', amp: 800, garantia: 12, chatarra: { usd: 10, bs: 13 }, usd: 50, usd_bs: 55, stock: { tienda_1: 2, tienda_2: 0 } },
     { sku: 'BAT-AC22', marca: 'AC Power', grupo: '22', descripcion: '850 AMP / XA / IZQUIERDA', amp: 850, garantia: 16, chatarra: { usd: 10, bs: 13 }, usd: 67, usd_bs: 74, stock: { tienda_1: 1, tienda_2: 0 } },
@@ -669,8 +673,8 @@ try {
   const respSiBat = await responder([{ message_type: 0, content: 'Aveo 2007' }, ...histBat, { message_type: 0, content: 'Sí por favor' }], { conversationId: 911, tienda: 'maracay' })
   ok('baterías: agrupa por AMP de menor a mayor y precio ascendente, con emojis de marca, códigos cortos, chatarra, garantías y enlace filtrado por vehículo/año', () => {
     assert.equal(batSinVeh.falta_vehiculo_bateria, true)
-    assert.match(batAveo.mensaje_lista_bs, /^🔋BATERIAS PARA AVEO NUEVAS🔋\n\n🔋 800 AMP\n🇩🇪Durfen 42M = 50\n🇮🇹Marussi Advance 22M = 55\n🔥PGT 42M = 61\n\n🔋 850 AMP\n✨AC Power 22XA = 74\n💪Fulgor 86 = 83\n⚡Duncan 22M = 88\n\n🔋 900 AMP\n🔥PGT 24BI = 81/)
-    assert.match(batAveo.mensaje_lista_bs, /Sin chatarra \+ 13\n\nGarantías:\n-6 Meses Durfen, PGT 42M\n-12 Meses Marussi Advance, PGT 24BI\n-16 Meses AC Power\n-18 Meses Fulgor, Duncan/)
+    assert.match(batAveo.mensaje_lista_bs, /^🔋BATERIAS PARA AVEO NUEVAS🔋\n\n🔋 800 AMP\n🇩🇪Durfen 42M = 50\n🇮🇹Marussi Advance 22M = 55\n🔥PGT 42M = 61\n🔴Velko Troniks 42M = 64\n🟠Energon 42M = 66\n⚡Titan 42M = 68\n\n🔋 850 AMP\n✨AC Power 22XA = 74\n💪Fulgor 86 = 83\n⚡Duncan 22M = 88\n\n🔋 900 AMP\n🔥PGT 24BI = 81\n🐈‍⬛Fulgor Black 86 = 86/)
+    assert.match(batAveo.mensaje_lista_bs, /Sin chatarra \+ 13\n\nGarantías:\n-6 Meses Durfen, PGT 42M\n-12 Meses Marussi Advance, Velko Troniks, Energon, Titan, PGT 24BI\n-16 Meses AC Power\n-18 Meses Fulgor, Duncan\n-21 Meses Fulgor Black/)
     assert.match(batAveo.mensaje_lista_divisas, /🇩🇪Durfen 42M = 45[\s\S]*Sin Chatarra \+ 10[\s\S]*BINANCE O ZELLE\.$/)
     assert.match(ctxBatAveo.enlace, /cat=baterias&vm=CHEVROLET&vd=AVEO&va=2007$/)
     const burbSiBat = respSiBat.split(/\n\s*-{3,}\s*\n/)
