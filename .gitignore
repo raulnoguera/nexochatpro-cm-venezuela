@@ -22,6 +22,7 @@ bot/data/*
 !bot/data/alineacion.json
 !bot/data/tiendas.json
 !bot/data/formato_cauchos.json
+!bot/data/emojis_baterias.json
 !bot/data/compatibilidad_filtros.json
 
 # ---- Documentos comerciales y material pesado ----

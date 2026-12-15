@@ -322,11 +322,11 @@ const CATS = {
     msg: p => `la batería ${p.m} ${p.d} (${p.g})`,
   },
   aceites: {
-    nombre: 'Aceites', pista: 'Ej. 20W-50 o Gonher', titulo: 'Escribe la viscosidad o la marca',
-    texto: p => p.m + p.t + p.p,
+    nombre: 'Aceites', pista: 'Ej. 20W-50, Helix o Gonher', titulo: 'Escribe la viscosidad o la marca',
+    texto: p => p.m + (p.l || '') + p.t + p.p,
     filtros: () => [],                                  // los aceites se filtran con Tipo → Viscosidad → Presentación (ver filtrosAceites)
     titulo_p: p => p.t, tags: p => [p.p],
-    msg: p => `el aceite ${p.m} ${p.t} (${p.p})`,
+    msg: p => `el aceite ${p.m}${p.l ? ' ' + p.l : ''} ${p.t} (${p.p})`,
   },
   otros: {
     nombre: 'Otros', pista: 'Ej. nombre del producto', titulo: 'Escribe el producto o la marca', sinMarca: true,
@@ -565,7 +565,7 @@ function card(p) {
   const precioBs = tasa ? `<div class="bs"><b>Bs ${bs(pb(p) * tasa)}</b> pagando en bolívares<br><span class="sub">(${ref(pb(p))} a ${ci.etiqueta})</span></div>` : '';
   const esPar = CAT === 'cauchos' && (ciudad() === 'caracas' ? !!p.pc : !!p.pm);
   const tags = c.tags(p).concat(esPar ? ['Venta en par'] : [], p.x && !(CAT === 'cauchos' && /^\d+\s*lonas$/i.test(p.x.trim())) ? [p.x] : []);
-  return `<article class="card"><div class="ph${p.i ? ' foto' : ''}">${p.i ? `<img src="${esc(p.i)}" alt="${esc(p.m + ' ' + c.titulo_p(p))}" loading="lazy" draggable="false" referrerpolicy="strict-origin-when-cross-origin">` : ICONOS[CAT]}</div>${cabTarjeta(CAT === 'cauchos' ? `<h4 class="tit">${esc(tituloCaucho(p))}</h4>` : CAT === 'baterias' ? `<h4 class="tit">${esc(tituloBateria(p))}</h4>` : CAT === 'aceites' ? `<h4>${esc(corregir(p.m))}</h4><div class="brand">${esc(corregir(c.titulo_p(p)))}</div>` : `<div class="brand">${esc(corregir(p.m))}${p.mo ? ' · ' + esc(p.mo) : ''}</div><h4>${esc(corregir(c.titulo_p(p)))}</h4>`, [k, t])}${CAT === 'cauchos' ? subCaucho(p) : CAT === 'baterias' ? subBateria(p) : ''}
+  return `<article class="card"><div class="ph${p.i ? ' foto' : ''}">${p.i ? `<img src="${esc(p.i)}" alt="${esc(p.m + ' ' + c.titulo_p(p))}" loading="lazy" draggable="false" referrerpolicy="strict-origin-when-cross-origin">` : ICONOS[CAT]}</div>${cabTarjeta(CAT === 'cauchos' ? `<h4 class="tit">${esc(tituloCaucho(p))}</h4>` : CAT === 'baterias' ? `<h4 class="tit">${esc(tituloBateria(p))}</h4>` : CAT === 'aceites' ? `<h4>${esc(corregir(p.m + (p.l ? ' · ' + p.l : '')))}</h4><div class="brand">${esc(corregir(c.titulo_p(p)))}</div>` : `<div class="brand">${esc(corregir(p.m))}${p.mo ? ' · ' + esc(p.mo) : ''}</div><h4>${esc(corregir(c.titulo_p(p)))}</h4>`, [k, t])}${CAT === 'cauchos' ? subCaucho(p) : CAT === 'baterias' ? subBateria(p) : ''}
     <div class="tags">${tags.map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div>${c.sub && c.sub(p) ? `<div class="sub">${esc(c.sub(p))}</div>` : ''}${CAT === 'aceites' ? bloqueAceite(p) : ''}
     <div class="price">${pu(p) > 0 ? `<div class="usd">${refGrande(pu(p))}<small>Oferta en divisa</small></div>${precioBs}` : '<div class="usd consulta">Consultar precio</div><div class="bs">Te lo confirmamos por WhatsApp</div>'}</div>
     ${CAT === 'cauchos' ? bloqueCaucho(p) : CAT === 'baterias' ? bloqueBateria(p) : ''}

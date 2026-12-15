@@ -291,6 +291,7 @@ details summary{cursor:pointer;font-weight:700}
     <label class="c c-bicicletas"><span class="l">Para (opcional)</span><input id="para" maxlength="30" placeholder="NIÑO, NIÑA…" autocomplete="off"></label>
     <label class="c c-bicicletas w"><span class="l">Colores (separados por coma)</span><input id="colores" maxlength="120" placeholder="Azul, Rojo, Verde" autocomplete="off"></label>
     <label class="c c-bicicletas w"><span class="l">Características (opcional)</span><input id="caracteristicas" maxlength="300" placeholder="Aluminio, frenos V-brake…" autocomplete="off"></label>
+    <label class="c c-aceites"><span class="l">Línea (opcional, ej. Helix, Rimula)</span><input id="linea" maxlength="40" placeholder="Helix, Rimula…" autocomplete="off"></label>
     <label class="c c-aceites"><span class="l">Tipo / viscosidad</span><input id="tipo" maxlength="60" list="tipos" placeholder="20W-50 MINERAL" autocomplete="off"></label>
     <label class="c c-aceites"><span class="l">Presentación</span><input id="presentacion" maxlength="40" list="presentaciones" placeholder="Litro, 4 Litros…" autocomplete="off"></label>
     <label class="c c-filtros"><span class="l">Modelo del filtro</span><input id="fmodelo" maxlength="40" placeholder="ML-3593, WL-7570…" autocomplete="off"></label>
@@ -353,7 +354,7 @@ const CFG = {   // campos propios de cada categoría, cómo se titula cada fila 
   alineacion: { campos: ['modelo', 'no_aplica', 'delantera', 'ambas', 'laina'], titulo: i => i.modelo, detalle: i => i.no_aplica ? 'N/A (no se alinea en tienda)' : Number(i.delantera) > 0 ? `Delantera: ${i.delantera}${Number(i.ambas) > 0 ? ' · Del. y tras.: ' + i.ambas : ''}${Number(i.laina) > 0 ? ' · No incluye lainas' : ''}` : 'Sin tarifa cargada (pasa a asesor)', buscar: i => i.marca + i.modelo },
   bicicletas: { campos: ['rin', 'modelo', 'para', 'colores', 'caracteristicas'], titulo: i => `Rin ${i.rin} · Modelo ${i.modelo}${i.para ? ' (' + i.para + ')' : ''}`, detalle: i => i.colores || '', buscar: i => 'rin' + i.rin + i.modelo + i.para + i.colores },
   otros: { campos: ['descripcion'], titulo: i => i.descripcion, detalle: i => '', buscar: i => i.marca + i.descripcion },
-  aceites: { campos: ['tipo', 'presentacion'], titulo: i => `${i.tipo} · ${i.presentacion}`, detalle: i => '', buscar: i => i.marca + i.tipo + i.presentacion },
+  aceites: { campos: ['linea', 'tipo', 'presentacion'], titulo: i => `${i.linea ? i.linea + ' · ' : ''}${i.tipo} · ${i.presentacion}`, detalle: i => '', buscar: i => i.marca + (i.linea || '') + i.tipo + i.presentacion },
   filtros: { campos: ['modelo', 'equivalencia', 'tipo'], titulo: i => i.modelo || i.equivalencia, detalle: i => [i.equivalencia && i.equivalencia !== i.modelo && `Equiv. ${i.equivalencia}`, i.tipo].filter(Boolean).join(' · '), buscar: i => i.marca + (i.modelo || '') + (i.equivalencia || '') + (i.tipo || '') },
 }
 
@@ -444,7 +445,7 @@ const COLS_PRECIO = [{ t: 'Precio $', f: 'usd', step: '0.01', v: i => i.usd }, {
 const COLS = {
   cauchos: [{ t: 'Código', v: codigoDeFila }, { t: 'Medida', v: i => i.medida }, { t: 'Marca', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Tipo', v: i => i.tipo }, { t: 'Lonas', n: 1, v: i => i.lonas }, { t: 'Cant. mín.', v: i => i.cant_minima || 'UNIDAD' }, ...COLS_PRECIO],
   baterias: [{ t: 'Código', v: codigoDeFila }, { t: 'Marca', v: i => i.marca }, { t: 'Grupo', v: i => i.grupo }, { t: 'Descripción', v: i => i.descripcion }, { t: 'Polaridad', v: i => i.polaridad }, { t: 'AMP', n: 1, v: i => i.amp }, { t: 'Garantía (m)', n: 1, v: i => i.garantia }, ...COLS_PRECIO],
-  aceites: [{ t: 'Código', v: codigoDeFila }, { t: 'Aceite', v: i => i.tipo }, { t: 'Combo', v: i => i.presentacion }, { t: 'Marca', v: i => i.marca }, ...COLS_PRECIO],
+  aceites: [{ t: 'Código', v: codigoDeFila }, { t: 'Aceite', v: i => i.tipo }, { t: 'Combo', v: i => i.presentacion }, { t: 'Marca', v: i => i.marca }, { t: 'Línea', v: i => i.linea || '' }, ...COLS_PRECIO],
   filtros: [{ t: 'Código', v: codigoDeFila }, { t: 'Marca', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Equivalencia Millard', v: i => i.equivalencia }, { t: 'Tipo', v: i => i.tipo }, ...COLS_PRECIO],
   bicicletas: [{ t: 'Código', v: codigoDeFila }, { t: 'Rin', n: 1, v: i => i.rin }, { t: 'Modelo', v: i => i.modelo }, { t: 'Para', v: i => i.para }, { t: 'Colores', v: i => i.colores }, ...COLS_PRECIO],
   otros: [{ t: 'Código', v: codigoDeFila }, { t: 'Nombre', v: i => i.marca }, { t: 'Descripción', v: i => i.descripcion }, ...COLS_PRECIO],

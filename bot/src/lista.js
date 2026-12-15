@@ -227,9 +227,9 @@ function filasBaterias(ws, op) {
   })
   return { items, omitidas }
 }
-const armarAceite = v => {                                               // en el inventario nuevo la presentación va en la columna COMBO
-  const tipo = txt(v('ACEITE')), presentacion = txt(v('COMBO')), marca = txt(v('MARCA'))
-  return { desc: `${tipo} ${marca}`.trim(), falta: !tipo || !marca ? 'tipo o marca' : '', item: { marca, tipo, presentacion } }
+const armarAceite = v => {                                               // en el inventario nuevo la presentación va en la columna COMBO y la línea opcional en LINEA
+  const tipo = txt(v('ACEITE')), presentacion = txt(v('COMBO')), marca = txt(v('MARCA')), linea = txt(v('LINEA'))
+  return { desc: [tipo, marca, linea].filter(Boolean).join(' ').trim(), falta: !tipo || !marca ? 'tipo o marca' : '', item: { marca, ...(linea && { linea }), tipo, presentacion } }
 }
 function filasAceites(ws, op) {
   if (esNuevo(ws)) return filasConCodigo(ws, armarAceite, op)
@@ -567,16 +567,17 @@ export const CATS = {
   },
   aceites: {
     archivo: 'aceites.json', hoja: 'ACEITES', leer: filasAceites,
-    nombre: i => `${i.marca} ${i.tipo} ${i.presentacion}`,
-    web: i => ({ ...comun(i), t: i.tipo, p: i.presentacion }),
+    nombre: i => [i.marca, i.linea, i.tipo, i.presentacion].filter(Boolean).join(' '),
+    web: i => ({ ...comun(i), t: i.tipo, p: i.presentacion, ...(i.linea && { l: i.linea }) }),
     orden: (a, b) => a.t.localeCompare(b.t, 'es', { numeric: true }) || a.p.localeCompare(b.p, 'es', { numeric: true }) || a.u - b.u,
     campos: b => {
-      const tipo = String(b.tipo ?? '').trim(), presentacion = String(b.presentacion ?? '').trim()
+      const tipo = String(b.tipo ?? '').trim(), presentacion = String(b.presentacion ?? '').trim(), linea = String(b.linea ?? '').trim()
       if (!tipo || tipo.length > 60) throw new Error('Escribe el tipo de aceite, por ejemplo 20W-50 MINERAL.')
       if (!presentacion || presentacion.length > 40) throw new Error('Escribe la presentación, por ejemplo Litro o 4 Litros.')
-      return { tipo, presentacion }
+      if (linea.length > 40) throw new Error('La línea es muy larga (máximo 40 letras).')
+      return { tipo, presentacion, ...(linea && { linea }) }
     },
-    vista: i => ({ tipo: i.tipo, presentacion: i.presentacion }),
+    vista: i => ({ tipo: i.tipo, presentacion: i.presentacion, linea: i.linea ?? '' }),
   },
 }
 
@@ -770,7 +771,7 @@ const valoresComparables = (cat, i, tienda = 'maracay') => tienda === 'caracas' 
   : cat === 'servicios_vehiculos' ? { Servicio: i.marca, Rin: i.rin, 'Tipo de carro': i.tipo_carro, Precio: i.no_aplica ? 'N/A' : (i.usd || ''), Bs: i.no_aplica ? 'N/A' : (i.usd_bs || '') }
   : cat === 'alineacion' ? { Marca: i.marca, Modelo: i.modelo, 'Alineación delantera': i.no_aplica ? 'N/A' : (i.delantera || ''), 'Delantera y trasera': i.no_aplica ? 'N/A' : (i.ambas || ''), 'Si requiere laina': i.no_aplica ? 'N/A' : (i.laina || '') }
   : ({
-    Marca: i.marca, Modelo: i.modelo, Tipo: i.tipo, Lonas: i.lonas, ...(cat === 'cauchos' && { 'Cantidad mínima': i.cant_minima || 'UNIDAD' }), Medida: i.medida, Rin: i.rin, Descripción: i.descripcion, Grupo: i.grupo, Amperaje: i.amp, 'Garantía (meses)': i.garantia,
+    Marca: i.marca, ...(cat === 'aceites' && { Línea: i.linea }), Modelo: i.modelo, Tipo: i.tipo, Lonas: i.lonas, ...(cat === 'cauchos' && { 'Cantidad mínima': i.cant_minima || 'UNIDAD' }), Medida: i.medida, Rin: i.rin, Descripción: i.descripcion, Grupo: i.grupo, Amperaje: i.amp, 'Garantía (meses)': i.garantia,
     Presentación: i.presentacion, Para: i.para, Colores: i.colores, 'Código CM': i.codigo_cm, 'Código MC': i.codigo_mc,
     ...(CATS[cat].sinProductos ? { 'Grupos por marca de batería': Object.entries(i.grupos || {}).map(([k, g]) => `${k}: ${g}`).join(' · ') }
       : { Precio: precioTxt(i), 'Precio pagando en bolívares (equivale a)': i.usd_bs > 0 ? 'REF ' + i.usd_bs : '', 'Existencia CM': i.stock?.tienda_1, 'Existencia MC': i.stock?.tienda_2 }),
@@ -807,7 +808,7 @@ function comparar(cat, antes, despues, diff = cambiosDe(cat, antes, despues)) {
 // Un producto puede tener precio propio en Caracas (usd_c y usd_bs_c), su existencia (stock.caracas) y su código CCS. El archivo de Caracas se une con
 // lo ya publicado por ese código o, si no hay, por los datos del producto; los productos que solo se venden en Caracas llevan solo: 'caracas'.
 const CLAVE_NATURAL = {
-  cauchos: i => [i.medida, i.marca, i.modelo, i.tipo], baterias: i => [i.marca, i.grupo, i.amp], aceites: i => [i.tipo, i.presentacion, i.marca],
+  cauchos: i => [i.medida, i.marca, i.modelo, i.tipo], baterias: i => [i.marca, i.grupo, i.amp], aceites: i => [i.tipo, i.presentacion, i.marca, i.linea],
   filtros: i => [i.marca, i.modelo, i.equivalencia], bicicletas: i => [i.rin, i.modelo], otros: i => [i.marca, i.descripcion],
 }
 const claveNat = (cat, i) => (CLAVE_NATURAL[cat] ? CLAVE_NATURAL[cat](i).map(x => norm(x ?? '')).join('|') : null)
@@ -1009,7 +1010,7 @@ const TABLA_REVISION = {
     fila: (i, tienda) => [codigoDe(i), i.medida, i.marca, i.modelo || '', [i.tipo, i.lonas && i.lonas + ' lonas', i.cant_minima === 'PAR' && 'Venta en par'].filter(Boolean).join(' · '), precioTxt(i), existencia(i.stock, tienda), especTxt(i), (i.servicios || []).join(' · ')] },
   baterias: { cab: ['Código', 'Marca', 'Grupo', 'Descripción', 'Precio', 'Existencia', 'Garantía', 'Especificaciones'],
     fila: (i, tienda) => [codigoDe(i), i.marca, i.grupo, i.descripcion, precioTxt(i), existencia(i.stock, tienda), i.garantia ? i.garantia + ' meses' : '', especTxt(i)] },
-  aceites: { cab: ['Código', 'Tipo', 'Presentación', 'Marca', 'Precio', 'Existencia'], fila: (i, tienda) => [codigoDe(i), i.tipo, i.presentacion, i.marca, precioTxt(i), existencia(i.stock, tienda)] },
+  aceites: { cab: ['Código', 'Tipo', 'Presentación', 'Marca', 'Línea', 'Precio', 'Existencia'], fila: (i, tienda) => [codigoDe(i), i.tipo, i.presentacion, i.marca, i.linea || '', precioTxt(i), existencia(i.stock, tienda)] },
   filtros: { cab: ['Código', 'Marca', 'Modelo', 'Equivalencia Millard', 'Tipo', 'Precio', 'Existencia'], fila: (i, tienda) => [codigoDe(i), i.marca, i.modelo || '', i.equivalencia || '', i.tipo || '', precioTxt(i), existencia(i.stock, tienda)] },
   bicicletas: { cab: ['Código', 'Rin', 'Modelo', 'Para', 'Precio', 'Existencia'], fila: (i, tienda) => [codigoDe(i), i.rin, i.modelo, i.para || '', precioTxt(i), existencia(i.stock, tienda)] },
   otros: { cab: ['Código', 'Artículo', 'Descripción', 'Precio', 'Existencia'], fila: (i, tienda) => [codigoDe(i), i.marca, i.descripcion, precioTxt(i), existencia(i.stock, tienda)] },
