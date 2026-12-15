@@ -431,10 +431,14 @@ const PROTOCOLO_ACEITE = 'Tenemos combos promocionales para cambio de aceite de 
 const DICE_LISTA_SIN_TOOL = /[🛞🔋🛢️]|(?:^|\n)\s*-[A-Za-zÁÉÍÓÚÑa-z0-9 ()./-]{2,35}=\s*\d+(?:\s*\n\s*-[A-Za-zÁÉÍÓÚÑa-z0-9 ()./-]{2,35}=\s*\d+){2,}/m
 const sinMarkdown = s => String(s || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,4}\s+/gm, '')
 
+const SOLO_CANTIDAD_CAUCHOS = /^(?:(?:hola|buenas|amigo|ok|perfecto|fino|dale)[,\s]+)*(?:necesito|quiero|busco|ser[ií]an|son|dame|llevo|me llevo|para)?\s*([1-9]\d?)\s*(?:cauchos?|unidades?|llantas?)?[.!?\s]*$/i
+
 async function conversar(payload, ctx, acum) {
   let corregido = false, corregidoLista = false
   const mensajes = payload.filter(x => !x.private && (x.message_type === 0 || x.message_type === 1) && x.content)
   const ultimoCliente = [...mensajes].reverse().find(m => m.message_type === 0)
+  const clientesPrevios = mensajes.filter(m => m.message_type === 0)
+  const cantPrevMatch = clientesPrevios.length >= 2 ? String(clientesPrevios.at(-2).content || '').trim().match(SOLO_CANTIDAD_CAUCHOS) : null
   if (ctx) {
     ctx.enlace = null
     ctx.citaOk = false
@@ -446,6 +450,7 @@ async function conversar(payload, ctx, acum) {
     ctx.llamoBusquedaEnTurno = false
     ctx.soloServicios = true
     ctx.soloOtros = true
+    ctx.cantidadCauchosPendiente = cantPrevMatch ? Number(cantPrevMatch[1]) : undefined
     ctx.ultimoTextoCliente = ultimoCliente?.content || ''
     ctx.yaMostroAlineacion = mensajes.some(m => m.message_type === 1 && /Alineaci[oó]n computarizada 3D/i.test(m.content || ''))
     ctx.clienteDioMedida = Boolean(ctx.ficha?.medida_caucho) || mensajes.some(m => m.message_type === 0 && TIENE_MEDIDA_CAUCHO.test(m.content))
@@ -453,6 +458,15 @@ async function conversar(payload, ctx, acum) {
   }
   if (!mensajes.some(m => m.message_type === 1) && mensajes.length && soloSaluda(mensajes.at(-1).content) && mensajes.every(m => m.message_type === 0 && soloSaluda(m.content))) return bienvenida(ctx)
   if (ultimoCliente && esAbusoIA(ultimoCliente.content)) return respuestaSoloTienda(ctx)
+  // Respuesta directa en 0 tokens cuando el cliente indica solo la cantidad ("Necesito 2") tras mostrarle una lista de cauchos
+  const mSoloCant = ultimoCliente && String(ultimoCliente.content || '').trim().match(SOLO_CANTIDAD_CAUCHOS)
+  if (mSoloCant) {
+    const idxUltC = mensajes.map(m => m.message_type).lastIndexOf(0)
+    const botRecientes = (idxUltC > 0 ? mensajes.slice(Math.max(0, idxUltC - 4), idxUltC) : []).filter(m => m.message_type === 1)
+    if (botRecientes.some(m => /qué marca le interesa y cuántas unidades|🛞\s*[0-9]/.test(m.content || ''))) {
+      return `Perfecto 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál marca le interesa para confirmarle disponibilidad de las ${Number(mSoloCant[1])} unidades y su monto total.`
+    }
+  }
   // Respuesta directa en código (0 tokens, sin riesgo de error) cuando el cliente dice "Sí" a la oferta de lista en divisas (cauchos, baterías o aceites)
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && quiereListaDivisas(ultimoCliente.content, mensajes)) {
     const listasPrev = await recuperarListaDivisas(mensajes, ctx)

@@ -709,7 +709,10 @@ export async function ejecutar(nombre, input, ctx) {
     let r = inventario().filter(x => enCiudad(x, tienda))
     if (input.medida) r = r.filter(x => normMed(x.medida).includes(normMed(input.medida)))
     if (input.rin) r = r.filter(x => x.rin === input.rin)
-    if (input.marca) r = r.filter(x => x.marca.toLowerCase().includes(input.marca.toLowerCase()))
+    if (input.marca) {
+      const toksM = String(input.marca).split(/\s+/).map(norm).filter(Boolean)
+      r = r.filter(x => toksM.every(tk => norm(`${x.marca} ${x.modelo || ''} ${x.tipo || ''}`).includes(tk)))
+    }
     if (input.codigo) { const k = String(input.codigo).trim(); r = r.filter(x => x.codigo_cm === k || x.codigo_mc === k || x.codigo_ccs === k) }     // código exacto, sin tolerancia
     else {
       // En listas por medida nunca se mezclan opciones agotadas ni sin precio cuando sí hay opciones disponibles con precio
@@ -747,7 +750,8 @@ export async function ejecutar(nombre, input, ctx) {
       const tip = tipoLista(x)
       resultados.push({ marca: marcaLista(x), ...(x.modelo && modeloVisible(x, input) && { modelo: x.modelo }), ...(tip && { tipo: tip }), ...(x.lonas && { lonas: x.lonas }), ...(soloEnPar(x, tienda) && { venta_minima: 'solo_en_par' }), _stock_total: x._stock_grupo ?? stockTotalCiudad(x.stock, tienda), _stock_real: !String(x.sku || '').startsWith('FILA-'), ...(serviciosDe(x).length && { servicios_incluidos: serviciosDe(x) }), ...(x.espec?.length && { especificaciones: x.espec.map(e => `${e.k}: ${e.v}`).join('; ') }), medida: x.medida, ...(x.detalle && { presentacion: x.detalle }), ...(x.nota && { nota: x.nota }), ...(await precioONada(x, tienda)), disponibilidad: d })
     }
-    conTotalesCauchos(resultados, input.cantidad)
+    const cantCauchos = input.cantidad || ((input.marca || input.codigo) ? ctx?.cantidadCauchosPendiente : undefined)
+    conTotalesCauchos(resultados, cantCauchos)
     const disp = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd !== undefined)
     const nom = x => [x.marca, x.modelo && !norm(x.marca).includes(norm(x.modelo)) ? x.modelo : '', x.tipo].filter(Boolean).join(' ')
     const enPar = disp.filter(x => x.venta_minima === 'solo_en_par')
@@ -759,8 +763,8 @@ export async function ejecutar(nombre, input, ctx) {
     const med = unico(r.map(x => ({ m: x.medida })), 'm'), rin = unico(r.map(x => ({ r: x.rin })), 'r')
     const enlaceMedida = disp.length && (med || rin) ? enlaceWeb('cauchos', { ...(med && { medida: med }), ...(rin && { rin }) }, tienda) : null
     if (enlaceMedida) ctx.enlace = enlaceMedida
-    if ((input.marca || input.codigo) && input.cantidad && disp.length === 1 && disp[0].disponibilidad_cantidad === 'confirmada') {
-      const u = disp[0], q = Math.floor(Number(input.cantidad))
+    if ((input.marca || input.codigo) && cantCauchos && disp.length === 1 && disp[0].disponibilidad_cantidad === 'confirmada') {
+      const u = disp[0], q = Math.floor(Number(cantCauchos))
       const totBs = q > 1 ? (u.totales?.pagando_en_bolivares_equivale_usd ?? u.totales?.pagando_en_dolares_usd) : (u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd)
       const totUsd = q > 1 ? u.totales?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
       const etiqBs = t.moneda_bs === 'EUR' ? 'Total a tasa BCV/€' : 'Total a tasa BCV'
@@ -770,7 +774,7 @@ export async function ejecutar(nombre, input, ctx) {
       }
     }
     let listas = {}
-    if (!input.cantidad && med && disp.length) {
+    if (!cantCauchos && med && disp.length) {
       const tit = `🛞 ${med.replace(/R/i, '/')}`
       const incluye = '✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.'
       const ordBs = [...disp].sort((a, b) => (a.pagando_en_bolivares_equivale_usd ?? a.pagando_en_dolares_usd) - (b.pagando_en_bolivares_equivale_usd ?? b.pagando_en_dolares_usd))
