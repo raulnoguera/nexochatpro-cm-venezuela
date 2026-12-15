@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { inventario, baterias, aceites, filtros, bicicletas, otros, compatibilidad, compatibilidadFiltros, servicios, addCita, updateCita, citas, tiendas } from './store.js'
+import { inventario, baterias, aceites, filtros, bicicletas, otros, compatibilidad, compatibilidadFiltros, servicios, serviciosVehiculos, alineacion, addCita, updateCita, citas, tiendas } from './store.js'
 import { precio, disponibilidad, nombreTienda, horarioDe, ahoraCaracas } from './precios.js'
 import * as cw from './chatwoot.js'
 import { traspasar } from './equipos.js'
@@ -93,8 +93,34 @@ export const definiciones = [
   },
   {
     name: 'listar_servicios',
-    description: 'Lista servicios del taller (montaje, balanceo, alineación, etc.) con precio en dólares y en bolívares según la tienda.',
-    input_schema: { type: 'object', properties: { tienda: TIENDA } },
+    description: 'Consulta precios oficiales de servicios del taller: alineación computarizada 3D por vehículo, revisión de tren delantero/trasero, y montura, balanceo y rotación por rin y tipo de vehículo (incluyendo cálculo del total cuando el cliente indica cantidades). Devuelve mensaje_oficial listo para enviar tal cual.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        tienda: TIENDA,
+        tipo_consulta: {
+          type: 'string',
+          enum: ['alineacion', 'revision', 'ruedas'],
+          description: '"alineacion" para alineación computarizada 3D; "revision" para revisión de tren delantero o trasero; "ruedas" para montura, balanceo y/o rotación.',
+        },
+        vehiculo_marca: { type: 'string', description: 'Marca del vehículo (ej. Chevrolet, Chery, Toyota, Ford)' },
+        vehiculo_modelo: { type: 'string', description: 'Modelo del vehículo (ej. Aveo, Orinoco, Grand Tiger, Corolla, Hilux, NPR)' },
+        eje: {
+          type: 'string',
+          enum: ['delantero', 'trasero', 'ambos'],
+          description: 'En alineación usa "trasero" o "ambos" SOLO si el cliente pregunta expresamente por el tren trasero o por ambos trenes. En revisión usa "delantero" o "trasero".',
+        },
+        rin: { type: 'string', description: 'Número de rin para montura, balanceo o rotación (ej. "13", "14", "15", "16", "17", "17.5", "18", "20", "22.5")' },
+        tipo_carro: {
+          type: 'string',
+          enum: ['vehiculo', 'camioneta', 'camioneta_pequena', 'camioneta_grande', 'camioneta_mt', 'camioneta_blindada', 'camion', 'gandola'],
+          description: 'Tipo de vehículo para montura/balanceo/rotación: "vehiculo" (carro/sedán/hatchback), "camioneta" (SUV/pickup), "camioneta_pequena", "camioneta_grande", "camioneta_mt" (con caucho MT de taco), "camioneta_blindada", "camion" o "gandola".',
+        },
+        cant_montura: { type: 'integer', description: 'Cantidad de monturas cuando el cliente indica cuántas quiere (ej. 4).' },
+        cant_balanceo: { type: 'integer', description: 'Cantidad de balanceos cuando el cliente indica cuántos quiere (ej. 4).' },
+        cant_rotacion: { type: 'integer', description: 'Cantidad de rotaciones cuando el cliente indica cuántas quiere (ej. 4).' },
+      },
+    },
   },
   {
     name: 'guardar_cliente',
@@ -191,14 +217,318 @@ const conTotalesCauchos = (resultados, cantidad) => {
 }
 // La cita debe tener fecha y hora válidas, no estar en el pasado y caer dentro del horario de la tienda (el modelo no lo cumplía solo)
 const aMin = h => { const m = String(h).match(/^(\d{1,2}):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : null }
-function revisarHorario({ fecha, hora }, tienda, ctx) {
+function revisarHorario({ fecha, hora, servicio }, tienda, ctx) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha)) || aMin(hora) === null) return 'La fecha debe ser YYYY-MM-DD y la hora HH:MM en 24 h. Corrígelas y vuelve a llamar.'
   const hoy = ahoraCaracas()
   if (`${fecha} ${String(hora).padStart(5, '0')}` < hoy) return `Esa fecha y hora ya pasaron (ahora son las ${hoy.slice(11)} del ${hoy.slice(0, 10)}). Pídele al cliente otra hora y no digas que quedó agendada.`
   const h = tienda && horarioDe(tienda, ctx?.marca)
   if (new Date(`${fecha}T12:00:00-04:00`).getDay() === 0) return 'Los domingos la tienda está cerrada. Ofrece otro día de lunes a sábado y no digas que quedó agendada.'
+  if (/alineaci[oó]n|revisi[oó]n.*\btren\b|\btren\s+(delantero|trasero)/i.test(String(servicio || '')) && (aMin(hora) < 8 * 60 || aMin(hora) > 16 * 60)) {
+    return 'El horario para alineación y revisión de tren es de lunes a sábado de 8:00 am a 4:00 pm (08:00 a 16:00). Ofrécele al cliente una hora dentro de ese horario y no digas que quedó agendada.'
+  }
   if (h && (aMin(hora) < h.desde || aMin(hora) > h.hasta)) return `Esa hora está fuera del horario de la tienda (${h.texto}). Ofrécele una hora dentro del horario y no digas que quedó agendada.`
   return null
+}
+const HORARIO_ALINEACION = 'Horario para alineación:\nLunes a Sábado\n(8:00 am - 4:00 pm)'
+const pieServicio = tienda => (tienda === 'caracas'
+  ? 'Para con el tipo de cambio oficial publicado por el BCV.'
+  : 'Para con el tipo de cambio oficial de la moneda extranjera  de mayor valor  publicada por el BCV/€.')
+const fmtMontoSrv = n => {
+  const r = Math.round(Number(n) * 100) / 100
+  return Number.isInteger(r) ? String(r) : String(r).replace('.', ',')
+}
+const ALIAS_VEHICULO = [
+  [/\bPEUGEOUT\b/g, 'PEUGEOT'], [/\bSUSUKI\b/g, 'SUZUKI'], [/\bDODGER\b/g, 'DODGE'],
+  [/\bTIGGER\b/g, 'TIGER'], [/\bSCAPE\b/g, 'ESCAPE'], [/\bSCORT\b/g, 'ESCORT'],
+  [/\bSERATO\b/g, 'CERATO'], [/\bFORESTE\b/g, 'FORESTER'], [/\bBEATTLE\b/g, 'BEETLE'],
+  [/\bTUAREG\b/g, 'TOUAREG'], [/\bSENDERO\b/g, 'SANDERO'], [/\bGETS\b/g, 'GETZ'],
+  [/\bCOW\s+IN\b/g, 'COWIN'], [/\bCHEVI\b/g, 'CHEVY'], [/\bFAYRMONT\b/g, 'FAIRMONT'],
+  [/\bFAIRLINE\b/g, 'FAIRLANE'], [/\bMAVERIC\b/g, 'MAVERICK'], [/\bESPEROS\b/g, 'ESPERO'],
+  [/\bCOMANDER\b/g, 'COMMANDER'], [/\b4\s*-\s*RUNNER\b/g, '4RUNNER'], [/\bCR\s*-\s*V\b/g, 'CRV'],
+  [/\bRAV\s*-\s*4\b/g, 'RAV4'], [/\bF\s*-\s*(\d{3,4})\b/g, 'F$1'], [/\bF\s+(\d{3,4})\b/g, 'F$1'],
+]
+function canonVeh(s) {
+  let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\([^)]*\)/g, ' ')
+  for (const [re, rep] of ALIAS_VEHICULO) u = u.replace(re, rep)
+  return u.replace(/[^A-Z0-9]+/g, ' ').trim()
+}
+function buscarFilaAlineacion(filas, vMarca, vModelo) {
+  const qMod = canonVeh(vModelo), qMar = canonVeh(vMarca), qFull = [qMar, qMod].filter(Boolean).join(' ').trim()
+  if (!qFull) return { estado: 'sin_vehiculo' }
+  const prep = filas.map(f => {
+    const modBase = canonVeh(f.modelo), marBase = canonVeh(f.marca), full = `${marBase} ${modBase}`.trim()
+    const modRaw = canonVeh(String(f.modelo || '').replace(/[()]/g, ' '))
+    return { f, modBase, modRaw, marBase, full }
+  })
+  // 1) Coincidencia exacta de modelo (y marca si se dio; también busca en full por casos como CHRYSLER | DODGER CALIBER)
+  let cands = prep.filter(x => qMod && (x.modBase === qMod || x.modRaw === qMod) && (!qMar || x.marBase === qMar || x.full.includes(qMar)))
+  if (!cands.length && qMod) cands = prep.filter(x => x.modBase === qMod || x.modRaw === qMod || x.full === qFull)
+  if (!cands.length) {
+    const toks = qFull.split(' ').filter(Boolean)
+    cands = prep.filter(x => toks.every(t => x.full.split(' ').some(w => w === t || (t.length >= 4 && w.startsWith(t)))))
+  }
+  if (!cands.length && qMod) {
+    const toksM = qMod.split(' ').filter(Boolean)
+    cands = prep.filter(x => toksM.every(t => x.full.split(' ').includes(t)))
+  }
+  if (!cands.length) return { estado: 'no_encontrado' }
+  if (cands.length === 1) return { estado: 'ok', fila: cands[0].f }
+  // Si todas las variantes comparten los mismos montos/estado (ej. HILUX / HILUX 4 CIL / HILUX 6 CIL), elegimos la más corta
+  const firma = f => `${Boolean(f.no_aplica)}|${f.delantera || 0}|${f.ambas || 0}|${f.laina || 0}`
+  if (new Set(cands.map(x => firma(x.f))).size === 1) {
+    cands.sort((a, b) => a.f.modelo.length - b.f.modelo.length)
+    return { estado: 'ok', fila: cands[0].f }
+  }
+  return { estado: 'ambiguo', opciones: cands.slice(0, 8).map(x => `${x.f.marca} ${x.f.modelo}`) }
+}
+function deducirTipoCarro(input) {
+  if (input.tipo_carro) return input.tipo_carro
+  const v = `${input.vehiculo_marca || ''} ${input.vehiculo_modelo || ''}`.toUpperCase()
+  if (!v.trim()) return ''
+  if (/\b(GANDOLA|MACK|KENWORTH|FREIGHTLINER|STRALIS)\b/.test(v)) return 'gandola'
+  if (/\b(BLINDAD[OA])\b/.test(v)) return 'camioneta_blindada'
+  if (/\b(NPR|NKR|NHR|NLR|FVR|FSR|350|3500|CARGO|KODIAK|CANTER|DYNA|DAILY|ENCAVA|JAC\s*10|SUPER\s*DUTY|CAMION)\b/.test(v)) return 'camion'
+  if (/\b(TERIOS|ECOSPORT|TUCSON|SPORTAGE|VITARA|RAV-?4|CR-?V|ESCAPE|SCAPE|COMPASS|DUSTER|TIGGO|ORLANDO|CAPTIVA|JIMNY)\b/.test(v)) return 'camioneta_pequena'
+  if (/\b(HILUX|FORTUNER|4-?RUNNER|AUTANA|MERU|PRADO|LAND\s*CRUISER|RORAI?MA|FJ|SAMURAI|TUNDRA|SILVERADO|TAHOE|AVALANCHE|BLAZER|CHEYENNE|COLORADO|LUV|D-?MAX|TRAIL\s*BLAZER|EXPLORER|FORTALEZA|F-?150|BRONCO|RANGER|FX4|CHEROKEE|WRANGLER|WAGONEER|LIBERTY|COMANCHE|MONTERO|OUTLANDER|NATIVA|L200|FRONTIER|PATHFINDER|PATROL|MURANO|X-?TRAIL|ARMADA|BT-?50|B\s*2600|SANTA\s*FE|SORENTO|GALLOPER|RODEO|TROOPER|CARIBE|DAKOTA|RAM|GRAND\s*TIGGER|GRAND\s*TIGGO|TIUNA|HOOVER|SAFE|DEER|RICH)\b/.test(v)) return 'camioneta_grande'
+  if (/\b(AVEO|SPARK|OPTRA|CORSA|CRUZE|ASTRA|CHEVETTE|ESTEEM|SWIFT|CAVALIER|MALIBU|IMPALA|CAPRICE|CENTURY|CELEBRITY|MONZA|COROLLA|YARIS|STARLET|TERCEL|SKY|CELICA|CAMRY|FIESTA|KA|FOCUS|LASER|FUSION|FESTIVA|SIERRA|MUSTANG|ORINOCO|ARAUCA|QQ|X1|COWIN|TURPIAL|CENTAURO|SAIPA|ACCENT|GETZ|ELANTRA|ATOS|EXCEL|SONATA|PICANTO|RIO|CERATO|SEPHIA|SPECTRA|LANCER|SIGNO|MIRAGE|MF|MX|SENTRA|TIIDA|ALMERA|B13|TWINGO|CLIO|LOGAN|SYMBOL|MEGANE|SANDERO|PALIO|SIENA|UNO|FIORINO|PUNTO|GOL|FOX|JETTA|BORA|POLO|ESCARABAJO|MAZDA\s*[236]|323|ALLEGRO|DEMIO|CIVIC|FIT|ACCORD|CIELO|MATIZ|LANOS|RACER|NUBIRA|TICO|NEON|CALIBER|FORZA|STRATUS|206|207|307|IBIZA|LEON|CORDOBA|IMPREZA|CK|MK)\b/.test(v)) return 'vehiculo'
+  return ''
+}
+const normSrv = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+function coincideTipoCarro(filaTipo, pedido, rin) {
+  const t = normSrv(filaTipo)
+  if (pedido === 'vehiculo') return /^VEHICULO/.test(t)
+  if (pedido === 'camioneta_mt') return t.includes('MT') || t.includes('TACO')
+  if (pedido === 'camioneta_blindada') return t.includes('BLINDADA')
+  if (pedido === 'camioneta_pequena') return t === 'CAMIONETAPEQUENA' || t === 'CAMIONETA'
+  if (pedido === 'camioneta_grande') return t === 'CAMIONETAGRANDE' || t === 'CAMIONETA'
+  if (pedido === 'camioneta') return (t === 'CAMIONETA' || t === 'CAMIONETAPEQUENA' || t === 'CAMIONETAGRANDE') && !t.includes('BLINDADA') && !t.includes('MT')
+  if (pedido === 'camion') return t === 'CAMION'
+  if (pedido === 'gandola') return t === 'GANDOLA' || (rin === '22.5' && t === 'CAMION')
+  return false
+}
+function etiquetaTipoCarro(filaTipo) {
+  const u = String(filaTipo || '').trim().toUpperCase()
+  if (/^VEH[IÍ]CULO\b/.test(u)) return 'VEHÍCULO'
+  return u
+}
+async function ejecutarServicios(input, tienda, ctx) {
+  const tablasSrv = serviciosVehiculos(), tablasAli = alineacion()
+  if (!tablasSrv.length && !tablasAli.length) {
+    const lista = []
+    for (const s of servicios()) lista.push({ servicio: s.nombre, duracion_min: s.min, ...(await precio(s.usd, tienda)) })
+    return { tienda: nombreTienda(tienda), etiqueta_tasa: tiendas()[tienda].etiqueta_tasa, ...agrupaTasa(lista), servicios: lista }
+  }
+  const pie = pieServicio(tienda)
+  const reglaDivisas = 'En todos los servicios del taller aplica exactamente el mismo monto nominal tanto en bolívares (a tasa oficial BCV/€) como para pagos en divisas (no hay descuento adicional en divisas).'
+  let modo = input.tipo_consulta || ''
+  if (!modo) {
+    if (input.rin || input.cant_montura || input.cant_balanceo || input.cant_rotacion) modo = 'ruedas'
+    else if (input.vehiculo_marca || input.vehiculo_modelo) modo = 'alineacion'
+  }
+
+  // 1) REVISIÓN DE TREN DELANTERO / TRASERO
+  if (modo === 'revision') {
+    const esTrasero = input.eje === 'trasero'
+    const buscado = esTrasero ? 'REVISION DE TREN TRASERO' : 'REVISION DE TREN DELANTERO'
+    const fila = tablasSrv.find(x => normSrv(x.marca).includes(esTrasero ? 'TRASERO' : 'DELANTERO') && normSrv(x.marca).includes('REVISION')) || { marca: buscado, usd: 6 }
+    const monto = fmtMontoSrv(fila.usd || 6)
+    const msg1 = `${buscado} = ${monto}\n\n${HORARIO_ALINEACION}\n\n${pie}`
+    const msg2 = 'Si desea realizar la alineación, la revisión del tren delantero le sale totalmente gratis ✨'
+    const mensaje_oficial = `${msg1}\n---\n${msg2}`
+    ctx.mensajeServicioOficial = mensaje_oficial
+    return {
+      tienda: nombreTienda(tienda),
+      tipo_consulta: 'revision',
+      precio: fila.usd || 6,
+      regla_divisas: reglaDivisas,
+      mensaje_oficial,
+      instruccion: 'Envía EXACTAMENTE el texto de mensaje_oficial (con la línea --- separando los dos mensajes), sin agregar REF ni $ ni frases adicionales.',
+    }
+  }
+
+  // 2) ALINEACIÓN COMPUTARIZADA 3D
+  if (modo === 'alineacion') {
+    const res = buscarFilaAlineacion(tablasAli, input.vehiculo_marca, input.vehiculo_modelo)
+    if (res.estado === 'sin_vehiculo') {
+      const mensaje_oficial = 'Si contamos con alineación computarizada 3D 🔥\n\n¿Para qué vehículo la necesita?'
+      ctx.mensajeServicioOficial = mensaje_oficial
+      return { falta_vehiculo: true, mensaje_oficial, instruccion: 'Envía mensaje_oficial pidiendo el vehículo; no des ningún precio todavía.' }
+    }
+    if (res.estado === 'ambiguo') {
+      return { vehiculo_ambiguo: true, opciones: res.opciones, instruccion: `Hay varias versiones con tarifas distintas (${res.opciones.join(', ')}). Pregúntale al cliente cuál versión exacta es su vehículo antes de dar el precio.` }
+    }
+    if (res.estado === 'no_encontrado') {
+      return { precio: 'por_consultar', instruccion: 'Ese vehículo no tiene tarifa cargada en la tabla de alineación: NO inventes ningún precio. Indícale amablemente al cliente que un asesor le confirmará la tarifa para su vehículo y llama pasar_a_humano.' }
+    }
+    const f = res.fila, tituloVeh = `${f.marca} ${f.modelo}`.trim()
+    if (f.no_aplica) {
+      return {
+        no_disponible: true,
+        vehiculo: tituloVeh,
+        instruccion: `En la tabla figura N/A para ${tituloVeh}: indícale con cordialidad al cliente que en la tienda no realizamos el servicio de alineación para ese modelo de vehículo.`,
+      }
+    }
+    if (!(f.delantera > 0)) {
+      return {
+        precio: 'por_consultar',
+        vehiculo: tituloVeh,
+        instruccion: `El modelo ${tituloVeh} aún tiene el precio en blanco en la lista (se cotiza al llegar o con el asesor): NO inventes ningún monto. Dile que un asesor le confirma la tarifa y usa pasar_a_humano.`,
+      }
+    }
+    const tieneDosTrenes = f.ambas > 0, tieneLaina = f.laina > 0
+    const bloqueLaina = tieneLaina ? '\n\n\nNO INCLUYE LAINAS\n\nPara la cotización completa debe acercarse a la tienda para que nuestro alineador realice la evaluación completa del estado del vehículo 🙌' : ''
+    const subTren = (tieneDosTrenes || tieneLaina) ? '\nTren delantero' : ''
+    const msgInicial = `Alineación computarizada 3D 🔥\n\n${tituloVeh} = ${fmtMontoSrv(f.delantera)}${subTren}${bloqueLaina}${tieneLaina ? '\n\n' : '\n\n\n'}${HORARIO_ALINEACION}\n\n${pie}`
+    const msgTrasero = tieneDosTrenes ? `Mismo precio para tren trasero!\n\nSi desea realizar ambas le quedaría en ${fmtMontoSrv(f.ambas)}✨` : ''
+
+    if ((input.eje === 'trasero' || input.eje === 'ambos') && tieneDosTrenes) {
+      const mensaje_oficial = input.eje === 'ambos' && !ctx.yaMostroAlineacion ? `${msgInicial}\n---\n${msgTrasero}` : msgTrasero
+      ctx.yaMostroAlineacion = true
+      ctx.mensajeServicioOficial = mensaje_oficial
+      return {
+        tienda: nombreTienda(tienda),
+        tipo_consulta: 'alineacion',
+        vehiculo: tituloVeh,
+        delantera: f.delantera,
+        delantera_y_trasera: f.ambas,
+        regla_divisas: reglaDivisas,
+        mensaje_oficial,
+        instruccion: 'Envía EXACTAMENTE mensaje_oficial tal cual, sin agregar REF ni $.',
+      }
+    }
+    if (input.eje === 'trasero' && !tieneDosTrenes) {
+      ctx.yaMostroAlineacion = true
+      ctx.mensajeServicioOficial = msgInicial
+      return {
+        tienda: nombreTienda(tienda),
+        tipo_consulta: 'alineacion',
+        vehiculo: tituloVeh,
+        solo_un_tren: true,
+        delantera: f.delantera,
+        regla_divisas: reglaDivisas,
+        mensaje_oficial: msgInicial,
+        instruccion: `Este vehículo (${tituloVeh}) solo lleva alineación en tren delantero (${fmtMontoSrv(f.delantera)}). Acláralo brevemente o envía mensaje_oficial.`,
+      }
+    }
+    ctx.yaMostroAlineacion = true
+    ctx.mensajeServicioOficial = msgInicial
+    return {
+      tienda: nombreTienda(tienda),
+      tipo_consulta: 'alineacion',
+      vehiculo: tituloVeh,
+      delantera: f.delantera,
+      ...(tieneDosTrenes && { delantera_y_trasera: f.ambas, respuesta_si_pregunta_trasero: msgTrasero }),
+      ...(tieneLaina && { requiere_evaluacion_lainas: true }),
+      regla_divisas: reglaDivisas,
+      mensaje_oficial: msgInicial,
+      instruccion: 'Envía EXACTAMENTE mensaje_oficial tal cual (no menciones el precio del tren trasero en este primer mensaje; solo si después pregunta por tren trasero se usa respuesta_si_pregunta_trasero). No uses REF ni $.',
+    }
+  }
+
+  // 3) MONTURA, BALANCEO Y ROTACIÓN POR RIN Y TIPO DE VEHÍCULO
+  if (modo === 'ruedas') {
+    const rin = String(input.rin || '').trim().replace(',', '.').replace(/^R(IN)?\s*/i, '')
+    if (!rin) {
+      return {
+        falta_rin_o_vehiculo: true,
+        mensaje_oficial: '¿Qué modelo de vehículo tiene?\n¿Qué número de rin usa?',
+        instruccion: 'Pídele al cliente el modelo de vehículo y el número de rin tal como indica mensaje_oficial; no des precios todavía.',
+      }
+    }
+    const delRin = tablasSrv.filter(x => x.rin === rin && ['MONTURA', 'BALANCEO', 'ROTACION'].includes(normSrv(x.marca)))
+    if (!delRin.length) {
+      return { sin_tarifa_rin: true, rin, instruccion: `No hay tarifas cargadas para rin ${rin} en montura/balanceo/rotación. Ofrece confirmar con un asesor (pasar_a_humano).` }
+    }
+    const tiposUnicos = [...new Set(delRin.map(x => normSrv(x.tipo_carro)))]
+    let tipoPedido = deducirTipoCarro(input)
+    if (!tipoPedido) {
+      if (tiposUnicos.every(t => /^VEHICULO/.test(t))) tipoPedido = 'vehiculo'
+      else if (tiposUnicos.length === 1 && tiposUnicos[0] === 'CAMION') tipoPedido = 'camion'
+      else {
+        return {
+          falta_tipo_vehiculo: true,
+          rin,
+          tipos_disponibles: [...new Set(delRin.map(x => x.tipo_carro))],
+          mensaje_oficial: '¿Qué modelo de vehículo tiene?',
+          instruccion: `Para rin ${rin} la tarifa varía según el tipo de vehículo (${[...new Set(delRin.map(x => x.tipo_carro))].join(', ')}). Pregúntale qué modelo o tipo de vehículo tiene antes de dar precios.`,
+        }
+      }
+    }
+    let filas = delRin.filter(x => coincideTipoCarro(x.tipo_carro, tipoPedido, rin))
+    if (!filas.length) filas = delRin
+
+    const qMont = Math.max(0, Math.trunc(Number(input.cant_montura) || 0))
+    const qBal = Math.max(0, Math.trunc(Number(input.cant_balanceo) || 0))
+    const qRot = Math.max(0, Math.trunc(Number(input.cant_rotacion) || 0))
+    if (qMont + qBal + qRot > 0) {
+      const buscarPrecio = srv => {
+        const f = filas.find(x => normSrv(x.marca) === srv && !x.no_aplica && x.usd > 0)
+        const fNa = filas.find(x => normSrv(x.marca) === srv && x.no_aplica)
+        return { f, na: Boolean(fNa && !f) }
+      }
+      const noDisp = []
+      let total = 0
+      for (const [srv, nombreSrv, q] of [['MONTURA', 'montura', qMont], ['BALANCEO', 'balanceo', qBal], ['ROTACION', 'rotación', qRot]]) {
+        if (!q) continue
+        const { f, na } = buscarPrecio(srv)
+        if (na || !f) noDisp.push(nombreSrv)
+        else total += f.usd * q
+      }
+      if (noDisp.length) {
+        return {
+          servicio_no_disponible: noDisp,
+          rin,
+          instruccion: `En la tienda figura N/A (no se realiza) el servicio de ${noDisp.join(' y ')} para ese tipo de vehículo en rin ${rin}. Acláraselo cordialmente al cliente.`,
+        }
+      }
+      const mensaje_oficial = `EL TOTAL SERIA = ${fmtMontoSrv(total)}\n\n${pie}`
+      ctx.mensajeServicioOficial = mensaje_oficial
+      return {
+        tienda: nombreTienda(tienda),
+        tipo_consulta: 'ruedas_total',
+        total,
+        regla_divisas: reglaDivisas,
+        mensaje_oficial,
+        instruccion: 'Envía EXACTAMENTE mensaje_oficial tal cual, sin agregar REF ni $.',
+      }
+    }
+
+    // Lista inicial de precios unitarios (CADA MONTURA / CADA BALANCEO / CADA ROTACIÓN)
+    const ordenSrv = [['MONTURA', 'MONTURA'], ['BALANCEO', 'BALANCEO'], ['ROTACION', 'ROTACIÓN']]
+    const lineas = [], noRealizados = []
+    for (const [clave, etiq] of ordenSrv) {
+      const deEste = filas.filter(x => normSrv(x.marca) === clave)
+      for (const f of deEste) {
+        if (f.no_aplica) noRealizados.push(`${etiq} (${f.tipo_carro})`)
+        else if (f.usd > 0) lineas.push(`CADA ${etiq} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} = ${fmtMontoSrv(f.usd)}`)
+      }
+    }
+    if (!lineas.length && noRealizados.length) {
+      return {
+        no_disponible: true,
+        no_realizados: noRealizados,
+        instruccion: `En la tienda no se realiza ${noRealizados.join(', ')} en rin ${rin} (figura N/A). Indícaselo amablemente al cliente.`,
+      }
+    }
+    const mensaje_oficial = `${lineas.join('\n\n')}\n\nNO INCLUYE VÁLVULA\n\n\n${pie}`
+    if (!noRealizados.length) ctx.mensajeServicioOficial = mensaje_oficial
+    return {
+      tienda: nombreTienda(tienda),
+      tipo_consulta: 'ruedas',
+      rin,
+      ...(noRealizados.length && { servicios_no_realizados_en_tienda: noRealizados }),
+      regla_divisas: reglaDivisas,
+      mensaje_oficial,
+      instruccion: 'Envía EXACTAMENTE mensaje_oficial tal cual, sin agregar REF ni $. Si el cliente pidió específicamente un servicio que está en servicios_no_realizados_en_tienda (ej. balanceo de camión o montura de camioneta blindada), indícale también que ese servicio no se realiza en la tienda.',
+    }
+  }
+
+  return {
+    tienda: nombreTienda(tienda),
+    servicios_disponibles: ['Alineación computarizada 3D (por marca y modelo de vehículo)', 'Revisión de tren delantero o trasero', 'Montura, balanceo y rotación (por número de rin y tipo de vehículo)'],
+    regla_divisas: reglaDivisas,
+    instruccion: 'Pregunta al cliente qué servicio específico desea cotizar (si es alineación: para qué vehículo; si es montura, balanceo o rotación: qué modelo de vehículo tiene y qué número de rin usa) y vuelve a llamar listar_servicios con esos datos.',
+  }
 }
 const FALTA_TIENDA = { error: 'tienda_desconocida', instruccion: 'Pregunta al cliente si comprará en Maracay o en Caracas y vuelve a llamar la herramienta con la ciudad.' }
 
@@ -432,9 +762,7 @@ export async function ejecutar(nombre, input, ctx) {
   }
   if (nombre === 'listar_servicios') {
     if (!tienda) return FALTA_TIENDA
-    const lista = []
-    for (const s of servicios()) lista.push({ servicio: s.nombre, duracion_min: s.min, ...(await precio(s.usd, tienda)) })
-    return { tienda: nombreTienda(tienda), etiqueta_tasa: tiendas()[tienda].etiqueta_tasa, ...agrupaTasa(lista), servicios: lista }
+    return ejecutarServicios(input, tienda, ctx)
   }
   if (nombre === 'guardar_cliente') {
     const data = { custom_attributes: {} }

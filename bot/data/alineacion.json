@@ -1,0 +1,3600 @@
+[
+  {
+    "sku": "ALI-AUDI-A3-1",
+    "marca": "AUDI",
+    "modelo": "A3",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-AUDI-A4-1",
+    "marca": "AUDI",
+    "modelo": "A4",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-AUDI-A6-1",
+    "marca": "AUDI",
+    "modelo": "A6",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-AUDI-A8-1",
+    "marca": "AUDI",
+    "modelo": "A8",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-AUDI-Q7-1",
+    "marca": "AUDI",
+    "modelo": "Q7",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-BMW-116I-1",
+    "marca": "BMW",
+    "modelo": "116I",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-BMW-135I-1",
+    "marca": "BMW",
+    "modelo": "135I",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-BMW-318I-1",
+    "marca": "BMW",
+    "modelo": "318I",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-BMW-525I-1",
+    "marca": "BMW",
+    "modelo": "525I",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-BMW-530I-1",
+    "marca": "BMW",
+    "modelo": "530I",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-BMW-830I-1",
+    "marca": "BMW",
+    "modelo": "830I",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-BMW-X3-1",
+    "marca": "BMW",
+    "modelo": "X3",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-BMW-X5-1",
+    "marca": "BMW",
+    "modelo": "X5",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-BMW-X6-1",
+    "marca": "BMW",
+    "modelo": "X6",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-BMW-X7-1",
+    "marca": "BMW",
+    "modelo": "X7",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-BMW-Z3-1",
+    "marca": "BMW",
+    "modelo": "Z3",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-BMW-Z4-1",
+    "marca": "BMW",
+    "modelo": "Z4",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-BUICK-LESABRE-1",
+    "marca": "BUICK",
+    "modelo": "LE SABRE",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHERY-ARAUCA-1",
+    "marca": "CHERY",
+    "modelo": "ARAUCA",
+    "delantera": 10,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHERY-COWIN-1",
+    "marca": "CHERY",
+    "modelo": "COW IN",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHERY-GRANDTIGGER-1",
+    "marca": "CHERY",
+    "modelo": "GRAND TIGGER",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-CHERY-GRANDTIGGO-1",
+    "marca": "CHERY",
+    "modelo": "GRAND TIGGO",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHERY-ORINOCO-1",
+    "marca": "CHERY",
+    "modelo": "ORINOCO",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHERY-QQ-1",
+    "marca": "CHERY",
+    "modelo": "QQ",
+    "delantera": 10,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHERY-TIGGO-1",
+    "marca": "CHERY",
+    "modelo": "TIGGO",
+    "delantera": 20,
+    "ambas": 30,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHERY-TIUNA-1",
+    "marca": "CHERY",
+    "modelo": "TIUNA",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-CHERY-X1-1",
+    "marca": "CHERY",
+    "modelo": "X1",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHERY-X5-1",
+    "marca": "CHERY",
+    "modelo": "X5",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-ASTRA-1",
+    "marca": "CHEVROLET",
+    "modelo": "ASTRA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-AVALANCHE-1",
+    "marca": "CHEVROLET",
+    "modelo": "AVALANCHE",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-AVEO-1",
+    "marca": "CHEVROLET",
+    "modelo": "AVEO",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-BLAZER-1",
+    "marca": "CHEVROLET",
+    "modelo": "BLAZER",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-CHEVROLET-C3500-1",
+    "marca": "CHEVROLET",
+    "modelo": "C-3500",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-CHEVROLET-C10-1",
+    "marca": "CHEVROLET",
+    "modelo": "C10",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-CHEVROLET-C60-1",
+    "marca": "CHEVROLET",
+    "modelo": "C60",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-CHEVROLET-C70-1",
+    "marca": "CHEVROLET",
+    "modelo": "C70",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "ALI-CHEVROLET-CAMARO-1",
+    "marca": "CHEVROLET",
+    "modelo": "CAMARO",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-CAPRICE-1",
+    "marca": "CHEVROLET",
+    "modelo": "CAPRICE",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-CHEVROLET-CAPTIVA-1",
+    "marca": "CHEVROLET",
+    "modelo": "CAPTIVA",
+    "delantera": 25,
+    "ambas": 40,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-CAVALIER-1",
+    "marca": "CHEVROLET",
+    "modelo": "CAVALIER",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-CELEBRITY-1",
+    "marca": "CHEVROLET",
+    "modelo": "CELEBRITY",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-CENTURY-1",
+    "marca": "CHEVROLET",
+    "modelo": "CENTURY",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-CHEVETTE-1",
+    "marca": "CHEVROLET",
+    "modelo": "CHEVETTE",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-CHEVINOVA-1",
+    "marca": "CHEVROLET",
+    "modelo": "CHEVI NOVA",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-CHEVROLET-CHEVY-1",
+    "marca": "CHEVROLET",
+    "modelo": "CHEVY",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-CHEVYEXPRESSVANS-1",
+    "marca": "CHEVROLET",
+    "modelo": "CHEVY EXPRESS (VANS)",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-CHEYENNE-1",
+    "marca": "CHEVROLET",
+    "modelo": "CHEYENNE",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-CHEVROLET-COLORADO-1",
+    "marca": "CHEVROLET",
+    "modelo": "COLORADO",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-CHEVROLET-CORSA-1",
+    "marca": "CHEVROLET",
+    "modelo": "CORSA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-CORSICA-1",
+    "marca": "CHEVROLET",
+    "modelo": "CORSICA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-CRUZE-1",
+    "marca": "CHEVROLET",
+    "modelo": "CRUZE",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-EPICA-1",
+    "marca": "CHEVROLET",
+    "modelo": "EPICA",
+    "delantera": 15,
+    "ambas": 25,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-ESTEEM-1",
+    "marca": "CHEVROLET",
+    "modelo": "ESTEEM",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-EXR-1",
+    "marca": "CHEVROLET",
+    "modelo": "EXR",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-EXZ-1",
+    "marca": "CHEVROLET",
+    "modelo": "EXZ",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-FSR-1",
+    "marca": "CHEVROLET",
+    "modelo": "FSR",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-FVR-1",
+    "marca": "CHEVROLET",
+    "modelo": "FVR",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "ALI-CHEVROLET-GRANDBLAZER-1",
+    "marca": "CHEVROLET",
+    "modelo": "GRAND BLAZER",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-GRANDVITARAXL7-1",
+    "marca": "CHEVROLET",
+    "modelo": "GRAND VITARA XL7",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-IMPALA-1",
+    "marca": "CHEVROLET",
+    "modelo": "IMPALA",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-CHEVROLET-IMPALASS-1",
+    "marca": "CHEVROLET",
+    "modelo": "IMPALA SS",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-JIMMY-1",
+    "marca": "CHEVROLET",
+    "modelo": "JIMMY",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-KODIAK157-1",
+    "marca": "CHEVROLET",
+    "modelo": "KODIAK 157",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-KODIAK175-1",
+    "marca": "CHEVROLET",
+    "modelo": "KODIAK 175",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-KODIAK229-1",
+    "marca": "CHEVROLET",
+    "modelo": "KODIAK 229",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-LUMINA-1",
+    "marca": "CHEVROLET",
+    "modelo": "LUMINA",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-LUVDMAX-1",
+    "marca": "CHEVROLET",
+    "modelo": "LUV DMAX",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-LUVDMAX4CIL-1",
+    "marca": "CHEVROLET",
+    "modelo": "LUV DMAX (4 CIL)",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-LUVDMAX6CIL-1",
+    "marca": "CHEVROLET",
+    "modelo": "LUV DMAX (6 CIL)",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-LUVDMAXGNV-1",
+    "marca": "CHEVROLET",
+    "modelo": "LUV DMAX GNV",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-MALIBU-1",
+    "marca": "CHEVROLET",
+    "modelo": "MALIBU",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-CHEVROLET-MERIVA-1",
+    "marca": "CHEVROLET",
+    "modelo": "MERIVA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-MONTANA-1",
+    "marca": "CHEVROLET",
+    "modelo": "MONTANA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-MONTECARLO-1",
+    "marca": "CHEVROLET",
+    "modelo": "MONTECARLO",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-CHEVROLET-MONZA-1",
+    "marca": "CHEVROLET",
+    "modelo": "MONZA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-NHR-1",
+    "marca": "CHEVROLET",
+    "modelo": "NHR",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-NKR-1",
+    "marca": "CHEVROLET",
+    "modelo": "NKR",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-NLR-1",
+    "marca": "CHEVROLET",
+    "modelo": "NLR",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-NPR-1",
+    "marca": "CHEVROLET",
+    "modelo": "NPR",
+    "delantera": 45,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-NPRTURBO-1",
+    "marca": "CHEVROLET",
+    "modelo": "NPR TURBO",
+    "delantera": 45,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-LUVCREWCAB-1",
+    "marca": "CHEVROLET",
+    "modelo": "LUV CREW CAB",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-OPTRA-1",
+    "marca": "CHEVROLET",
+    "modelo": "OPTRA",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-ORLANDO-1",
+    "marca": "CHEVROLET",
+    "modelo": "ORLANDO",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-S10-1",
+    "marca": "CHEVROLET",
+    "modelo": "S10",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-SILVERADO-1",
+    "marca": "CHEVROLET",
+    "modelo": "SILVERADO",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-SPARK-1",
+    "marca": "CHEVROLET",
+    "modelo": "SPARK",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-SUNFIRE-1",
+    "marca": "CHEVROLET",
+    "modelo": "SUNFIRE",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-SUPERBRIGADIER-1",
+    "marca": "CHEVROLET",
+    "modelo": "SUPER BRIGADIER",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "ALI-CHEVROLET-SUPERCARRY-1",
+    "marca": "CHEVROLET",
+    "modelo": "SUPER CARRY",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-SWIFT-1",
+    "marca": "CHEVROLET",
+    "modelo": "SWIFT",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-TAHOE-1",
+    "marca": "CHEVROLET",
+    "modelo": "TAHOE",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-TRAILBLAZER-1",
+    "marca": "CHEVROLET",
+    "modelo": "TRAIL BLAZER",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-VITARA-1",
+    "marca": "CHEVROLET",
+    "modelo": "VITARA",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHEVROLET-WAGONR-1",
+    "marca": "CHEVROLET",
+    "modelo": "WAGON R",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-300C-1",
+    "marca": "CHRYSLER",
+    "modelo": "300 C",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-300M-1",
+    "marca": "CHRYSLER",
+    "modelo": "300 M",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-BRISA-1",
+    "marca": "CHRYSLER",
+    "modelo": "BRISA",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-CARAVAN-1",
+    "marca": "CHRYSLER",
+    "modelo": "CARAVAN",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-DAKOTA-1",
+    "marca": "CHRYSLER",
+    "modelo": "DAKOTA",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-DODGERCALIBER-1",
+    "marca": "CHRYSLER",
+    "modelo": "DODGER CALIBER",
+    "delantera": 15,
+    "ambas": 30,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-DODGERDART-1",
+    "marca": "CHRYSLER",
+    "modelo": "DODGER DART",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "ALI-CHRYSLER-DODGERFORZA-1",
+    "marca": "CHRYSLER",
+    "modelo": "DODGER FORZA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-DODGERRAM-1",
+    "marca": "CHRYSLER",
+    "modelo": "DODGER RAM",
+    "delantera": 40,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-DODGERD100-1",
+    "marca": "CHRYSLER",
+    "modelo": "DODGER D100",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-GRANDCARAVAN-1",
+    "marca": "CHRYSLER",
+    "modelo": "GRAND CARAVAN",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-INTREPID-1",
+    "marca": "CHRYSLER",
+    "modelo": "INTREPID",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-JOURNEY-1",
+    "marca": "CHRYSLER",
+    "modelo": "JOURNEY",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "ALI-CHRYSLER-LEBARON-1",
+    "marca": "CHRYSLER",
+    "modelo": "LE BARON",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "ALI-CHRYSLER-NEON-1",
+    "marca": "CHRYSLER",
+    "modelo": "NEON",
+    "delantera": 12,
+    "ambas": 24,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-PTCRUISER-1",
+    "marca": "CHRYSLER",
+    "modelo": "PT CRUISER",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-RAM2500-1",
+    "marca": "CHRYSLER",
+    "modelo": "RAM 2500",
+    "delantera": 40,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-SEBRING-1",
+    "marca": "CHRYSLER",
+    "modelo": "SEBRING",
+    "delantera": 15,
+    "ambas": 25,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-SPIRITSTEALTH-1",
+    "marca": "CHRYSLER",
+    "modelo": "SPIRIT STEALTH",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-CHRYSLER-STRATUS-1",
+    "marca": "CHRYSLER",
+    "modelo": "STRATUS",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-DAEWOO-CIELO-1",
+    "marca": "DAEWOO",
+    "modelo": "CIELO",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-DAEWOO-DAMAS-1",
+    "marca": "DAEWOO",
+    "modelo": "DAMAS",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-DAEWOO-ESPEROS-1",
+    "marca": "DAEWOO",
+    "modelo": "ESPEROS",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-DAEWOO-LANOS-1",
+    "marca": "DAEWOO",
+    "modelo": "LANOS",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-DAEWOO-LEGANZA-1",
+    "marca": "DAEWOO",
+    "modelo": "LEGANZA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-DAEWOO-MATIZ-1",
+    "marca": "DAEWOO",
+    "modelo": "MATIZ",
+    "delantera": 10,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-DAEWOO-NUBIRA-1",
+    "marca": "DAEWOO",
+    "modelo": "NUBIRA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-DAEWOO-PRINCE-1",
+    "marca": "DAEWOO",
+    "modelo": "PRINCE",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-DAEWOO-RACER-1",
+    "marca": "DAEWOO",
+    "modelo": "RACER",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-DAEWOO-SALON-1",
+    "marca": "DAEWOO",
+    "modelo": "SALON",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-DAEWOO-TACUMA-1",
+    "marca": "DAEWOO",
+    "modelo": "TACUMA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-DAEWOO-TICO-1",
+    "marca": "DAEWOO",
+    "modelo": "TICO",
+    "delantera": 10,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-DONGFENG-DUOLIKA-1",
+    "marca": "DONGFENG",
+    "modelo": "DUOLIKA",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-DONGFENG-HAIMA7-1",
+    "marca": "DONGFENG",
+    "modelo": "HAIMA 7",
+    "delantera": 20,
+    "ambas": 35,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-DONGFENG-JIMBA-1",
+    "marca": "DONGFENG",
+    "modelo": "JIMBA",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-DONGFENG-RICH-1",
+    "marca": "DONGFENG",
+    "modelo": "RICH",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-DONGFENG-S30-1",
+    "marca": "DONGFENG",
+    "modelo": "S30",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-DONGFENG-XIAOBA-1",
+    "marca": "DONGFENG",
+    "modelo": "XIAOBA",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-DONGFENG-ZNA-1",
+    "marca": "DONGFENG",
+    "modelo": "ZNA",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-ENCAVA-24PUESTOS-1",
+    "marca": "ENCAVA",
+    "modelo": "24 PUESTOS",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-ENCAVA-36PUESTOS-1",
+    "marca": "ENCAVA",
+    "modelo": "36 PUESTOS",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-147-1",
+    "marca": "FIAT",
+    "modelo": "147",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-COUPE-1",
+    "marca": "FIAT",
+    "modelo": "COUPE",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-FIORINOIDEA-1",
+    "marca": "FIAT",
+    "modelo": "FIORINO IDEA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-MAREA-1",
+    "marca": "FIAT",
+    "modelo": "MAREA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-PALIO-1",
+    "marca": "FIAT",
+    "modelo": "PALIO",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-PALIOADVENTURE-1",
+    "marca": "FIAT",
+    "modelo": "PALIO ADVENTURE",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-PREMIO-1",
+    "marca": "FIAT",
+    "modelo": "PREMIO",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-PUNTO-1",
+    "marca": "FIAT",
+    "modelo": "PUNTO",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-REGATA-1",
+    "marca": "FIAT",
+    "modelo": "REGATA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-RITMO-1",
+    "marca": "FIAT",
+    "modelo": "RITMO",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-SIENA-1",
+    "marca": "FIAT",
+    "modelo": "SIENA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-SPAZIO-1",
+    "marca": "FIAT",
+    "modelo": "SPAZIO",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-STRADA-1",
+    "marca": "FIAT",
+    "modelo": "STRADA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-TEMPRA-1",
+    "marca": "FIAT",
+    "modelo": "TEMPRA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-TUCAN-1",
+    "marca": "FIAT",
+    "modelo": "TUCAN",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-UNO-1",
+    "marca": "FIAT",
+    "modelo": "UNO",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FIAT-TORO-1",
+    "marca": "FIAT",
+    "modelo": "TORO",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-BRONCO6CIL-1",
+    "marca": "FORD",
+    "modelo": "BRONCO (6 CIL)",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-BRONCO8CIL-1",
+    "marca": "FORD",
+    "modelo": "BRONCO (8 CIL)",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-CARGO1721-1",
+    "marca": "FORD",
+    "modelo": "CARGO 1721",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "ALI-FORD-CARGO2632-1",
+    "marca": "FORD",
+    "modelo": "CARGO 2632",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "ALI-FORD-CARGO4432-1",
+    "marca": "FORD",
+    "modelo": "CARGO 4432",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "ALI-FORD-CARGO4532-1",
+    "marca": "FORD",
+    "modelo": "CARGO 4532",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "ALI-FORD-CARGO815-1",
+    "marca": "FORD",
+    "modelo": "CARGO 815",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "ALI-FORD-CHANA-1",
+    "marca": "FORD",
+    "modelo": "CHANA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-CONTINENTAL-1",
+    "marca": "FORD",
+    "modelo": "CONTINENTAL",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "ALI-FORD-CORCEL-1",
+    "marca": "FORD",
+    "modelo": "CORCEL",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-COUGA-1",
+    "marca": "FORD",
+    "modelo": "COUGA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-DELREY-1",
+    "marca": "FORD",
+    "modelo": "DEL REY",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-ECOSPORT-1",
+    "marca": "FORD",
+    "modelo": "ECOSPORT",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-SCORT-1",
+    "marca": "FORD",
+    "modelo": "SCORT",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-EXPLORER-1",
+    "marca": "FORD",
+    "modelo": "EXPLORER",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-F350-1",
+    "marca": "FORD",
+    "modelo": "F 350",
+    "delantera": 40,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-F350SUPERDUTY-1",
+    "marca": "FORD",
+    "modelo": "F 350 (SUPER DUTY)",
+    "delantera": 40,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-F350TRITON-1",
+    "marca": "FORD",
+    "modelo": "F 350 (TRITON)",
+    "delantera": 40,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-F7000-1",
+    "marca": "FORD",
+    "modelo": "F 7000",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "ALI-FORD-F8000-1",
+    "marca": "FORD",
+    "modelo": "F 8000",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "ALI-FORD-F150-1",
+    "marca": "FORD",
+    "modelo": "F-150",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-FAIRLINE-1",
+    "marca": "FORD",
+    "modelo": "FAIRLINE",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-FAYRMONT-1",
+    "marca": "FORD",
+    "modelo": "FAYRMONT",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-FESTIVA-1",
+    "marca": "FORD",
+    "modelo": "FESTIVA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-FIESTA-1",
+    "marca": "FORD",
+    "modelo": "FIESTA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-FOCUS-1",
+    "marca": "FORD",
+    "modelo": "FOCUS",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-FORTALEZA-1",
+    "marca": "FORD",
+    "modelo": "FORTALEZA",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-FUSION-1",
+    "marca": "FORD",
+    "modelo": "FUSION",
+    "delantera": 15,
+    "ambas": 25,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-FX4-1",
+    "marca": "FORD",
+    "modelo": "FX4",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-GALAXIE-1",
+    "marca": "FORD",
+    "modelo": "GALAXIE",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-GRANADA-1",
+    "marca": "FORD",
+    "modelo": "GRANADA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-KA-1",
+    "marca": "FORD",
+    "modelo": "KA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-LASER-1",
+    "marca": "FORD",
+    "modelo": "LASER",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-LTD-1",
+    "marca": "FORD",
+    "modelo": "LTD",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-MAVERIC-1",
+    "marca": "FORD",
+    "modelo": "MAVERIC",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-MUSTANG-1",
+    "marca": "FORD",
+    "modelo": "MUSTANG",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-ORION-1",
+    "marca": "FORD",
+    "modelo": "ORION",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-RANGER-1",
+    "marca": "FORD",
+    "modelo": "RANGER",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-SCAPE-1",
+    "marca": "FORD",
+    "modelo": "SCAPE",
+    "delantera": 25,
+    "ambas": 40,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-SIERRA-1",
+    "marca": "FORD",
+    "modelo": "SIERRA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-SPORTTRACK-1",
+    "marca": "FORD",
+    "modelo": "SPORT TRACK",
+    "delantera": 30,
+    "ambas": 30,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-TAURUS-1",
+    "marca": "FORD",
+    "modelo": "TAURUS",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-TRACER-1",
+    "marca": "FORD",
+    "modelo": "TRACER",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-FORD-ZEPHYR-1",
+    "marca": "FORD",
+    "modelo": "ZEPHYR",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-GEELY-CK3-1",
+    "marca": "GEELY",
+    "modelo": "CK3",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-GEELY-HA-1",
+    "marca": "GEELY",
+    "modelo": "HA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-GEELY-MK-1",
+    "marca": "GEELY",
+    "modelo": "MK",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-GREATWALL-DEER-1",
+    "marca": "GREATWALL",
+    "modelo": "DEER",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-GREATWALL-HOOVER-1",
+    "marca": "GREATWALL",
+    "modelo": "HOOVER",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-GREATWALL-SAFE-1",
+    "marca": "GREATWALL",
+    "modelo": "SAFE",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HONDA-ACCORD4CIL-1",
+    "marca": "HONDA",
+    "modelo": "ACCORD (4 CIL)",
+    "delantera": 15,
+    "ambas": 25,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HONDA-ACCORD6CIL-1",
+    "marca": "HONDA",
+    "modelo": "ACCORD (6 CIL)",
+    "delantera": 15,
+    "ambas": 25,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HONDA-ACURALEGEND-1",
+    "marca": "HONDA",
+    "modelo": "ACURA LEGEND",
+    "delantera": 20,
+    "ambas": 35,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HONDA-CIVIC-1",
+    "marca": "HONDA",
+    "modelo": "CIVIC",
+    "delantera": 15,
+    "ambas": 25,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HONDA-CIVICEMOTION-1",
+    "marca": "HONDA",
+    "modelo": "CIVIC EMOTION",
+    "delantera": 15,
+    "ambas": 25,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HONDA-CIVICEVOLUTION-1",
+    "marca": "HONDA",
+    "modelo": "CIVIC EVOLUTION",
+    "delantera": 15,
+    "ambas": 25,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HONDA-CRV-1",
+    "marca": "HONDA",
+    "modelo": "CR-V",
+    "delantera": 25,
+    "ambas": 40,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HONDA-FIT-1",
+    "marca": "HONDA",
+    "modelo": "FIT",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HONDA-LEGEND-1",
+    "marca": "HONDA",
+    "modelo": "LEGEND",
+    "delantera": 15,
+    "ambas": 25,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HONDA-ODYSSEY-1",
+    "marca": "HONDA",
+    "modelo": "ODYSSEY",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HONDA-PILOT-1",
+    "marca": "HONDA",
+    "modelo": "PILOT",
+    "delantera": 15,
+    "ambas": 25,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HONDA-PRELUDE-1",
+    "marca": "HONDA",
+    "modelo": "PRELUDE",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HONDA-VIGOR-1",
+    "marca": "HONDA",
+    "modelo": "VIGOR",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HUMMER-H1-1",
+    "marca": "HUMMER",
+    "modelo": "H1",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HUMMER-H2-1",
+    "marca": "HUMMER",
+    "modelo": "H2",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HUMMER-H3-1",
+    "marca": "HUMMER",
+    "modelo": "H3",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HYUNDAI-ACCENT-1",
+    "marca": "HYUNDAI",
+    "modelo": "ACCENT",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HYUNDAI-ATOS-1",
+    "marca": "HYUNDAI",
+    "modelo": "ATOS",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HYUNDAI-COUPE-1",
+    "marca": "HYUNDAI",
+    "modelo": "COUPE",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HYUNDAI-ELANTRA-1",
+    "marca": "HYUNDAI",
+    "modelo": "ELANTRA",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HYUNDAI-EXCEL-1",
+    "marca": "HYUNDAI",
+    "modelo": "EXCEL",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HYUNDAI-GALLOPER-1",
+    "marca": "HYUNDAI",
+    "modelo": "GALLOPER",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-HYUNDAI-GETZ-1",
+    "marca": "HYUNDAI",
+    "modelo": "GETZ",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HYUNDAI-GETSGLSGNV-1",
+    "marca": "HYUNDAI",
+    "modelo": "GETS GLS - GNV",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HYUNDAI-H100-1",
+    "marca": "HYUNDAI",
+    "modelo": "H-100",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HYUNDAI-MATRIX-1",
+    "marca": "HYUNDAI",
+    "modelo": "MATRIX",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HYUNDAI-SANTAFE-1",
+    "marca": "HYUNDAI",
+    "modelo": "SANTA FE",
+    "delantera": 25,
+    "ambas": 40,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HYUNDAI-SANTAFEGOLD-1",
+    "marca": "HYUNDAI",
+    "modelo": "SANTA FE GOLD",
+    "delantera": 25,
+    "ambas": 40,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HYUNDAI-SONATA-1",
+    "marca": "HYUNDAI",
+    "modelo": "SONATA",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HYUNDAI-TIBURON-1",
+    "marca": "HYUNDAI",
+    "modelo": "TIBURON",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-HYUNDAI-TUCSON-1",
+    "marca": "HYUNDAI",
+    "modelo": "TUCSON",
+    "delantera": 20,
+    "ambas": 30,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-ISUZU-AMIGO-1",
+    "marca": "ISUZU",
+    "modelo": "AMIGO",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-ISUZU-CARIBE442-1",
+    "marca": "ISUZU",
+    "modelo": "CARIBE 442",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-ISUZU-RODEO-1",
+    "marca": "ISUZU",
+    "modelo": "RODEO",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-ISUZU-TROOPER-1",
+    "marca": "ISUZU",
+    "modelo": "TROOPER",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-IVECO-DAILYGNV-1",
+    "marca": "IVECO",
+    "modelo": "DAILY GNV",
+    "delantera": 45,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-IVECO-DAILYLIVANOS-1",
+    "marca": "IVECO",
+    "modelo": "DAILY LIVANOS",
+    "delantera": 45,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-IVECO-ESCUDO-1",
+    "marca": "IVECO",
+    "modelo": "ESCUDO",
+    "delantera": 45,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-IVECO-EUROCARGO-1",
+    "marca": "IVECO",
+    "modelo": "EURO CARGO",
+    "delantera": 45,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-IVECO-EUROTECTOR-1",
+    "marca": "IVECO",
+    "modelo": "EURO TECTOR",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-IVECO-EUROTRACKER-1",
+    "marca": "IVECO",
+    "modelo": "EUROTRACKER",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-IVECO-NEWSTRAILS-1",
+    "marca": "IVECO",
+    "modelo": "NEW STRAILS",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-IVECO-POWERDAILY-1",
+    "marca": "IVECO",
+    "modelo": "POWER DAILY",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-IVECO-STRALIS-1",
+    "marca": "IVECO",
+    "modelo": "STRALIS",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-IVECO-TECTOR-1",
+    "marca": "IVECO",
+    "modelo": "TECTOR",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-IVECO-VERTIS-1",
+    "marca": "IVECO",
+    "modelo": "VERTIS",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JAC-1040-1",
+    "marca": "JAC",
+    "modelo": "1040",
+    "delantera": 40,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JAC-1061-1",
+    "marca": "JAC",
+    "modelo": "1061",
+    "delantera": 40,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JAC-1131-1",
+    "marca": "JAC",
+    "modelo": "1131",
+    "delantera": 40,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JAC-4253-1",
+    "marca": "JAC",
+    "modelo": "4253",
+    "delantera": 40,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JEEP-CHEROKEE-1",
+    "marca": "JEEP",
+    "modelo": "CHEROKEE",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JEEP-CJ5-1",
+    "marca": "JEEP",
+    "modelo": "CJ-5",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JEEP-CJ6-1",
+    "marca": "JEEP",
+    "modelo": "CJ-6",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JEEP-CJ7-1",
+    "marca": "JEEP",
+    "modelo": "CJ-7",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JEEP-CJ10-1",
+    "marca": "JEEP",
+    "modelo": "CJ-10",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JEEP-COMANCHE-1",
+    "marca": "JEEP",
+    "modelo": "COMANCHE",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JEEP-COMANDER-1",
+    "marca": "JEEP",
+    "modelo": "COMANDER",
+    "delantera": 25,
+    "ambas": 40,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JEEP-COMPASS-1",
+    "marca": "JEEP",
+    "modelo": "COMPASS",
+    "delantera": 20,
+    "ambas": 35,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JEEP-GRANDCHEROKEE-1",
+    "marca": "JEEP",
+    "modelo": "GRAND CHEROKEE",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JEEP-GRANDWAGONEER-1",
+    "marca": "JEEP",
+    "modelo": "GRAND WAGONEER",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JEEP-LIBERTY-1",
+    "marca": "JEEP",
+    "modelo": "LIBERTY",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JEEP-LIBERTYLIMITED-1",
+    "marca": "JEEP",
+    "modelo": "LIBERTY LIMITED",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JEEP-WAGONEER-1",
+    "marca": "JEEP",
+    "modelo": "WAGONEER",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-JEEP-WRANGLER-1",
+    "marca": "JEEP",
+    "modelo": "WRANGLER",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-KIA-CARENS-1",
+    "marca": "KIA",
+    "modelo": "CARENS",
+    "delantera": 15,
+    "ambas": 30,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-KIA-CARNIVAL-1",
+    "marca": "KIA",
+    "modelo": "CARNIVAL",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-KIA-CERATO-1",
+    "marca": "KIA",
+    "modelo": "CERATO",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-KIA-OPTIMA-1",
+    "marca": "KIA",
+    "modelo": "OPTIMA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-KIA-PICANTO-1",
+    "marca": "KIA",
+    "modelo": "PICANTO",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-KIA-PREGIO-1",
+    "marca": "KIA",
+    "modelo": "PREGIO",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-KIA-RIO-1",
+    "marca": "KIA",
+    "modelo": "RIO",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-KIA-SEDONA-1",
+    "marca": "KIA",
+    "modelo": "SEDONA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-KIA-SEPHIA-1",
+    "marca": "KIA",
+    "modelo": "SEPHIA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-KIA-SERATO-1",
+    "marca": "KIA",
+    "modelo": "SERATO",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-KIA-SHUMA-1",
+    "marca": "KIA",
+    "modelo": "SHUMA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-KIA-SORENTO-1",
+    "marca": "KIA",
+    "modelo": "SORENTO",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-KIA-SPECTRA-1",
+    "marca": "KIA",
+    "modelo": "SPECTRA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-KIA-SPORTAGE0710-1",
+    "marca": "KIA",
+    "modelo": "SPORTAGE (07-10)",
+    "delantera": 25,
+    "ambas": 40,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-LADA-MATRIUSKA-1",
+    "marca": "LADA",
+    "modelo": "MATRIUSKA",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-LADA-NIVA-1",
+    "marca": "LADA",
+    "modelo": "NIVA",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-LADA-SAMARA-1",
+    "marca": "LADA",
+    "modelo": "SAMARA",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-LANDROVER-DEFENDER-1",
+    "marca": "LAND ROVER",
+    "modelo": "DEFENDER",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-LANDROVER-DISCOVERY-1",
+    "marca": "LAND ROVER",
+    "modelo": "DISCOVERY",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-LANDROVER-RANGEROVER-1",
+    "marca": "LAND ROVER",
+    "modelo": "RANGE ROVER",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-LIFAN-520TALENT-1",
+    "marca": "LIFAN",
+    "modelo": "520 TALENT",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MAZDA-3-1",
+    "marca": "MAZDA",
+    "modelo": "3",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MAZDA-323-1",
+    "marca": "MAZDA",
+    "modelo": "323",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MAZDA-5-1",
+    "marca": "MAZDA",
+    "modelo": "5",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MAZDA-6-1",
+    "marca": "MAZDA",
+    "modelo": "6",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MAZDA-626-1",
+    "marca": "MAZDA",
+    "modelo": "626",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MAZDA-929-1",
+    "marca": "MAZDA",
+    "modelo": "929",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MAZDA-ALLEGRO-1",
+    "marca": "MAZDA",
+    "modelo": "ALLEGRO",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MAZDA-B2600PICKUP-1",
+    "marca": "MAZDA",
+    "modelo": "B 2600 (PICK UP)",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MAZDA-BT50PICKUP-1",
+    "marca": "MAZDA",
+    "modelo": "BT 50 (PICK UP)",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MAZDA-DEMIO-1",
+    "marca": "MAZDA",
+    "modelo": "DEMIO",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MAZDA-MIATA-1",
+    "marca": "MAZDA",
+    "modelo": "MIATA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MAZDA-MPV-1",
+    "marca": "MAZDA",
+    "modelo": "MPV",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-190E-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "190E",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-300E-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "300E",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-300ML-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "300ML",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-500SEL-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "500SEL",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-600SEL-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "600SEL",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-711-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "711",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-A160-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "A160",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-A170-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "A170",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-C300-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "C300",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-CAMIONUTILITARIO-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "CAMION UTILITARIO",
+    "delantera": 40,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-E320-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "E320",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-LS1634-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "LS 1634",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-LS2638-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "LS 2638",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-LS2640-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "LS 2640",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-MB303-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "MB 303",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-ML230-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "ML230",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-S500-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "S500",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MERCEDESBENZ-SPRINTER313413-1",
+    "marca": "MERCEDES BENZ",
+    "modelo": "SPRINTER 313 - 413",
+    "delantera": 45,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MINI-COOPER-1",
+    "marca": "MINI",
+    "modelo": "COOPER",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-3000-1",
+    "marca": "MITSUBISHI",
+    "modelo": "3000",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-CANTER-1",
+    "marca": "MITSUBISHI",
+    "modelo": "CANTER",
+    "delantera": 40,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-COLT-1",
+    "marca": "MITSUBISHI",
+    "modelo": "COLT",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-DIAMANTE-1",
+    "marca": "MITSUBISHI",
+    "modelo": "DIAMANTE",
+    "delantera": 15,
+    "ambas": 25,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-ECLIPSE-1",
+    "marca": "MITSUBISHI",
+    "modelo": "ECLIPSE",
+    "delantera": 15,
+    "ambas": 25,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-EXPO-1",
+    "marca": "MITSUBISHI",
+    "modelo": "EXPO",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-GALANT-1",
+    "marca": "MITSUBISHI",
+    "modelo": "GALANT",
+    "delantera": 15,
+    "ambas": 25,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-GRANDIS-1",
+    "marca": "MITSUBISHI",
+    "modelo": "GRANDIS",
+    "delantera": 15,
+    "ambas": 25,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-LANCER-1",
+    "marca": "MITSUBISHI",
+    "modelo": "LANCER",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-MF-1",
+    "marca": "MITSUBISHI",
+    "modelo": "MF",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-MIRAGE-1",
+    "marca": "MITSUBISHI",
+    "modelo": "MIRAGE",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-MONTERODAKAR-1",
+    "marca": "MITSUBISHI",
+    "modelo": "MONTERO DAKAR",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-MITSUBISHI-MONTEROLIMITED-1",
+    "marca": "MITSUBISHI",
+    "modelo": "MONTERO LIMITED",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-MITSUBISHI-MONTEROSPORT-1",
+    "marca": "MITSUBISHI",
+    "modelo": "MONTERO SPORT",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 10
+  },
+  {
+    "sku": "ALI-MITSUBISHI-MX-1",
+    "marca": "MITSUBISHI",
+    "modelo": "MX",
+    "delantera": 15,
+    "ambas": 25,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-OUTLANDER-1",
+    "marca": "MITSUBISHI",
+    "modelo": "OUTLANDER",
+    "delantera": 20,
+    "ambas": 35,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-PANELL300-1",
+    "marca": "MITSUBISHI",
+    "modelo": "PANEL (L300)",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-SIGNO-1",
+    "marca": "MITSUBISHI",
+    "modelo": "SIGNO",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-SPACEWAGON-1",
+    "marca": "MITSUBISHI",
+    "modelo": "SPACE WAGON",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-VAN-1",
+    "marca": "MITSUBISHI",
+    "modelo": "VAN",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-MITSUBISHI-ZX-1",
+    "marca": "MITSUBISHI",
+    "modelo": "ZX",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-NISSAN-ALMERA-1",
+    "marca": "NISSAN",
+    "modelo": "ALMERA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-NISSAN-ALTIMA-1",
+    "marca": "NISSAN",
+    "modelo": "ALTIMA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-NISSAN-ARMADA-1",
+    "marca": "NISSAN",
+    "modelo": "ARMADA",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-NISSAN-FRONTIER-1",
+    "marca": "NISSAN",
+    "modelo": "FRONTIER",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-NISSAN-MAXIMA-1",
+    "marca": "NISSAN",
+    "modelo": "MAXIMA",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-NISSAN-MURANO-1",
+    "marca": "NISSAN",
+    "modelo": "MURANO",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-NISSAN-PATHFINDER-1",
+    "marca": "NISSAN",
+    "modelo": "PATHFINDER",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-NISSAN-PATROL-1",
+    "marca": "NISSAN",
+    "modelo": "PATROL",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-NISSAN-SENTRA-1",
+    "marca": "NISSAN",
+    "modelo": "SENTRA",
+    "delantera": 15,
+    "ambas": 25,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-NISSAN-TERRANO-1",
+    "marca": "NISSAN",
+    "modelo": "TERRANO",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-NISSAN-TIIDA-1",
+    "marca": "NISSAN",
+    "modelo": "TIIDA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-NISSAN-XSALON-1",
+    "marca": "NISSAN",
+    "modelo": "X-SALON",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-NISSAN-XTRAIL-1",
+    "marca": "NISSAN",
+    "modelo": "X-TRAIL",
+    "delantera": 20,
+    "ambas": 35,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-PEUGEOUT-206-1",
+    "marca": "PEUGEOUT",
+    "modelo": "206",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-PEUGEOUT-306-1",
+    "marca": "PEUGEOUT",
+    "modelo": "306",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-PEUGEOUT-307-1",
+    "marca": "PEUGEOUT",
+    "modelo": "307",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-PEUGEOUT-405-1",
+    "marca": "PEUGEOUT",
+    "modelo": "405",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-PEUGEOUT-407-1",
+    "marca": "PEUGEOUT",
+    "modelo": "407",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-PEUGEOUT-605-1",
+    "marca": "PEUGEOUT",
+    "modelo": "605",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-PEUGEOUT-PARTNER-1",
+    "marca": "PEUGEOUT",
+    "modelo": "PARTNER",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-CLIO-1",
+    "marca": "RENAULT",
+    "modelo": "CLIO",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-DUSTER-1",
+    "marca": "RENAULT",
+    "modelo": "DUSTER",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-EXPRESS-1",
+    "marca": "RENAULT",
+    "modelo": "EXPRESS",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-FUEGO-1",
+    "marca": "RENAULT",
+    "modelo": "FUEGO",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-GALA-1",
+    "marca": "RENAULT",
+    "modelo": "GALA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-KANGOO-1",
+    "marca": "RENAULT",
+    "modelo": "KANGOO",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-LAGUNA-1",
+    "marca": "RENAULT",
+    "modelo": "LAGUNA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-LOGAN-1",
+    "marca": "RENAULT",
+    "modelo": "LOGAN",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-MEGANE-1",
+    "marca": "RENAULT",
+    "modelo": "MEGANE",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-MEGANEII-1",
+    "marca": "RENAULT",
+    "modelo": "MEGANE II",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-R5-1",
+    "marca": "RENAULT",
+    "modelo": "R-5",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-R11-1",
+    "marca": "RENAULT",
+    "modelo": "R-11",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-R12-1",
+    "marca": "RENAULT",
+    "modelo": "R-12",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-R18-1",
+    "marca": "RENAULT",
+    "modelo": "R-18",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-R19-1",
+    "marca": "RENAULT",
+    "modelo": "R-19",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-R21-1",
+    "marca": "RENAULT",
+    "modelo": "R-21",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-R30-1",
+    "marca": "RENAULT",
+    "modelo": "R-30",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-SENDERO-1",
+    "marca": "RENAULT",
+    "modelo": "SENDERO",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-SCENIC-1",
+    "marca": "RENAULT",
+    "modelo": "SCENIC",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-SYMBOL-1",
+    "marca": "RENAULT",
+    "modelo": "SYMBOL",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-TRAFFIC-1",
+    "marca": "RENAULT",
+    "modelo": "TRAFFIC",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-RENAULT-TWINGO-1",
+    "marca": "RENAULT",
+    "modelo": "TWINGO",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-ROVER-MINICORD-1",
+    "marca": "ROVER",
+    "modelo": "MINICORD",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-SEAT-CORDOBA-1",
+    "marca": "SEAT",
+    "modelo": "CORDOBA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-SEAT-IBIZA-1",
+    "marca": "SEAT",
+    "modelo": "IBIZA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-SEAT-LEON-1",
+    "marca": "SEAT",
+    "modelo": "LEON",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-SEAT-TOLEDO-1",
+    "marca": "SEAT",
+    "modelo": "TOLEDO",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-SUBARU-FORESTE-1",
+    "marca": "SUBARU",
+    "modelo": "FORESTE",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-SUBARU-IMPREZA-1",
+    "marca": "SUBARU",
+    "modelo": "IMPREZA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-SUBARU-LEGACY-1",
+    "marca": "SUBARU",
+    "modelo": "LEGACY",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-SUSUKI-GRANDVITARAXL7-1",
+    "marca": "SUSUKI",
+    "modelo": "GRAND VITARA XL7",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-SUSUKI-SIDEKICK-1",
+    "marca": "SUSUKI",
+    "modelo": "SIDEKICK",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-4RUNNER-1",
+    "marca": "TOYOTA",
+    "modelo": "4-RUNNER",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-AUTANA-1",
+    "marca": "TOYOTA",
+    "modelo": "AUTANA",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-CAMRY-1",
+    "marca": "TOYOTA",
+    "modelo": "CAMRY",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-CELICA-1",
+    "marca": "TOYOTA",
+    "modelo": "CELICA",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-COASTER-1",
+    "marca": "TOYOTA",
+    "modelo": "COASTER",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-COROLLA-1",
+    "marca": "TOYOTA",
+    "modelo": "COROLLA",
+    "delantera": 12,
+    "ambas": 20,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-CROWN-1",
+    "marca": "TOYOTA",
+    "modelo": "CROWN",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-DYNA-1",
+    "marca": "TOYOTA",
+    "modelo": "DYNA",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-FJ40-1",
+    "marca": "TOYOTA",
+    "modelo": "FJ 40",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-FJ40MACHO-1",
+    "marca": "TOYOTA",
+    "modelo": "FJ-40 (MACHO)",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-FORTUNER-1",
+    "marca": "TOYOTA",
+    "modelo": "FORTUNER",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-HIACE-1",
+    "marca": "TOYOTA",
+    "modelo": "HIACE",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-HILUX-1",
+    "marca": "TOYOTA",
+    "modelo": "HILUX",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-HILUX4CIL-1",
+    "marca": "TOYOTA",
+    "modelo": "HILUX (4 CIL)",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-HILUX6CIL-1",
+    "marca": "TOYOTA",
+    "modelo": "HILUX (6 CIL)",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-KAVAK-1",
+    "marca": "TOYOTA",
+    "modelo": "KAVAK",
+    "delantera": 30,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-LANDCRUISER-1",
+    "marca": "TOYOTA",
+    "modelo": "LAND CRUISER",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-MERU-1",
+    "marca": "TOYOTA",
+    "modelo": "MERU",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-PASEO-1",
+    "marca": "TOYOTA",
+    "modelo": "PASEO",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-PRADO-1",
+    "marca": "TOYOTA",
+    "modelo": "PRADO",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-PREVIA-1",
+    "marca": "TOYOTA",
+    "modelo": "PREVIA",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-RAV4-1",
+    "marca": "TOYOTA",
+    "modelo": "RAV-4",
+    "delantera": 20,
+    "ambas": 35,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-RORAIMA-1",
+    "marca": "TOYOTA",
+    "modelo": "RORAIMA",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-SAMURAI-1",
+    "marca": "TOYOTA",
+    "modelo": "SAMURAI",
+    "delantera": 35,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-SIENNA-1",
+    "marca": "TOYOTA",
+    "modelo": "SIENNA",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-SKY-1",
+    "marca": "TOYOTA",
+    "modelo": "SKY",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-STARLET-1",
+    "marca": "TOYOTA",
+    "modelo": "STARLET",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-STATIONWAGON-1",
+    "marca": "TOYOTA",
+    "modelo": "STATION WAGON",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-TERCEL-1",
+    "marca": "TOYOTA",
+    "modelo": "TERCEL",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-TERIOS-1",
+    "marca": "TOYOTA",
+    "modelo": "TERIOS",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-TUNDRA-1",
+    "marca": "TOYOTA",
+    "modelo": "TUNDRA",
+    "delantera": 40,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-YARIS-1",
+    "marca": "TOYOTA",
+    "modelo": "YARIS",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-YARISBELTA-1",
+    "marca": "TOYOTA",
+    "modelo": "YARIS BELTA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-TOYOTA-YARISSPORT-1",
+    "marca": "TOYOTA",
+    "modelo": "YARIS SPORT",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VENIRAUTO-CENTAURO-1",
+    "marca": "VENIRAUTO",
+    "modelo": "CENTAURO",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VENIRAUTO-SAIPA-1",
+    "marca": "VENIRAUTO",
+    "modelo": "SAIPA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VENIRAUTO-SAMANA-1",
+    "marca": "VENIRAUTO",
+    "modelo": "SAMANA",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VENIRAUTO-TURPIAL-1",
+    "marca": "VENIRAUTO",
+    "modelo": "TURPIAL",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VOLKSWAGEN-BORA-1",
+    "marca": "VOLKSWAGEN",
+    "modelo": "BORA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VOLKSWAGEN-CROSSFOX-1",
+    "marca": "VOLKSWAGEN",
+    "modelo": "CROSS FOX",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VOLKSWAGEN-ESCARABAJO-1",
+    "marca": "VOLKSWAGEN",
+    "modelo": "ESCARABAJO",
+    "delantera": 20,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VOLKSWAGEN-FOX-1",
+    "marca": "VOLKSWAGEN",
+    "modelo": "FOX",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VOLKSWAGEN-GOL-1",
+    "marca": "VOLKSWAGEN",
+    "modelo": "GOL",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VOLKSWAGEN-GOLF-1",
+    "marca": "VOLKSWAGEN",
+    "modelo": "GOLF",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VOLKSWAGEN-JETTA-1",
+    "marca": "VOLKSWAGEN",
+    "modelo": "JETTA",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VOLKSWAGEN-NEWBEATTLE-1",
+    "marca": "VOLKSWAGEN",
+    "modelo": "NEW BEATTLE",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VOLKSWAGEN-PASSAT-1",
+    "marca": "VOLKSWAGEN",
+    "modelo": "PASSAT",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VOLKSWAGEN-POLO-1",
+    "marca": "VOLKSWAGEN",
+    "modelo": "POLO",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VOLKSWAGEN-SPACEFOX-1",
+    "marca": "VOLKSWAGEN",
+    "modelo": "SPACE FOX",
+    "delantera": 12,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VOLKSWAGEN-TUAREG-1",
+    "marca": "VOLKSWAGEN",
+    "modelo": "TUAREG",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VOLKSWAGEN-VENTO-1",
+    "marca": "VOLKSWAGEN",
+    "modelo": "VENTO",
+    "delantera": 15,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VOLVO-740-1",
+    "marca": "VOLVO",
+    "modelo": "740",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VOLVO-94-1",
+    "marca": "VOLVO",
+    "modelo": "94",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-VOLVO-VM-1",
+    "marca": "VOLVO",
+    "modelo": "VM",
+    "delantera": 0,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-ZOTYE-MANZA-1",
+    "marca": "ZOTYE",
+    "modelo": "MANZA",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-ZOTYE-VISTA-1",
+    "marca": "ZOTYE",
+    "modelo": "VISTA",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  },
+  {
+    "sku": "ALI-ZOTYE-NOMADA-1",
+    "marca": "ZOTYE",
+    "modelo": "NOMADA",
+    "delantera": 25,
+    "ambas": 0,
+    "laina": 0
+  }
+]

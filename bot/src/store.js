@@ -17,6 +17,8 @@ export const filtros = () => (fs.existsSync(path.join(dir, 'filtros.json')) ? re
 export const compatibilidad = () => (fs.existsSync(path.join(dir, 'compatibilidad.json')) ? read('compatibilidad.json') : [])
 export const compatibilidadFiltros = () => (fs.existsSync(path.join(dir, 'compatibilidad_filtros.json')) ? read('compatibilidad_filtros.json') : [])
 export const servicios = () => read('servicios.json')
+export const serviciosVehiculos = () => (fs.existsSync(path.join(dir, 'servicios_vehiculos.json')) ? read('servicios_vehiculos.json') : [])
+export const alineacion = () => (fs.existsSync(path.join(dir, 'alineacion.json')) ? read('alineacion.json') : [])
 export const citas = () => (fs.existsSync(citasFile) ? JSON.parse(fs.readFileSync(citasFile, 'utf8')) : [])
 export const addCita = c => {
   const all = citas()

@@ -18,6 +18,8 @@ bot/data/*
 !bot/data/README.md
 !bot/data/inventario.ejemplo.json
 !bot/data/servicios.json
+!bot/data/servicios_vehiculos.json
+!bot/data/alineacion.json
 !bot/data/tiendas.json
 !bot/data/formato_cauchos.json
 !bot/data/compatibilidad_filtros.json

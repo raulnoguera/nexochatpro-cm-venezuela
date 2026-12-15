@@ -1,0 +1,572 @@
+[
+  {
+    "sku": "SRV-BALANCEO-13-VEHICULOPEQUENO-1",
+    "marca": "BALANCEO",
+    "rin": "13",
+    "tipo_carro": "VEHÍCULO PEQUEÑO",
+    "usd": 4,
+    "usd_bs": 4
+  },
+  {
+    "sku": "SRV-BALANCEO-14-VEHICULOPEQUENO-1",
+    "marca": "BALANCEO",
+    "rin": "14",
+    "tipo_carro": "VEHÍCULO PEQUEÑO",
+    "usd": 4,
+    "usd_bs": 4
+  },
+  {
+    "sku": "SRV-BALANCEO-15-VEHICULOPEQUENO-1",
+    "marca": "BALANCEO",
+    "rin": "15",
+    "tipo_carro": "VEHÍCULO PEQUEÑO",
+    "usd": 4,
+    "usd_bs": 4
+  },
+  {
+    "sku": "SRV-BALANCEO-15-CAMIONETAPEQUENA-1",
+    "marca": "BALANCEO",
+    "rin": "15",
+    "tipo_carro": "CAMIONETA PEQUEÑA",
+    "usd": 5,
+    "usd_bs": 5
+  },
+  {
+    "sku": "SRV-BALANCEO-15-CAMIONETAGRANDE-1",
+    "marca": "BALANCEO",
+    "rin": "15",
+    "tipo_carro": "CAMIONETA GRANDE",
+    "usd": 6,
+    "usd_bs": 6
+  },
+  {
+    "sku": "SRV-BALANCEO-15-CAMIONETACONCAUCHOMTTACO-1",
+    "marca": "BALANCEO",
+    "rin": "15",
+    "tipo_carro": "CAMIONETA CON CAUCHO MT (TACO)",
+    "usd": 7,
+    "usd_bs": 7
+  },
+  {
+    "sku": "SRV-BALANCEO-15-CAMION-1",
+    "marca": "BALANCEO",
+    "rin": "15",
+    "tipo_carro": "CAMIÓN",
+    "usd": 0,
+    "usd_bs": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "SRV-BALANCEO-16-VEHICULOPEQUENO-1",
+    "marca": "BALANCEO",
+    "rin": "16",
+    "tipo_carro": "VEHÍCULO PEQUEÑO",
+    "usd": 5,
+    "usd_bs": 5
+  },
+  {
+    "sku": "SRV-BALANCEO-16-CAMIONETA-1",
+    "marca": "BALANCEO",
+    "rin": "16",
+    "tipo_carro": "CAMIONETA",
+    "usd": 6,
+    "usd_bs": 6
+  },
+  {
+    "sku": "SRV-BALANCEO-16-CAMIONETACONCAUCHOMTTACO-1",
+    "marca": "BALANCEO",
+    "rin": "16",
+    "tipo_carro": "CAMIONETA CON CAUCHO MT (TACO)",
+    "usd": 8,
+    "usd_bs": 8
+  },
+  {
+    "sku": "SRV-BALANCEO-16-CAMION-1",
+    "marca": "BALANCEO",
+    "rin": "16",
+    "tipo_carro": "CAMIÓN",
+    "usd": 0,
+    "usd_bs": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "SRV-BALANCEO-17-VEHICULOPEQUENO-1",
+    "marca": "BALANCEO",
+    "rin": "17",
+    "tipo_carro": "VEHÍCULO PEQUEÑO",
+    "usd": 6,
+    "usd_bs": 6
+  },
+  {
+    "sku": "SRV-BALANCEO-17-CAMIONETA-1",
+    "marca": "BALANCEO",
+    "rin": "17",
+    "tipo_carro": "CAMIONETA",
+    "usd": 7,
+    "usd_bs": 7
+  },
+  {
+    "sku": "SRV-BALANCEO-17-CAMIONETACONCAUCHOMTTACO-1",
+    "marca": "BALANCEO",
+    "rin": "17",
+    "tipo_carro": "CAMIONETA CON CAUCHO MT (TACO)",
+    "usd": 8,
+    "usd_bs": 8
+  },
+  {
+    "sku": "SRV-BALANCEO-17-CAMION-1",
+    "marca": "BALANCEO",
+    "rin": "17",
+    "tipo_carro": "CAMIÓN",
+    "usd": 0,
+    "usd_bs": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "SRV-BALANCEO-18-VEHICULO-1",
+    "marca": "BALANCEO",
+    "rin": "18",
+    "tipo_carro": "VEHÍCULO",
+    "usd": 6,
+    "usd_bs": 6
+  },
+  {
+    "sku": "SRV-BALANCEO-18-CAMIONETA-1",
+    "marca": "BALANCEO",
+    "rin": "18",
+    "tipo_carro": "CAMIONETA",
+    "usd": 8,
+    "usd_bs": 8
+  },
+  {
+    "sku": "SRV-BALANCEO-18-CAMIONETACONCAUCHOMTTACO-1",
+    "marca": "BALANCEO",
+    "rin": "18",
+    "tipo_carro": "CAMIONETA CON CAUCHO MT (TACO)",
+    "usd": 10,
+    "usd_bs": 10
+  },
+  {
+    "sku": "SRV-BALANCEO-18-CAMION-1",
+    "marca": "BALANCEO",
+    "rin": "18",
+    "tipo_carro": "CAMIÓN",
+    "usd": 0,
+    "usd_bs": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "SRV-BALANCEO-20-VEHICULOMEDIANO-1",
+    "marca": "BALANCEO",
+    "rin": "20",
+    "tipo_carro": "VEHÍCULO MEDIANO",
+    "usd": 7,
+    "usd_bs": 7
+  },
+  {
+    "sku": "SRV-BALANCEO-20-CAMIONETA-1",
+    "marca": "BALANCEO",
+    "rin": "20",
+    "tipo_carro": "CAMIONETA",
+    "usd": 8,
+    "usd_bs": 8
+  },
+  {
+    "sku": "SRV-BALANCEO-20-CAMIONETACONCAUCHOMTTACO-1",
+    "marca": "BALANCEO",
+    "rin": "20",
+    "tipo_carro": "CAMIONETA CON CAUCHO MT (TACO)",
+    "usd": 10,
+    "usd_bs": 10
+  },
+  {
+    "sku": "SRV-BALANCEO-20-CAMION-1",
+    "marca": "BALANCEO",
+    "rin": "20",
+    "tipo_carro": "CAMIÓN",
+    "usd": 0,
+    "usd_bs": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "SRV-MONTURA-13-VEHICULOPEQUENO-1",
+    "marca": "MONTURA",
+    "rin": "13",
+    "tipo_carro": "VEHÍCULO PEQUEÑO",
+    "usd": 3,
+    "usd_bs": 3
+  },
+  {
+    "sku": "SRV-MONTURA-14-VEHICULOPEQUENO-1",
+    "marca": "MONTURA",
+    "rin": "14",
+    "tipo_carro": "VEHÍCULO PEQUEÑO",
+    "usd": 3,
+    "usd_bs": 3
+  },
+  {
+    "sku": "SRV-MONTURA-15-VEHICULOPEQUENO-1",
+    "marca": "MONTURA",
+    "rin": "15",
+    "tipo_carro": "VEHÍCULO PEQUEÑO",
+    "usd": 3,
+    "usd_bs": 3
+  },
+  {
+    "sku": "SRV-MONTURA-15-CAMIONETA-1",
+    "marca": "MONTURA",
+    "rin": "15",
+    "tipo_carro": "CAMIONETA",
+    "usd": 4,
+    "usd_bs": 4
+  },
+  {
+    "sku": "SRV-MONTURA-15-CAMIONETABLINDADA-1",
+    "marca": "MONTURA",
+    "rin": "15",
+    "tipo_carro": "CAMIONETA BLINDADA",
+    "usd": 0,
+    "usd_bs": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "SRV-MONTURA-15-CAMION-1",
+    "marca": "MONTURA",
+    "rin": "15",
+    "tipo_carro": "CAMIÓN",
+    "usd": 5,
+    "usd_bs": 5
+  },
+  {
+    "sku": "SRV-MONTURA-16-VEHICULOPEQUENO-1",
+    "marca": "MONTURA",
+    "rin": "16",
+    "tipo_carro": "VEHÍCULO PEQUEÑO",
+    "usd": 3,
+    "usd_bs": 3
+  },
+  {
+    "sku": "SRV-MONTURA-16-CAMIONETA-1",
+    "marca": "MONTURA",
+    "rin": "16",
+    "tipo_carro": "CAMIONETA",
+    "usd": 5,
+    "usd_bs": 5
+  },
+  {
+    "sku": "SRV-MONTURA-16-CAMIONETABLINDADA-1",
+    "marca": "MONTURA",
+    "rin": "16",
+    "tipo_carro": "CAMIONETA BLINDADA",
+    "usd": 0,
+    "usd_bs": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "SRV-MONTURA-16-CAMION-1",
+    "marca": "MONTURA",
+    "rin": "16",
+    "tipo_carro": "CAMIÓN",
+    "usd": 6,
+    "usd_bs": 6
+  },
+  {
+    "sku": "SRV-MONTURA-17-VEHICULO-1",
+    "marca": "MONTURA",
+    "rin": "17",
+    "tipo_carro": "VEHÍCULO",
+    "usd": 4,
+    "usd_bs": 4
+  },
+  {
+    "sku": "SRV-MONTURA-17-CAMIONETA-1",
+    "marca": "MONTURA",
+    "rin": "17",
+    "tipo_carro": "CAMIONETA",
+    "usd": 5,
+    "usd_bs": 5
+  },
+  {
+    "sku": "SRV-MONTURA-17-CAMION-1",
+    "marca": "MONTURA",
+    "rin": "17",
+    "tipo_carro": "CAMIÓN",
+    "usd": 6,
+    "usd_bs": 6
+  },
+  {
+    "sku": "SRV-MONTURA-17-CAMIONETABLINDADA-1",
+    "marca": "MONTURA",
+    "rin": "17",
+    "tipo_carro": "CAMIONETA BLINDADA",
+    "usd": 0,
+    "usd_bs": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "SRV-MONTURA-175-CAMION-1",
+    "marca": "MONTURA",
+    "rin": "17.5",
+    "tipo_carro": "CAMIÓN",
+    "usd": 7,
+    "usd_bs": 7
+  },
+  {
+    "sku": "SRV-MONTURA-18-VEHICULO-1",
+    "marca": "MONTURA",
+    "rin": "18",
+    "tipo_carro": "VEHÍCULO",
+    "usd": 4,
+    "usd_bs": 4
+  },
+  {
+    "sku": "SRV-MONTURA-18-CAMIONETA-1",
+    "marca": "MONTURA",
+    "rin": "18",
+    "tipo_carro": "CAMIONETA",
+    "usd": 5,
+    "usd_bs": 5
+  },
+  {
+    "sku": "SRV-MONTURA-18-CAMIONETABLINDADA-1",
+    "marca": "MONTURA",
+    "rin": "18",
+    "tipo_carro": "CAMIONETA BLINDADA",
+    "usd": 0,
+    "usd_bs": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "SRV-MONTURA-18-CAMION-1",
+    "marca": "MONTURA",
+    "rin": "18",
+    "tipo_carro": "CAMIÓN",
+    "usd": 6,
+    "usd_bs": 6
+  },
+  {
+    "sku": "SRV-MONTURA-20-VEHICULO-1",
+    "marca": "MONTURA",
+    "rin": "20",
+    "tipo_carro": "VEHÍCULO",
+    "usd": 5,
+    "usd_bs": 5
+  },
+  {
+    "sku": "SRV-MONTURA-20-CAMIONETA-1",
+    "marca": "MONTURA",
+    "rin": "20",
+    "tipo_carro": "CAMIONETA",
+    "usd": 7,
+    "usd_bs": 7
+  },
+  {
+    "sku": "SRV-MONTURA-20-CAMIONETABLINDADA-1",
+    "marca": "MONTURA",
+    "rin": "20",
+    "tipo_carro": "CAMIONETA BLINDADA",
+    "usd": 0,
+    "usd_bs": 0,
+    "no_aplica": true
+  },
+  {
+    "sku": "SRV-MONTURA-20-CAMION-1",
+    "marca": "MONTURA",
+    "rin": "20",
+    "tipo_carro": "CAMIÓN",
+    "usd": 10,
+    "usd_bs": 10
+  },
+  {
+    "sku": "SRV-MONTURA-225-CAMION-1",
+    "marca": "MONTURA",
+    "rin": "22.5",
+    "tipo_carro": "CAMIÓN",
+    "usd": 12,
+    "usd_bs": 12
+  },
+  {
+    "sku": "SRV-MONTURA-225-GANDOLA-1",
+    "marca": "MONTURA",
+    "rin": "22.5",
+    "tipo_carro": "GANDOLA",
+    "usd": 12,
+    "usd_bs": 12
+  },
+  {
+    "sku": "SRV-ROTACION-13-VEHICULOPEQUENO-1",
+    "marca": "ROTACION",
+    "rin": "13",
+    "tipo_carro": "VEHÍCULO PEQUEÑO",
+    "usd": 2.5,
+    "usd_bs": 2.5
+  },
+  {
+    "sku": "SRV-ROTACION-14-VEHICULOPEQUENO-1",
+    "marca": "ROTACION",
+    "rin": "14",
+    "tipo_carro": "VEHÍCULO PEQUEÑO",
+    "usd": 2.5,
+    "usd_bs": 2.5
+  },
+  {
+    "sku": "SRV-ROTACION-15-VEHICULOPEQUENO-1",
+    "marca": "ROTACION",
+    "rin": "15",
+    "tipo_carro": "VEHÍCULO PEQUEÑO",
+    "usd": 2.5,
+    "usd_bs": 2.5
+  },
+  {
+    "sku": "SRV-ROTACION-15-CAMIONETA-1",
+    "marca": "ROTACION",
+    "rin": "15",
+    "tipo_carro": "CAMIONETA",
+    "usd": 3,
+    "usd_bs": 3
+  },
+  {
+    "sku": "SRV-ROTACION-15-CAMION-1",
+    "marca": "ROTACION",
+    "rin": "15",
+    "tipo_carro": "CAMIÓN",
+    "usd": 5,
+    "usd_bs": 5
+  },
+  {
+    "sku": "SRV-ROTACION-16-VEHICULOPEQUENO-1",
+    "marca": "ROTACION",
+    "rin": "16",
+    "tipo_carro": "VEHÍCULO PEQUEÑO",
+    "usd": 2.5,
+    "usd_bs": 2.5
+  },
+  {
+    "sku": "SRV-ROTACION-16-CAMIONETA-1",
+    "marca": "ROTACION",
+    "rin": "16",
+    "tipo_carro": "CAMIONETA",
+    "usd": 3,
+    "usd_bs": 3
+  },
+  {
+    "sku": "SRV-ROTACION-16-CAMION-1",
+    "marca": "ROTACION",
+    "rin": "16",
+    "tipo_carro": "CAMIÓN",
+    "usd": 5,
+    "usd_bs": 5
+  },
+  {
+    "sku": "SRV-ROTACION-17-VEHICULO-1",
+    "marca": "ROTACION",
+    "rin": "17",
+    "tipo_carro": "VEHÍCULO",
+    "usd": 3,
+    "usd_bs": 3
+  },
+  {
+    "sku": "SRV-ROTACION-17-CAMIONETA-1",
+    "marca": "ROTACION",
+    "rin": "17",
+    "tipo_carro": "CAMIONETA",
+    "usd": 4,
+    "usd_bs": 4
+  },
+  {
+    "sku": "SRV-ROTACION-17-CAMION-1",
+    "marca": "ROTACION",
+    "rin": "17",
+    "tipo_carro": "CAMIÓN",
+    "usd": 5,
+    "usd_bs": 5
+  },
+  {
+    "sku": "SRV-ROTACION-175-CAMION-1",
+    "marca": "ROTACION",
+    "rin": "17.5",
+    "tipo_carro": "CAMIÓN",
+    "usd": 6,
+    "usd_bs": 6
+  },
+  {
+    "sku": "SRV-ROTACION-18-VEHICULO-1",
+    "marca": "ROTACION",
+    "rin": "18",
+    "tipo_carro": "VEHÍCULO",
+    "usd": 5,
+    "usd_bs": 5
+  },
+  {
+    "sku": "SRV-ROTACION-18-CAMIONETA-1",
+    "marca": "ROTACION",
+    "rin": "18",
+    "tipo_carro": "CAMIONETA",
+    "usd": 5,
+    "usd_bs": 5
+  },
+  {
+    "sku": "SRV-ROTACION-18-CAMION-1",
+    "marca": "ROTACION",
+    "rin": "18",
+    "tipo_carro": "CAMIÓN",
+    "usd": 6,
+    "usd_bs": 6
+  },
+  {
+    "sku": "SRV-ROTACION-20-VEHICULO-1",
+    "marca": "ROTACION",
+    "rin": "20",
+    "tipo_carro": "VEHÍCULO",
+    "usd": 5,
+    "usd_bs": 5
+  },
+  {
+    "sku": "SRV-ROTACION-20-CAMIONETA-1",
+    "marca": "ROTACION",
+    "rin": "20",
+    "tipo_carro": "CAMIONETA",
+    "usd": 5,
+    "usd_bs": 5
+  },
+  {
+    "sku": "SRV-ROTACION-20-CAMION-1",
+    "marca": "ROTACION",
+    "rin": "20",
+    "tipo_carro": "CAMIÓN",
+    "usd": 6,
+    "usd_bs": 6
+  },
+  {
+    "sku": "SRV-ROTACION-225-CAMION-1",
+    "marca": "ROTACION",
+    "rin": "22.5",
+    "tipo_carro": "CAMIÓN",
+    "usd": 7,
+    "usd_bs": 7
+  },
+  {
+    "sku": "SRV-ROTACION-225-GANDOLA-1",
+    "marca": "ROTACION",
+    "rin": "22.5",
+    "tipo_carro": "GANDOLA",
+    "usd": 7,
+    "usd_bs": 7
+  },
+  {
+    "sku": "SRV-REVISIONDETRENDELANTERO---1",
+    "marca": "REVISION DE TREN DELANTERO",
+    "rin": "",
+    "tipo_carro": "",
+    "usd": 6,
+    "usd_bs": 6
+  },
+  {
+    "sku": "SRV-REVISIONDETRENTRASERO---1",
+    "marca": "REVISION DE TREN TRASERO",
+    "rin": "",
+    "tipo_carro": "",
+    "usd": 6,
+    "usd_bs": 6
+  }
+]

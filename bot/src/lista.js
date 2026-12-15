@@ -354,6 +354,53 @@ function filasCompat(ws) {
   return { items, omitidas }
 }
 
+const normSinAcento = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+function numeroServicio(v) {
+  const t = txt(v).toUpperCase()
+  if (/^(N\/?A|NO\s*APLICA)$/.test(t)) return { na: true, n: 0 }
+  if (!t) return { na: false, n: 0 }
+  const n = Number(t.replace(',', '.'))
+  return Number.isFinite(n) && n >= 0 ? { na: false, n: Math.round(n * 100) / 100 } : { na: false, n: 0 }
+}
+function filasServiciosVehiculos(ws) {
+  const items = [], omitidas = [], sku = unicos(), cab = cabecera(ws)
+  const col = (...ns) => { for (const n of ns) if (cab[n]) return cab[n] }
+  const cSrv = col('SERVICIO', 'SERVICIOS'), cRin = col('RIM', 'RIN'), cTipo = col('TIPODECARRO', 'TIPODEVEHICULO', 'VEHICULO', 'TIPO'), cPrecio = col('PRECIO', 'DIVISA', 'USD'), cBs = col('BS', 'BOLIVARES')
+  if (!cSrv || !cPrecio) throw new Error('La hoja SERVICIOS DE VEHICULOS necesita al menos las columnas SERVICIO y PRECIO.')
+  ws.eachRow((row, n) => {
+    if (n === 1) return
+    const g = i => (i ? celda(row.getCell(i).value) : null)
+    const marca = txt(g(cSrv)).toUpperCase(), rin = txt(g(cRin)).replace(',', '.'), tipo_carro = txt(g(cTipo)).toUpperCase()
+    const p = numeroServicio(g(cPrecio)), b = cBs ? numeroServicio(g(cBs)) : p
+    if (!marca && !rin && !tipo_carro) return
+    if (!marca) { omitidas.push(`Fila ${n}: falta el nombre del servicio`); return }
+    const na = p.na || b.na, usd = na ? 0 : p.n, usd_bs = na ? 0 : (b.n > 0 ? b.n : usd)
+    const item = { sku: sku(`SRV-${normSinAcento(marca)}-${normSinAcento(rin)}-${normSinAcento(tipo_carro)}`), marca, rin, tipo_carro, usd, usd_bs }
+    if (na) item.no_aplica = true
+    items.push(item)
+  })
+  return { items, omitidas }
+}
+function filasAlineacion(ws) {
+  const items = [], omitidas = [], sku = unicos(), cab = cabecera(ws)
+  const col = (...ns) => { for (const n of ns) if (cab[n]) return cab[n] }
+  const cMarca = col('MARCADEVEHICULO', 'MARCA', 'VEHICULO'), cModelo = col('MODELO'), cDel = col('ALINEACIONDELANTERA', 'DELANTERA', 'TRENDELANTERO'), cAmbas = col('ALINEACIONDELANTERAYTRASERA', 'DELANTERAYTRASERA', 'AMBAS', 'DOS'), cLaina = col('SIREQUIERELAINA', 'SIREQUIERELAINAS', 'LAINA', 'LAINAS')
+  if (!cMarca || !cModelo || !cDel) throw new Error('La hoja SERVICIO DE ALINEACION necesita las columnas MARCA DE VEHICULO, MODELO y ALINEACION DELANTERA.')
+  ws.eachRow((row, n) => {
+    if (n === 1) return
+    const g = i => (i ? celda(row.getCell(i).value) : null)
+    const marca = txt(g(cMarca)).toUpperCase(), modelo = txt(g(cModelo)).toUpperCase()
+    if (!marca && !modelo) return
+    if (!marca || !modelo) { omitidas.push(`Fila ${n}: ${marca} ${modelo} (falta marca o modelo)`); return }
+    const d = numeroServicio(g(cDel)), dt = cAmbas ? numeroServicio(g(cAmbas)) : { na: false, n: 0 }, ln = cLaina ? numeroServicio(g(cLaina)) : { na: false, n: 0 }
+    const na = d.na || (dt.na && d.n === 0)
+    const item = { sku: sku(`ALI-${normSinAcento(marca)}-${normSinAcento(modelo)}`), marca, modelo, delantera: na ? 0 : d.n, ambas: na ? 0 : dt.n, laina: na ? 0 : ln.n }
+    if (na) item.no_aplica = true
+    items.push(item)
+  })
+  return { items, omitidas }
+}
+
 // Especificaciones: en el panel se escriben una por línea («Índice de carga: 91»); se guardan como [{ k, v }] y la web las muestra en ese orden
 const especDeTexto = t => {
   const l = String(t ?? '').split('\n').map(x => x.trim()).filter(Boolean)
@@ -601,6 +648,40 @@ CATS.compatibilidad = {
   },
   vistaCompleta: i => ({ sku: i.sku, marca: i.marca, modelo: i.modelo, desde: i.desde || '', hasta: i.hasta === 9999 ? '' : i.hasta, grupo: i.grupo, por_marca: i.grupos ? porMarcaTexto(i.grupos) : '', grupos: Object.entries(i.grupos || {}).map(([k, t]) => `${nombreMarcaBateria(k)}: ${t}`).join('\n'), polaridad: polaridadDe(i.polaridad), amp_min: i.amp_min ?? '', manual: i.sku.startsWith('MAN-') }),
 }
+CATS.servicios_vehiculos = {
+  archivo: 'servicios_vehiculos.json', hoja: 'SERVICIOS DE VEHICULOS', leer: filasServiciosVehiculos, sinProductos: true, noWeb: true,
+  nombre: i => [i.marca, i.rin && `Rin ${i.rin}`, i.tipo_carro].filter(Boolean).join(' · '),
+  validar: (b, previo = {}) => {
+    const marca = String(b.marca ?? '').trim().toUpperCase(), rin = String(b.rin ?? '').trim().replace(',', '.'), tipo_carro = String(b.tipo_carro ?? '').trim().toUpperCase()
+    if (!marca || marca.length > 60) throw new Error('Escribe el servicio (ej. BALANCEO, MONTURA, ROTACION, REVISION DE TREN DELANTERO).')
+    if (rin.length > 15 || tipo_carro.length > 60) throw new Error('El rin o tipo de vehículo es demasiado largo.')
+    const na = b.no_aplica === true || b.no_aplica === '1' || /^n\/?a$/i.test(String(b.no_aplica ?? ''))
+    const usd = na ? 0 : (b.usd === '' || b.usd == null ? 0 : Number(String(b.usd).replace(',', '.')))
+    const bsRaw = na ? 0 : (b.usd_bs === '' || b.usd_bs == null ? 0 : Number(String(b.usd_bs).replace(',', '.')))
+    if (!(usd >= 0) || !(bsRaw >= 0)) throw new Error('El precio debe ser un número mayor o igual a 0.')
+    const item = { ...previo, marca, rin, tipo_carro, usd: Math.round(usd * 100) / 100, usd_bs: bsRaw > 0 ? Math.round(bsRaw * 100) / 100 : Math.round(usd * 100) / 100 }
+    if (na) item.no_aplica = true; else delete item.no_aplica
+    return item
+  },
+  vistaCompleta: i => ({ sku: i.sku, marca: i.marca, rin: i.rin || '', tipo_carro: i.tipo_carro || '', no_aplica: i.no_aplica ? '1' : '', usd: i.no_aplica ? '' : (i.usd ?? ''), usd_bs: i.no_aplica ? '' : (i.usd_bs ?? ''), manual: i.sku.startsWith('MAN-') }),
+}
+CATS.alineacion = {
+  archivo: 'alineacion.json', hoja: 'SERVICIO DE ALINEACION', leer: filasAlineacion, sinProductos: true, noWeb: true,
+  nombre: i => `${i.marca} ${i.modelo}`,
+  validar: (b, previo = {}) => {
+    const marca = String(b.marca ?? '').trim().toUpperCase(), modelo = String(b.modelo ?? '').trim().toUpperCase()
+    if (!marca || marca.length > 40) throw new Error('Escribe la marca del vehículo (ej. CHEVROLET).')
+    if (!modelo || modelo.length > 60) throw new Error('Escribe el modelo del vehículo (ej. AVEO).')
+    const na = b.no_aplica === true || b.no_aplica === '1' || /^n\/?a$/i.test(String(b.no_aplica ?? ''))
+    const numF = v => (na || v === '' || v == null ? 0 : Number(String(v).replace(',', '.')))
+    const delantera = numF(b.delantera), ambas = numF(b.ambas), laina = numF(b.laina)
+    if (!(delantera >= 0) || !(ambas >= 0) || !(laina >= 0)) throw new Error('Los montos de alineación deben ser números mayores o iguales a 0.')
+    const item = { ...previo, marca, modelo, delantera: Math.round(delantera * 100) / 100, ambas: Math.round(ambas * 100) / 100, laina: Math.round(laina * 100) / 100 }
+    if (na) item.no_aplica = true; else delete item.no_aplica
+    return item
+  },
+  vistaCompleta: i => ({ sku: i.sku, marca: i.marca, modelo: i.modelo, no_aplica: i.no_aplica ? '1' : '', delantera: i.no_aplica || !i.delantera ? '' : i.delantera, ambas: i.no_aplica || !i.ambas ? '' : i.ambas, laina: i.no_aplica || !i.laina ? '' : i.laina, manual: i.sku.startsWith('MAN-') }),
+}
 // «FULGORBLACK» -> «Fulgor Black»: el nombre con el que aparece la marca en las baterías de la lista (si no hay, queda como viene en la tabla)
 function nombreMarcaBateria(k) {
   for (const b of leer('baterias')) { const w = String(b.marca || '').trim().split(/\s+/); let acc = ''; for (let n = 0; n < w.length; n++) { acc += norm(w[n]); if (acc === k) return w.slice(0, n + 1).join(' '); if (acc.length >= k.length) break } }
@@ -614,7 +695,7 @@ const escribir = (nombre, datos) => { const f = path.join(dir, nombre); fs.write
 export const aCatalogo = todo => {
   const salida = { actualizado: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Caracas' }) }
   const aj = leerAjustes()
-  for (const [cat, c] of Object.entries(CATS)) salida[cat] = (todo[cat] ?? leer(cat)).filter(visible).map(i => c.web(i, aj)).sort(c.orden)
+  for (const [cat, c] of Object.entries(CATS)) if (!c.noWeb) salida[cat] = (todo[cat] ?? leer(cat)).filter(visible).map(i => c.web(i, aj)).sort(c.orden)
   salida.items = salida.cauchos                                            // compatibilidad con la primera versión de la web
   salida.ajustes = aj
   salida.carrusel = carruselParaWeb()                                         // categorías con carrusel personalizado; las demás se arman solas
@@ -623,7 +704,7 @@ export const aCatalogo = todo => {
 }
 const guardar = (cat, items) => {                                          // Nexo y la web siempre ven lo mismo
   escribir(CATS[cat].archivo, items)
-  escribir('catalogo.json', aCatalogo({ [cat]: items }))
+  if (!CATS[cat].noWeb) escribir('catalogo.json', aCatalogo({ [cat]: items }))
 }
 const respaldar = cat => {
   if (!fs.existsSync(ruta(cat))) return
@@ -663,7 +744,7 @@ async function cargarLibroXlsx(buffer) {
   }
 }
 
-const HOJAS = { cauchos: /^(inventario\s+(de\s+)?)?caucho/i, baterias: /^(inventario\s+(de\s+)?)?bater/i, aceites: /^(inventario\s+(de\s+)?)?aceite/i, filtros: /^(inventario\s+(de\s+)?)?filtros?\b/i, bicicletas: /bicicleta/i, otros: /^otros?\b/i, compatibilidad: /compat/i }
+const HOJAS = { cauchos: /^(inventario\s+(de\s+)?)?caucho/i, baterias: /^(inventario\s+(de\s+)?)?bater/i, aceites: /^(inventario\s+(de\s+)?)?aceite/i, filtros: /^(inventario\s+(de\s+)?)?filtros?\b/i, bicicletas: /bicicleta/i, otros: /^otros?\b/i, servicios_vehiculos: /^servicios?\s+(de\s+)?veh[ií]culos?$|^servicios$/i, alineacion: /alineaci[oó]n/i, compatibilidad: /compat/i }
 export async function leerExcel(buffer, op = {}) {
   const wb = await cargarLibroXlsx(buffer)
   const out = {}
@@ -684,13 +765,16 @@ export async function leerExcel(buffer, op = {}) {
 // pudo poner a mano en el panel (existencia de Caracas, etiqueta, especificaciones…)
 // En un archivo de Caracas solo cambian los datos propios de Caracas (el resto del producto sigue siendo el de Maracay)
 const valoresCaracas = i => ({ 'Código CCS': i.codigo_ccs, 'Precio en Caracas': precioTxt(i), 'Precio en Caracas pagando en bolívares (equivale a)': i.usd_bs > 0 ? 'REF ' + i.usd_bs : '', 'Existencia Caracas': i.stock?.caracas })
-const valoresComparables = (cat, i, tienda = 'maracay') => tienda === 'caracas' ? valoresCaracas(i) : ({
-  Marca: i.marca, Modelo: i.modelo, Tipo: i.tipo, Lonas: i.lonas, ...(cat === 'cauchos' && { 'Cantidad mínima': i.cant_minima || 'UNIDAD' }), Medida: i.medida, Rin: i.rin, Descripción: i.descripcion, Grupo: i.grupo, Amperaje: i.amp, 'Garantía (meses)': i.garantia,
-  Presentación: i.presentacion, Para: i.para, Colores: i.colores, 'Código CM': i.codigo_cm, 'Código MC': i.codigo_mc,
-  ...(CATS[cat].sinProductos ? { 'Grupos por marca de batería': Object.entries(i.grupos || {}).map(([k, g]) => `${k}: ${g}`).join(' · ') }
-    : { Precio: precioTxt(i), 'Precio pagando en bolívares (equivale a)': i.usd_bs > 0 ? 'REF ' + i.usd_bs : '', 'Existencia CM': i.stock?.tienda_1, 'Existencia MC': i.stock?.tienda_2 }),
-  Especificaciones: especTxt(i), Servicios: (i.servicios || []).join(' · '), 'Etiqueta (texto manual)': i.etiqueta, 'Chatarra': i.chatarra ? `REF ${i.chatarra.usd} / ${i.chatarra.bs} Bs` : '',
-})
+const valoresComparables = (cat, i, tienda = 'maracay') => tienda === 'caracas' ? valoresCaracas(i)
+  : cat === 'servicios_vehiculos' ? { Servicio: i.marca, Rin: i.rin, 'Tipo de carro': i.tipo_carro, Precio: i.no_aplica ? 'N/A' : (i.usd || ''), Bs: i.no_aplica ? 'N/A' : (i.usd_bs || '') }
+  : cat === 'alineacion' ? { Marca: i.marca, Modelo: i.modelo, 'Alineación delantera': i.no_aplica ? 'N/A' : (i.delantera || ''), 'Delantera y trasera': i.no_aplica ? 'N/A' : (i.ambas || ''), 'Si requiere laina': i.no_aplica ? 'N/A' : (i.laina || '') }
+  : ({
+    Marca: i.marca, Modelo: i.modelo, Tipo: i.tipo, Lonas: i.lonas, ...(cat === 'cauchos' && { 'Cantidad mínima': i.cant_minima || 'UNIDAD' }), Medida: i.medida, Rin: i.rin, Descripción: i.descripcion, Grupo: i.grupo, Amperaje: i.amp, 'Garantía (meses)': i.garantia,
+    Presentación: i.presentacion, Para: i.para, Colores: i.colores, 'Código CM': i.codigo_cm, 'Código MC': i.codigo_mc,
+    ...(CATS[cat].sinProductos ? { 'Grupos por marca de batería': Object.entries(i.grupos || {}).map(([k, g]) => `${k}: ${g}`).join(' · ') }
+      : { Precio: precioTxt(i), 'Precio pagando en bolívares (equivale a)': i.usd_bs > 0 ? 'REF ' + i.usd_bs : '', 'Existencia CM': i.stock?.tienda_1, 'Existencia MC': i.stock?.tienda_2 }),
+    Especificaciones: especTxt(i), Servicios: (i.servicios || []).join(' · '), 'Etiqueta (texto manual)': i.etiqueta, 'Chatarra': i.chatarra ? `REF ${i.chatarra.usd} / ${i.chatarra.bs} Bs` : '',
+  })
 // Para cada producto que ya estaba publicado y sigue en el archivo: qué campos cambian y si el administrador lo había editado a mano en el panel
 function cambiosDe(cat, antes, despues, tienda = 'maracay') {
   const a = new Map(antes.map(i => [i.sku, i])), salida = new Map()
@@ -705,10 +789,14 @@ function cambiosDe(cat, antes, despues, tienda = 'maracay') {
 function comparar(cat, antes, despues, diff = cambiosDe(cat, antes, despues)) {
   const a = new Map(antes.map(i => [i.sku, i])), d = new Map(despues.map(i => [i.sku, i]))
   const nombre = CATS[cat].nombre, conCambios = [...diff.values()].filter(x => x.cambios.length)
+  const fmtAli = i => (i.no_aplica ? 'N/A' : i.delantera > 0 ? `REF ${i.delantera}${i.ambas > 0 ? '/' + i.ambas : ''}` : 'sin tarifa')
+  const precios = cat === 'alineacion'
+    ? [...d.values()].filter(i => a.has(i.sku) && fmtAli(a.get(i.sku)) !== fmtAli(i)).map(i => `${nombre(i)}: ${fmtAli(a.get(i.sku))} → ${fmtAli(i)}`)
+    : [...d.values()].filter(i => a.has(i.sku) && (a.get(i.sku).usd !== i.usd || a.get(i.sku).usd_bs !== i.usd_bs || Boolean(a.get(i.sku).no_aplica) !== Boolean(i.no_aplica))).map(i => `${nombre(i)}: ${a.get(i.sku).no_aplica ? 'N/A' : 'REF ' + a.get(i.sku).usd} → ${i.no_aplica ? 'N/A' : 'REF ' + i.usd}`)
   return {
     nuevos: [...d.values()].filter(i => !a.has(i.sku)).map(nombre),
     quitados: [...a.values()].filter(i => !d.has(i.sku)).map(nombre),
-    precios: [...d.values()].filter(i => a.has(i.sku) && (a.get(i.sku).usd !== i.usd || a.get(i.sku).usd_bs !== i.usd_bs)).map(i => `${nombre(i)}: REF ${a.get(i.sku).usd} → REF ${i.usd}`),
+    precios,
     cambiados: conCambios.map(x => ({ nombre: x.nombre, codigo: x.codigo, cambios: x.cambios, a_mano: x.aMano, fecha: x.fecha })),
     a_mano: conCambios.filter(x => x.aMano).length,
   }
@@ -863,11 +951,15 @@ export function aplicarLista(porCategoria) {
   const totales = {}
   for (const [c, nuevos] of Object.entries(porCategoria)) {
     const actual = leer(c)
+    const manuales = actual.filter(i => i.sku.startsWith('MAN-'))                // los productos creados a mano no los toca el Excel
+    if (CATS[c].sinProductos) {
+      respaldar(c); guardar(c, [...nuevos, ...manuales]); totales[c] = nuevos.length + manuales.length
+      continue
+    }
     const imgSku = new Map(actual.filter(i => i.imagen).map(i => [i.sku, i.imagen]))
     const imgNat = new Map(actual.filter(i => i.imagen && claveNat(c, i)).map(i => [claveNat(c, i), i.imagen]))
     const imgBatGrupo = c === 'baterias' ? new Map(actual.filter(i => i.imagen).map(i => [`${norm(i.marca)}|${norm(i.grupo)}`, i.imagen])) : new Map()
     const stockVivoSku = new Map(actual.filter(conCodigo).map(i => [i.sku, i.stock]))
-    const manuales = actual.filter(i => i.sku.startsWith('MAN-'))                // los productos creados a mano no los toca el Excel
     const conC = new Map(actual.filter(i => !i.sku.startsWith('MAN-') && tieneCaracas(i)).map(i => [i.sku, i]))
     const conCNat = new Map(actual.filter(i => !i.sku.startsWith('MAN-') && tieneCaracas(i) && claveNat(c, i)).map(i => [claveNat(c, i), i]))
     const skus = new Set(nuevos.map(i => i.sku))
@@ -920,6 +1012,10 @@ const TABLA_REVISION = {
   filtros: { cab: ['Código', 'Marca', 'Modelo', 'Equivalencia Millard', 'Tipo', 'Precio', 'Existencia'], fila: (i, tienda) => [codigoDe(i), i.marca, i.modelo || '', i.equivalencia || '', i.tipo || '', precioTxt(i), existencia(i.stock, tienda)] },
   bicicletas: { cab: ['Código', 'Rin', 'Modelo', 'Para', 'Precio', 'Existencia'], fila: (i, tienda) => [codigoDe(i), i.rin, i.modelo, i.para || '', precioTxt(i), existencia(i.stock, tienda)] },
   otros: { cab: ['Código', 'Artículo', 'Descripción', 'Precio', 'Existencia'], fila: (i, tienda) => [codigoDe(i), i.marca, i.descripcion, precioTxt(i), existencia(i.stock, tienda)] },
+  servicios_vehiculos: { cab: ['Servicio', 'Rin', 'Tipo de carro', 'Precio', 'Bs'],
+    fila: i => [i.marca, i.rin || '—', i.tipo_carro || '—', i.no_aplica ? 'N/A' : (i.usd > 0 ? String(i.usd).replace('.', ',') : 'por consultar'), i.no_aplica ? 'N/A' : (i.usd_bs > 0 ? String(i.usd_bs).replace('.', ',') : '—')] },
+  alineacion: { cab: ['Marca', 'Modelo', 'Alineación delantera', 'Delantera y trasera', 'Si requiere laina'],
+    fila: i => [i.marca, i.modelo, i.no_aplica ? 'N/A' : (i.delantera > 0 ? i.delantera : '—'), i.no_aplica ? 'N/A' : (i.ambas > 0 ? i.ambas : '—'), i.no_aplica ? 'N/A' : (i.laina > 0 ? i.laina : '—')] },
   compatibilidad: { cab: ['Vehículo', 'Años', 'Grupos', 'Por marca de batería'],
     fila: (i, tienda) => [`${i.marca} ${i.modelo}`, `${i.desde || 'todos'}${i.hasta && i.hasta !== 9999 ? '–' + i.hasta : i.desde ? ' en adelante' : ''}`, i.grupo, Object.entries(i.grupos || {}).map(([k, g]) => `${k}: ${g}`).join(' · ')] },
 }
@@ -1068,7 +1164,7 @@ export function montarLista(app) {
       revision = { tienda, ayudas: leido.cauchos?.ayudas, items: Object.fromEntries(Object.entries(leido).map(([c, r]) => [c, r.items])), omitidas: Object.fromEntries(Object.entries(leido).map(([c, r]) => [c, r.omitidas])), diff, previa: prev }
       res.json(Object.fromEntries(Object.entries(leido).map(([c, r]) => {
         const actual = { length: comp[c].antes }
-        const precio = i => (CATS[c].sinProductos ? i.grupo : i.usd > 0 ? 'REF ' + i.usd : 'precio por consultar')
+        const precio = i => (c === 'compatibilidad' ? i.grupo : c === 'alineacion' ? (i.no_aplica ? 'N/A' : i.delantera > 0 ? 'REF ' + i.delantera + (i.ambas > 0 ? ' / ' + i.ambas : '') : 'precio por consultar') : c === 'servicios_vehiculos' ? (i.no_aplica ? 'N/A' : i.usd > 0 ? 'REF ' + i.usd : 'precio por consultar') : i.usd > 0 ? 'REF ' + i.usd : 'precio por consultar')
         return [c, { total: r.items.length, antes: actual.length, omitidas: r.omitidas, vista_previa: prev, tienda, sin_precio: CATS[c].sinProductos ? 0 : r.items.filter(i => !(i.usd > 0)).length,
           con_espec: r.items.filter(i => i.espec?.length).length, muestra: r.items.slice(0, 8).map(i => `${CATS[c].nombre(i)} · ${precio(i)}${i.espec?.length ? ' · ' + i.espec.map(x => x.k + ' ' + x.v).join(', ') : ''}`), ...comp[c].cmp }]
       })))
