@@ -1036,12 +1036,22 @@ export async function ejecutar(nombre, input, ctx) {
       })
     }
     conTotales(resultados, input.cantidad)
+    const dispFil = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
+    let mensajeFiltro = null
+    if (dispFil.length && !input.cantidad && !compatFiltro?.aviso_motor) {
+      const etiqVeh = [input.vehiculo_marca, input.vehiculo_modelo, input.anio ? `(${input.anio})` : ''].filter(Boolean).join(' ').toUpperCase() || String(input.referencia || '').toUpperCase()
+      const cabF = etiqVeh ? `Sí tenemos filtro de aceite disponible para ${etiqVeh} ✅` : 'Filtros de aceite disponibles ✅'
+      const linF = dispFil.map(x => `-${x.marca}${x.modelo_filtro ? ` (${x.modelo_filtro})` : ''} = ${x.pagando_en_dolares_usd}`).join('\n')
+      mensajeFiltro = `${cabF}\n\n${linF}\n\n(Con nuestros combos de cambio de aceite el filtro estándar ya viene incluido; si desea marca Millard solo cancela 2 adicionales).\n\n${pieListaBs(t)}`
+      if (ctx) ctx.mensajeTotalCauchos = mensajeFiltro
+    }
     return {
       tienda: nombreTienda(tienda),
       etiqueta_tasa: t.etiqueta_tasa,
       ...agrupaTasa(resultados),
       ...(compatFiltro && { compatibilidad: compatFiltro }),
-      regla_filtros: 'Solo vendemos filtros de aceite. Todas las marcas cuestan REF 6 excepto Millard que cuesta REF 8 (si el cliente lleva combo de cambio de aceite y quiere filtro marca Millard, cancela solo REF 2 adicionales).',
+      ...(mensajeFiltro && { mensaje_oficial: mensajeFiltro }),
+      regla_filtros: 'Solo vendemos filtros de aceite. Todas las marcas cuestan 6 excepto Millard que cuesta 8 (si el cliente lleva combo de cambio de aceite y quiere filtro marca Millard, cancela solo 2 adicionales).',
       total_coincidencias: r.length,
       resultados,
       nota: !r.length ? 'Sin existencia disponible de ese filtro en esta ciudad' : undefined,
