@@ -427,6 +427,7 @@ async function recuperarListaDivisas(mensajes, ctx) {
   return null
 }
 
+const PROTOCOLO_ACEITE = 'Tenemos combos promocionales para cambio de aceite de 4, 5, 6, 7 y 8 litros + Filtro 🔥\n\n¿Qué viscosidad necesita?\n¿Sintético, Semi sintético o mineral?\n\n¿De cuantos litros necesita el cambio de aceite?'
 const DICE_LISTA_SIN_TOOL = /[🛞🔋🛢️]|(?:^|\n)\s*-[A-Za-zÁÉÍÓÚÑa-z0-9 ()./-]{2,35}=\s*\d+(?:\s*\n\s*-[A-Za-zÁÉÍÓÚÑa-z0-9 ()./-]{2,35}=\s*\d+){2,}/m
 const sinMarkdown = s => String(s || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,4}\s+/gm, '')
 
@@ -440,7 +441,10 @@ async function conversar(payload, ctx, acum) {
     ctx.listasCauchos = []
     ctx.mensajeServicioOficial = null
     ctx.mensajeTotalCauchos = null
+    ctx.mensajeOtros = null
+    ctx.llamoServiciosEnTurno = false
     ctx.soloServicios = true
+    ctx.soloOtros = true
     ctx.ultimoTextoCliente = ultimoCliente?.content || ''
     ctx.yaMostroAlineacion = mensajes.some(m => m.message_type === 1 && /Alineaci[oó]n computarizada 3D/i.test(m.content || ''))
     ctx.clienteDioMedida = Boolean(ctx.ficha?.medida_caucho) || mensajes.some(m => m.message_type === 0 && TIENE_MEDIDA_CAUCHO.test(m.content))
@@ -472,13 +476,21 @@ async function conversar(payload, ctx, acum) {
       await ejecutar('pasar_a_humano', { motivo: 'Nexo dijo que agendó una cita que no quedó registrada; confirmar la cita con el cliente' }, ctx).catch(() => {})
       return 'Anoté tu solicitud de cita. Un asesor te la confirma por este mismo chat en breve. 🙏'
     }
-    const faltoToolServicio = !ctx?.mensajeServicioOficial && /\b(revisi[oó]n|alineaci[oó]n|monturas?|balanceos?|rotaci[oó]n)\b/i.test(ctx?.ultimoTextoCliente || '') && /\b(asesor|confirmar[aá]|tarifa)\b/i.test(texto)
+    const enHiloServicio = mensajes.slice(-4).some(m => m.message_type === 1 && /Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN/i.test(m.content || ''))
+    const faltoToolServicio = !ctx?.llamoServiciosEnTurno && (
+      (/\b(revisi[oó]n|alineaci[oó]n|monturas?|balanceos?|rotaci[oó]n)\b/i.test(ctx?.ultimoTextoCliente || '') && /\b(asesor|confirmar[aá]|tarifa|no se alinea|no realizamos)\b/i.test(texto)) ||
+      (enHiloServicio && /\b(no se alinea|no realizamos|asesor le confirmar[aá])\b/i.test(texto))
+    )
     if (!llamadas.length && !corregidoLista && !ctx?.listasCauchos?.length && !ctx?.mensajeServicioOficial && !ctx?.mensajeTotalCauchos && (DICE_LISTA_SIN_TOOL.test(texto) || faltoToolServicio)) {
       corregidoLista = true
-      contents.push({ role: 'user', parts: [{ text: '[Sistema] PROHIBIDO responder precios o decir que un asesor confirmará la tarifa sin haber llamado a la herramienta correspondiente en este turno. Llama AHORA a buscar_cauchos, buscar_baterias, buscar_aceites o listar_servicios según lo que preguntó el cliente.' }] })
+      contents.push({ role: 'user', parts: [{ text: '[Sistema] PROHIBIDO responder precios, negar disponibilidad de un servicio o decir que un asesor confirmará la tarifa sin haber llamado a la herramienta correspondiente en este turno. Llama AHORA a buscar_cauchos, buscar_baterias, buscar_aceites o listar_servicios según lo que preguntó el cliente.' }] })
       continue
     }
     if (!llamadas.length) {
+      if (!ctx?.listasCauchos?.length && /\bviscosidad\b/i.test(texto) && !/combos promocionales/i.test(texto) && !/\b(sint[eé]tico|semi|mineral|\d{1,2}\s*w?\s*[-/ ]\s*\d{2})\b/i.test(ctx?.ultimoTextoCliente || '')) {
+        const esPrimero = !mensajes.some(m => m.message_type === 1)
+        return (esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + PROTOCOLO_ACEITE
+      }
       if (ctx?.listasCauchos?.length) {
         const enDivisas = quiereListaDivisas(ultimoCliente?.content, mensajes) || /OFERTA EXCLUSIVA|BINANCE [YO] ZELLE/i.test(texto)
         const nuevas = enDivisas ? ctx.listasCauchos : ctx.listasCauchos.filter(l => !mensajes.some(m => m.message_type === 1 && m.content === l.bs))
@@ -491,14 +503,26 @@ async function conversar(payload, ctx, acum) {
       if (ctx?.mensajeTotalCauchos && !ctx.citaOk && !ctx.handoff) {
         return ctx.mensajeTotalCauchos
       }
-      if (ctx?.mensajeServicioOficial && ctx.soloServicios && !ctx.citaOk && !ctx.handoff && !/\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(norm(ultimoCliente?.content))) {
+      if (ctx?.mensajeOtros?.length && ctx.soloOtros && !ctx.citaOk && !ctx.handoff) {
+        const t = tiendas()[ctx.tienda]
+        const pie = t?.moneda_bs === 'EUR'
+          ? 'Oferta válida por 12 horas\nPara con el tipo de cambio oficial de la moneda extranjera de mayor valor publicada por el BCV/€.'
+          : 'Oferta válida por 12 horas\nPara pagos en bolívares al tipo de cambio oficial publicado por el BCV.'
+        return conEnlace(`Artículos disponibles ✅\n\n${[...new Set(ctx.mensajeOtros)].join('\n')}\n\n${pie}`, payload, ctx)
+      }
+      if (ctx?.mensajeServicioOficial && ctx.soloServicios && !ctx.citaOk && !ctx.handoff) {
+        if (/\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(norm(ultimoCliente?.content))) {
+          return 'En nuestros servicios de taller aplica exactamente el mismo monto tanto para pagos en bolívares (a tasa oficial BCV/€) como para pagos en divisas 🙌'
+        }
         return ctx.mensajeServicioOficial
       }
       return conEnlace(sinCierreRepetido(sinMarkdown(texto).replace(/^.*https?:\/\/\S*catalogo\.html\S*.*$/gm, '').replace(/\n{3,}/g, '\n\n').trim(), payload, ctx), payload, ctx)    // el enlace lo pone el sistema, nunca el modelo
     }
     const respuestas = []
     for (const { functionCall: call } of llamadas) {
+      if (ctx && call.name === 'listar_servicios') ctx.llamoServiciosEnTurno = true
       if (ctx && !['listar_servicios', 'guardar_cliente'].includes(call.name)) ctx.soloServicios = false
+      if (ctx) ctx.soloOtros = (ctx.soloOtros ?? true) && ['buscar_otros', 'guardar_cliente'].includes(call.name)
       const out = await ejecutar(call.name, call.args || {}, ctx).catch(e => ({ error: e.message }))
       respuestas.push({ functionResponse: { id: call.id, name: call.name, response: out } })
     }

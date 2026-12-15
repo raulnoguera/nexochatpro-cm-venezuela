@@ -12,7 +12,7 @@ const WEB = (process.env.WEB_URL || 'https://cmvenezuela.com').replace(/\/$/, ''
 // Enlace a la web con esos mismos productos: se agrega después del mensaje con precios (ver agent.js)
 const enlaceWeb = (cat, params, tienda) => `${WEB}/catalogo.html?${new URLSearchParams({ ciudad: tienda, cat, ...params })}`
 const unico = (rs, campo) => { const v = [...new Set(rs.map(r => r[campo]).filter(Boolean))]; return v.length === 1 ? v[0] : null }
-const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 const normMed = s => String(s || '').toUpperCase().replace(/\b([123]\d5)([3-8][05])(1[2-9]|2[0-2])(?!\d)/g, '$1/$2R$3').replace(/(\d{2,3})\s*[\/\-R\s]+\s*(\d{2,3})\s*[\/\-R\s]+R?\s*(\d{2}(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/(\b1[789]5)\s*[\/\-R\s]+R?\s*(1[45])(?!\d)/g, '$1/$2').replace(/[^A-Z0-9]/g, '')
 export const TIENE_MEDIDA_CAUCHO = /\b[123]\d5[3-8][05](?:1[2-9]|2[0-2])(?!\d)|\b[123]\d{2}\s*[\/\-R\s]\s*\d{2}\s*[\/\-R\s]*R?\s*[12]\d(?:[.,]5)?(?!\d)|\b1[789]5\s*(?:[\/\-]\s*1[45]|R\s*1[45])(?!\d)|\b3[0-7]\s*[xX*\/ ]\s*\d{1,2}[.,]\d{1,2}\s*[\/\-R\s]*1[567](?!\d)|\b(?:[789][.,]\d{1,2}|700|750|825)\s*[\/\-R\s]+R?\s*(?:1[567]|20)(?:[.,]5)?(?!\d)/i
 const TIENDA = { type: 'string', enum: ['maracay', 'caracas'], description: 'Ciudad donde el cliente comprará. Si no la sabes, pregúntala antes.' }
@@ -335,12 +335,10 @@ async function ejecutarServicios(input, tienda, ctx) {
   const reglaDivisas = 'En todos los servicios del taller aplica exactamente el mismo monto nominal tanto en bolívares (a tasa oficial BCV/€) como para pagos en divisas (no hay descuento adicional en divisas).'
   const txtUltSrv = String(ctx?.ultimoTextoCliente || '')
   let modo = input.tipo_consulta || ''
-  if (/\brevisi[oó]n\b/i.test(txtUltSrv) && !/\balineaci[oó]n\b/i.test(txtUltSrv)) modo = 'revision'
+  if (input.rin || input.cant_montura || input.cant_balanceo || input.cant_rotacion || /\brin\s*\d/i.test(txtUltSrv)) modo = 'ruedas'
+  else if (/\brevisi[oó]n\b/i.test(txtUltSrv) && !/\balineaci[oó]n\b/i.test(txtUltSrv)) modo = 'revision'
   else if (/\b(monturas?|balanceos?|rotaci[oó]n(?:es)?)\b/i.test(txtUltSrv) && !/\balineaci[oó]n\b/i.test(txtUltSrv)) modo = 'ruedas'
-  if (!modo) {
-    if (input.rin || input.cant_montura || input.cant_balanceo || input.cant_rotacion) modo = 'ruedas'
-    else if (input.vehiculo_marca || input.vehiculo_modelo) modo = 'alineacion'
-  }
+  if (!modo && (input.vehiculo_marca || input.vehiculo_modelo)) modo = 'alineacion'
 
   // 1) REVISIÓN DE TREN DELANTERO / TRASERO
   if (modo === 'revision') {
@@ -1038,11 +1036,13 @@ export async function ejecutar(nombre, input, ctx) {
     conTotales(resultados, input.cantidad)
     const dispFil = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
     let mensajeFiltro = null
-    if (dispFil.length && !input.cantidad && !compatFiltro?.aviso_motor) {
+    if (dispFil.length && !input.cantidad) {
       const etiqVeh = [input.vehiculo_marca, input.vehiculo_modelo, input.anio ? `(${input.anio})` : ''].filter(Boolean).join(' ').toUpperCase() || String(input.referencia || '').toUpperCase()
       const cabF = etiqVeh ? `Sí tenemos filtro de aceite disponible para ${etiqVeh} ✅` : 'Filtros de aceite disponibles ✅'
-      const linF = dispFil.map(x => `-${x.marca}${x.modelo_filtro ? ` (${x.modelo_filtro})` : ''} = ${x.pagando_en_dolares_usd}`).join('\n')
-      mensajeFiltro = `${cabF}\n\n${linF}\n\n(Con nuestros combos de cambio de aceite el filtro estándar ya viene incluido; si desea marca Millard solo cancela 2 adicionales).\n\n${pieListaBs(t)}`
+      const variosTipos = Boolean(compatFiltro?.aviso_motor)
+      const linF = dispFil.map(x => `-${x.marca}${x.modelo_filtro ? ` (${x.modelo_filtro})` : ''}${variosTipos && x.tipo_filtro ? ` [${x.tipo_filtro}]` : ''} = ${x.pagando_en_dolares_usd}`).join('\n')
+      const notaMotor = variosTipos ? '\n\n(Este modelo puede usar más de una referencia según la versión del motor; lo confirmamos al revisar su vehículo).' : ''
+      mensajeFiltro = `${cabF}\n\n${linF}${notaMotor}\n\n(Con nuestros combos de cambio de aceite el filtro estándar ya viene incluido; si desea marca Millard solo cancela 2 adicionales).\n\n${pieListaBs(t)}`
       if (ctx) ctx.mensajeTotalCauchos = mensajeFiltro
     }
     return {
@@ -1086,16 +1086,29 @@ export async function ejecutar(nombre, input, ctx) {
   }
   if (nombre === 'buscar_otros') {
     if (!tienda) return FALTA_TIENDA
-    const palabras = String(input.texto ?? '').split(/\s+/).map(norm).filter(Boolean)
-    const r = otros().filter(x => enCiudad(x, tienda) && palabras.every(p => norm(`${x.marca} ${x.descripcion}`).includes(p)))
+    const STOP_OTROS = new Set(['O', 'Y', 'E', 'U', 'DE', 'DEL', 'LA', 'EL', 'LOS', 'LAS', 'PARA', 'CON', 'POR', 'UN', 'UNA'])
+    const palabras = String(input.texto ?? '').split(/\s+/).map(norm).filter(p => p && !STOP_OTROS.has(p))
+    const raiz = p => p.replace(/ES$/, '').replace(/S$/, '')
+    let r = otros().filter(x => enCiudad(x, tienda) && palabras.every(p => norm(`${x.marca} ${x.descripcion}`).includes(raiz(p))))
+    if (!r.length && palabras.length > 1) {
+      r = otros().filter(x => enCiudad(x, tienda) && palabras.some(p => raiz(p).length >= 3 && norm(`${x.marca} ${x.descripcion}`).includes(raiz(p))))
+    }
     const orden = { disponible: 0, pocas_unidades: 0, por_confirmar: 1, agotado: 2 }
     const todos = r.map(x => ({ x, d: disponibilidad(x.stock, tienda) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, tienda) - sinPrecio(b.x, tienda) || usdDe(a.x, tienda) - usdDe(b.x, tienda))
+    const limiteOtros = Math.max(MAX_RESULTADOS, 10)
     const resultados = []
-    for (const { x, d } of todos.slice(0, MAX_RESULTADOS)) resultados.push({ articulo: x.marca, descripcion: x.descripcion, ...(await precioONada(x, tienda)), disponibilidad: d })
+    for (const { x, d } of todos.slice(0, limiteOtros)) resultados.push({ articulo: x.marca, descripcion: x.descripcion, ...(await precioONada(x, tienda)), disponibilidad: d })
     conTotales(resultados, input.cantidad)
     if (resultados.some(x => x.pagando_en_dolares_usd)) ctx.enlace = enlaceWeb('otros', {}, tienda)
     const t = (await import('./store.js')).tiendas()[tienda]
-    return { tienda: nombreTienda(tienda), etiqueta_tasa: t.etiqueta_tasa, ...agrupaTasa(resultados), total_coincidencias: r.length, resultados, nota: !r.length ? 'Sin coincidencias en inventario' : r.length > MAX_RESULTADOS ? `Se muestran ${MAX_RESULTADOS} de ${r.length}; pide más detalle para afinar` : undefined }
+    const dispOt = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
+    let mensajeOtros = null
+    if (dispOt.length && !input.cantidad) {
+      const linOt = dispOt.map(x => `-${x.articulo}${x.descripcion ? ` ${x.descripcion}` : ''} = ${x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd} (en divisas: ${x.pagando_en_dolares_usd})`).join('\n')
+      mensajeOtros = `Artículos disponibles ✅\n\n${linOt}\n\n${pieListaBs(t)}`
+      if (ctx) ctx.mensajeOtros = [...(ctx.mensajeOtros || []), ...dispOt.map(x => `-${x.articulo}${x.descripcion ? ` ${x.descripcion}` : ''} = ${x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd} (en divisas: ${x.pagando_en_dolares_usd})`)]
+    }
+    return { tienda: nombreTienda(tienda), etiqueta_tasa: t.etiqueta_tasa, ...agrupaTasa(resultados), ...(mensajeOtros && { mensaje_oficial: mensajeOtros }), total_coincidencias: r.length, resultados, nota: !r.length ? 'Sin coincidencias en inventario' : r.length > limiteOtros ? `Se muestran ${limiteOtros} de ${r.length}; pide más detalle para afinar` : undefined }
   }
   if (nombre === 'listar_servicios') {
     if (!tienda) return FALTA_TIENDA
