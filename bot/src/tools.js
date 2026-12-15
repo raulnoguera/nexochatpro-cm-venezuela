@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { inventario, baterias, aceites, filtros, bicicletas, otros, compatibilidad, compatibilidadFiltros, servicios, serviciosVehiculos, alineacion, conCodigo, addCita, updateCita, citas, tiendas } from './store.js'
 import { precio, disponibilidad, nombreTienda, horarioDe, ahoraCaracas } from './precios.js'
+import { tasaPara } from './tasa.js'
 import * as cw from './chatwoot.js'
 import { traspasar } from './equipos.js'
 import { gruposDe, serviciosDe, marcasConGrupos, gruposParaBateria, sirvePolaridad, soloEnPar, stockTotalCiudad } from './lista.js'
@@ -552,6 +553,10 @@ async function ejecutarServicios(input, tienda, ctx) {
 const FALTA_TIENDA = { error: 'tienda_desconocida', instruccion: 'Pregunta al cliente si comprará en Maracay o en Caracas y vuelve a llamar la herramienta con la ciudad.' }
 
 const OFERTA_DIVISAS = 'Si desea cancelar en divisas podemos realizarle un descuento adicional ✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?'
+function fmtBsHoy(n) {
+  const [ent, dec] = (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).split('.')
+  return `${ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${dec}`
+}
 const pieListaBs = t => (t.moneda_bs === 'EUR'
   ? 'Oferta válida por 12 horas\nPara con el tipo de cambio oficial de la moneda extranjera de mayor valor publicada por el BCV/€.'
   : 'Oferta válida por 12 horas\nPara pagos en bolívares al tipo de cambio oficial publicado por el BCV.')
@@ -694,12 +699,72 @@ function armarListasAceites(items, tienda, t, tipo, presentacion) {
   }
 }
 
+function modoCotizacionPedido(textoCliente, { esCauchoConCantidad = false } = {}) {
+  if (textoCliente === undefined || textoCliente === null) return esCauchoConCantidad ? 'ambos' : null
+  const raw = String(textoCliente)
+  const n = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
+  const pideBs = /\b(bs|bolivar\w*|ves|bcv|tasa|pago\s*movil|punto|transferencia|biopago)\b/.test(n)
+  const pideDiv = /\$/.test(raw) || /\b(divis\w*|dolar\w*|usd|efectivo|verdes|zelle|binance|usdt)\b/.test(n)
+  const pideAmbos = (pideBs && pideDiv) || /\b(ambos|los\s+dos|las\s+dos\s+monedas)\b/.test(n)
+  const pidePrecio = /\b(preci\w*|mont\w*|cuant\w*|cotiz\w*|total\w*|saldr\w*|sale|salen|vale|valen|cuesta|cuestan|quedaria\w*|queda|quedan|a\s+como)\b/.test(n)
+  if (pideAmbos) return 'ambos'
+  if (pideBs && !pideDiv) return 'bs'
+  if (pideDiv && !pideBs) return 'divisas'
+  if (pidePrecio || esCauchoConCantidad) return 'ambos'
+  return null
+}
+
+function bloquePrecioCotizacion({ modo, montoUsd, refBs, tasaHoy, t, enLinea = false }) {
+  const etiqTasa = t?.moneda_bs === 'EUR' ? 'a la tasa BCV/€ del día de hoy' : 'a la tasa BCV del día de hoy'
+  const lineaBs = tasaHoy?.rate > 0
+    ? `${fmtBsHoy(refBs * tasaHoy.rate)} Bs (${etiqTasa})`
+    : `Referencia ${refBs} (${etiqTasa})`
+  if (modo === 'bs') return `Monto en Bs = ${lineaBs}`
+  if (modo === 'divisas') return `Precio = ${montoUsd} (oferta para pagos en divisas)`
+  return enLinea
+    ? `Precio = ${montoUsd} (oferta en divisas) · ${lineaBs}`
+    : `Precio = ${montoUsd} (oferta en divisas)\n\n${lineaBs}`
+}
+
+function detectarMarcaEnTexto(textoCliente, candidatos) {
+  const raw = String(textoCliente || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!raw || /\b(QUE\s+MARCAS|CUALES\s+MARCAS|TODAS\s+LAS\s+MARCAS)\b/.test(raw)) return null
+  const palabras = raw.split(' ').filter(Boolean)
+  const unicas = [...new Set(candidatos.map(c => String(c || '').replace(/\s*\([^)]*\)/g, '').trim()).filter(Boolean))]
+    .sort((a, b) => b.length - a.length)
+  for (const m of unicas) {
+    const toks = m.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').trim().split(/\s+/).filter(Boolean)
+    if (!toks.length) continue
+    if (toks.length === 1 && toks[0].length < 2) continue
+    const compacto = norm(m)
+    if (toks.every(tk => palabras.includes(tk)) || (compacto.length >= 5 && norm(raw).includes(compacto))) return m
+  }
+  return null
+}
+
+function tieneOtraConsultaEnTexto(textoCliente, excluirCat) {
+  const n = String(textoCliente || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const patrones = [
+    ['cauchos', /\b(cauch\w*|llant\w*|neumatic\w*)\b/],
+    ['baterias', /\bbateri\w*\b/],
+    ['aceites', /\b(aceit\w*|lubricant\w*)\b/],
+    ['filtros', /\bfiltr\w*\b/],
+    ['servicios', /\b(alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|tren\s+delantero)\b/],
+    ['bicicletas', /\b(biciclet\w*|bicis?)\b/],
+    ['info', /\b(horari\w*|direcci\w*|ubicaci\w*|donde\s+quedan)\b/],
+  ]
+  return patrones.some(([cat, rx]) => cat !== excluirCat && rx.test(n))
+}
+
 export async function ejecutar(nombre, input, ctx) {
   const tienda = input.tienda || ctx.tienda
   if (input.tienda && !ctx.tienda) ctx.tienda = input.tienda     // la recordamos durante la conversación
 
   if (nombre === 'buscar_cauchos') {
     if (!tienda) return FALTA_TIENDA
+    if (input.marca && !input.medida && !input.codigo && ctx?.ultimaMedidaCauchos) {
+      input = { ...input, medida: ctx.ultimaMedidaCauchos }
+    }
     if (!input.codigo && (!input.medida || !TIENE_MEDIDA_CAUCHO.test(String(input.medida)) || ctx?.clienteDioMedida === false)) {
       return {
         sin_medida: true,
@@ -709,6 +774,10 @@ export async function ejecutar(nombre, input, ctx) {
     let r = inventario().filter(x => enCiudad(x, tienda))
     if (input.medida) r = r.filter(x => normMed(x.medida).includes(normMed(input.medida)))
     if (input.rin) r = r.filter(x => x.rin === input.rin)
+    if (!input.marca && !input.codigo && ctx?.ultimaMedidaCauchos && ctx?.ultimoTextoCliente) {
+      const mAuto = detectarMarcaEnTexto(ctx.ultimoTextoCliente, r.flatMap(x => [x.modelo ? `${x.marca} ${x.modelo}` : '', x.marca]))
+      if (mAuto) input = { ...input, marca: mAuto }
+    }
     if (input.marca) {
       const toksM = String(input.marca).split(/\s+/).map(norm).filter(Boolean)
       r = r.filter(x => toksM.every(tk => norm(`${x.marca} ${x.modelo || ''} ${x.tipo || ''}`).includes(tk)))
@@ -727,16 +796,24 @@ export async function ejecutar(nombre, input, ctx) {
       }
       r = agrupaModelos(r, tienda)
     }
-    // Si el cliente indicó cantidad pero aún NO eligió marca y hay varias marcas en la medida, nunca reenviar toda la lista multiplicada
+    // Si el cliente indicó cantidad pero aún NO eligió marca y YA se le mostró la lista de esa medida, nunca reenviar toda la lista multiplicada
     if (input.cantidad && !input.marca && !input.codigo && r.length > 1) {
-      const q = Math.floor(Number(input.cantidad))
-      const mensaje_oficial = `Perfecto 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál marca le interesa para confirmarle disponibilidad de las ${q} unidades y su monto total.`
-      return {
-        falta_elegir_marca: true,
-        cantidad_solicitada: q,
-        mensaje_oficial,
-        instruccion: `NO vuelvas a llamar a buscar_cauchos en este turno. Responde al cliente exactamente con: «${mensaje_oficial}»`,
+      const medUnicaPre = unico(r.map(x => ({ m: x.medida })), 'm')
+      const titPre = medUnicaPre ? `🛞 ${medUnicaPre.replace(/R/i, '/')}` : ''
+      const yaMostroEstaMedida = !Array.isArray(ctx?.mensajesBot) || ctx.mensajesBot.some(c => (titPre && c.includes(titPre)) || c.includes('cat=cauchos'))
+      if (yaMostroEstaMedida) {
+        const q = Math.floor(Number(input.cantidad))
+        const etiqUnid = q === 1 ? 'la unidad' : `las ${q} unidades`
+        const mensaje_oficial = `Perfecto 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál marca le interesa para confirmarle disponibilidad de ${etiqUnid} y su monto total.`
+        return {
+          falta_elegir_marca: true,
+          cantidad_solicitada: q,
+          mensaje_oficial,
+          instruccion: `NO vuelvas a llamar a buscar_cauchos en este turno. Responde al cliente exactamente con: «${mensaje_oficial}»`,
+        }
       }
+      if (ctx) ctx.cantidadCauchosPendiente = Math.floor(Number(input.cantidad))
+      input = { ...input, cantidad: undefined }
     }
     const t = (await import('./store.js')).tiendas()[tienda]
     const resultados = []
@@ -767,14 +844,31 @@ export async function ejecutar(nombre, input, ctx) {
       const u = disp[0], q = Math.floor(Number(cantCauchos))
       const totBs = q > 1 ? (u.totales?.pagando_en_bolivares_equivale_usd ?? u.totales?.pagando_en_dolares_usd) : (u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd)
       const totUsd = q > 1 ? u.totales?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
-      const etiqBs = t.moneda_bs === 'EUR' ? 'Total a tasa BCV/€' : 'Total a tasa BCV'
+      const tasaHoy = await tasaPara(t.moneda_bs)
       const incluye = '✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.'
+      const modoCau = modoCotizacionPedido(ctx?.ultimoTextoCliente, { esCauchoConCantidad: true }) || 'ambos'
+      const lineaPrecio = bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t })
       if (ctx) {
-        ctx.mensajeTotalCauchos = `🛞 ${(u.medida || '').replace(/R/i, '/')} — ${nom(u)} (${q} ${q === 1 ? 'unidad disponible' : 'unidades disponibles'})\n\n-${etiqBs} = ${totBs}\n-Total con descuento en divisas = ${totUsd}\n\n${incluye}\n---\n¿Desea reservarlos o agendar su instalación? Indíquenos su nombre y vehículo 🙌`
+        ctx.enlace = null
+        ctx.mensajeTotalCauchos = `🛞 ${(u.medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad disponible' : 'unidades disponibles'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluye}\n\nOferta válida por 12 horas.\n---\n¿Desea reservarlos o agendar su instalación? Indíquenos su nombre y vehículo 🙌`
+      }
+    } else if ((input.marca || input.codigo) && !cantCauchos && disp.length === 1 && ctx) {
+      const u = disp[0]
+      const notaPar = u.venta_minima === 'solo_en_par' ? '\n(Este modelo está disponible para venta en cantidades pares: 2, 4, 6…).' : ''
+      const modoUnit = modoCotizacionPedido(ctx.ultimoTextoCliente)
+      ctx.enlace = null
+      if (modoUnit) {
+        const tasaHoy = await tasaPara(t.moneda_bs)
+        const refBs = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
+        const lineaPrecio = bloquePrecioCotizacion({ modo: modoUnit, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t })
+        const incluye = '✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.'
+        ctx.mensajeTotalCauchos = `🛞 ${(u.medida || '').replace(/R/i, '/')}\n\nMARCA: ${nom(u)}\n\n${lineaPrecio} (por unidad)\n\n${incluye}\n\nOferta válida por 12 horas.\n---\n¿Cuántas unidades necesita para confirmarle disponibilidad y el monto total? 🙌${notaPar}`
+      } else if (ctx.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'cauchos')) {
+        ctx.mensajeTotalCauchos = `Excelente elección: caucho ${nom(u)} (${(u.medida || '').replace(/R/i, '/')}) 🙌\n\n¿Cuántas unidades necesita para confirmarle disponibilidad y su monto total?${notaPar}`
       }
     }
     let listas = {}
-    if (!cantCauchos && med && disp.length) {
+    if (!cantCauchos && !input.marca && !input.codigo && med && disp.length) {
       const tit = `🛞 ${med.replace(/R/i, '/')}`
       const incluye = '✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.'
       const ordBs = [...disp].sort((a, b) => (a.pagando_en_bolivares_equivale_usd ?? a.pagando_en_dolares_usd) - (b.pagando_en_bolivares_equivale_usd ?? b.pagando_en_dolares_usd))
@@ -785,7 +879,7 @@ export async function ejecutar(nombre, input, ctx) {
         mensaje_lista_divisas: `${tit}\n\n${ordUsd.map(x => `-${nom(x)} = ${x.pagando_en_dolares_usd}`).join('\n')}\n\n${incluye}\n\n${pieUsd}`,
         mensaje_oferta_divisas: OFERTA_DIVISAS,
       }
-      if (!input.marca && !input.codigo && Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.clave === `cauchos:${med}`)) {
+      if (Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.clave === `cauchos:${med}`)) {
         const basePregunta = 'Puede revisar las opciones en el enlace enviado arriba e indicarnos qué marca le interesa y cuántas unidades necesita 🙌'
         const preguntaUnidades = enPar.length
           ? (enPar.length === disp.length
@@ -809,7 +903,43 @@ export async function ejecutar(nombre, input, ctx) {
   if (nombre === 'buscar_baterias' || nombre === 'buscar_aceites') {
     if (!tienda) return FALTA_TIENDA
     const bat = nombre === 'buscar_baterias'
+    if (bat && !input.amperaje && ctx?.ultimoTextoCliente) {
+      const mAmp = String(ctx.ultimoTextoCliente).match(/\b(\d{3,4})\s*amp\w*\b/i)
+      if (mAmp) input = { ...input, amperaje: Number(mAmp[1]) }
+    }
+    if (bat && (input.marca || input.amperaje) && ctx?.ultimoContextoBat) {
+      const cb = ctx.ultimoContextoBat
+      const modIn = canonCompatBat(input.vehiculo_modelo)
+      if (!modIn || (cb.vd && canonCompatBat(cb.vd).includes(modIn))) {
+        input = { ...input, ...(cb.vm && { vehiculo_marca: cb.vm }), ...(cb.vd && { vehiculo_modelo: cb.vd, modelo_exacto: true }), ...(cb.va && { anio: cb.va }), ...(cb.grupo && { grupo: cb.grupo }) }
+      }
+    } else if (!bat && input.marca && ctx?.ultimoContextoAceite) {
+      const ca = ctx.ultimoContextoAceite
+      input = { ...input, ...(!input.tipo && ca.tipo && { tipo: ca.tipo }), ...(!input.presentacion && ca.presentacion && { presentacion: ca.presentacion }) }
+    }
+    if (!bat && !input.marca) {
+      let tipoLim = String(input.tipo || '').trim()
+      if (ctx?.clienteDioBaseAceite === false && tipoLim) {
+        tipoLim = tipoLim.replace(/\b(semi\s*sint[eé]tic\w*|semisint[eé]tic\w*|sint[eé]tic\w*|mineral\w*)\b/gi, ' ').replace(/\s+/g, ' ').trim()
+      }
+      if (ctx?.aceiteParcial) {
+        const { viscosidad, base, presentacion, presentacionUltimoTurno } = ctx.aceiteParcial
+        if (viscosidad && !canonTokensTipoAceite(tipoLim).some(w => w.includes('W') || w === viscosidad)) tipoLim = `${viscosidad} ${tipoLim}`.trim()
+        if (base && !canonTokensTipoAceite(tipoLim).includes(base)) tipoLim = `${tipoLim} ${base}`.trim()
+        if (presentacionUltimoTurno) input = { ...input, presentacion: presentacionUltimoTurno }
+        else if (!input.presentacion && presentacion && ctx?.clienteDioPresentacionAceite !== false) input = { ...input, presentacion }
+      }
+      input = {
+        ...input,
+        tipo: tipoLim || undefined,
+        ...(ctx?.clienteDioPresentacionAceite === false && { presentacion: undefined, cantidad: undefined }),
+      }
+    }
     if (bat && !input.vehiculo_marca && !input.vehiculo_modelo && !input.grupo && !input.marca) {
+      if (input.anio && ctx?.clienteDioAnio !== false) {
+        const mensaje_oficial = `¿Para qué marca y modelo de vehículo del año ${input.anio} necesita la batería? 🔋`
+        return { falta_vehiculo_bateria: true, mensaje_oficial, instruccion: `Responde únicamente con: «${mensaje_oficial}»` }
+      }
       const mensaje_oficial = '🔋 Si tenemos baterías disponibles, indiqueme:\n⚡¿Para qué vehículo la necesita?\n⚡ Año de su vehículo'
       return {
         falta_vehiculo_bateria: true,
@@ -817,7 +947,7 @@ export async function ejecutar(nombre, input, ctx) {
         instruccion: `PROHIBIDO mostrar baterías sin conocer el vehículo o el grupo, y PROHIBIDO ofrecer asesor. Responde únicamente con: «${mensaje_oficial}»`,
       }
     }
-    if (!bat && !input.tipo && !input.marca) {
+    if (!bat && !input.tipo && !input.marca && !input.presentacion) {
       const mensaje_oficial = 'Tenemos combos promocionales para cambio de aceite de 4, 5, 6, 7 y 8 litros + Filtro 🔥\n\n¿Qué viscosidad necesita?\n¿Sintético, Semi sintético o mineral?\n\n¿De cuantos litros necesita el cambio de aceite?'
       return {
         falta_tipo_aceite: true,
@@ -827,7 +957,19 @@ export async function ejecutar(nombre, input, ctx) {
     }
     let r = (bat ? baterias() : aceites()).filter(x => enCiudad(x, tienda))
     const tiene = (campo, v) => r.filter(x => norm(x[campo]).includes(norm(v)))
-    if (input.marca) r = r.filter(x => norm(x.marca).includes(norm(input.marca)) || norm(x.linea || x.descripcion).includes(norm(input.marca)))
+    const filtrarPorMarca = mTxt => {
+      const toksM = String(mTxt).split(/\s+/).map(norm).filter(p => p && !['AMP', 'AMPERIOS', 'LITROS', 'LTS'].includes(p))
+      let sub = r.filter(x => {
+        const textoItem = bat ? `${x.marca} ${codigoCortoBateria(x)} ${x.grupo || ''} ${x.descripcion || ''}` : `${x.marca} ${x.linea || ''} ${x.tipo || ''}`
+        return toksM.every(tk => norm(textoItem).includes(tk))
+      })
+      if (bat) {
+        const exactasM = sub.filter(x => norm(x.marca) === norm(mTxt) || norm(`${x.marca} ${codigoCortoBateria(x)}`) === norm(mTxt))
+        if (exactasM.length) sub = exactasM
+      }
+      return sub
+    }
+    if (input.marca) r = filtrarPorMarca(input.marca)
     let compat, filasCompatBat = []
     const anioBat = bat && ctx?.clienteDioAnio === false ? undefined : input.anio
     if (bat && (input.vehiculo_marca || input.vehiculo_modelo)) {                     // el grupo sale SOLO de la tabla de compatibilidad, nunca de la memoria del modelo
@@ -855,7 +997,7 @@ export async function ejecutar(nombre, input, ctx) {
       }
       const firmaGrupos = c => `${c.polaridad || ''}|${JSON.stringify(c.grupos || c.grupo || '')}`
       const modelosUnicos = [...new Set(filas.map(c => c.modelo))]
-      if (!anioBat && (modelosUnicos.length > 1 || new Set(filas.map(firmaGrupos)).size > 1)) {
+      if (!anioBat && (ctx?.clienteDioAnio === false || modelosUnicos.length > 1 || new Set(filas.map(firmaGrupos)).size > 1)) {
         return {
           tienda: nombreTienda(tienda),
           falta_anio_vehiculo: true,
@@ -882,14 +1024,21 @@ export async function ejecutar(nombre, input, ctx) {
     if (bat) {
       if (input.grupo) r = tiene('grupo', input.grupo)
       if (input.amperaje) r = r.filter(x => x.amp === input.amperaje)
+      if (!input.marca && ctx?.ultimoContextoBat && ctx?.ultimoTextoCliente) {
+        const mAuto = detectarMarcaEnTexto(ctx.ultimoTextoCliente, r.flatMap(x => [`${x.marca} ${codigoCortoBateria(x)}`, x.marca]))
+        if (mAuto && (!input.vehiculo_modelo || norm(mAuto) !== norm(input.vehiculo_modelo))) {
+          input = { ...input, marca: mAuto }
+          r = filtrarPorMarca(mAuto)
+        }
+      }
       if (!input.marca) {
         const vendiblesBat = r.filter(x => usdDe(x, tienda) > 0 && disponibilidad(x.stock, tienda).estado === 'disponible')
         if (vendiblesBat.length) r = vendiblesBat
       }
     } else {
       let presBuscada = canonPresAceite(input.presentacion)
-      if (!presBuscada && input.tipo && /\b[4-8]\s*(litros?|lts?|l)\b/i.test(input.tipo)) presBuscada = canonPresAceite(input.tipo)
-      if (!input.marca && cantNumAceite >= 4 && cantNumAceite <= 8 && (!presBuscada || presBuscada === 'LITRO')) presBuscada = `${cantNumAceite} LITROS`
+      if (!presBuscada && input.tipo && ctx?.clienteDioPresentacionAceite !== false && /\b[4-8]\s*(litros?|lts?|l)\b/i.test(input.tipo)) presBuscada = canonPresAceite(input.tipo)
+      if (!input.marca && ctx?.clienteDioPresentacionAceite !== false && cantNumAceite >= 4 && cantNumAceite <= 8 && (!presBuscada || presBuscada === 'LITRO')) presBuscada = `${cantNumAceite} LITROS`
       if (input.tipo) {
         const toks = canonTokensTipoAceite(input.tipo)
         if (toks.length) r = r.filter(x => { const xt = canonTokensTipoAceite(x.tipo); return toks.every(tk => xt.some(w => w === tk || (tk.length >= 4 && tk !== 'SINTETICO' && w.includes(tk)))) })
@@ -897,6 +1046,13 @@ export async function ejecutar(nombre, input, ctx) {
       if (presBuscada) r = r.filter(x => canonPresAceite(x.presentacion) === presBuscada)
       const vendibles = r.filter(x => usdDe(x, tienda) > 0 && disponibilidad(x.stock, tienda).estado === 'disponible')
       if (vendibles.length) r = vendibles
+      if (!input.marca && ctx?.ultimoContextoAceite && ctx?.ultimoTextoCliente) {
+        const mAuto = detectarMarcaEnTexto(ctx.ultimoTextoCliente, r.flatMap(x => [x.linea ? `${x.marca} ${x.linea}` : '', x.marca]))
+        if (mAuto) {
+          input = { ...input, marca: mAuto }
+          r = filtrarPorMarca(mAuto)
+        }
+      }
     }
     const cantEfectiva = !bat && !input.marca ? undefined : input.cantidad
     const t = (await import('./store.js')).tiendas()[tienda]
@@ -910,7 +1066,7 @@ export async function ejecutar(nombre, input, ctx) {
     conTotales(resultados, cantEfectiva)
 
     let enlaceCat = null
-    if (resultados.some(x => x.pagando_en_dolares_usd)) {
+    if (!input.marca && !(bat && input.amperaje && resultados.length === 1) && resultados.some(x => x.pagando_en_dolares_usd)) {
       if (bat) {
         const vm = unico(filasCompatBat.map(c => ({ m: c.marca })), 'm'), vd = unico(filasCompatBat.map(c => ({ d: c.modelo })), 'd')
         const g = !vm ? unico(r.map(x => ({ g: x.grupo })), 'g') : null
@@ -950,17 +1106,43 @@ export async function ejecutar(nombre, input, ctx) {
     } else if (!bat && !cantEfectiva && !input.marca && dispItems.length) {
       const tiposDisp = [...new Set(dispItems.map(x => x.tipo).filter(Boolean))]
       const presDisp = [...new Set(dispItems.map(x => x.presentacion).filter(Boolean))]
-      if (tiposDisp.length > 1 || presDisp.length > 1) {
+      const faltaVisc = ctx?.clienteDioViscosidadAceite === false
+      if (faltaVisc || tiposDisp.length > 1 || presDisp.length > 1) {
         ctx.enlace = null
-        const faltan = []
-        if (tiposDisp.length > 1) faltan.push(`si lo necesita ${tiposDisp.join(' o ')}`)
-        if (presDisp.length > 1) faltan.push('de cuántos litros necesita el cambio de aceite (combos de 4, 5, 6, 7 u 8 litros, o por litro individual)')
+        const combosDisp = presDisp.filter(p => /^[4-8]\s*Litros$/i.test(p)).map(p => parseInt(p, 10)).sort((a, b) => a - b)
+        const rangoCombos = combosDisp.length > 1 ? `${combosDisp.slice(0, -1).join(', ')} y ${combosDisp.at(-1)}` : String(combosDisp[0] || '')
+        const basesSet = [...new Set(tiposDisp.flatMap(tp => {
+          const tk = canonTokensTipoAceite(tp)
+          return tk.includes('SEMISINTETICO') ? ['semi sintético'] : tk.includes('SINTETICO') ? ['sintético'] : tk.includes('MINERAL') ? ['mineral'] : []
+        }))]
+        const basesTxt = basesSet.length > 1 ? `${basesSet.slice(0, -1).join(', ')} o ${basesSet.at(-1)}` : (basesSet[0] || 'mineral, semi sintético o sintético')
+        let mensaje_oficial
+        if (faltaVisc && presDisp.length > 1) {
+          mensaje_oficial = ctx?.clienteDioBaseAceite
+            ? `¿Qué viscosidad necesita (por ejemplo 20W-50 o 15W-40) y de cuántos litros necesita el cambio de aceite?`
+            : `¿Qué viscosidad necesita (por ejemplo 20W-50, 15W-40 o 5W-30), si lo busca mineral, semi sintético o sintético, y de cuántos litros necesita el cambio de aceite?`
+        } else if (faltaVisc) {
+          mensaje_oficial = ctx?.clienteDioBaseAceite
+            ? '¿Qué viscosidad necesita? (por ejemplo 20W-50 o 15W-40)'
+            : '¿Qué viscosidad necesita (por ejemplo 20W-50, 15W-40 o 5W-30) y si lo busca mineral, semi sintético o sintético?'
+        } else if (tiposDisp.length > 1 && presDisp.length > 1) {
+          mensaje_oficial = combosDisp.length
+            ? `¿Lo necesita ${basesTxt}, y de cuántos litros necesita el cambio de aceite? (tenemos combos de ${rangoCombos} litros + filtro 🔥)`
+            : `¿Lo necesita ${basesTxt} y en qué presentación (${presDisp.join(', ')})?`
+        } else if (tiposDisp.length > 1) {
+          mensaje_oficial = basesSet.length > 1 ? `¿Lo necesita ${basesTxt}?` : `¿Cuál tipo necesita: ${tiposDisp.join(' o ')}?`
+        } else {
+          mensaje_oficial = combosDisp.length
+            ? `¿De cuántos litros necesita el cambio de aceite? Tenemos combos promocionales de ${rangoCombos} litros + filtro 🔥`
+            : `¿En qué presentación lo necesita? (${presDisp.join(', ')})`
+        }
         return {
           tienda: nombreTienda(tienda),
           falta_especificar_aceite: true,
+          mensaje_oficial,
           ...(tiposDisp.length > 1 && { tipos_disponibles: tiposDisp }),
           ...(presDisp.length > 1 && { presentaciones_disponibles: presDisp }),
-          instruccion: `Antes de enviar la lista de precios de aceite, pregúntale brevemente al cliente ${faltan.join(' y ')}. PROHIBIDO enviar una lista parcial o con REF y PROHIBIDO ofrecer asesor.`,
+          instruccion: `Responde exactamente con: «${mensaje_oficial}». PROHIBIDO asumir una cantidad de litros que el cliente no haya dicho, PROHIBIDO enviar lista parcial y PROHIBIDO ofrecer asesor.`,
         }
       }
       const [tipoUnico] = tiposDisp
@@ -979,6 +1161,77 @@ export async function ejecutar(nombre, input, ctx) {
             preguntaUnidades: 'Puede revisar su foto y detalles en el enlace enviado arriba. ¿Cuál marca le interesa? 🙌',
           })
         }
+      }
+    }
+
+    // Cotización final personalizada (SOLO si el cliente pidió el precio/monto en Bs, divisas o ambos) o confirmación limpia si solo eligió marca
+    const dispRes = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
+    const modoPrecio = modoCotizacionPedido(ctx?.ultimoTextoCliente)
+    const tasaHoy = dispRes.length && modoPrecio ? await tasaPara(t.moneda_bs) : null
+    if (bat && (input.marca || (input.amperaje && (filasCompatBat.length || input.grupo))) && dispRes.length === 1 && dispItems.length >= 1) {
+      const u = dispRes[0], x0 = dispItems[0], cod = codigoCortoBateria(x0), emo = emojiMarcaBateria(u.marca)
+      if (ctx) ctx.enlace = null
+      if (modoPrecio) {
+        const q = Math.max(1, Math.trunc(Number(cantEfectiva) || 1))
+        const refBs = q > 1 ? (u.totales?.pagando_en_bolivares_equivale_usd ?? u.totales?.pagando_en_dolares_usd) : (u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd)
+        const montoUsd = q > 1 ? u.totales?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
+        const modVeh = unico(filasCompatBat.map(c => ({ d: c.modelo })), 'd') || (filasCompatBat[0]?.modelo || '')
+        const sufVeh = modVeh ? ` PARA ${modVeh}${anioBat ? ` (${anioBat})` : ''}` : ''
+        const cabBat = `🔋 ${u.amperaje ? `${u.amperaje} AMP` : 'BATERIA'}${sufVeh}`
+        const bloqueGar = u.garantia_meses ? `\n\n\nGarantía: ${u.garantia_meses} Meses ${u.marca}` : ''
+        const bloqueChat = u.chatarra?.usd > 0 ? '\n\nDebe traer la chatarra al momento de la compra.' : ''
+        const lineaPrecio = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd, refBs, tasaHoy, t })
+        if (ctx) ctx.mensajeTotalCauchos = `${cabBat}\n\nMARCA: ${emo}${u.marca}${cod ? `\nMODELO: ${cod}` : ''}\n\n${lineaPrecio}${bloqueGar}\n\nOferta válida por 12 horas.${bloqueChat}`
+      } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'baterias')) {
+        ctx.mensajeTotalCauchos = `Excelente elección: batería ${emo}${u.marca}${cod ? ' ' + cod : ''}${u.amperaje ? ` (${u.amperaje} AMP)` : ''} 🙌\n\n¿Desea reservarla o pasar por la tienda para su instalación? Indíquenos su nombre por favor.`
+      }
+    } else if (bat && input.marca && dispRes.length > 1 && dispRes.length <= 4) {
+      if (ctx) ctx.enlace = null
+      if (modoPrecio) {
+        const lineasV = dispRes.map((u, idx) => {
+          const x0 = dispItems[idx] || u, cod = codigoCortoBateria(x0), emo = emojiMarcaBateria(u.marca)
+          const refBs = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
+          const lp = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, enLinea: true })
+          return `${emo}${u.marca}${cod ? ' ' + cod : ''}${u.amperaje ? ` (${u.amperaje} AMP)` : ''}\n${lp}`
+        }).join('\n\n')
+        if (ctx) ctx.mensajeTotalCauchos = `${lineasV}\n\nOferta válida por 12 horas.\n\nDebe traer la chatarra al momento de la compra.\n---\n¿Cuál de estos modelos desea elegir? 🙌`
+      } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'baterias')) {
+        const opts = dispRes.map((u, idx) => {
+          const x0 = dispItems[idx] || u, cod = codigoCortoBateria(x0)
+          return `${u.marca}${cod ? ' ' + cod : ''}${u.amperaje ? ` (${u.amperaje} AMP)` : ''}`
+        }).join(' o ')
+        ctx.mensajeTotalCauchos = `Tenemos disponible ${opts} 🙌 ¿Cuál de esas opciones prefiere?`
+      }
+    } else if (!bat && input.marca && dispRes.length === 1) {
+      const u = dispRes[0]
+      const etiqM = u.linea && !normSrv(u.marca).includes(normSrv(u.linea)) ? `${u.marca} ${u.linea}` : u.marca
+      const esCombo = /^[4-8]\s*Litros$/i.test(u.presentacion)
+      if (ctx) ctx.enlace = null
+      if (modoPrecio) {
+        const linInc = esCombo ? `\nIncluye: ${u.presentacion} + filtro + servicio de cambio gratis` : `\nPresentación: ${u.presentacion}`
+        const q = Math.max(1, Math.trunc(Number(cantEfectiva) || 1))
+        const refBs = q > 1 ? (u.totales?.pagando_en_bolivares_equivale_usd ?? u.totales?.pagando_en_dolares_usd) : (u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd)
+        const montoUsd = q > 1 ? u.totales?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
+        const lineaPrecio = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd, refBs, tasaHoy, t })
+        if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${u.tipo}\n\nMARCA: ${etiqM}${linInc}\n\n${lineaPrecio}\n\nOferta válida por 12 horas.`
+      } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'aceites')) {
+        ctx.mensajeTotalCauchos = esCombo
+          ? `Excelente elección: combo ${etiqM} ${u.tipo} (${u.presentacion} + filtro + servicio de cambio gratis) 🙌\n\n¿Desea reservarlo o agendar su cambio de aceite? Indíquenos su nombre y vehículo.`
+          : `Excelente elección: aceite ${etiqM} ${u.tipo} (${u.presentacion}) 🙌\n\n¿Cuántas unidades necesita o desea reservarlo? Indíquenos su nombre por favor.`
+      }
+    } else if (!bat && input.marca && dispRes.length > 1 && dispRes.length <= 4 && new Set(dispRes.map(x => `${x.tipo}|${x.presentacion}`)).size === 1) {
+      if (ctx) ctx.enlace = null
+      if (modoPrecio) {
+        const lineasA = dispRes.map(u => {
+          const etiqM = u.linea && !normSrv(u.marca).includes(normSrv(u.linea)) ? `${u.marca} ${u.linea}` : u.marca
+          const refBs = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
+          const lp = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, enLinea: true })
+          return `-${etiqM}: ${lp}`
+        }).join('\n')
+        if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${dispRes[0].tipo} (${dispRes[0].presentacion})\n\n${lineasA}\n\nOferta válida por 12 horas.`
+      } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'aceites')) {
+        const opts = dispRes.map(u => (u.linea && !normSrv(u.marca).includes(normSrv(u.linea)) ? `${u.marca} ${u.linea}` : u.marca)).join(' o ')
+        ctx.mensajeTotalCauchos = `De esa marca tenemos disponible ${opts} (${dispRes[0].tipo}) 🙌 ¿Cuál prefiere?`
       }
     }
 

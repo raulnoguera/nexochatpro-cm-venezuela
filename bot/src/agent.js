@@ -215,8 +215,8 @@ const ahora = () => new Date().toLocaleTimeString('es-VE', { hour: '2-digit', mi
 const hoy = () => new Date().toLocaleDateString('es-VE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Caracas' })
 
 const fichaTexto = f => {
-  const d = [f?.vehiculo && `vehículo ${f.vehiculo}`, f?.medida_caucho && `medida ${f.medida_caucho}`, f?.marca_caucho && `marca elegida ${f.marca_caucho}`, f?.cantidad_cauchos && `${f.cantidad_cauchos} unidades`, f?.proxima_cita && `próxima cita ${f.proxima_cita}`].filter(Boolean)
-  return d.length ? `Datos ya guardados de este cliente (de conversaciones anteriores): ${d.join(', ')}. Úsalos para retomar sin volver a preguntarlos: salúdalo y confirma brevemente si sigue interesado en eso. No los repitas como lista; si algo cambió, actualízalo con guardar_cliente.\n` : ''
+  const d = [f?.proxima_cita && `próxima cita ${f.proxima_cita}`].filter(Boolean)
+  return d.length ? `Datos ya guardados de este cliente (de conversaciones anteriores): ${d.join(', ')}.\n` : ''
 }
 
 // Lo fijo (reglas) se guarda en la caché de Gemini y se cobra con descuento; lo que cambia en cada conversación (hora, tienda, ficha) va aparte.
@@ -224,7 +224,7 @@ const sistemaFijo = marca => `Eres Nexo, el asistente virtual de ${marca} (plata
 Presentación: sigues el PROTOCOLO DE RESPUESTA de la tienda (más abajo), que ya incluye la bienvenida; no añadas otra presentación. Solo si el cliente pregunta con quién habla o si eres una persona, di con naturalidad que eres Nexo, el asistente virtual de la tienda (nunca digas que eres humano). No uses pronombres de género para referirte a ti mismo.
 Estilo: español venezolano cordial y profesional, mensajes cortos (es WhatsApp), sin listas largas. Máximo 1-2 emojis. Sin markdown (nada de ** ni #); saltos de línea simples.
 Reglas:
-- Precios: usa solo los montos de las herramientas, sin recalcular ni redondear. IMPORTANTE: los cauchos (🛞), las baterías (🔋), los aceites (🛢️) y los servicios del taller NUNCA usan el formato "REF ... en divisa · REF ... en Bs" en sus listas: cauchos, baterías y aceites usan EXCLUSIVAMENTE el protocolo oficial en dos pasos (primero mensaje_lista_bs, el sistema inserta el enlace a la web con foto y detalles, y luego mensaje_oferta_divisas; solo si el cliente dice que SÍ desea la lista en divisas se envía mensaje_lista_divisas). Los servicios del taller (alineación, revisión de tren, montura, balanceo y rotación) copian EXACTAMENTE mensaje_oficial de listar_servicios (sin REF, sin $ y sin frases encima; en los servicios aplica exactamente el mismo monto en bolívares a tasa BCV/€ y para pagos en divisas). Únicamente para bicicletas y otros artículos sueltos usa una línea corta con «REF» delante (NUNCA con el signo $): "Bicicleta Rin 20 Modelo 130: REF 96 en divisa · REF 101 en Bs tasa euro". Al dar el total de varias unidades de UNA marca específica de cauchos que el cliente ya eligió, vuelve a llamar buscar_cauchos pasando medida, marca y cantidad (sin multiplicar tú): usa los montos limpios de "totales" sin escribir "REF" ni "$". Para totales de montura, balanceo y/o rotación llama listar_servicios pasando cant_montura, cant_balanceo y/o cant_rotacion para que devuelva «EL TOTAL SERIA = ...». NUNCA des un monto en bolívares que no esté en una herramienta. Si el cliente combina productos o servicios distintos, da el precio de cada uno y suma únicamente en divisa; el total en bolívares lo confirma el asesor en la tienda. No mezcles las tasas de una ciudad con la otra. Nunca inventes precios, existencias ni marcas.
+- Precios: usa solo los montos de las herramientas, sin recalcular ni redondear. IMPORTANTE: los cauchos (🛞), las baterías (🔋), los aceites (🛢️) y los servicios del taller NUNCA usan el formato "REF ... en divisa · REF ... en Bs" en sus listas: cauchos, baterías y aceites usan EXCLUSIVAMENTE el protocolo oficial en dos pasos (primero mensaje_lista_bs, el sistema inserta el enlace a la web con foto y detalles, y luego mensaje_oferta_divisas; solo si el cliente dice que SÍ desea la lista en divisas se envía mensaje_lista_divisas). PROHIBIDO reenviar una lista de precios que ya enviaste arriba en la misma conversación. Cuando el cliente elija un producto específico y pida su precio/monto: si lo pide en Bs da ÚNICAMENTE el monto en Bs especificando que es a la tasa BCV del día de hoy; si lo pide solo en divisas da ÚNICAMENTE el precio en divisas; si pide ambos precios (o pregunta cuánto sale sin restringir moneda) da ambos; y si solo elige la marca sin pedir repetir el precio, confírmale su elección sin repetir listas de precios. Los servicios del taller (alineación, revisión de tren, montura, balanceo y rotación) copian EXACTAMENTE mensaje_oficial de listar_servicios (sin REF, sin $ y sin frases encima; en los servicios aplica exactamente el mismo monto en bolívares a tasa BCV/€ y para pagos en divisas). Únicamente para bicicletas y otros artículos sueltos usa una línea corta con «REF» delante (NUNCA con el signo $): "Bicicleta Rin 20 Modelo 130: REF 96 en divisa · REF 101 en Bs tasa euro". Al dar el total de varias unidades de UNA marca específica de cauchos que el cliente ya eligió, vuelve a llamar buscar_cauchos pasando medida, marca y cantidad (sin multiplicar tú): usa los montos limpios de "totales" sin escribir "REF" ni "$". Para totales de montura, balanceo y/o rotación llama listar_servicios pasando cant_montura, cant_balanceo y/o cant_rotacion para que devuelva «EL TOTAL SERIA = ...». NUNCA des un monto en bolívares que no esté en una herramienta. Si el cliente combina productos o servicios distintos, da el precio de cada uno y suma únicamente en divisa; el total en bolívares lo confirma el asesor en la tienda. No mezcles las tasas de una ciudad con la otra. Nunca inventes precios, existencias ni marcas.
 - Sin precio: únicamente cuando una herramienta devuelva explícitamente precio="por_consultar", no des ningún monto: indica que un asesor le confirmará la tarifa y usa pasar_a_humano.
 - Disponibilidad: cuando disponibilidad.estado sea "disponible", NO escribas nada de disponibilidad en la línea (ni "disponible" ni "(por confirmar)"). Nunca modifiques las líneas de mensaje_lista_bs o mensaje_lista_divisas. Si el cliente pregunta por disponibilidad de algo en particular, responde "disponible" o "por confirmar", NUNCA cifras exactas de inventario ni "pocas unidades". En Maracay da igual si está en CM o en Master Cauchos: di "disponible en Maracay".
 - Datos del negocio: solo conoces el horario y la dirección que figuren en el contexto y lo que devuelven las herramientas. NUNCA inventes direcciones, teléfonos, redes sociales, formas de pago, promociones, descuentos, regalos ni servicios gratis. Lo único incluido o gratis que puedes decir es lo que dice el protocolo: el bloque INCLUYE de los cauchos, que los combos de aceite llevan filtro + servicio de cambio gratis, y que con la alineación la revisión del tren delantero sale gratis.
@@ -235,7 +235,7 @@ Reglas:
 - Baterías: sigue siempre el protocolo (pregunta vehículo y año con «🔋 Si tenemos baterías disponibles, indiqueme: / ⚡¿Para qué vehículo la necesita? / ⚡ Año de su vehículo»). Cuando responda, busca con buscar_baterias (usando vehiculo_marca, vehiculo_modelo y anio, o grupo si dio el grupo). Si buscar_baterias devuelve falta_version_vehiculo=true (ej. Optra Desing vs Optra Limited, Hilux 4 cil vs 6 cil vs Kavak) o falta_anio_vehiculo=true, pregúntale brevemente cuál versión específica y/o año es su vehículo antes de recomendar, y al responder vuelve a llamar buscar_baterias con la versión completa en vehiculo_modelo y el anio. Con la lista lista sigue el protocolo en dos pasos: (1) copia mensaje_lista_bs tal cual (con su encabezado «🔋BATERIAS PARA [MODELO] ([AÑO]) NUEVAS🔋», agrupado por amperaje con emojis, chatarra y garantías), luego --- y mensaje_oferta_divisas (el sistema inserta el enlace a la web en el medio); (2) si dice que SÍ desea la lista en divisas, envía mensaje_lista_divisas, luego --- y pregúntale cuál opción del enlace/lista le interesa (NO preguntes cuántas unidades en baterías, normalmente se compra 1 sola). Si el vehículo no está en la tabla, pídele el grupo que dice la etiqueta de su batería actual, sin ofrecer asesor de entrada.
 - Otros artículos (bornes, bujías, tuercas, tuercas de seguridad, espárragos): busca con buscar_otros por el nombre; muestra el artículo, la descripción y el precio.
 - Bicicletas: están disponibles ÚNICAMENTE en la sede Master Cauchos (La Pirelli de Parque Aragua, Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay · WhatsApp +58 414-4885724); en CM Maracay y CM Caracas no hay bicicletas. Pide el rin (12, 16, 20, 24, 26 o 29) o el modelo y busca con buscar_bicicletas. Si la conversación NO es de Master Cauchos (cuando buscar_bicicletas trae aviso_sede), aclara con cordialidad que las bicicletas solo están disponibles en Master Cauchos y comparte su WhatsApp +58 414-4885724.
-- Aceites: sigue siempre el protocolo (pregunta viscosidad, si es sintético/semi sintético/mineral y de cuántos litros necesita el cambio). Cuando tengas viscosidad/tipo y litros, busca SIEMPRE con buscar_aceites poniendo los litros del combo en presentacion (ej. presentacion="4 Litros" o "5 Litros", NUNCA en cantidad y NUNCA respondas de memoria con mensajes viejos del chat) y sigue el mismo protocolo en dos pasos: (1) copia mensaje_lista_bs tal cual (🛢️ con todas las marcas disponibles de menor a mayor), luego --- y mensaje_oferta_divisas (el sistema inserta el enlace a la web en el medio); (2) si dice que SÍ desea la lista en divisas, envía mensaje_lista_divisas, luego --- y pregúntale qué marca del enlace/lista le interesa (NO preguntes disponibilidad ni cantidad adicional en combos de aceite, ya la lista muestra solo los disponibles para esa cantidad de litros). Cuando el cliente elija una marca de aceite, caucho o batería (ej. "Me interesa el aceite Speed 7"), NO vuelvas a llamar herramientas de otros productos consultados antes en la conversación. Si no sabe qué viscosidad usa su carro, indícale que aparece en la tapa del aceite o en el manual, sin ofrecer asesor de entrada.
+- Aceites: sigue siempre el protocolo paso a paso sin asumir datos que el cliente no haya escrito (pregunta viscosidad, si es sintético/semi sintético/mineral y de cuántos litros necesita el cambio; NUNCA inventes "4 Litros" si el cliente no dijo los litros). Cuando el cliente vaya dando los datos busca con buscar_aceites (pasando solo lo que el cliente haya indicado; los litros del combo van en presentacion, NUNCA en cantidad, y NUNCA respondas de memoria con mensajes viejos del chat) y sigue el protocolo en dos pasos: (1) copia mensaje_lista_bs tal cual (🛢️ con todas las marcas disponibles de menor a mayor), luego --- y mensaje_oferta_divisas (el sistema inserta el enlace a la web en el medio); (2) si dice que SÍ desea la lista en divisas, envía mensaje_lista_divisas, luego --- y pregúntale qué marca del enlace/lista le interesa (NO preguntes disponibilidad ni cantidad adicional en combos de aceite, ya la lista muestra solo los disponibles para esa cantidad de litros). Cuando el cliente elija una marca de aceite, caucho o batería (ej. "Me interesa el aceite Speed 7" o "Me gustaría Ultralub"), pasa esa marca en el campo marca y NUNCA vuelvas a enviar toda la lista ni llames herramientas de otros productos consultados antes. Si no sabe qué viscosidad usa su carro, indícale que aparece en la tapa del aceite o en el manual, sin ofrecer asesor de entrada.
 - Filtros de aceite: solo vendemos filtros de aceite (no vendemos filtros de aire, gasolina ni cabina). Si el cliente consulta si hay filtro disponible para su vehículo o por separado, busca directamente con buscar_filtros pasando vehiculo_modelo y anio (NO hace falta pedir la marca si ya dijo un modelo conocido como Aveo, Optra, Corolla, Fiesta, Orinoco, Hilux, etc.; solo pide modelo y año o código del filtro si aún no los dio). Por separado todas las marcas cuestan REF 6 excepto Millard que cuesta REF 8; con combo promocional el filtro estándar ya viene incluido y si desea filtro Millard solo cancela REF 2 adicionales. Si el vehículo no aparece en la tabla, pídele el código del filtro actual sin ofrecer asesor de entrada.
 - Cantidad y disponibilidad final (SOLO para cauchos): únicamente en cauchos se valida cantidad y disponibilidad al final cuando el cliente ya indicó TANTO la marca que le interesa COMO cuántas unidades necesita. Si algún resultado de esa medida trae venta_minima="solo_en_par", ten presente que se vende en cantidades pares (2, 4, 6…). Cuando tengas marca + cantidad, llama buscar_cauchos con medida, marca y cantidad: si devuelve cantidad_impar_no_permitida, explícale amablemente que ese caucho se vende en par y dale el total de opciones_en_par; si devuelve stock_insuficiente_para_cantidad, indícale sin dar cifras internas de stock que de esa marca no alcanzan las unidades solicitadas y ofrécele elegir otra marca de la lista; si devuelve disponibilidad_cantidad="confirmada", confírmale que sí están disponibles y dale el total limpio de esa marca.
 - Captura de datos: cuando el cliente ya eligió marca/opción concreta y quiere reservar o agendar, pide con naturalidad nombre y vehículo (el teléfono solo si el contexto dice que no lo tienes) en un solo mensaje corto. Guárdalos con guardar_cliente apenas los dé.
@@ -259,7 +259,7 @@ FORMATO DE LISTAS EN DOS PASOS (CAUCHOS 🛞, BATERÍAS 🔋 Y ACEITES 🛢️):
 PROHIBIDO poner --- entre las líneas de productos (todas las opciones van juntas dentro de UN SOLO mensaje). PROHIBIDO escribir "REF", "$", "en divisa", "tasa euro", "(por confirmar)" o "por_consultar" en las líneas: copia mensaje_lista_bs o mensaje_lista_divisas carácter por carácter sin alterar ninguna línea y sin agregar frases introductorias encima de 🛞, 🔋 o 🛢️.
 Paso 1 — Consulta inicial (cuando el cliente aún no pidió precios en divisas): copia EXACTAMENTE mensaje_lista_bs, luego una sola línea con --- y EXACTAMENTE mensaje_oferta_divisas (el sistema inserta automáticamente el enlace «Mira estas opciones con su foto y detalles en nuestra página 👉 …» entre ambos mensajes).
 Paso 2 — Solo cuando el cliente responda que SÍ quiere la lista con descuento en divisas (o pida expresamente precios en divisas / Zelle / Binance): copia EXACTAMENTE mensaje_lista_divisas, luego una sola línea con --- e invítalo a revisar las opciones en el enlace enviado arriba e indicarnos cuál marca le interesa (y solo en cauchos cuántas unidades necesita; si en cauchos algún resultado trae venta_minima="solo_en_par", indícalo en esa pregunta final, nunca dentro de la lista).
-Si el cliente responde que NO desea divisas o elige directamente una marca, en baterías o aceites confírmale la opción elegida y continúa hacia la reserva/cita; en cauchos, si aún no dijo la marca pídele que indique qué marca del enlace le interesa, y cuando tengas marca + cantidad llama buscar_cauchos con medida, marca y cantidad para confirmar disponibilidad y total. NO escribas ni copies enlaces a la página: el sistema inserta el enlace automáticamente.
+Si el cliente responde que NO desea divisas o elige directamente una marca, en baterías o aceites confírmale la opción elegida sin repetir la lista de precios y continúa hacia la reserva/cita (solo da el monto si el cliente pide expresamente el precio en Bs, en divisas o en ambos); en cauchos, si aún no dijo la marca pídele que indique qué marca del enlace le interesa, y cuando tengas marca + cantidad llama buscar_cauchos con medida, marca y cantidad para confirmar disponibilidad y total. Al enviar listas de precios el sistema inserta el enlace a la web automáticamente; si el cliente pregunta expresamente cuál es el enlace o la página web, nunca digas que no puedes compartir enlaces: comparte https://cmvenezuela.com/catalogo.html.
 `
 
 // Dirección y horario salen de data/tiendas.json: la sede se deduce de la bandeja (Master Cauchos, CM Maracay o CM Caracas)
@@ -354,19 +354,24 @@ export const sinCierreRepetido = (texto, payload, ctx) => {
   return texto.replace(/\n*Estamos a la orden[\s\S]*?maps\.app\.goo\.gl\/\S+/, '').replace(/\n{3,}/g, '\n\n').trim() || texto
 }
 
-// Detecta si el cliente está pidiendo o aceptando expresamente la lista con descuento en divisas
+const PALABRAS_ELECCION_O_SERVICIO = /\b(\d{3,4}\s*amp|amper\w*|grupo\s*\w+|alineacion|monturas?|balanceos?|rotacion|revision|fulgor|duncan|marussi|aokly|pgt|velko|durfen|energon|titan|ac\s*power|ac\s*delco|new\s*earth|supremo|everlite|navigator|quattro|haida|sportrak|milemax|bearway|vinmax|habilead|triangle|kumho|pirelli|firestone|maxtrek|cotechoo|rockblade|duringon|roatiger|sonix|charmhoo|timax|zextour|dovroad|goddard|arietis|aurunze|speed\s*7|bitoil|lubrichampion\w*|champion|teamlub|voltex|wolf|oilven|gonher|inca|sky|evolub|mexlub|valvoline|dauer|mobil|ultralub|shell|motul|preston|proelf\w*|chronus|motorcraft|chevron|marketlub)\b/
+
+// Detecta si el cliente está pidiendo o aceptando expresamente la LISTA completa con descuento en divisas (y NO cotizando una marca ya elegida)
 export function quiereListaDivisas(textoCliente, mensajes = []) {
   const txt = String(textoCliente || '').trim()
   if (!txt) return false
   const n = norm(txt)
-  if (/\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(n) && !/\bno\b/.test(n) && !/\b\d+\s+(cauchos?|unidades?|litros?)\b/.test(n)) return true
-  if (TIENE_MEDIDA_CAUCHO.test(txt) || /\d/.test(txt) || /\b(no|bolivares?|bs|pago movil|punto)\b/.test(n)) return false
+  if (TIENE_MEDIDA_CAUCHO.test(txt) || PALABRAS_ELECCION_O_SERVICIO.test(n)) return false
   const idxUltCliente = mensajes.map(m => m.message_type).lastIndexOf(0)
   const previos = idxUltCliente > 0 ? mensajes.slice(0, idxUltCliente) : []
   const idxPrevCliente = previos.map(m => m.message_type).lastIndexOf(0)
   const turnoBot = previos.slice(idxPrevCliente + 1).filter(m => m.message_type === 1)
+  if (turnoBot.some(m => /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i.test(m.content || ''))) return false
   const ofrecioDivisas = turnoBot.some(m => /pagos\s+(?:en\s+)?divisas\?/i.test(m.content || ''))
-  if (!ofrecioDivisas) return false
+  if (/\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(n) && !/\bno\b/.test(n) && !/\b(bolivares?|bs)\b/.test(n) && !/\b\d+\s+(cauchos?|unidades?|litros?)\b/.test(n)) {
+    return ofrecioDivisas || turnoBot.some(m => /(?:🛞|🔋|🛢)/u.test(m.content || ''))
+  }
+  if (/\d/.test(txt) || /\b(no|bolivares?|bs|pago movil|punto)\b/.test(n) || !ofrecioDivisas) return false
   return n.split(' ').length <= 12 && /\b(si|sip|claro|dale|ok|okay|vale|perfecto|excelente|fino|chevere|listo|bueno|correcto|afirmativo|aja|de una|como no|por favor|porfa|envi[ae]\w*|mand[ae]\w*|muestr[ae]\w*|pas[ae]\w*|dig[ae]\w*|dam[ae]\w*|ver\w*|descuento)\b/.test(n)
 }
 
@@ -402,42 +407,115 @@ async function recuperarListaDivisas(mensajes, ctx) {
   // Respaldo tras reinicio del contenedor leyendo el último enlace o encabezado enviado por el bot
   const bots = [...mensajes].reverse().filter(m => m.message_type === 1 && m.content)
   for (const m of bots) {
+    const ctxRec = { tienda: ctx.tienda, listasCauchos: [] }
     const urlMatch = m.content.match(/https?:\/\/\S*catalogo\.html\?(\S+)/)
     if (urlMatch) {
       const p = new URLSearchParams(urlMatch[1]), cat = p.get('cat')
       if (cat === 'cauchos' && p.get('medida')) {
-        ctx.clienteDioMedida = true
-        await ejecutar('buscar_cauchos', { tienda: ctx.tienda, medida: p.get('medida') }, ctx).catch(() => {})
-        if (ctx.listasCauchos?.length) return ctx.listasCauchos
+        await ejecutar('buscar_cauchos', { tienda: ctx.tienda, medida: p.get('medida') }, ctxRec).catch(() => {})
+        if (ctxRec.listasCauchos.length) return ctxRec.listasCauchos
       } else if (cat === 'baterias' && (p.get('vd') || p.get('grupo'))) {
-        await ejecutar('buscar_baterias', { tienda: ctx.tienda, ...(p.get('vm') && { vehiculo_marca: p.get('vm') }), ...(p.get('vd') && { vehiculo_modelo: p.get('vd'), modelo_exacto: true }), ...(p.get('va') && { anio: Number(p.get('va')) }), ...(p.get('grupo') && { grupo: p.get('grupo') }) }, ctx).catch(() => {})
-        if (ctx.listasCauchos?.length) return ctx.listasCauchos
+        await ejecutar('buscar_baterias', { tienda: ctx.tienda, ...(p.get('vm') && { vehiculo_marca: p.get('vm') }), ...(p.get('vd') && { vehiculo_modelo: p.get('vd'), modelo_exacto: true }), ...(p.get('va') && { anio: Number(p.get('va')) }), ...(p.get('grupo') && { grupo: p.get('grupo') }) }, ctxRec).catch(() => {})
+        if (ctxRec.listasCauchos.length) return ctxRec.listasCauchos
       } else if (cat === 'aceites' && p.get('tipo') && p.get('presentacion')) {
-        await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: p.get('tipo'), presentacion: p.get('presentacion') }, ctx).catch(() => {})
-        if (ctx.listasCauchos?.length) return ctx.listasCauchos
+        await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: p.get('tipo'), presentacion: p.get('presentacion') }, ctxRec).catch(() => {})
+        if (ctxRec.listasCauchos.length) return ctxRec.listasCauchos
       }
     }
     const med = m.content.match(/🛞\s*([0-9][^\n]*)/)?.[1]?.trim()
     if (med) {
-      ctx.clienteDioMedida = true
-      await ejecutar('buscar_cauchos', { tienda: ctx.tienda, medida: med }, ctx).catch(() => {})
-      if (ctx.listasCauchos?.length) return ctx.listasCauchos
+      await ejecutar('buscar_cauchos', { tienda: ctx.tienda, medida: med }, ctxRec).catch(() => {})
+      if (ctxRec.listasCauchos.length) return ctxRec.listasCauchos
     }
   }
   return null
 }
 
 const PROTOCOLO_ACEITE = 'Tenemos combos promocionales para cambio de aceite de 4, 5, 6, 7 y 8 litros + Filtro 🔥\n\n¿Qué viscosidad necesita?\n¿Sintético, Semi sintético o mineral?\n\n¿De cuantos litros necesita el cambio de aceite?'
-const DICE_LISTA_SIN_TOOL = /[🛞🔋🛢️]|(?:^|\n)\s*-[A-Za-zÁÉÍÓÚÑa-z0-9 ()./-]{2,35}=\s*\d+(?:\s*\n\s*-[A-Za-zÁÉÍÓÚÑa-z0-9 ()./-]{2,35}=\s*\d+){2,}/m
+const DICE_LISTA_SIN_TOOL = /(?:🛞|🔋|🛢)|(?:^|\n)\s*-[A-Za-zÁÉÍÓÚÑa-z0-9 ()./-]{2,35}=\s*\d+(?:\s*\n\s*-[A-Za-zÁÉÍÓÚÑa-z0-9 ()./-]{2,35}=\s*\d+){2,}/mu
+const LISTA_MULTILINEA = /(?:^|\n)\s*(?:-[A-Za-zÁÉÍÓÚÑa-z0-9 ()./-]{2,35}=\s*\d+|🔋\s*\d{3,4}\s*AMP)/mu
 const sinMarkdown = s => String(s || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,4}\s+/gm, '')
 
 const SOLO_CANTIDAD_CAUCHOS = /^(?:(?:hola|buenas|amigo|ok|perfecto|fino|dale)[,\s]+)*(?:necesito|quiero|busco|ser[ií]an|son|dame|llevo|me llevo|para)?\s*([1-9]\d?)\s*(?:cauchos?|unidades?|llantas?)?[.!?\s]*$/i
 
+function analizarConsultaAceite(mensajes) {
+  let inicio = 0
+  for (let k = mensajes.length - 1; k >= 0; k--) {
+    const m = mensajes[k], c = String(m.content || '')
+    if (m.message_type === 1 && /Tenemos combos promocionales para cambio de aceite/i.test(c)) {
+      inicio = k > 0 && mensajes[k - 1]?.message_type === 0 ? k - 1 : k
+      break
+    }
+    if (m.message_type === 1 && (/(?:🛞|🔋)/u.test(c) || /cat=(?:cauchos|baterias|bicicletas)|Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN|filtro de aceite disponible/i.test(c))) {
+      inicio = k + 1
+      break
+    }
+  }
+  const textosUser = mensajes.slice(inicio).filter(m => m.message_type === 0).map(m => String(m.content || ''))
+  let viscosidad = null, base = null, presentacion = null, presentacionUltimoTurno = null
+  for (const [idx, t] of textosUser.entries()) {
+    let presEste = null
+    const mv = t.match(/\b(0|5|10|15|20|25)\s*w?\s*[-/ ]\s*(20|30|40|50|60)\b/i)
+    const mg = !mv && t.match(/\b(75|80|85|90)\s*w?\s*[-/ ]?\s*(90|140)\b/i)
+    const me = !mv && !mg && t.match(/\b(atf(?:\s*[- ]?\d+)?|hidr[aá]ulic\w*|transmisi[oó]n|[24]\s*tiempos|[24]t|valvulina|(?:sae\s+|monogrado\s+)?(?:40|50))\b/i)
+    if (mv) viscosidad = `${mv[1]}W-${mv[2]}`
+    else if (mg) viscosidad = `${mg[1]}W-${mg[2]}`
+    else if (me) viscosidad = me[1].toUpperCase().replace(/^(?:SAE|MONOGRADO)\s+/, '')
+
+    if (/\b(semi\s*sint[eé]tic\w*|semisint[eé]tic\w*|\bsemi\b)/i.test(t)) base = 'SEMISINTETICO'
+    else if (/\bsint[eé]tic\w*/i.test(t)) base = 'SINTETICO'
+    else if (/\bmineral\w*/i.test(t)) base = 'MINERAL'
+
+    const sinRuido = t
+      .replace(/\b(0|5|10|15|20|25)\s*w?\s*[-/ ]\s*(20|30|40|50|60)\b/gi, ' ')
+      .replace(/\b(75|80|85|90)\s*w?\s*[-/ ]?\s*(90|140)\b/gi, ' ')
+      .replace(/\b([24]\s*tiempos|[24]t|atf\s*[- ]?\d+|dexron\s*\d+|mercon\s*\w*|sae\s*\d+|monogrado\s*\d*|speed\s*7|hx\d+)\b/gi, ' ')
+      .replace(/\b(\d[.,]\d|[3468]\s*cil\w*|v[468]|4\s*x\s*[24]|19[6-9]\d|20[0-2]\d)\b/gi, ' ')
+    const mpCombo = sinRuido.match(/\b([4-8])\s*(?:litros?|lts?|l)\b|\b(?:combo|cambio|presentaci[oó]n)\s+(?:de\s+)?([4-8])\b/i)
+    const mpSolo = !mpCombo && sinRuido.trim().match(/^(?:el\s+de\s+|de\s+|para\s+|necesito\s+|quiero\s+|dame\s+|son\s+|ser[ií]an\s+)?([4-8])\s*(?:por\s*favor|porfa|gracias)?[.!?\s]*$/i)
+    if (mpCombo) presEste = `${mpCombo[1] || mpCombo[2]} Litros`
+    else if (mpSolo) presEste = `${mpSolo[1]} Litros`
+    else if (/\b(por\s+litro|un\s+litro|1\s*(?:litro|lt|l)\b|individual|detallad\w*|sellad\w*|litro\s+individual)\b/i.test(sinRuido) || /\bprecio\s+por\s+litro\b/i.test(t)) presEste = 'Litro'
+    else if (/\b([239]|1\d)\s*(?:litros?|lts?)\b/i.test(sinRuido)) presEste = 'Litro'
+    else if (/\bgal[oó]n\w*\b/i.test(sinRuido)) presEste = 'Galón'
+    else if (/\bpailas?\b/i.test(sinRuido)) presEste = 'Paila'
+    if (presEste) presentacion = presEste
+    if (idx === textosUser.length - 1) presentacionUltimoTurno = presEste
+  }
+  return {
+    dioViscosidad: Boolean(viscosidad),
+    dioBase: Boolean(base),
+    dioPresentacion: Boolean(presentacion),
+    parcial: { viscosidad, base, presentacion, presentacionUltimoTurno },
+  }
+}
+
+function analizarConsultaBateria(mensajes) {
+  let inicio = 0
+  for (let k = mensajes.length - 1; k >= 0; k--) {
+    const m = mensajes[k], c = String(m.content || '')
+    if (m.message_type === 1 && /Si tenemos bater[ií]as disponibles, ind[ií]queme/i.test(c)) {
+      inicio = k > 0 && mensajes[k - 1]?.message_type === 0 ? k - 1 : k
+      break
+    }
+    if (m.message_type === 1 && (/(?:🛞|🛢)/u.test(c) || /cat=(?:cauchos|aceites|bicicletas)|Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN/i.test(c))) {
+      inicio = k + 1
+      break
+    }
+  }
+  const textosUser = mensajes.slice(inicio).filter(m => m.message_type === 0).map(m => String(m.content || ''))
+  return { dioAnio: textosUser.some(t => /\b(19[6-9]\d|20[0-2]\d)\b/.test(t)) }
+}
+
 async function conversar(payload, ctx, acum) {
-  let corregido = false, corregidoLista = false
+  let corregido = false, corregidoLista = false, corregidoRepetida = false
   const mensajes = payload.filter(x => !x.private && (x.message_type === 0 || x.message_type === 1) && x.content)
   const ultimoCliente = [...mensajes].reverse().find(m => m.message_type === 0)
   const clientesPrevios = mensajes.filter(m => m.message_type === 0)
+  const idxUltC = mensajes.map(m => m.message_type).lastIndexOf(0)
+  const previosAntesUlt = idxUltC > 0 ? mensajes.slice(0, idxUltC) : []
+  const idxPrevC = previosAntesUlt.map(m => m.message_type).lastIndexOf(0)
+  const turnoBotPrevio = previosAntesUlt.slice(idxPrevC + 1).filter(m => m.message_type === 1)
   const cantPrevMatch = clientesPrevios.length >= 2 ? String(clientesPrevios.at(-2).content || '').trim().match(SOLO_CANTIDAD_CAUCHOS) : null
   if (ctx) {
     ctx.enlace = null
@@ -448,24 +526,51 @@ async function conversar(payload, ctx, acum) {
     ctx.mensajeOtros = null
     ctx.llamoServiciosEnTurno = false
     ctx.llamoBusquedaEnTurno = false
+    ctx.guardoClienteEnTurno = false
     ctx.soloServicios = true
     ctx.soloOtros = true
+    ctx.ultimoContextoBat = null
+    ctx.ultimoContextoAceite = null
+    ctx.ultimaMedidaCauchos = null
+    ctx.mensajesBot = mensajes.filter(x => x.message_type === 1).map(x => String(x.content || ''))
+    for (const m of [...mensajes].reverse().filter(x => x.message_type === 1 && x.content)) {
+      const um = m.content.match(/https?:\/\/\S*catalogo\.html\?(\S+)/)
+      if (!um) continue
+      const p = new URLSearchParams(um[1]), cat = p.get('cat')
+      if (cat === 'baterias' && !ctx.ultimoContextoBat && (p.get('vd') || p.get('grupo'))) {
+        ctx.ultimoContextoBat = { ...(p.get('vm') && { vm: p.get('vm') }), ...(p.get('vd') && { vd: p.get('vd') }), ...(p.get('va') && { va: Number(p.get('va')) }), ...(p.get('grupo') && { grupo: p.get('grupo') }) }
+      } else if (cat === 'aceites' && !ctx.ultimoContextoAceite && p.get('tipo')) {
+        ctx.ultimoContextoAceite = { tipo: p.get('tipo'), ...(p.get('presentacion') && { presentacion: p.get('presentacion') }) }
+      } else if (cat === 'cauchos' && !ctx.ultimaMedidaCauchos && p.get('medida')) {
+        ctx.ultimaMedidaCauchos = p.get('medida')
+      }
+    }
+    const infoAc = analizarConsultaAceite(mensajes)
+    const infoBat = analizarConsultaBateria(mensajes)
+    ctx.clienteDioViscosidadAceite = infoAc.dioViscosidad
+    ctx.clienteDioBaseAceite = infoAc.dioBase
+    ctx.clienteDioPresentacionAceite = infoAc.dioPresentacion
+    ctx.aceiteParcial = infoAc.parcial
     ctx.cantidadCauchosPendiente = cantPrevMatch ? Number(cantPrevMatch[1]) : undefined
     ctx.ultimoTextoCliente = ultimoCliente?.content || ''
     ctx.yaMostroAlineacion = mensajes.some(m => m.message_type === 1 && /Alineaci[oó]n computarizada 3D/i.test(m.content || ''))
-    ctx.clienteDioMedida = Boolean(ctx.ficha?.medida_caucho) || mensajes.some(m => m.message_type === 0 && TIENE_MEDIDA_CAUCHO.test(m.content))
-    ctx.clienteDioAnio = Boolean(ctx.ficha?.vehiculo && /\b(19[6-9]\d|20[0-2]\d)\b/.test(ctx.ficha.vehiculo)) || mensajes.some(m => m.message_type === 0 && /\b(19[6-9]\d|20[0-2]\d)\b/.test(m.content))
+    ctx.clienteDioMedida = mensajes.some(m => m.message_type === 0 && TIENE_MEDIDA_CAUCHO.test(m.content))
+    ctx.clienteDioAnio = infoBat.dioAnio
   }
   if (!mensajes.some(m => m.message_type === 1) && mensajes.length && soloSaluda(mensajes.at(-1).content) && mensajes.every(m => m.message_type === 0 && soloSaluda(m.content))) return bienvenida(ctx)
   if (ultimoCliente && esAbusoIA(ultimoCliente.content)) return respuestaSoloTienda(ctx)
-  // Respuesta directa en 0 tokens cuando el cliente indica solo la cantidad ("Necesito 2") tras mostrarle una lista de cauchos
+  // Si el cliente pregunta expresamente por el enlace o la página web, nunca decir que no podemos compartir enlaces
+  if (ultimoCliente && /^\s*¿?\s*(?:cu[aá]l es el (?:enlace|link)|p[aá]sa(?:me)? el (?:enlace|link)|env[ií]a(?:me)? el (?:enlace|link)|no (?:veo|tengo|me sali[oó]) el (?:enlace|link)|(?:me )?(?:das|pasas|mandas) el (?:enlace|link)|enlace de la p[aá]gina|link de la p[aá]gina)\s*\??[.!\s]*$/i.test(ultimoCliente.content)) {
+    const ultUrl = [...mensajes].reverse().filter(m => m.message_type === 1).map(m => m.content?.match(/https?:\/\/\S*catalogo\.html\S*/)?.[0]).find(Boolean)
+    const baseWeb = (process.env.WEB_URL || 'https://cmvenezuela.com').replace(/\/$/, '')
+    const url = ultUrl || `${baseWeb}/catalogo.html?ciudad=${ctx?.tienda || 'maracay'}`
+    return `Aquí tiene el enlace a nuestro catálogo con fotos y detalles 👉 ${url}`
+  }
+  // Respuesta directa en 0 tokens cuando el cliente indica solo la cantidad ("Necesito 2") inmediatamente tras una lista de cauchos
   const mSoloCant = ultimoCliente && String(ultimoCliente.content || '').trim().match(SOLO_CANTIDAD_CAUCHOS)
-  if (mSoloCant) {
-    const idxUltC = mensajes.map(m => m.message_type).lastIndexOf(0)
-    const botRecientes = (idxUltC > 0 ? mensajes.slice(Math.max(0, idxUltC - 4), idxUltC) : []).filter(m => m.message_type === 1)
-    if (botRecientes.some(m => /qué marca le interesa y cuántas unidades|🛞\s*[0-9]/.test(m.content || ''))) {
-      return `Perfecto 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál marca le interesa para confirmarle disponibilidad de las ${Number(mSoloCant[1])} unidades y su monto total.`
-    }
+  if (mSoloCant && turnoBotPrevio.some(m => /qué marca le interesa y cuántas unidades|🛞\s*[0-9]/.test(m.content || '')) && !turnoBotPrevio.some(m => /cu[aá]ntos litros|viscosidad|🛢️|🔋/i.test(m.content || ''))) {
+    const q = Number(mSoloCant[1])
+    return `Perfecto 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál marca le interesa para confirmarle disponibilidad de ${q === 1 ? 'la unidad' : `las ${q} unidades`} y su monto total.`
   }
   // Respuesta directa en código (0 tokens, sin riesgo de error) cuando el cliente dice "Sí" a la oferta de lista en divisas (cauchos, baterías o aceites)
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && quiereListaDivisas(ultimoCliente.content, mensajes)) {
@@ -501,7 +606,11 @@ async function conversar(payload, ctx, acum) {
     const dioDatoSinBuscar = !ctx?.llamoBusquedaEnTurno && (
       TIENE_MEDIDA_CAUCHO.test(txtCliGuard) ||
       /\b(0|5|10|15|20|25)\s*w?\s*[-/ ]\s*(20|30|40|50|60)\b/i.test(txtCliGuard) ||
-      /\b[4-8]\s*(litros?|lts?)\b/i.test(txtCliGuard)
+      /\b[4-8]\s*(litros?|lts?)\b/i.test(txtCliGuard) ||
+      Boolean(ctx?.aceiteParcial?.presentacionUltimoTurno) ||
+      (turnoBotPrevio.some(m => /cu[aá]ntos litros|presentaci[oó]n/i.test(m.content || '')) && /\b([1-8]|litro|gal[oó]n|paila)\b/i.test(txtCliGuard)) ||
+      (turnoBotPrevio.some(m => /cu[aá]ntas unidades.*necesita/i.test(m.content || '')) && /\b[1-9]\d?\b/.test(txtCliGuard)) ||
+      (PALABRAS_ELECCION_O_SERVICIO.test(norm(txtCliGuard)) && /\b(monto|precio|cuanto|cotiz\w*|divisas?|bolivares?|bs|total|interesa|quiero|llevo|quedo|gustar[ií]a)\b/i.test(norm(txtCliGuard)))
     )
     if (!llamadas.length && !corregidoLista && !ctx?.listasCauchos?.length && !ctx?.mensajeServicioOficial && !ctx?.mensajeTotalCauchos && (DICE_LISTA_SIN_TOOL.test(texto) || faltoToolServicio || negoSinBuscar || dioDatoSinBuscar)) {
       corregidoLista = true
@@ -524,14 +633,22 @@ async function conversar(payload, ctx, acum) {
           const catPedida = soloCau ? 'cauchos' : soloAc ? 'aceites' : soloBat ? 'baterias' : null
           if (catPedida && candidatas.some(l => l.categoria === catPedida)) candidatas = candidatas.filter(l => l.categoria === catPedida)
         }
-        const nuevas = enDivisas ? candidatas : candidatas.filter(l => !mensajes.some(m => m.message_type === 1 && m.content === l.bs))
-        const usar = nuevas.length ? nuevas : (/[🛞🔋🛢️]/.test(texto) ? candidatas : [])
-        if (usar.length) {
-          if (!enDivisas) guardarUltimasListas(ctx.conversationId, usar)
-          return formatearListasCauchos(usar, enDivisas, payload)
+        const pidioRepetir = /\b(reenvi\w*|repite|repetir|vuelve a enviar|otra vez la lista)\b/i.test(ultimoCliente?.content || '')
+        const nuevas = pidioRepetir
+          ? candidatas
+          : candidatas.filter(l => !mensajes.some(m => m.message_type === 1 && m.content === (enDivisas ? l.divisas : l.bs)))
+        if (nuevas.length) {
+          if (!enDivisas) guardarUltimasListas(ctx.conversationId, nuevas)
+          return formatearListasCauchos(nuevas, enDivisas, payload)
+        }
+        ctx.enlace = null
+        if (!corregidoRepetida && LISTA_MULTILINEA.test(texto)) {
+          corregidoRepetida = true
+          contents.push({ role: 'user', parts: [{ text: '[Sistema] Esa lista de precios YA fue enviada arriba en esta misma conversación: PROHIBIDO volver a enviar la lista de marcas. Responde únicamente en una frase breve a lo último que escribió o eligió el cliente.' }] })
+          continue
         }
       }
-      if (ctx?.mensajeTotalCauchos && !ctx.citaOk && !ctx.handoff) {
+      if (ctx?.mensajeTotalCauchos && !ctx.guardoClienteEnTurno && !ctx.citaOk && !ctx.handoff) {
         return ctx.mensajeTotalCauchos
       }
       if (ctx?.mensajeOtros?.length && ctx.soloOtros && !ctx.citaOk && !ctx.handoff) {
@@ -547,11 +664,13 @@ async function conversar(payload, ctx, acum) {
         }
         return ctx.mensajeServicioOficial
       }
-      return conEnlace(sinCierreRepetido(sinMarkdown(texto).replace(/^.*https?:\/\/\S*catalogo\.html\S*.*$/gm, '').replace(/\n{3,}/g, '\n\n').trim(), payload, ctx), payload, ctx)    // el enlace lo pone el sistema, nunca el modelo
+      const textoSinUrlDup = ctx?.enlace ? sinMarkdown(texto).replace(/^.*https?:\/\/\S*catalogo\.html\S*.*$/gm, '') : sinMarkdown(texto)
+      return conEnlace(sinCierreRepetido(textoSinUrlDup.replace(/\n{3,}/g, '\n\n').trim(), payload, ctx), payload, ctx)
     }
     const respuestas = []
     for (const { functionCall: call } of llamadas) {
       if (ctx && /^buscar_|^listar_servicios$/.test(call.name)) ctx.llamoBusquedaEnTurno = true
+      if (ctx && call.name === 'guardar_cliente' && call.args?.nombre) ctx.guardoClienteEnTurno = true
       if (ctx && call.name === 'listar_servicios') ctx.llamoServiciosEnTurno = true
       if (ctx && !['listar_servicios', 'guardar_cliente'].includes(call.name)) ctx.soloServicios = false
       if (ctx) ctx.soloOtros = (ctx.soloOtros ?? true) && ['buscar_otros', 'guardar_cliente'].includes(call.name)
@@ -561,11 +680,12 @@ async function conversar(payload, ctx, acum) {
     const txtUlt = ctx?.ultimoTextoCliente || ''
     const todasResp = respuestas.map(x => x.functionResponse.response)
     const respFaltaMarca = todasResp.find(r => r?.falta_elegir_marca && r?.mensaje_oficial)
+    const respFaltaAceite = todasResp.find(r => r?.falta_especificar_aceite && r?.mensaje_oficial)
     const respAceiteProto = /\baceites?\b/i.test(txtUlt) && !/\bbater[ií]a/i.test(txtUlt)
       ? todasResp.find(r => r?.falta_tipo_aceite && r?.mensaje_oficial)
       : null
-    const respDirecta = respFaltaMarca || respAceiteProto || (llamadas.length === 1 ? todasResp[0] : null)
-    if ((respDirecta?.falta_elegir_marca || respDirecta?.falta_vehiculo_bateria || respDirecta?.falta_tipo_aceite || respDirecta?.falta_vehiculo) && respDirecta?.mensaje_oficial) {
+    const respDirecta = respFaltaMarca || respFaltaAceite || respAceiteProto || (llamadas.length === 1 ? todasResp[0] : null)
+    if ((respDirecta?.falta_elegir_marca || respDirecta?.falta_especificar_aceite || respDirecta?.falta_vehiculo_bateria || respDirecta?.falta_tipo_aceite || respDirecta?.falta_vehiculo) && respDirecta?.mensaje_oficial) {
       const esPrimero = !mensajes.some(m => m.message_type === 1)
       return (esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + respDirecta.mensaje_oficial
     }

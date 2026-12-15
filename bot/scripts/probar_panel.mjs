@@ -676,7 +676,15 @@ try {
   const paso1Bat = formatearListasCauchos(ctxBatAveo.listasCauchos, false, [])
   const histBat = paso1Bat.split(/\n\s*-{3,}\s*\n/).map(c => ({ message_type: 1, content: c }))
   const respSiBat = await responder([{ message_type: 0, content: 'Aveo 2007' }, ...histBat, { message_type: 0, content: 'Sí por favor' }], { conversationId: 911, tienda: 'maracay' })
-  ok('baterías: incluye (año) en el título, exige versión específica cuando coinciden Optra Desing y Optra Limited, y agrupa por AMP con emojis/chatarra/garantías', () => {
+  const ctxCotAmbos = { conversationId: 912, tienda: 'maracay', ultimoContextoBat: { vm: 'CHEVROLET', vd: 'OPTRA LIMITED', va: 2011 }, ultimoTextoCliente: 'La fulgor de 850 amp, indícame el monto en divisas y Monto en Bs por favor' }
+  await ejecutar('buscar_baterias', { tienda: 'maracay', marca: 'Fulgor', amperaje: 850 }, ctxCotAmbos)
+  const ctxCotBs = { conversationId: 913, tienda: 'maracay', ultimoContextoBat: { vm: 'CHEVROLET', vd: 'OPTRA LIMITED', va: 2011 }, ultimoTextoCliente: 'La fulgor de 850 amp, cuánto sería en Bs?' }
+  await ejecutar('buscar_baterias', { tienda: 'maracay', marca: 'Fulgor', amperaje: 850 }, ctxCotBs)
+  const ctxCotDiv = { conversationId: 914, tienda: 'maracay', ultimoContextoBat: { vm: 'CHEVROLET', vd: 'OPTRA LIMITED', va: 2011 }, ultimoTextoCliente: 'La fulgor de 850 amp, cuánto queda en divisas?' }
+  await ejecutar('buscar_baterias', { tienda: 'maracay', marca: 'Fulgor', amperaje: 850 }, ctxCotDiv)
+  const ctxCotSinPrecio = { conversationId: 915, tienda: 'maracay', ultimoContextoBat: { vm: 'CHEVROLET', vd: 'OPTRA LIMITED', va: 2011 }, ultimoTextoCliente: 'Me gustaría la fulgor de 850 amp' }
+  await ejecutar('buscar_baterias', { tienda: 'maracay', marca: 'Fulgor', amperaje: 850 }, ctxCotSinPrecio)
+  ok('baterías: incluye (año) en el título, exige versión específica cuando coinciden Optra Desing y Optra Limited, agrupa por AMP y cotiza según la moneda exacta pedida (Bs con tasa del día, divisas, ambos o solo elección)', () => {
     assert.equal(batSinVeh.falta_vehiculo_bateria, true)
     assert.match(batAveo.mensaje_lista_bs, /^🔋BATERIAS PARA AVEO \(2007\) NUEVAS🔋\n\n🔋 800 AMP\n🇩🇪Durfen 42M = 50\n🇮🇹Marussi Advance 22M = 55\n🔥PGT 42M = 61\n🔴Velko Troniks 42M = 64\n🟠Energon 42M = 66\n⚡Titan 42M = 68\n\n🔋 850 AMP\n✨AC Power 22XA = 74\n💪Fulgor 86 = 83\n⚡Duncan 22M = 88\n\n🔋 900 AMP\n🔥PGT 24BI = 81\n🐈‍⬛Fulgor Black 86 = 86/)
     assert.match(batAveo.mensaje_lista_bs, /Sin chatarra \+ 13\n\nGarantías:\n-6 Meses Durfen, PGT 42M\n-12 Meses Marussi Advance, Velko Troniks, Energon, Titan, PGT 24BI\n-16 Meses AC Power\n-18 Meses Fulgor, Duncan\n-21 Meses Fulgor Black/)
@@ -691,6 +699,15 @@ try {
     assert.equal(burbSiBat.length, 2)
     assert.equal(burbSiBat[0], batAveo.mensaje_lista_divisas)
     assert.match(burbSiBat[1], /¿Cuál opción le interesa\?/)
+    const histTrasDivisas = [...histBat, { message_type: 0, content: 'Sí por favor' }, ...burbSiBat.map(c => ({ message_type: 1, content: c }))]
+    assert.equal(quiereListaDivisas('La fulgor de 850 amp, indícame el monto en divisas y Monto en Bs por favor', [...histTrasDivisas, { message_type: 0, content: 'La fulgor de 850 amp, indícame el monto en divisas y Monto en Bs por favor' }]), false)
+    assert.match(ctxCotAmbos.mensajeTotalCauchos, /^🔋 850 AMP PARA OPTRA LIMITED \(2011\)\n\nMARCA: 💪Fulgor\nMODELO: 86\n\nPrecio = 75 \(oferta en divisas\)\n\n[\d.]+,\d{2} Bs \(a la tasa BCV\/€ del día de hoy\)\n\n\nGarantía: 18 Meses Fulgor\n\nOferta válida por 12 horas\.\n\nDebe traer la chatarra al momento de la compra\.$/)
+    assert.match(ctxCotBs.mensajeTotalCauchos, /Monto en Bs = [\d.]+,\d{2} Bs \(a la tasa BCV\/€ del día de hoy\)/)
+    assert.ok(!/divisas|75/.test(ctxCotBs.mensajeTotalCauchos))
+    assert.match(ctxCotDiv.mensajeTotalCauchos, /Precio = 75 \(oferta para pagos en divisas\)/)
+    assert.ok(!/\bBs\b|tasa/.test(ctxCotDiv.mensajeTotalCauchos))
+    assert.match(ctxCotSinPrecio.mensajeTotalCauchos, /^Excelente elección: batería 💪Fulgor 86 \(850 AMP\)/)
+    assert.ok(!/75|\bBs\b/.test(ctxCotSinPrecio.mensajeTotalCauchos))
   })
 
   const libroAc10 = new ExcelJS.Workbook(), wsAc10 = libroAc10.addWorksheet('INVENTARIO DE ACEITES')
@@ -718,27 +735,38 @@ try {
   await api('POST', '/excel/publicar', { categorias: ['aceites'] })
 
   const acSinLitros = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '20W-50 MINERAL' }, { conversationId: 0 })
+  const acCucharilla = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '20W-50 MINERAL', presentacion: '4 Litros' }, { conversationId: 919, clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: false })
   const acSinBase = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '20W-50', presentacion: '4 litros' }, { conversationId: 0 })
   const ctxAc4 = { conversationId: 920, tienda: 'maracay', listasCauchos: [] }
   const ac4 = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '20 50 mineral', presentacion: 'Litro', cantidad: 4 }, ctxAc4)
   const ac1540 = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '15 40 semisintético de 4 litros' }, { conversationId: 0, listasCauchos: [] })
   const ac5Cant = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '20 50 mineral', presentacion: '5 Litros', cantidad: 5 }, { conversationId: 0, listasCauchos: [] })
+  const ctxAcElegir = { conversationId: 922, tienda: 'maracay', listasCauchos: [], ultimoContextoAceite: { tipo: '20W-50 MINERAL', presentacion: '4 Litros' }, ultimoTextoCliente: 'Me gustaría Voltex' }
+  await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '20W-50 MINERAL', presentacion: '4 Litros' }, ctxAcElegir)
   const paso1Ac = formatearListasCauchos(ctxAc4.listasCauchos, false, [])
   const histAc = paso1Ac.split(/\n\s*-{3,}\s*\n/).map(c => ({ message_type: 1, content: c }))
   const respSiAc = await responder([{ message_type: 0, content: '4 litros' }, ...histAc, { message_type: 0, content: 'Sí envíamela' }], { conversationId: 921, tienda: 'maracay' })
-  ok('aceites: acepta viscosidad sin W ("15 40", "20 50") y cantidad=4..8 del LLM, lee columna Línea, lista las 10 marcas y responde Sí en 0 tokens', () => {
+  const respEnlace = await responder([...histAc, { message_type: 0, content: 'Cuál es el enlace?' }], { conversationId: 923, tienda: 'maracay' })
+  ok('aceites y enlace: exige litros con cucharilla aunque el LLM invente 4 Litros, detecta marca elegida sin reenviar lista y comparte enlace cuando lo piden', () => {
     assert.equal(catalogo().aceites.find(x => x.m === 'Shell').l, 'Helix HX5')
     assert.equal(acSinLitros.falta_especificar_aceite, true)
+    assert.equal(acCucharilla.falta_especificar_aceite, true)
+    assert.match(acCucharilla.mensaje_oficial, /¿De cuántos litros necesita el cambio de aceite\?/)
     assert.equal(acSinBase.falta_especificar_aceite, true)
     assert.equal(ac4.resultados.length, 10)
     assert.match(ac4.mensaje_lista_bs, /^🛢️ 20W-50 MINERAL\nIncluye: 4 Litros \+ filtro \+ servicio de cambio gratis\n\n-Preston = 31\n-Lubrichampion = 33[\s\S]*-Sky Evolub = 47[\s\S]*-Shell Helix HX5 = 57\n\nOferta válida por 12 horas/)
     assert.match(ac4.mensaje_lista_divisas, /-Preston = 28[\s\S]*-Shell Helix HX5 = 52\n\nOferta válida por 12 horas\.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE\.$/)
     assert.match(ac1540.mensaje_lista_bs, /^🛢️ 15W-40 SEMISINTETICO\nIncluye: 4 Litros \+ filtro \+ servicio de cambio gratis\n\n-Voltex = 38/)
     assert.match(ac5Cant.mensaje_lista_bs, /^🛢️ 20W-50 MINERAL\nIncluye: 5 Litros \+ filtro \+ servicio de cambio gratis\n\n-Preston = 39/)
+    assert.equal(ctxAcElegir.listasCauchos.length, 0)
+    assert.equal(ctxAcElegir.enlace, null)
+    assert.match(ctxAcElegir.mensajeTotalCauchos, /^Excelente elección: combo Voltex 20W-50 MINERAL/)
     const burbSiAc = respSiAc.split(/\n\s*-{3,}\s*\n/)
     assert.equal(burbSiAc.length, 2)
     assert.equal(burbSiAc[0], ac4.mensaje_lista_divisas)
     assert.match(burbSiAc[1], /¿Cuál marca le interesa\?/)
+    assert.match(respEnlace, /https:\/\/cmvenezuela\.com\/catalogo\.html\?/)
+    assert.ok(!/no puedo compartir enlaces/i.test(respEnlace))
   })
 
   console.log(`\n${n} comprobaciones correctas`)

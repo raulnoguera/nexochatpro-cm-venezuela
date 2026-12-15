@@ -116,15 +116,33 @@ async function frenar(c, ctx, motivo) {
 
 async function atender(c) {
   const ctx = { conversationId: c.id, contactId: c.meta?.sender?.id, telefono: c.meta?.channel === 'Channel::Whatsapp' ? c.meta?.sender?.phone_number : undefined, ...(await contextoDeBandeja(c.inbox_id)) }
-  ctx.ficha = (await cw.contacto(ctx.contactId).catch(() => ({}))).custom_attributes || {}
-  const payload = await cw.history(c.id)
-  if (payload.some(m => m.message_type === 1 && !m.private && m.sender?.type === 'user' && !m.content_attributes?.bot)) return // ya lo atiende un humano
-  const freno = motivoDeFreno(payload)
-  if (freno) return frenar(c, ctx, freno)
-  const texto = await responder(payload, ctx)
-  if (!texto) throw new Error('respuesta vacía del modelo')   // se reintenta; nunca dejamos al cliente sin respuesta
-  const partes = texto.split(/\n\s*-{3,}\s*\n/).map(x => x.trim()).filter(Boolean)     // «---» separa mensajes distintos (precios en divisa, precios en bolívares, enlace)
-  for (const [n, parte] of partes.entries()) { if (n) await new Promise(r => setTimeout(r, 1800)); await cw.sendMessage(c.id, parte) }
+  const ultAgeMs = c.last_non_activity_message?.created_at ? Date.now() - c.last_non_activity_message.created_at * 1000 : 9999
+  if (ultAgeMs >= 0 && ultAgeMs < 1500) await new Promise(r => setTimeout(r, 1500 - ultAgeMs))
+  for (let ronda = 0; ronda < 3; ronda++) {
+    ctx.ficha = (await cw.contacto(ctx.contactId).catch(() => ({}))).custom_attributes || {}
+    const payload = await cw.history(c.id)
+    if (payload.some(m => m.message_type === 1 && !m.private && m.sender?.type === 'user' && !m.content_attributes?.bot)) return // ya lo atiende un humano
+    const ultCliente = [...payload].reverse().find(m => m.message_type === 0 && !m.private)
+    if (!ultCliente) return
+    intentado.set(c.id, ultCliente.id)
+    const freno = motivoDeFreno(payload)
+    if (freno) return frenar(c, ctx, freno)
+    const texto = await responder(payload, { ...ctx })
+    if (!texto) throw new Error('respuesta vacía del modelo')   // se reintenta; nunca dejamos al cliente sin respuesta
+    // Si el cliente envió otro mensaje mientras Nexo pensaba, descartamos la respuesta parcial y contestamos todo junto
+    const antesDeEnviar = await cw.history(c.id).catch(() => payload)
+    const nuevoClienteAntes = [...antesDeEnviar].reverse().find(m => m.message_type === 0 && !m.private)
+    if (nuevoClienteAntes && nuevoClienteAntes.id > ultCliente.id && ronda < 2) continue
+    const partes = texto.split(/\n\s*-{3,}\s*\n/).map(x => x.trim()).filter(Boolean)     // «---» separa mensajes distintos (precios en divisa, precios en bolívares, enlace)
+    for (const [n, parte] of partes.entries()) { if (n) await new Promise(r => setTimeout(r, 1800)); await cw.sendMessage(c.id, parte) }
+    // Si el cliente escribió durante la pausa de 1.8 s entre burbujas, su mensaje quedó debajo de la última burbuja: lo atendemos de inmediato
+    if (partes.length > 1 && ronda < 2) {
+      const despuesDeEnviar = await cw.history(c.id).catch(() => null)
+      const nuevoDurante = despuesDeEnviar && [...despuesDeEnviar].reverse().find(m => m.message_type === 0 && !m.private)
+      if (nuevoDurante && nuevoDurante.id > ultCliente.id) continue
+    }
+    return
+  }
 }
 
 setInterval(() => revisar().catch(e => console.error('Poll:', e.message)), 2000)

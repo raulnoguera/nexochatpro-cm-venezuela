@@ -198,6 +198,31 @@ def main() -> int:
         cambiados_cat = 0
         disponibles_mcy = 0
 
+        # Índice de litros crudos y galones en 4L para no degradar combos cuando solo 1 de las 2 sedes de Maracay está apagada
+        litros_por_cod_cm = {}
+        litros_por_cod_mc = {}
+        galones_por_cod_cm = {}
+        galones_por_cod_mc = {}
+        if cat == "aceites":
+            for x in items:
+                p_lit = litros_presentacion(x.get("presentacion"))
+                es_gal = bool(re.search(r"\bgal[oó]n\b", str(x.get("marca") or ""), re.I))
+                st_x = x.get("stock") or {}
+                ccm = str(x.get("codigo_cm") or "").strip()
+                cmc = str(x.get("codigo_mc") or "").strip()
+                if p_lit == 1 and not es_gal:
+                    if ccm and ";" not in ccm:
+                        litros_por_cod_cm[ccm] = st_x.get("tienda_1", 0)
+                    if cmc and ";" not in cmc:
+                        litros_por_cod_mc[cmc] = st_x.get("tienda_2", 0)
+                elif p_lit == 4 and es_gal:
+                    if ccm and ";" not in ccm:
+                        galones_por_cod_cm[ccm] = st_x.get("tienda_1", 0)
+                    if cmc and ";" not in cmc:
+                        galones_por_cod_mc[cmc] = st_x.get("tienda_2", 0)
+
+        mcy_respondio = (mapas["cm"] is not None) or (mapas["mc"] is not None)
+
         for it in items:
             cod_cm = str(it.get("codigo_cm") or "").strip()
             cod_mc = str(it.get("codigo_mc") or "").strip()
@@ -208,71 +233,83 @@ def main() -> int:
             st_prev = dict(it.get("stock") or {})
             st_new = dict(st_prev)
 
-            cm_raw = st_prev.get("tienda_1", 0)
-            mc_raw = st_prev.get("tienda_2", 0)
-            if mapas["cm"] is not None:
-                if cod_cm:
-                    cm_raw, ok_cm = buscar_stock(mapas["cm"], cod_cm)
-                    if not ok_cm:
-                        no_encontrados["cm"].add(f"{cat}:{cod_cm}")
-                else:
-                    cm_raw = 0
-            if mapas["mc"] is not None:
-                if cod_mc:
-                    mc_raw, ok_mc = buscar_stock(mapas["mc"], cod_mc)
-                    if not ok_mc:
-                        no_encontrados["mc"].add(f"{cat}:{cod_mc}")
-                else:
-                    mc_raw = 0
+            if mcy_respondio:
+                cm_raw = st_prev.get("tienda_1", 0)
+                mc_raw = st_prev.get("tienda_2", 0)
+                if mapas["cm"] is not None:
+                    if cod_cm:
+                        cm_raw, ok_cm = buscar_stock(mapas["cm"], cod_cm)
+                        if not ok_cm:
+                            no_encontrados["cm"].add(f"{cat}:{cod_cm}")
+                    else:
+                        cm_raw = 0
+                elif cat == "aceites" and cod_cm:
+                    lit_tmp = litros_presentacion(it.get("presentacion"))
+                    cm_raw = litros_por_cod_cm.get(cod_cm, st_prev.get("tienda_1", 0) * lit_tmp)
 
-            if cat == "bicicletas":
-                st_new["tienda_1"] = 0
-                st_new["tienda_2"] = mc_raw
-                st_new.pop("caracas", None)
-            elif cat == "aceites":
-                lit = litros_presentacion(it.get("presentacion"))
-                es_marca_galon = bool(re.search(r"\bgal[oó]n\b", str(it.get("marca") or ""), re.I))
-                es_dual = ";" in cod_cm or ";" in cod_mc
-                if es_dual or (es_marca_galon and lit >= 4):
-                    if mapas["cm"] is not None:
-                        m_cm, g_cm, l_cm = stock_aceite_sede(mapas["cm"], cod_cm, no_encontrados["cm"])
-                        if m_cm == "simple":
-                            g_cm, l_cm = l_cm, 0
+                if mapas["mc"] is not None:
+                    if cod_mc:
+                        mc_raw, ok_mc = buscar_stock(mapas["mc"], cod_mc)
+                        if not ok_mc:
+                            no_encontrados["mc"].add(f"{cat}:{cod_mc}")
                     else:
-                        g_cm, l_cm = st_prev.get("tienda_1", 0), 0
+                        mc_raw = 0
+                elif cat == "aceites" and cod_mc:
+                    lit_tmp = litros_presentacion(it.get("presentacion"))
+                    mc_raw = litros_por_cod_mc.get(cod_mc, st_prev.get("tienda_2", 0) * lit_tmp)
+
+                if cat == "bicicletas":
                     if mapas["mc"] is not None:
-                        m_mc, g_mc, l_mc = stock_aceite_sede(mapas["mc"], cod_mc, no_encontrados["mc"])
-                        if m_mc == "simple":
-                            g_mc, l_mc = l_mc, 0
-                    else:
-                        g_mc, l_mc = st_prev.get("tienda_2", 0), 0
-                    # Quitamos el falso faltante del string completo con ';' si se había agregado arriba
-                    no_encontrados["cm"].discard(f"aceites:{cod_cm}")
-                    no_encontrados["mc"].discard(f"aceites:{cod_mc}")
-                    tot_c = combos_galon(lit, g_cm + g_mc, l_cm + l_mc)
-                    if tot_c <= 0:
                         st_new["tienda_1"] = 0
-                        st_new["tienda_2"] = 0
+                        st_new["tienda_2"] = mc_raw
+                    st_new.pop("caracas", None)
+                elif cat == "aceites":
+                    lit = litros_presentacion(it.get("presentacion"))
+                    es_marca_galon = bool(re.search(r"\bgal[oó]n\b", str(it.get("marca") or ""), re.I))
+                    es_dual = ";" in cod_cm or ";" in cod_mc
+                    if es_dual or (es_marca_galon and lit >= 4):
+                        if mapas["cm"] is not None:
+                            m_cm, g_cm, l_cm = stock_aceite_sede(mapas["cm"], cod_cm, no_encontrados["cm"])
+                            if m_cm == "simple":
+                                g_cm, l_cm = l_cm, 0
+                        else:
+                            partes_cm = [p.strip() for p in cod_cm.split(";") if p.strip()]
+                            g_cm = galones_por_cod_cm.get(partes_cm[0], st_prev.get("tienda_1", 0)) if partes_cm else 0
+                            l_cm = litros_por_cod_cm.get(partes_cm[1], 0) if len(partes_cm) >= 2 else 0
+                        if mapas["mc"] is not None:
+                            m_mc, g_mc, l_mc = stock_aceite_sede(mapas["mc"], cod_mc, no_encontrados["mc"])
+                            if m_mc == "simple":
+                                g_mc, l_mc = l_mc, 0
+                        else:
+                            partes_mc = [p.strip() for p in cod_mc.split(";") if p.strip()]
+                            g_mc = galones_por_cod_mc.get(partes_mc[0], st_prev.get("tienda_2", 0)) if partes_mc else 0
+                            l_mc = litros_por_cod_mc.get(partes_mc[1], 0) if len(partes_mc) >= 2 else 0
+                        no_encontrados["cm"].discard(f"aceites:{cod_cm}")
+                        no_encontrados["mc"].discard(f"aceites:{cod_mc}")
+                        tot_c = combos_galon(lit, g_cm + g_mc, l_cm + l_mc)
+                        if tot_c <= 0:
+                            st_new["tienda_1"] = 0
+                            st_new["tienda_2"] = 0
+                        else:
+                            c1 = min(combos_galon(lit, max(0, g_cm), max(0, l_cm)), tot_c)
+                            st_new["tienda_1"] = c1
+                            st_new["tienda_2"] = tot_c - c1
+                    elif lit == 1:
+                        st_new["tienda_1"] = cm_raw
+                        st_new["tienda_2"] = mc_raw
                     else:
-                        c1 = min(combos_galon(lit, max(0, g_cm), max(0, l_cm)), tot_c)
-                        st_new["tienda_1"] = c1
-                        st_new["tienda_2"] = tot_c - c1
-                elif lit == 1:
+                        neto_l = cm_raw + mc_raw
+                        if neto_l < lit:
+                            st_new["tienda_1"] = 0
+                            st_new["tienda_2"] = 0
+                        else:
+                            combos_tot = neto_l // lit
+                            c1 = max(0, cm_raw // lit) if cm_raw > 0 else 0
+                            st_new["tienda_1"] = min(c1, combos_tot)
+                            st_new["tienda_2"] = combos_tot - st_new["tienda_1"]
+                else:
                     st_new["tienda_1"] = cm_raw
                     st_new["tienda_2"] = mc_raw
-                else:
-                    neto_l = cm_raw + mc_raw
-                    if neto_l < lit:
-                        st_new["tienda_1"] = 0
-                        st_new["tienda_2"] = 0
-                    else:
-                        combos_tot = neto_l // lit
-                        c1 = max(0, cm_raw // lit) if cm_raw > 0 else 0
-                        st_new["tienda_1"] = min(c1, combos_tot)
-                        st_new["tienda_2"] = combos_tot - st_new["tienda_1"]
-            else:
-                st_new["tienda_1"] = cm_raw
-                st_new["tienda_2"] = mc_raw
 
             if cod_ccs and mapas["ccs"] is not None:
                 ccs_raw, ok_ccs = buscar_stock(mapas["ccs"], cod_ccs)
