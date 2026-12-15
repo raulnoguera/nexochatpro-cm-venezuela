@@ -617,7 +617,6 @@ try {
   })
 
   // 17) Fulgor Supremo: no hereda el grupo de Fulgor y cruza con columna FULGOR SUPREMO o SUPREMO en hoja APLICACIONES DE BATERIAS
-  const { gruposParaBateria, marcasConGrupos } = await import(pathToFileURL(path.join(aqui, '../src/lista.js')).href)
   const libroBatSup = new ExcelJS.Workbook()
   const wsAp = libroBatSup.addWorksheet('APLICACIONES DE BATERIAS')
   wsAp.addRow(['MARCA', 'MODELO', 'DESDE', 'HASTA', 'FULGOR', 'SUPREMO', 'POLARIDAD'])
