@@ -701,8 +701,8 @@ try {
     assert.match(burbSiBat[1], /¿Cuál opción le interesa\?/)
     const histTrasDivisas = [...histBat, { message_type: 0, content: 'Sí por favor' }, ...burbSiBat.map(c => ({ message_type: 1, content: c }))]
     assert.equal(quiereListaDivisas('La fulgor de 850 amp, indícame el monto en divisas y Monto en Bs por favor', [...histTrasDivisas, { message_type: 0, content: 'La fulgor de 850 amp, indícame el monto en divisas y Monto en Bs por favor' }]), false)
-    assert.match(ctxCotAmbos.mensajeTotalCauchos, /^🔋 850 AMP PARA OPTRA LIMITED \(2011\)\n\nMARCA: 💪Fulgor\nMODELO: 86\n\nPrecio = 75 \(oferta en divisas\)\n\n[\d.]+,\d{2} Bs \(a la tasa BCV\/€ del día de hoy\)\n\n\nGarantía: 18 Meses Fulgor\n\nOferta válida por 12 horas\.\n\nDebe traer la chatarra al momento de la compra\.$/)
-    assert.match(ctxCotBs.mensajeTotalCauchos, /Monto en Bs = [\d.]+,\d{2} Bs \(a la tasa BCV\/€ del día de hoy\)/)
+    assert.match(ctxCotAmbos.mensajeTotalCauchos, /^🔋 850 AMP PARA OPTRA LIMITED \(2011\)\n\nMARCA: 💪Fulgor\nMODELO: 86\n\nPrecio = 75 \(oferta en divisas\)\n\n[\d.]+,\d{2} Bs según la tasa BCV\/€ de hoy\n\n\nGarantía: 18 Meses Fulgor\n\nOferta válida por 12 horas\.\n\nDebe traer la chatarra al momento de la compra\.$/)
+    assert.match(ctxCotBs.mensajeTotalCauchos, /Monto en Bs = [\d.]+,\d{2} Bs según la tasa BCV\/€ de hoy/)
     assert.ok(!/divisas|75/.test(ctxCotBs.mensajeTotalCauchos))
     assert.match(ctxCotDiv.mensajeTotalCauchos, /Precio = 75 \(oferta para pagos en divisas\)/)
     assert.ok(!/\bBs\b|tasa/.test(ctxCotDiv.mensajeTotalCauchos))
@@ -767,6 +767,53 @@ try {
     assert.match(burbSiAc[1], /¿Cuál marca le interesa\?/)
     assert.match(respEnlace, /https:\/\/cmvenezuela\.com\/catalogo\.html\?/)
     assert.ok(!/no puedo compartir enlaces/i.test(respEnlace))
+  })
+
+  // 11) Cauchos: diferencia lonas en la misma marca/modelo/tipo, ignora cantidad=1 alucinada en medida nueva, cotiza PAR en Bs según la tasa de hoy sin ofrecer reservas y exporta qm (1..4 y 5=+4) al catálogo web
+  const libroCau11 = new ExcelJS.Workbook(), wsCau11 = libroCau11.addWorksheet('INVENTARIO CAUCHOS')
+  wsCau11.addRow(['CODIGO CM', 'CODIGO MC', 'MEDIDA', 'MARCA', 'MODELO', 'TIPO', 'LONAS', 'CANT MINIMA', 'Precio', 'Bs', 'CM', 'MC'])
+  wsCau11.addRow(['H6', '', '235/75R15', 'Haida', 'HD818', 'AT/LT', 6, 'PAR', 67, 74, 2, 0])
+  wsCau11.addRow(['H10', '', '235/75R15', 'Haida', 'HD818', 'AT/LT', 10, 'PAR', 78, 86, 6, 0])
+  wsCau11.addRow(['C11', '', '235/75R15', 'Compasal', '', 'AT', '', 'UNIDAD', 77, 85, 1, 0])
+  const revCau11 = await raw('/excel/revisar', Buffer.from(await libroCau11.xlsx.writeBuffer()))
+  assert.equal(revCau11.s, 200)
+  await api('POST', '/excel/publicar', { categorias: ['cauchos'] })
+
+  const ctxNuevaMed = {
+    conversationId: 930,
+    tienda: 'maracay',
+    listasCauchos: [],
+    clienteDioMedida: true,
+    clienteDioCantidadCauchos: false,
+    ultimoTextoCliente: 'Necesito también caucho 235/75/15',
+    mensajesBot: ['🛞 165/70/13\n\n-Milemax = 32', 'Mira estas opciones con su foto y detalles en nuestra página 👉 https://cmvenezuela.com/catalogo.html?ciudad=maracay&cat=cauchos&medida=165%2F70R13'],
+  }
+  const cau235 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75/15', cantidad: 1 }, ctxNuevaMed)
+  const cau235Rin = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75 rin 15' }, { conversationId: 932, tienda: 'maracay', listasCauchos: [], clienteDioMedida: true })
+  const ctxParBs = {
+    conversationId: 931,
+    tienda: 'maracay',
+    listasCauchos: [],
+    clienteDioMedida: true,
+    clienteDioCantidadCauchos: true,
+    monedaPreferidaCliente: 'bs',
+    ultimaMedidaCauchos: '235/75R15',
+    ultimoTextoCliente: 'Quiero solo un caucho en marca haida AT/LT',
+  }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75/15', marca: 'Haida AT/LT' }, ctxParBs)
+  ok('cauchos: diferencia 6 y 10 Lonas, no se pega en «las 1 unidades» con medida nueva, cotiza PAR en Bs según la tasa de hoy sin reservas y exporta qm 1..5', () => {
+    const webCau = catalogo().cauchos
+    assert.equal(webCau.find(x => x.m === 'Compasal').qm, 1)
+    assert.equal(webCau.find(x => x.m === 'Haida' && x.lo === 6).qm, 2)
+    assert.equal(webCau.find(x => x.m === 'Haida' && x.lo === 10).qm, 5)
+    assert.equal(cau235.falta_elegir_marca, undefined)
+    assert.equal(cau235Rin.mensaje_lista_bs, cau235.mensaje_lista_bs)
+    assert.match(cau235.mensaje_lista_bs, /-Haida AT\/LT \(6 Lonas\) = 74\n-Compasal AT = 85\n-Haida AT\/LT \(10 Lonas\) = 86/)
+    assert.match(cau235.mensaje_lista_divisas, /-Haida AT\/LT \(6 Lonas\) = 67\n-Compasal AT = 77\n-Haida AT\/LT \(10 Lonas\) = 78/)
+    assert.match(ctxParBs.mensajeTotalCauchos, /cantidades pares \(mínimo 2 unidades\)/)
+    assert.match(ctxParBs.mensajeTotalCauchos, /-Haida AT\/LT \(6 Lonas\) \(2 unidades\): Monto en Bs = [\d.]+,\d{2} Bs según la tasa BCV\/€ de hoy/)
+    assert.match(ctxParBs.mensajeTotalCauchos, /-Haida AT\/LT \(10 Lonas\) \(2 unidades\): Monto en Bs = [\d.]+,\d{2} Bs según la tasa BCV\/€ de hoy/)
+    assert.ok(!/reservar|apartar/i.test(ctxParBs.mensajeTotalCauchos))
   })
 
   console.log(`\n${n} comprobaciones correctas`)

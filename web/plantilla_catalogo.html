@@ -18,7 +18,7 @@
 .sub{color:var(--muted);font-size:13px;font-weight:600}
 select.marca{white-space:nowrap;text-overflow:ellipsis;width:100%;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface2);padding:0 12px;font-weight:600}
 .cab{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.cab-t{flex:1 1 auto;min-width:0}.cab .stk{flex:none;margin-top:2px}.card h4.tit{text-transform:none;font-size:22px;line-height:1.1;overflow-wrap:anywhere}.subt{margin-top:4px;color:var(--muted);font-size:13.5px;font-weight:600}
-.datos{margin-top:6px;display:grid;gap:2px;font-size:14px}.datos i{font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-right:6px}.datos b{color:var(--ink);font-weight:800}.datos .fila{display:flex;justify-content:space-between;align-items:baseline;gap:4px 10px;flex-wrap:wrap}.datos .fila>.dest{flex:1 1 auto}.datos b{overflow-wrap:anywhere}.datos .dest{font-size:18px;line-height:1.2}.datos .dest b{font-size:19px;font-weight:800;letter-spacing:.005em}.datos .dest i{font-size:19px;font-weight:800;letter-spacing:.005em;text-transform:none;color:var(--ink);margin-right:7px}.datos .med{margin:4px 0 0}.tags:empty{display:none}.grp.sinh3{margin-top:10px;margin-bottom:10px}
+.datos{margin-top:6px;display:grid;gap:2px;font-size:14px}.datos i{font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-right:6px}.datos b{color:var(--ink);font-weight:800}.datos .fila{display:flex;justify-content:space-between;align-items:baseline;gap:4px 10px;flex-wrap:wrap}.datos .fila.fila-cau{align-items:center}.datos .datos-izq{display:inline-flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}.cant-caucho{margin-left:auto;display:inline-flex;align-items:center;padding:3px 9px;border-radius:7px;border:1.5px solid var(--ok);background:var(--surface2);color:var(--ink);font-family:var(--display);font-size:14px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;line-height:1.15;white-space:nowrap}.datos .fila>.dest{flex:1 1 auto}.datos b{overflow-wrap:anywhere}.datos .dest{font-size:18px;line-height:1.2}.datos .dest b{font-size:19px;font-weight:800;letter-spacing:.005em}.datos .dest i{font-size:19px;font-weight:800;letter-spacing:.005em;text-transform:none;color:var(--ink);margin-right:7px}.datos .med{margin:4px 0 0}.tags:empty{display:none}.grp.sinh3{margin-top:10px;margin-bottom:10px}
 .incl{background:var(--surface2);border-radius:12px;padding:9px 12px;font-size:13.5px}.incl b{display:block;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}.incl ul{margin:0;padding:0;list-style:none}.incl li{padding-left:20px;position:relative;font-weight:600}.incl li:before{content:'✓';position:absolute;left:0;color:var(--ok);font-weight:800}
 .incl li.pend:before{content:'·'}.pend{color:var(--muted);font-weight:600}.esp p.pend{margin:8px 0 0}
 .espbtn{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:6px 0;margin:0;font:inherit;font-size:13.5px;font-weight:700;color:var(--ink);cursor:pointer;text-align:left}.espbtn:hover{text-decoration:underline}.espbtn svg{width:16px;height:16px;flex:none;color:var(--muted)}
@@ -350,7 +350,14 @@ const ampBat = p => (p.a ? p.a : ((String(p.d || '').match(/(\d{3,4})\s*AMP/i) |
 const nomenBat = p => String(p.d || '').replace(/\d{3,4}\s*AMP/gi, '').replace(/\b(DERECHA|IZQUIERDA)\b/gi, '').split('/').map(x => x.trim()).filter(Boolean).join(' ');      // nomenclatura de la descripción (M, MR, BD…): va en el título, al lado del grupo
 const tituloBateria = p => [p.m, grupoBat(p), nomenBat(p), ampBat(p) ? ampBat(p) + ' AMP' : ''].filter(Boolean).join(' ');
 const cabTarjeta = (cuerpo, t) => `<div class="cab"><div class="cab-t">${cuerpo}</div><span class="stk ${t[0]}">${t[1]}</span></div>`;      // estado arriba a la derecha, en línea con el título
-const subCaucho = p => { const d = detalleCaucho(p), fila = [d.modelo ? `<i>Modelo</i> <b>${esc(d.modelo)}</b>` : '', d.lonas ? `<i>Lonas</i> <b>${esc(d.lonas)}</b>` : ''].filter(Boolean); return fila.length ? `<div class="datos"><div class="fila">${fila.map(x => `<span>${x}</span>`).join('')}</div></div>` : ''; };      // debajo del título: modelo y lonas (el tipo ya está en el título)
+const cantCaucho = p => {
+  const q = ciudad() === 'caracas' ? (p.qc || 0) : (p.qm || 0);
+  return q > 0 ? `<span class="cant-caucho">CANTIDAD ${q > 4 ? '+4' : q}</span>` : '';
+};
+const subCaucho = p => {
+  const d = detalleCaucho(p), izq = [d.modelo ? `<i>Modelo</i> <b>${esc(d.modelo)}</b>` : '', d.lonas ? `<i>Lonas</i> <b>${esc(d.lonas)}</b>` : ''].filter(Boolean), cant = cantCaucho(p);
+  return izq.length || cant ? `<div class="datos"><div class="fila fila-cau">${izq.length ? `<span class="datos-izq">${izq.map(x => `<span>${x}</span>`).join('')}</span>` : '<span></span>'}${cant}</div></div>` : '';
+};      // debajo del título: modelo/lonas a la izquierda y cuadro de cantidad disponible a la derecha (solo cauchos)
 const subBateria = p => {
   const fila = [polBat(p) ? `<i>Polaridad</i> <b>${esc(polTxt(p))}</b>` : '', p.w ? `<i>Garantía</i> <b>${esc(p.w)} meses</b>` : ''].filter(Boolean);
   return fila.length ? `<div class="datos"><div class="fila">${fila.map(x => `<span>${x}</span>`).join('')}</div></div>` : '';
@@ -385,14 +392,56 @@ const bloqueCaucho = p => {
 const polTxt = p => { const x = polBat(p).toLowerCase(); return x.charAt(0).toUpperCase() + x.slice(1); };
 const DIMS_BAT = [['Largo', 'l'], ['Ancho', 'a'], ['Alto', 'h']];
 const fmtDim = v => { const t = String(v ?? '').trim(); if (!/^[\d.,]+$/.test(t)) return t; const n = parseFloat(t.replace(',', '.')); return n ? `${String(n).replace('.', ',')} ${n < 60 ? 'cm' : 'mm'}` : t; };   // sin unidad: menos de 60 = cm, si no mm
-const dibujoBateria = d => {                                  // caja en perspectiva con sus tres medidas; las que faltan quedan como «—»
+const dibujoBateria = d => {                                  // batería automotriz en perspectiva isométrica con sus tres medidas
   const v = k => esc(d[k] ? fmtDim(d[k]) : '—');
-  return `<svg class="bdib" viewBox="0 0 300 210" role="img" aria-label="Medidas de la batería: largo ${v('l')}, ancho ${v('a')}, alto ${v('h')}">
-    <g stroke="currentColor" stroke-width="2" stroke-linejoin="round">
-      <path d="M50 88h160v70H50z" fill="var(--surface2)"/><path d="M210 88l40-30v70l-40 30z" fill="var(--line)"/><path d="M50 88l40-30h160l-40 30z" fill="var(--surface)"/>
-      <rect x="100" y="46" width="16" height="12" rx="2" fill="var(--y)"/><rect x="205" y="46" width="16" height="12" rx="2" fill="var(--y)"/></g>
-    <g stroke="currentColor" stroke-width="1.2" fill="none" opacity=".7"><path d="M50 172h160M50 167v10M210 167v10"/><path d="M36 88v70M31 88h10M31 158h10"/><path d="M222 168l40-30M222 163l-4 8M262 133l-4 8"/></g>
-    <g font-family="inherit" font-size="13" font-weight="800" fill="currentColor"><text x="130" y="192" text-anchor="middle">Largo ${v('l')}</text><text transform="translate(22 123) rotate(-90)" text-anchor="middle">Alto ${v('h')}</text><text x="262" y="168" text-anchor="middle">Ancho</text><text x="262" y="184" text-anchor="middle">${v('a')}</text></g></svg>`;
+  const tapones = [0, 1, 2, 3, 4, 5].map(i => {
+    const cx = (113 + i * 19.6).toFixed(1), cy = (47 + i * 5.9).toFixed(1);
+    return `<ellipse cx="${cx}" cy="${cy}" rx="5.8" ry="3.3" fill="var(--surface)"/><path d="M${(cx - 3).toFixed(1)} ${cy}h6M${cx} ${(cy - 1.8).toFixed(1)}v3.6" stroke-width="1.2"/>`;
+  }).join('');
+  return `<svg class="bdib" viewBox="0 0 320 232" role="img" aria-label="Medidas de la batería: largo ${v('l')}, ancho ${v('a')}, alto ${v('h')}">
+    <g stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+      <!-- reborde de anclaje inferior -->
+      <path d="M55 148l133 40v7L55 155z" fill="var(--surface2)"/>
+      <path d="M188 188l63-43v7l-63 43z" fill="var(--line)"/>
+      <path d="M77 155v6M102 162.5v6M127 170v6M152 177.5v6M173 183.5v6M203 178v6M222 165v6M240 152.5v6" stroke-width="1.2" opacity=".7"/>
+      <!-- caja principal -->
+      <path d="M59 86l126 38v63L59 149z" fill="var(--surface2)"/>
+      <path d="M185 124l62-42v63l-62 42z" fill="var(--line)"/>
+      <!-- ranuras superiores características bajo la tapa -->
+      <path d="M68 94l28 8.5v4L68 98zM107 105.8l28 8.5v4l-28-8.5zM146 117.5l28 8.5v4l-28-8.5z" fill="var(--line)" stroke-width="1.2"/>
+      <!-- tapa superior sobresaliente -->
+      <path d="M56 78l132 40 62-42-132-40z" fill="var(--surface)"/>
+      <path d="M56 78l132 40v8L56 86z" fill="var(--surface2)"/>
+      <path d="M188 118l62-42v8l-62 42z" fill="var(--line)"/>
+      <!-- riel elevado de celdas y 6 tapones -->
+      <path d="M92 51l116 35v10L92 61z" fill="var(--surface2)"/>
+      <path d="M208 86l26-18v10l-26 18z" fill="var(--line)"/>
+      <path d="M92 51l116 35 26-18-116-35z" fill="var(--surface)"/>
+      ${tapones}
+      <!-- asa arqueada -->
+      <path d="M188 53c-6-31-35-35-46 17" fill="none" stroke-width="4.2"/>
+      <path d="M188 53c-6-31-35-35-46 17" fill="none" stroke="var(--surface)" stroke-width="1.6"/>
+      <circle cx="142" cy="70" r="2.6" fill="var(--surface2)"/>
+      <!-- bornes cilíndricos 3D (- y +) -->
+      <path d="M78.5 63v12a7.5 4.2 0 0 0 15 0V63z" fill="var(--surface2)"/>
+      <ellipse cx="86" cy="63" rx="7.5" ry="4.2" fill="var(--y)"/>
+      <path d="M83 63h6" stroke="#121212" stroke-width="1.6"/>
+      <path d="M176.5 93v12a7.5 4.2 0 0 0 15 0V93z" fill="var(--surface2)"/>
+      <ellipse cx="184" cy="93" rx="7.5" ry="4.2" fill="var(--y)"/>
+      <path d="M181 93h6M184 90.8v4.4" stroke="#121212" stroke-width="1.6"/>
+    </g>
+    <!-- cotas de Largo, Alto y Ancho -->
+    <g stroke="currentColor" stroke-width="1.25" fill="none" opacity=".75">
+      <path d="M38 78v77M33 78h10M33 155h10"/>
+      <path d="M55 168l133 40M55 163v10M188 203v10"/>
+      <path d="M198 204l63-43M195 199l6 9M258 156l6 9"/>
+    </g>
+    <g font-family="inherit" font-size="13" font-weight="800" fill="currentColor">
+      <text transform="translate(23 117) rotate(-90)" text-anchor="middle">Alto ${v('h')}</text>
+      <text transform="translate(116 203) rotate(16.8)" text-anchor="middle">Largo ${v('l')}</text>
+      <text x="266" y="192" text-anchor="middle">Ancho</text>
+      <text x="266" y="207" text-anchor="middle">${v('a')}</text>
+    </g></svg>`;
 };
 const bloqueBateria = p => {
   const e = p.e || {}, dims = Object.fromEntries(DIMS_BAT.map(([et, k]) => [k, e[et]]).filter(([, v]) => v)), resto = Object.entries(e).filter(([k, v]) => !DIMS_BAT.some(([et]) => et === k) && v !== '' && v != null);

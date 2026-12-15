@@ -14,8 +14,8 @@ const WEB = (process.env.WEB_URL || 'https://cmvenezuela.com').replace(/\/$/, ''
 const enlaceWeb = (cat, params, tienda) => `${WEB}/catalogo.html?${new URLSearchParams({ ciudad: tienda, cat, ...params })}`
 const unico = (rs, campo) => { const v = [...new Set(rs.map(r => r[campo]).filter(Boolean))]; return v.length === 1 ? v[0] : null }
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '')
-const normMed = s => String(s || '').toUpperCase().replace(/\b([123]\d5)([3-8][05])(1[2-9]|2[0-2])(?!\d)/g, '$1/$2R$3').replace(/(\d{2,3})\s*[\/\-R\s]+\s*(\d{2,3})\s*[\/\-R\s]+R?\s*(\d{2}(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/(\b1[789]5)\s*[\/\-R\s]+R?\s*(1[45])(?!\d)/g, '$1/$2').replace(/[^A-Z0-9]/g, '')
-export const TIENE_MEDIDA_CAUCHO = /\b[123]\d5[3-8][05](?:1[2-9]|2[0-2])(?!\d)|\b[123]\d{2}\s*[\/\-R\s]\s*\d{2}\s*[\/\-R\s]*R?\s*[12]\d(?:[.,]5)?(?!\d)|\b1[789]5\s*(?:[\/\-]\s*1[45]|R\s*1[45])(?!\d)|\b3[0-7]\s*[xX*\/ ]\s*\d{1,2}[.,]\d{1,2}\s*[\/\-R\s]*1[567](?!\d)|\b(?:[789][.,]\d{1,2}|700|750|825)\s*[\/\-R\s]+R?\s*(?:1[567]|20)(?:[.,]5)?(?!\d)/i
+export const normMed = s => String(s || '').toUpperCase().replace(/\bRIN\b/g, 'R').replace(/\b([123]\d5)([3-8][05])(1[2-9]|2[0-2])(?!\d)/g, '$1/$2R$3').replace(/(\d{2,3})\s*[\/\-R\s]+\s*(\d{2,3})\s*[\/\-R\s]+R?\s*(\d{2}(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/(\b1[789]5)\s*[\/\-R\s]+R?\s*(1[45])(?!\d)/g, '$1/$2').replace(/[^A-Z0-9]/g, '')
+export const TIENE_MEDIDA_CAUCHO = /\b[123]\d5[3-8][05](?:1[2-9]|2[0-2])(?!\d)|\b[123]\d{2}\s*[\/\-R\s]\s*\d{2}\s*[\/\-R\s]*(?:RIN\b|R)?\s*[12]\d(?:[.,]5)?(?!\d)|\b1[789]5\s*(?:[\/\-]\s*1[45]|(?:RIN\b|R)\s*1[45])(?!\d)|\b3[0-7]\s*[xX*\/ ]\s*\d{1,2}[.,]\d{1,2}\s*[\/\-R\s]*(?:RIN\b|R)?\s*1[567](?!\d)|\b(?:[789][.,]\d{1,2}|700|750|825)\s*[\/\-R\s]+(?:RIN\b|R)?\s*(?:1[567]|20)(?:[.,]5)?(?!\d)/i
 const TIENDA = { type: 'string', enum: ['maracay', 'caracas'], description: 'Ciudad donde el cliente comprará. Si no la sabes, pregúntala antes.' }
 
 export const definiciones = [
@@ -160,7 +160,7 @@ export const definiciones = [
   },
   {
     name: 'pasar_a_humano',
-    description: 'Transfiere la conversación a un asesor humano ÚNICAMENTE cuando el cliente lo pide expresamente, pide rebaja/descuento no autorizado, quiere concretar el pago, tiene un reclamo o el producto/vehículo figura con precio por_consultar. PROHIBIDO usarla u ofrecerla cuando simplemente falta que el cliente indique su medida, vehículo, rin o litros.',
+    description: 'Transfiere la conversación a un asesor humano ÚNICAMENTE cuando el cliente pide expresamente hablar con una persona/asesor, tiene un reclamo o el producto/vehículo figura con precio por_consultar. PROHIBIDO usarla cuando piden rebaja o descuento por cantidad (los precios son fijos de lista), cuando piden reservar/apartar (no hacemos reservaciones ni apartado), cuando preguntan por factura/IVA o cuando falta la medida, vehículo, rin o litros.',
     input_schema: { type: 'object', properties: { motivo: { type: 'string' } }, required: ['motivo'] },
   },
 ]
@@ -211,7 +211,7 @@ const conTotalesCauchos = (resultados, cantidad) => {
       if (!pares.length) pares = maxSt >= 2 && maxSt % 2 === 0 ? [maxSt] : [2]
       r.cantidad_impar_no_permitida = {
         cantidad_solicitada: q,
-        motivo: 'Este caucho solo está disponible para venta en cantidades pares (2, 4, 6…). No des monto total para cantidad impar; explícale al cliente que se vende en par y ofrécele el total en cantidad par.',
+        motivo: 'Este caucho solo está disponible para venta en cantidades pares (2, 4, 6…). No des monto total para cantidad impar ni ofrezcas reservar/apartar; explícale al cliente que se vende en par y ofrécele el total en cantidad par (indicando en Bs que es según la tasa del día de hoy).',
         opciones_en_par: pares.map(p => ({ cantidad: p, pagando_en_dolares_usd: por(r.pagando_en_dolares_usd, p), ...(r.pagando_en_bolivares_equivale_usd && { pagando_en_bolivares_equivale_usd: por(r.pagando_en_bolivares_equivale_usd, p) }), pagando_en_bolivares_bs: por(r.pagando_en_bolivares_bs, p) })),
       }
     } else if (esReal && maxSt > 0 && maxSt < 999 && q > maxSt) {
@@ -699,8 +699,8 @@ function armarListasAceites(items, tienda, t, tipo, presentacion) {
   }
 }
 
-function modoCotizacionPedido(textoCliente, { esCauchoConCantidad = false } = {}) {
-  if (textoCliente === undefined || textoCliente === null) return esCauchoConCantidad ? 'ambos' : null
+function modoCotizacionPedido(textoCliente, { esCauchoConCantidad = false, monedaPreferida = null } = {}) {
+  if (textoCliente === undefined || textoCliente === null) return esCauchoConCantidad ? (monedaPreferida || 'ambos') : null
   const raw = String(textoCliente)
   const n = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
   const pideBs = /\b(bs|bolivar\w*|ves|bcv|tasa|pago\s*movil|punto|transferencia|biopago)\b/.test(n)
@@ -710,20 +710,37 @@ function modoCotizacionPedido(textoCliente, { esCauchoConCantidad = false } = {}
   if (pideAmbos) return 'ambos'
   if (pideBs && !pideDiv) return 'bs'
   if (pideDiv && !pideBs) return 'divisas'
-  if (pidePrecio || esCauchoConCantidad) return 'ambos'
+  if (pidePrecio || esCauchoConCantidad) return monedaPreferida || 'ambos'
   return null
 }
 
 function bloquePrecioCotizacion({ modo, montoUsd, refBs, tasaHoy, t, enLinea = false }) {
-  const etiqTasa = t?.moneda_bs === 'EUR' ? 'a la tasa BCV/€ del día de hoy' : 'a la tasa BCV del día de hoy'
+  const etiqTasa = t?.moneda_bs === 'EUR' ? 'según la tasa BCV/€ de hoy' : 'según la tasa BCV de hoy'
   const lineaBs = tasaHoy?.rate > 0
-    ? `${fmtBsHoy(refBs * tasaHoy.rate)} Bs (${etiqTasa})`
+    ? `${fmtBsHoy(refBs * tasaHoy.rate)} Bs ${etiqTasa}`
     : `Referencia ${refBs} (${etiqTasa})`
   if (modo === 'bs') return `Monto en Bs = ${lineaBs}`
   if (modo === 'divisas') return `Precio = ${montoUsd} (oferta para pagos en divisas)`
   return enLinea
     ? `Precio = ${montoUsd} (oferta en divisas) · ${lineaBs}`
     : `Precio = ${montoUsd} (oferta en divisas)\n\n${lineaBs}`
+}
+
+function extraerCantidadCauchosTexto(texto) {
+  const limpio = String(texto || '')
+    .replace(/\b\d{3}\s*[/ -]\s*\d{2}(?:\s*[/ rR-]\s*(?:rin\s*)?\d{2}(?:[.,]\d)?)?\b/g, ' ')
+    .replace(/\brin\s*\d+(?:[.,]\d)?\b/gi, ' ')
+    .replace(/\b\d+\s*(?:lonas?|pr|amp\w*|litros?|lts?|meses?|años?)\b/gi, ' ')
+    .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
+  const mNum = limpio.match(/\b([1-9]\d?)\s*(?:cauchos?|unidades?|llantas?)\b/i)
+  if (mNum) return Number(mNum[1])
+  if (/\b(solo\s+1|solo\s+un[oa]?|un\s+solo|un\s+caucho|una\s+unidad)\b/i.test(limpio)) return 1
+  if (/\b(un\s+par|dos)\b/i.test(limpio)) return 2
+  if (/\btres\b/i.test(limpio)) return 3
+  if (/\bcuatro\b/i.test(limpio)) return 4
+  if (/\bseis\b/i.test(limpio)) return 6
+  if (/\bocho\b/i.test(limpio)) return 8
+  return undefined
 }
 
 function detectarMarcaEnTexto(textoCliente, candidatos) {
@@ -774,13 +791,19 @@ export async function ejecutar(nombre, input, ctx) {
     let r = inventario().filter(x => enCiudad(x, tienda))
     if (input.medida) r = r.filter(x => normMed(x.medida).includes(normMed(input.medida)))
     if (input.rin) r = r.filter(x => x.rin === input.rin)
-    if (!input.marca && !input.codigo && ctx?.ultimaMedidaCauchos && ctx?.ultimoTextoCliente) {
+    // Si el cliente dio una medida nueva (ej. "Necesito también caucho 235/75/15") sin elegir marca ni indicar cantidad real, ignorar cantidad inventada por el LLM y no arrastrar marca de otra medida
+    const medPedidaNorm = input.medida ? normMed(input.medida) : ''
+    const esMismaMedidaActiva = Boolean(ctx?.ultimaMedidaCauchos && (!medPedidaNorm || normMed(ctx.ultimaMedidaCauchos) === medPedidaNorm))
+    if (!input.marca && !input.codigo && esMismaMedidaActiva && ctx?.ultimoTextoCliente) {
       const mAuto = detectarMarcaEnTexto(ctx.ultimoTextoCliente, r.flatMap(x => [x.modelo ? `${x.marca} ${x.modelo}` : '', x.marca]))
       if (mAuto) input = { ...input, marca: mAuto }
     }
+    if (!input.marca && !input.codigo && ctx?.clienteDioCantidadCauchos === false) {
+      input = { ...input, cantidad: undefined }
+    }
     if (input.marca) {
       const toksM = String(input.marca).split(/\s+/).map(norm).filter(Boolean)
-      r = r.filter(x => toksM.every(tk => norm(`${x.marca} ${x.modelo || ''} ${x.tipo || ''}`).includes(tk)))
+      r = r.filter(x => toksM.every(tk => norm(`${x.marca} ${x.modelo || ''} ${x.tipo || ''} ${x.lonas ? `${x.lonas}lonas ${x.lonas}pr` : ''}`).includes(tk)))
     }
     if (input.codigo) { const k = String(input.codigo).trim(); r = r.filter(x => x.codigo_cm === k || x.codigo_mc === k || x.codigo_ccs === k) }     // código exacto, sin tolerancia
     else {
@@ -796,11 +819,11 @@ export async function ejecutar(nombre, input, ctx) {
       }
       r = agrupaModelos(r, tienda)
     }
-    // Si el cliente indicó cantidad pero aún NO eligió marca y YA se le mostró la lista de esa medida, nunca reenviar toda la lista multiplicada
+    // Si el cliente indicó cantidad pero aún NO eligió marca y YA se le mostró la lista de ESTA medida exacta, nunca reenviar toda la lista multiplicada
     if (input.cantidad && !input.marca && !input.codigo && r.length > 1) {
       const medUnicaPre = unico(r.map(x => ({ m: x.medida })), 'm')
       const titPre = medUnicaPre ? `🛞 ${medUnicaPre.replace(/R/i, '/')}` : ''
-      const yaMostroEstaMedida = !Array.isArray(ctx?.mensajesBot) || ctx.mensajesBot.some(c => (titPre && c.includes(titPre)) || c.includes('cat=cauchos'))
+      const yaMostroEstaMedida = !Array.isArray(ctx?.mensajesBot) || (Boolean(titPre) && ctx.mensajesBot.some(c => c.includes(titPre)))
       if (yaMostroEstaMedida) {
         const q = Math.floor(Number(input.cantidad))
         const etiqUnid = q === 1 ? 'la unidad' : `las ${q} unidades`
@@ -823,14 +846,35 @@ export async function ejecutar(nombre, input, ctx) {
     // En rin 13 y rin 14 se omite el tipo HT (se sobreentiende); solo se muestra si es AT u otro tipo especial
     const tipoLista = x => (x.tipo && !((x.rin === 13 || x.rin === 14) && /^HT$/i.test(x.tipo.trim())) ? x.tipo.trim() : '')
     const marcaLista = x => ((x.rin === 13 || x.rin === 14) ? String(x.marca || '').replace(/\s+HT$/i, '').trim() : x.marca)
+    const modRealPorIdx = new Map()
     for (const { x, d } of todos.slice(0, MAX_CAUCHOS)) {
       const tip = tipoLista(x)
-      resultados.push({ marca: marcaLista(x), ...(x.modelo && modeloVisible(x, input) && { modelo: x.modelo }), ...(tip && { tipo: tip }), ...(x.lonas && { lonas: x.lonas }), ...(soloEnPar(x, tienda) && { venta_minima: 'solo_en_par' }), _stock_total: x._stock_grupo ?? stockTotalCiudad(x.stock, tienda), _stock_real: !String(x.sku || '').startsWith('FILA-'), ...(serviciosDe(x).length && { servicios_incluidos: serviciosDe(x) }), ...(x.espec?.length && { especificaciones: x.espec.map(e => `${e.k}: ${e.v}`).join('; ') }), medida: x.medida, ...(x.detalle && { presentacion: x.detalle }), ...(x.nota && { nota: x.nota }), ...(await precioONada(x, tienda)), disponibilidad: d })
+      const obj = { marca: marcaLista(x), ...(x.modelo && modeloVisible(x, input) && { modelo: x.modelo }), ...(tip && { tipo: tip }), ...(x.lonas && { lonas: x.lonas }), ...(soloEnPar(x, tienda) && { venta_minima: 'solo_en_par' }), _stock_total: x._stock_grupo ?? stockTotalCiudad(x.stock, tienda), _stock_real: !String(x.sku || '').startsWith('FILA-'), ...(serviciosDe(x).length && { servicios_incluidos: serviciosDe(x) }), ...(x.espec?.length && { especificaciones: x.espec.map(e => `${e.k}: ${e.v}`).join('; ') }), medida: x.medida, ...(x.detalle && { presentacion: x.detalle }), ...(x.nota && { nota: x.nota }), ...(await precioONada(x, tienda)), disponibilidad: d }
+      if (x.modelo) modRealPorIdx.set(obj, x.modelo)
+      resultados.push(obj)
     }
-    const cantCauchos = input.cantidad || ((input.marca || input.codigo) ? ctx?.cantidadCauchosPendiente : undefined)
+    const cantCauchos = input.cantidad || ((input.marca || input.codigo) ? (extraerCantidadCauchosTexto(ctx?.ultimoTextoCliente) ?? ctx?.cantidadCauchosPendiente) : undefined)
     conTotalesCauchos(resultados, cantCauchos)
     const disp = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd !== undefined)
-    const nom = x => [x.marca, x.modelo && !norm(x.marca).includes(norm(x.modelo)) ? x.modelo : '', x.tipo].filter(Boolean).join(' ')
+    // Si dos o más opciones disponibles comparten el mismo nombre base (ej. dos "Haida AT/LT" de 6 y 10 lonas), mostramos las lonas (y/o modelo) para diferenciarlas
+    const nomBase = x => [x.marca, x.modelo && !norm(x.marca).includes(norm(x.modelo)) ? x.modelo : '', x.tipo].filter(Boolean).join(' ')
+    const fmtLonas = l => (!l ? '' : /lonas|pr/i.test(String(l)) ? `(${l})` : `(${l} Lonas)`)
+    const gruposNom = new Map()
+    for (const x of disp) {
+      const k = norm(nomBase(x))
+      gruposNom.set(k, [...(gruposNom.get(k) || []), x])
+    }
+    const nom = x => {
+      const base = nomBase(x)
+      const col = gruposNom.get(norm(base)) || []
+      if (col.length <= 1) return base
+      const difLonas = new Set(col.map(y => String(y.lonas || ''))).size > 1
+      if (difLonas && x.lonas) return `${base} ${fmtLonas(x.lonas)}`
+      const mr = modRealPorIdx.get(x)
+      const difMod = new Set(col.map(y => norm(modRealPorIdx.get(y) || ''))).size > 1
+      if (difMod && mr && !norm(base).includes(norm(mr))) return [x.marca, mr, x.tipo, difLonas && x.lonas ? fmtLonas(x.lonas) : ''].filter(Boolean).join(' ')
+      return x.lonas ? `${base} ${fmtLonas(x.lonas)}` : base
+    }
     const enPar = disp.filter(x => x.venta_minima === 'solo_en_par')
     const avisoPar = !input.cantidad && enPar.length
       ? (enPar.length === disp.length
@@ -840,29 +884,66 @@ export async function ejecutar(nombre, input, ctx) {
     const med = unico(r.map(x => ({ m: x.medida })), 'm'), rin = unico(r.map(x => ({ r: x.rin })), 'r')
     const enlaceMedida = disp.length && (med || rin) ? enlaceWeb('cauchos', { ...(med && { medida: med }), ...(rin && { rin }) }, tienda) : null
     if (enlaceMedida) ctx.enlace = enlaceMedida
-    if ((input.marca || input.codigo) && cantCauchos && disp.length === 1 && disp[0].disponibilidad_cantidad === 'confirmada') {
+    const incluyeCaucho = '✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.'
+    const modoCau = modoCotizacionPedido(ctx?.ultimoTextoCliente, { esCauchoConCantidad: Boolean(cantCauchos), monedaPreferida: ctx?.monedaPreferidaCliente }) || 'ambos'
+    if ((input.marca || input.codigo) && cantCauchos && disp.length >= 1 && disp.every(x => x.cantidad_impar_no_permitida) && ctx) {
+      const tasaHoy = await tasaPara(t.moneda_bs)
+      const medTxt = (disp[0].medida || '').replace(/R/i, '/')
+      const op0 = disp[0].cantidad_impar_no_permitida.opciones_en_par[0]
+      const qPar = op0?.cantidad || 2
+      ctx.enlace = null
+      if (disp.length === 1) {
+        const u = disp[0]
+        const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: op0.pagando_en_dolares_usd, refBs: op0.pagando_en_bolivares_equivale_usd ?? op0.pagando_en_dolares_usd, tasaHoy, t })
+        ctx.mensajeTotalCauchos = `El caucho ${nom(u)} en medida ${medTxt} está disponible únicamente para venta en cantidades pares (mínimo ${qPar} unidades).\n\nTotal por ${qPar} unidades:\n${lp}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n---\nPuede acercarse directamente a nuestra tienda para su compra e instalación 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
+      } else if (disp.length <= 4) {
+        const lineasP = disp.map(u => {
+          const op = u.cantidad_impar_no_permitida.opciones_en_par[0]
+          const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: op.pagando_en_dolares_usd, refBs: op.pagando_en_bolivares_equivale_usd ?? op.pagando_en_dolares_usd, tasaHoy, t, enLinea: true })
+          return `-${nom(u)} (${op.cantidad} unidades): ${lp}`
+        }).join('\n')
+        ctx.mensajeTotalCauchos = `El caucho ${nomBase(disp[0])} en medida ${medTxt} está disponible únicamente para venta en cantidades pares (mínimo ${qPar} unidades).\n\nTotal por ${qPar} unidades según las lonas:\n${lineasP}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n---\n¿Cuál de estas opciones prefiere? 🙌`
+      }
+    } else if ((input.marca || input.codigo) && cantCauchos && disp.length === 1 && disp[0].disponibilidad_cantidad === 'confirmada') {
       const u = disp[0], q = Math.floor(Number(cantCauchos))
       const totBs = q > 1 ? (u.totales?.pagando_en_bolivares_equivale_usd ?? u.totales?.pagando_en_dolares_usd) : (u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd)
       const totUsd = q > 1 ? u.totales?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
       const tasaHoy = await tasaPara(t.moneda_bs)
-      const incluye = '✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.'
-      const modoCau = modoCotizacionPedido(ctx?.ultimoTextoCliente, { esCauchoConCantidad: true }) || 'ambos'
       const lineaPrecio = bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t })
       if (ctx) {
         ctx.enlace = null
-        ctx.mensajeTotalCauchos = `🛞 ${(u.medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad disponible' : 'unidades disponibles'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluye}\n\nOferta válida por 12 horas.\n---\n¿Desea reservarlos o agendar su instalación? Indíquenos su nombre y vehículo 🙌`
+        ctx.mensajeTotalCauchos = `🛞 ${(u.medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad disponible' : 'unidades disponibles'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n---\nPuede acercarse directamente a nuestra tienda para su compra e instalación 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
       }
+    } else if ((input.marca || input.codigo) && cantCauchos && disp.length > 1 && disp.length <= 4 && disp.every(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida) && ctx) {
+      const q = Math.floor(Number(cantCauchos))
+      const tasaHoy = await tasaPara(t.moneda_bs)
+      const todosConfirmados = disp.every(x => x.disponibilidad_cantidad === 'confirmada')
+      const lineasC = disp.map(u => {
+        if (u.cantidad_impar_no_permitida) {
+          const op = u.cantidad_impar_no_permitida.opciones_en_par[0]
+          const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: op.pagando_en_dolares_usd, refBs: op.pagando_en_bolivares_equivale_usd ?? op.pagando_en_dolares_usd, tasaHoy, t, enLinea: true })
+          return `-${nom(u)} (solo venta en par, mínimo ${op.cantidad} unidades): ${lp}`
+        }
+        const totBs = q > 1 ? (u.totales?.pagando_en_bolivares_equivale_usd ?? u.totales?.pagando_en_dolares_usd) : (u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd)
+        const totUsd = q > 1 ? u.totales?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
+        const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t, enLinea: true })
+        return todosConfirmados ? `-${nom(u)}: ${lp}` : `-${nom(u)} (${q} ${q === 1 ? 'unidad' : 'unidades'}): ${lp}`
+      }).join('\n')
+      ctx.enlace = null
+      const encab = todosConfirmados
+        ? `🛞 ${(disp[0].medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad disponible' : 'unidades disponibles'})`
+        : `🛞 ${(disp[0].medida || '').replace(/R/i, '/')} — opciones disponibles en ${nomBase(disp[0])}:`
+      ctx.mensajeTotalCauchos = `${encab}\n\n${lineasC}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n---\n¿Cuál de estas opciones prefiere? 🙌`
     } else if ((input.marca || input.codigo) && !cantCauchos && disp.length === 1 && ctx) {
       const u = disp[0]
       const notaPar = u.venta_minima === 'solo_en_par' ? '\n(Este modelo está disponible para venta en cantidades pares: 2, 4, 6…).' : ''
-      const modoUnit = modoCotizacionPedido(ctx.ultimoTextoCliente)
+      const modoUnit = modoCotizacionPedido(ctx.ultimoTextoCliente, { monedaPreferida: ctx.monedaPreferidaCliente })
       ctx.enlace = null
       if (modoUnit) {
         const tasaHoy = await tasaPara(t.moneda_bs)
         const refBs = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
         const lineaPrecio = bloquePrecioCotizacion({ modo: modoUnit, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t })
-        const incluye = '✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.'
-        ctx.mensajeTotalCauchos = `🛞 ${(u.medida || '').replace(/R/i, '/')}\n\nMARCA: ${nom(u)}\n\n${lineaPrecio} (por unidad)\n\n${incluye}\n\nOferta válida por 12 horas.\n---\n¿Cuántas unidades necesita para confirmarle disponibilidad y el monto total? 🙌${notaPar}`
+        ctx.mensajeTotalCauchos = `🛞 ${(u.medida || '').replace(/R/i, '/')}\n\nMARCA: ${nom(u)}\n\n${lineaPrecio} (por unidad)\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n---\n¿Cuántas unidades necesita para confirmarle disponibilidad y el monto total? 🙌${notaPar}`
       } else if (ctx.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'cauchos')) {
         ctx.mensajeTotalCauchos = `Excelente elección: caucho ${nom(u)} (${(u.medida || '').replace(/R/i, '/')}) 🙌\n\n¿Cuántas unidades necesita para confirmarle disponibilidad y su monto total?${notaPar}`
       }
@@ -1166,7 +1247,7 @@ export async function ejecutar(nombre, input, ctx) {
 
     // Cotización final personalizada (SOLO si el cliente pidió el precio/monto en Bs, divisas o ambos) o confirmación limpia si solo eligió marca
     const dispRes = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
-    const modoPrecio = modoCotizacionPedido(ctx?.ultimoTextoCliente)
+    const modoPrecio = modoCotizacionPedido(ctx?.ultimoTextoCliente, { monedaPreferida: ctx?.monedaPreferidaCliente })
     const tasaHoy = dispRes.length && modoPrecio ? await tasaPara(t.moneda_bs) : null
     if (bat && (input.marca || (input.amperaje && (filasCompatBat.length || input.grupo))) && dispRes.length === 1 && dispItems.length >= 1) {
       const u = dispRes[0], x0 = dispItems[0], cod = codigoCortoBateria(x0), emo = emojiMarcaBateria(u.marca)
@@ -1183,7 +1264,7 @@ export async function ejecutar(nombre, input, ctx) {
         const lineaPrecio = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd, refBs, tasaHoy, t })
         if (ctx) ctx.mensajeTotalCauchos = `${cabBat}\n\nMARCA: ${emo}${u.marca}${cod ? `\nMODELO: ${cod}` : ''}\n\n${lineaPrecio}${bloqueGar}\n\nOferta válida por 12 horas.${bloqueChat}`
       } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'baterias')) {
-        ctx.mensajeTotalCauchos = `Excelente elección: batería ${emo}${u.marca}${cod ? ' ' + cod : ''}${u.amperaje ? ` (${u.amperaje} AMP)` : ''} 🙌\n\n¿Desea reservarla o pasar por la tienda para su instalación? Indíquenos su nombre por favor.`
+        ctx.mensajeTotalCauchos = `Excelente elección: batería ${emo}${u.marca}${cod ? ' ' + cod : ''}${u.amperaje ? ` (${u.amperaje} AMP)` : ''}, disponible en tienda 🙌\n\nPuede acercarse directamente a nuestra sede para su compra e instalación. ¿Desea nuestra dirección y horario o consultar algo más?`
       }
     } else if (bat && input.marca && dispRes.length > 1 && dispRes.length <= 4) {
       if (ctx) ctx.enlace = null
@@ -1216,8 +1297,8 @@ export async function ejecutar(nombre, input, ctx) {
         if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${u.tipo}\n\nMARCA: ${etiqM}${linInc}\n\n${lineaPrecio}\n\nOferta válida por 12 horas.`
       } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'aceites')) {
         ctx.mensajeTotalCauchos = esCombo
-          ? `Excelente elección: combo ${etiqM} ${u.tipo} (${u.presentacion} + filtro + servicio de cambio gratis) 🙌\n\n¿Desea reservarlo o agendar su cambio de aceite? Indíquenos su nombre y vehículo.`
-          : `Excelente elección: aceite ${etiqM} ${u.tipo} (${u.presentacion}) 🙌\n\n¿Cuántas unidades necesita o desea reservarlo? Indíquenos su nombre por favor.`
+          ? `Excelente elección: combo ${etiqM} ${u.tipo} (${u.presentacion} + filtro + servicio de cambio gratis), disponible en tienda 🙌\n\nPuede acercarse directamente a nuestra sede para realizar su cambio de aceite. ¿Desea nuestra dirección y horario o consultar algo más?`
+          : `Excelente elección: aceite ${etiqM} ${u.tipo} (${u.presentacion}), disponible en tienda 🙌\n\n¿Cuántas unidades necesita consultar o desea nuestra dirección y horario?`
       }
     } else if (!bat && input.marca && dispRes.length > 1 && dispRes.length <= 4 && new Set(dispRes.map(x => `${x.tipo}|${x.presentacion}`)).size === 1) {
       if (ctx) ctx.enlace = null

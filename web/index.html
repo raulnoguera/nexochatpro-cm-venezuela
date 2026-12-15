@@ -310,7 +310,7 @@ section.blk{scroll-margin-top:72px;padding-block:48px 8px}
   <div class="finder-wrap">
   <form class="finder" id="finder" autocomplete="off" onsubmit="return false">
     <h2>Encuentra lo que buscas</h2>
-    <p>Primero tu ciudad y luego la sección: así solo ves lo que hay disponible.</p>
+    <p>Elige tu ciudad y toca la sección para ir directo al catálogo.</p>
     <label class="cityfld"><span>1. Tu ciudad</span><select class="ciudad" aria-label="Ciudad"><option value="">Elige tu ciudad…</option><option value="maracay">Maracay</option><option value="caracas">Caracas</option></select></label>
     <div class="cityhint">Elige primero tu ciudad.</div>
     <div class="sect"><span>2. ¿Qué buscas?</span><div class="ftabs2" id="ftabs2"><button type="button" data-s="cauchos" aria-pressed="false">Cauchos</button><button type="button" data-s="baterias" aria-pressed="false">Baterías</button><button type="button" data-s="aceites" aria-pressed="false">Aceites</button><button type="button" data-s="otros" aria-pressed="false">Otros</button><button type="button" data-s="bicicletas" aria-pressed="false">Bicicletas</button></div></div>
@@ -454,12 +454,14 @@ function refinarVeh(cambio) {
 }
 for (const id of ['vm', 'vd']) $('#' + id).addEventListener('change', () => refinarVeh(id));
 
-// ---- buscador: 1.º la ciudad, 2.º la sección; el panel de cauchos solo aparece al elegir "Cauchos"
-function seccion(s) {
-  for (const b of document.querySelectorAll('#ftabs2 button')) b.setAttribute('aria-pressed', b.dataset.s === s);
-  $('#pCauchos').hidden = s !== 'cauchos'; $('#pBaterias').hidden = s !== 'baterias'; $('#pAceites').hidden = s !== 'aceites'; $('#pOtros').hidden = s !== 'otros'; $('#pBicis').hidden = s !== 'bicicletas';
-}
-$('#ftabs2').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b || pedirCiudad()) return; seccion(b.dataset.s); });
+// ---- buscador: 1.º la ciudad, 2.º tocar la categoría lleva directo a esa sección del catálogo
+let secPendiente = '';
+$('#ftabs2').addEventListener('click', e => {
+  const b = e.target.closest('[data-s]');
+  if (!b) return;
+  if (!CIUDAD) { secPendiente = b.dataset.s; pedirCiudad(); return; }
+  location.href = link({ cat: b.dataset.s });
+});
 const medDisp = () => {                                           // medidas con existencia en la ciudad elegida: { '175/65R13': { n: opciones, r: rin } }
   const m = {};
   if (CIUDAD) for (const p of cau) if (MED.test(p.z) && stockEn(p) > 0) { const e = (m[p.z] = m[p.z] || { n: 0, r: String(p.r) }); e.n++; }
@@ -557,6 +559,7 @@ function ciudadElegida(c) {                                           // se llam
   document.querySelectorAll('select.ciudad').forEach(x => { x.value = CIUDAD; });
   document.querySelectorAll('.finder').forEach(f => { f.classList.toggle('bloq', !CIUDAD); f.querySelector('.cityhint').classList.remove('on'); });
   document.querySelectorAll('a[href^="catalogo.html"]').forEach(a => { const u = new URL(a.getAttribute('href'), location.href); CIUDAD ? u.searchParams.set('ciudad', CIUDAD) : u.searchParams.delete('ciudad'); a.setAttribute('href', 'catalogo.html' + u.search); });
+  if (CIUDAD && secPendiente) { const s = secPendiente; secPendiente = ''; location.href = link({ cat: s }); return; }
   pintar();
 }
 document.addEventListener('change', e => { if (e.target.classList.contains('ciudad')) ciudadElegida(e.target.value); });

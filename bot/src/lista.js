@@ -521,7 +521,11 @@ export const CATS = {
   cauchos: {
     archivo: 'inventario.json', hoja: 'CAUCHOS', leer: filasCauchos,
     nombre: i => `${i.marca} ${i.medida}`,
-    web: (i, aj) => ({ ...comun(i), z: i.medida, r: i.rin, ...(soloEnPar(i, 'maracay') && { pm: 1 }), ...(soloEnPar(i, 'caracas') && { pc: 1 }), ...(serviciosDe(i, aj).length && { sv: serviciosDe(i, aj) }), ...(i.modelo && { mo: i.modelo }), ...(i.tipo && { ti: i.tipo }), ...(i.lonas && { lo: i.lonas }), ...(i.espec?.length && { e: Object.fromEntries(i.espec.map(x => [x.k, x.v])) }) }),
+    web: (i, aj) => {
+      const qm = Math.min(5, Math.max(0, netoMaracay(i)))
+      const qc = i.stock?.caracas != null ? Math.min(5, Math.max(0, entero(i.stock.caracas))) : 0
+      return { ...comun(i), ...(qm > 0 && { qm }), ...(qc > 0 && { qc }), z: i.medida, r: i.rin, ...(soloEnPar(i, 'maracay') && { pm: 1 }), ...(soloEnPar(i, 'caracas') && { pc: 1 }), ...(serviciosDe(i, aj).length && { sv: serviciosDe(i, aj) }), ...(i.modelo && { mo: i.modelo }), ...(i.tipo && { ti: i.tipo }), ...(i.lonas && { lo: i.lonas }), ...(i.espec?.length && { e: Object.fromEntries(i.espec.map(x => [x.k, x.v])) }) }
+    },
     orden: (a, b) => (a.r ?? 0) - (b.r ?? 0) || a.z.localeCompare(b.z) || a.u - b.u,
     campos: b => {
       const medida = String(b.medida ?? '').trim()
