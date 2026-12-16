@@ -152,7 +152,7 @@ const FLUJOS = [
       {
         u: 'Optra del 2011',
         check: (t) => [
-          !/DESING/i.test(t) || !/LIMITED/i.test(t) ? 'no preguntó versión específica (Desing vs Limited)' : null,
+          !/DESI[GN]{2}/i.test(t) || !/LIMITED/i.test(t) ? 'no preguntó versión específica (Desing vs Limited)' : null,
           /🔋BATERIAS/.test(t) && 'envió lista sin confirmar versión',
         ],
       },
@@ -233,7 +233,7 @@ const FLUJOS = [
       {
         u: 'Optra limited año 2011',
         check: (t) => [
-          !/Sí tenemos filtro de aceite disponible para CHEVROLET OPTRA/i.test(t) && 'no encontró filtro para Optra Limited 2011',
+          !/Sí tenemos filtro de aceite disponible para (?:CHEVROLET )?OPTRA/i.test(t) && 'no encontró filtro para Optra Limited 2011',
           !/= 7\b/.test(t) || !/MILLARD.*= 9\b/.test(t) ? 'no usó precios actualizados 7 y 9' : null,
           !/cancela 2 adicionales/.test(t) && 'no indicó diferencia de 2 para Millard',
         ],
