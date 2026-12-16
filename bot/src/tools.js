@@ -13,6 +13,13 @@ const WEB = (process.env.WEB_URL || 'https://cmvenezuela.com').replace(/\/$/, ''
 // Enlace a la web con esos mismos productos: se agrega después del mensaje con precios (ver agent.js)
 const enlaceWeb = (cat, params, tienda) => `${WEB}/catalogo.html?${new URLSearchParams({ ciudad: tienda, cat, ...params })}`
 const unico = (rs, campo) => { const v = [...new Set(rs.map(r => r[campo]).filter(Boolean))]; return v.length === 1 ? v[0] : null }
+// Años de garantía de un caucho según la columna GARANTIA del inventario («5», «3 Años»); null si no hay dato o está en meses
+const garantiaAnios = x => {
+  const v = String((x.espec || []).find(e => e.k === 'Garantía')?.v ?? '')
+  if (!v || /mes/i.test(v)) return null
+  const n = Number((v.match(/\d+(?:[.,]\d+)?/) || [])[0]?.replace(',', '.'))
+  return n > 0 ? n : null
+}
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 export const normMed = s => String(s || '').toUpperCase().replace(/\bRIN\b/g, 'R').replace(/\b([123]\d5)([3-8][05])(1[2-9]|2[0-2])(?!\d)/g, '$1/$2R$3').replace(/(\d{2,3})\s*[\/\-R\s]+\s*(\d{2,3})\s*[\/\-R\s]+R?\s*(\d{2}(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/(\b1[789]5)\s*[\/\-R\s]+R?\s*(1[45])(?!\d)/g, '$1/$2').replace(/[^A-Z0-9]/g, '')
 export const TIENE_MEDIDA_CAUCHO = /\b[123]\d5[3-8][05](?:1[2-9]|2[0-2])(?!\d)|\b[123]\d{2}\s*[\/\-R\s]\s*\d{2}\s*[\/\-R\s]*(?:RIN\b|R)?\s*[12]\d(?:[.,]5)?(?!\d)|\b1[789]5\s*(?:[\/\-]\s*1[45]|(?:RIN\b|R)\s*1[45])(?!\d)|\b3[0-7]\s*[xX*\/ ]\s*\d{1,2}[.,]\d{1,2}\s*[\/\-R\s]*(?:RIN\b|R)?\s*1[567](?!\d)|\b(?:[789][.,]\d{1,2}|700|750|825)\s*[\/\-R\s]+(?:RIN\b|R)?\s*(?:1[567]|20)(?:[.,]5)?(?!\d)/i
@@ -853,13 +860,17 @@ export async function ejecutar(nombre, input, ctx) {
     const modRealPorIdx = new Map()
     for (const { x, d } of todos.slice(0, MAX_CAUCHOS)) {
       const tip = tipoLista(x)
-      const obj = { marca: marcaLista(x), ...(x.modelo && modeloVisible(x, input) && { modelo: x.modelo }), ...(tip && { tipo: tip }), ...(x.lonas && { lonas: x.lonas }), ...(soloEnPar(x, tienda) && { venta_minima: 'solo_en_par' }), _stock_total: x._stock_grupo ?? stockTotalCiudad(x.stock, tienda), _stock_real: !String(x.sku || '').startsWith('FILA-'), ...(serviciosDe(x).length && { servicios_incluidos: serviciosDe(x) }), ...(x.espec?.length && { especificaciones: x.espec.map(e => `${e.k}: ${e.v}`).join('; ') }), medida: x.medida, ...(x.detalle && { presentacion: x.detalle }), ...(x.nota && { nota: x.nota }), ...(await precioONada(x, tienda)), disponibilidad: d }
+      const obj = { marca: marcaLista(x), ...(garantiaAnios(x) && { garantia_anios: garantiaAnios(x) }), ...(x.modelo && modeloVisible(x, input) && { modelo: x.modelo }), ...(tip && { tipo: tip }), ...(x.lonas && { lonas: x.lonas }), ...(soloEnPar(x, tienda) && { venta_minima: 'solo_en_par' }), _stock_total: x._stock_grupo ?? stockTotalCiudad(x.stock, tienda), _stock_real: !String(x.sku || '').startsWith('FILA-'), ...(serviciosDe(x).length && { servicios_incluidos: serviciosDe(x) }), ...(x.espec?.length && { especificaciones: x.espec.map(e => `${e.k}: ${e.v}`).join('; ') }), medida: x.medida, ...(x.detalle && { presentacion: x.detalle }), ...(x.nota && { nota: x.nota }), ...(await precioONada(x, tienda)), disponibilidad: d }
       if (x.modelo) modRealPorIdx.set(obj, x.modelo)
       resultados.push(obj)
     }
     const cantCauchos = input.cantidad || ((input.marca || input.codigo) ? (extraerCantidadCauchosTexto(ctx?.ultimoTextoCliente) ?? ctx?.cantidadCauchosPendiente) : undefined)
     conTotalesCauchos(resultados, cantCauchos)
     const disp = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd !== undefined)
+    // Garantía real de cada caucho (columna GARANTIA del inventario): si todos tienen la misma va en el bloque INCLUYE; si hay mezcla, se indica junto a cada marca
+    const garsDisp = [...new Set(disp.map(x => x.garantia_anios || null))]
+    const mixtoGar = garsDisp.length > 1
+    const fmtGarantia = n => `${n} ${n === 1 ? 'año' : 'años'}`
     // Si dos o más opciones disponibles comparten el mismo nombre base (ej. dos "Haida AT/LT" de 6 y 10 lonas), mostramos las lonas (y/o modelo) para diferenciarlas
     const nomBase = x => [x.marca, x.modelo && !norm(x.marca).includes(norm(x.modelo)) ? x.modelo : '', x.tipo].filter(Boolean).join(' ')
     const fmtLonas = l => (!l ? '' : /lonas|pr/i.test(String(l)) ? `(${l})` : `(${l} Lonas)`)
@@ -868,7 +879,7 @@ export async function ejecutar(nombre, input, ctx) {
       const k = norm(nomBase(x))
       gruposNom.set(k, [...(gruposNom.get(k) || []), x])
     }
-    const nom = x => {
+    const nomSinGar = x => {
       const base = nomBase(x)
       const col = gruposNom.get(norm(base)) || []
       if (col.length <= 1) return base
@@ -879,6 +890,7 @@ export async function ejecutar(nombre, input, ctx) {
       if (difMod && mr && !norm(base).includes(norm(mr))) return [x.marca, mr, x.tipo, difLonas && x.lonas ? fmtLonas(x.lonas) : ''].filter(Boolean).join(' ')
       return x.lonas ? `${base} ${fmtLonas(x.lonas)}` : base
     }
+    const nom = x => nomSinGar(x) + (mixtoGar && x.garantia_anios ? ` (${fmtGarantia(x.garantia_anios)})` : '')
     const enPar = disp.filter(x => x.venta_minima === 'solo_en_par')
     const avisoPar = !input.cantidad && enPar.length
       ? (enPar.length === disp.length
@@ -888,7 +900,9 @@ export async function ejecutar(nombre, input, ctx) {
     const med = unico(r.map(x => ({ m: x.medida })), 'm'), rin = unico(r.map(x => ({ r: x.rin })), 'r')
     const enlaceMedida = disp.length && (med || rin) ? enlaceWeb('cauchos', { ...(med && { medida: med }), ...(rin && { rin }) }, tienda) : null
     if (enlaceMedida) ctx.enlace = enlaceMedida
-    const incluyeCaucho = '✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.'
+    const incluyeCaucho = mixtoGar
+      ? '✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración.'
+      : `✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + ${fmtGarantia(garsDisp[0] ?? 5)} de garantía.`
     const modoCau = modoCotizacionPedido(ctx?.ultimoTextoCliente, { esCauchoConCantidad: Boolean(cantCauchos), monedaPreferida: ctx?.monedaPreferidaCliente }) || 'ambos'
     if ((input.marca || input.codigo) && cantCauchos && disp.length >= 1 && disp.every(x => x.cantidad_impar_no_permitida) && ctx) {
       const tasaHoy = await tasaPara(t.moneda_bs)
@@ -955,7 +969,7 @@ export async function ejecutar(nombre, input, ctx) {
     let listas = {}
     if (!cantCauchos && !input.marca && !input.codigo && med && disp.length) {
       const tit = `🛞 ${med.replace(/R/i, '/')}`
-      const incluye = '✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.'
+      const incluye = incluyeCaucho
       const ordBs = [...disp].sort((a, b) => (a.pagando_en_bolivares_equivale_usd ?? a.pagando_en_dolares_usd) - (b.pagando_en_bolivares_equivale_usd ?? b.pagando_en_dolares_usd))
       const ordUsd = [...disp].sort((a, b) => a.pagando_en_dolares_usd - b.pagando_en_dolares_usd)
       const pieUsd = 'Oferta válida por 12 horas.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.'
