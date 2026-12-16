@@ -674,6 +674,22 @@ async function conversar(payload, ctx, acum) {
     if (ctx) ctx.adjuntoDespues = path.resolve('assets/garantias', esMaster ? 'master-garantia-cauchos.jpg' : 'cm-garantia-cauchos.jpg')
     return 'Para reclamos por garantía de cauchos debe acercarse a la tienda con el comprobante de compra (Nota de entrega o Factura fiscal)\n\nHORARIO:\nLunes a Viernes\n9:00 am - 3:00 pm'
   }
+  // Reclamo de garantía de baterías (0 tokens): primero pregunta marca; si es marca cubierta por tienda envía requisitos + imagen
+  if (ultimoCliente) {
+    const txtGB = String(ultimoCliente.content || '')
+    const pidioMarcaGarBat = turnoBotPrevio.some(m => /qu[eé] marca de bater[ií]a compr[oó]/i.test(m.content || ''))
+    const esReclamoGarBat = /\bgarant[ií]a\b/i.test(txtGB) && /\bbater[ií]a\w*\b/i.test(txtGB) && /\b(reclam\w*|aplicar|hacer\s+valer|pas[oó]|da[nñ][oó]|defect\w*|t[eé]rminos|condiciones|requisitos|c[oó]mo\s+(?:funciona|aplica|hago|es)|proces\w*|cubr\w*)\b/i.test(txtGB) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(txtGB)
+    const marcaTiendaBat = /\b(marussi(?:\s+(?:advance|plus|edition|limit))*|moura|pgt(?:\s+edition)?|energon)\b/i.test(txtGB)
+    const marcaExternaBat = /\b(duncan|fulgor|aokly|ac\s*power|ac\s*delco|durfen|velko|new\s*earth|titan)\b/i.test(txtGB)
+    if ((esReclamoGarBat || pidioMarcaGarBat) && marcaTiendaBat) {
+      const esMaster = /master/i.test(ctx?.marca || '')
+      if (ctx) ctx.adjuntoDespues = path.resolve('assets/garantias', esMaster ? 'master-garantia-baterias.jpg' : 'cm-garantia-baterias.jpg')
+      return 'Para reclamos por garantía de batería debe acercarse a la tienda con el comprobante de compra (Nota de entrega o Factura fiscal) y certificado de garantía\n\nAMBOS DOCUMENTOS SON INDISPENSABLES\n\nHORARIO:\nLunes a Viernes\n9:00 am - 3:00 pm'
+    }
+    if (esReclamoGarBat && !marcaExternaBat) {
+      return '¿Qué marca de batería compró? 🔋'
+    }
+  }
   // No trabajamos por cita: atención estrictamente por orden de llegada (0 tokens)
   if (ultimoCliente && /\b(atienden por cita|trabajan por cita|es por cita|agendar(?:me)? una cita|pedir una cita|sacar una cita|reservar una cita|orden de llegada|por cita)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
     return 'Atendemos por orden de llegada, debe llegar al menos 20 min antes de nuestra hora de cierre para poder ser atendido (a) ✨'

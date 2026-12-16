@@ -876,6 +876,13 @@ try {
   const rDivMc = await responder([{ message_type: 0, content: 'A cómo están comprando?' }], { conversationId: 952, tienda: 'maracay', marca: 'Master Cauchos' })
   const ctxGarCau = { conversationId: 953, tienda: 'maracay', marca: 'Master Cauchos' }
   const rGarCau = await responder([{ message_type: 0, content: 'Cómo hago un reclamo de garantía de un caucho?' }], ctxGarCau)
+  const rGarBat1 = await responder([{ message_type: 0, content: 'Quiero reclamar la garantía de mi batería' }], { conversationId: 954, tienda: 'maracay', marca: 'CM Maracay' })
+  const ctxGarBat2 = { conversationId: 954, tienda: 'maracay', marca: 'CM Maracay' }
+  const rGarBat2 = await responder([
+    { message_type: 0, content: 'Quiero reclamar la garantía de mi batería' },
+    { message_type: 1, content: '¿Qué marca de batería compró? 🔋' },
+    { message_type: 0, content: 'Marussi Advance' },
+  ], ctxGarBat2)
   const ctxMarcaSinCant = {
     conversationId: 943,
     tienda: 'maracay',
@@ -926,6 +933,9 @@ try {
     assert.match(rDivMc, /0029VavDr40AO7RBT442ap0z/)
     assert.match(rGarCau, /Para reclamos por garantía de cauchos[\s\S]*Lunes a Viernes\n9:00 am - 3:00 pm/)
     assert.match(ctxGarCau.adjuntoDespues, /master-garantia-cauchos\.jpg$/)
+    assert.equal(rGarBat1, '¿Qué marca de batería compró? 🔋')
+    assert.match(rGarBat2, /AMBOS DOCUMENTOS SON INDISPENSABLES[\s\S]*Lunes a Viernes\n9:00 am - 3:00 pm/)
+    assert.match(ctxGarBat2.adjuntoDespues, /cm-garantia-baterias\.jpg$/)
     assert.match(ctxMarcaSinCant.mensajeTotalCauchos, /¿Cuántas unidades necesita/)
     assert.ok(!/1 unidad disponible/.test(ctxMarcaSinCant.mensajeTotalCauchos))
     assert.match(ctxCauOk.mensajeTotalCauchos, /^Sí disponemos la cantidad requerida ✅\n---\n🛞 235\/75\/15 \(2 unidades\)/)
