@@ -455,8 +455,8 @@ async function cargarInicio() {
     <div class="k"><div class="t"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Ajustes de la web</div>
     <p style="margin:8px 0 2px"><b>${srv}</b> servicio${srv === 1 ? '' : 's'} incluido${srv === 1 ? '' : 's'} con los cauchos</p><p class="muted" style="margin:2px 0">Filtro de los combos: ${a.combo_detalle ? esc(a.combo_detalle) : 'sin detalle'}</p>
     <div class="av"><button data-ir="ajustes">Abrir ajustes</button></div></div>
-    ${p ? `<div class="k"><div class="t"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Consumo de Nexo esta semana</div><div class="g">US$ ${p.gasto.toFixed(2)}<small>de ${p.tope}</small></div>
-    <div class="barra"><i class="${pct >= 100 ? 'tope' : pct >= 80 ? 'alto' : ''}" style="width:${pct}%"></i></div><p class="muted" style="margin:2px 0">${p.pct.toFixed(0)} % del tope semanal · ${p.limite_hora} mensajes por hora y ${p.limite_dia} por día por cliente</p>
+    ${p ? `<div class="k"><div class="t"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Consumo de Nexo esta semana</div><div class="g">US$ ${p.gasto.toFixed(2)}<small>${p.tope > 0 ? `de ${p.tope}` : 'sin tope semanal'}</small></div>
+    ${p.tope > 0 ? `<div class="barra"><i class="${pct >= 100 ? 'tope' : pct >= 80 ? 'alto' : ''}" style="width:${pct}%"></i></div><p class="muted" style="margin:2px 0">${p.pct.toFixed(0)} % del tope semanal · ${p.limite_hora} mensajes por hora y ${p.limite_dia} por día por cliente</p>` : `<p class="muted" style="margin:6px 0 2px">Sin tope semanal · ${p.limite_hora} mensajes por hora y ${p.limite_dia} por día por cliente</p>`}
     <div class="av"><button onclick="window.open('/admin/uso','_blank')">Ver detalle</button></div></div>` : ''}`
 }
 $('#ini-nuevo').onclick = () => { NUEVO_AL_ABRIR = true; location.hash = '#cauchos' }
