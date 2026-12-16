@@ -71,3 +71,4 @@ Este documento concentra **todas** las reglas, formatos exactos y correcciones v
     - **Velko Nomiks / Velko Troniks / Durfen:** Maracay - COMERCIALIZADORA LA PODEROSA 2021 C.A. (`0424-3774254`)
     - **Fulgor (Black / Everlite / Supremo):** Maracay (Cauchos Express Las Delicias `0424-3528552`, Autolavado Supremo `0424-3215349`), Turmero (Full Power Cars `0424-3241939`), La Victoria (Distribuidora Batful `0414-3455662`)
     - **AC Power:** Maracay (Cauchos El Progreso III `0412-9666576`), Turmero (Full Power Cars `0424-3241939`), La Victoria (Distribuidora Batful `0414-3455662`).
+    - **Otra ubicación:** si el cliente solicita la ubicación de un centro de garantía en otra ciudad/ubicación fuera de las listadas, transferir la conversación a un asesor humano (`pasar_a_humano`).
