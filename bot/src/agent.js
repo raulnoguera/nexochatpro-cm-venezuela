@@ -675,7 +675,7 @@ async function conversar(payload, ctx, acum) {
     const txtGar = txtTurnoCliente
     const sinPrecioNiMed = !TIENE_MEDIDA_CAUCHO.test(txtGar) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(txtGar)
     const pidioRubroGar = turnoBotPrevio.some(m => /(?:reclamo de |informaci[oó]n.*)?garant[ií]a[\s\S]{0,120}(?:caucho|bater[ií]a)|(?:caucho|bater[ií]a)[\s\S]{0,120}garant[ií]a/i.test(m.content || ''))
-    const pidioMarcaGarBat = turnoBotPrevio.some(m => /qu[eé] marca de bater[ií]a compr[oó]/i.test(m.content || ''))
+    const pidioMarcaGarBat = turnoBotPrevio.some(m => /qu[eé] marca de bater[ií]a compr[oó]|reclamos por garant[ií]a de bater[ií]a/i.test(m.content || ''))
     const mencionaCau = /\b(cauch\w*|llant\w*|neum[aá]tic\w*)\b/i.test(txtGar)
     const mencionaBat = /\bbater[ií]a\w*\b/i.test(txtGar)
     const preguntaTiempoGar = /\b(cu[aá]nt[oa]s?\s+(?:tiempo|a[nñ]os?|meses?)?\s*(?:de\s+)?garant[ií]a|tiene\s+garant[ií]a|trae\s+garant[ií]a|qu[eé]\s+garant[ií]a\s+(?:tiene|trae|ofrecen|dan))\b/i.test(txtGar)
