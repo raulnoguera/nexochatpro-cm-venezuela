@@ -603,6 +603,20 @@ async function ejecutarServicios(input, tienda, ctx) {
 const FALTA_TIENDA = { error: 'tienda_desconocida', instruccion: 'Pregunta al cliente si comprará en Maracay o en Caracas y vuelve a llamar la herramienta con la ciudad.' }
 
 const OFERTA_DIVISAS = 'Si desea cancelar en divisas podemos realizarle un descuento adicional ✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?'
+function ofertaDivisasDe(items = [], tienda = null) {
+  const pcts = items
+    .map(x => {
+      const u = tienda ? Number(usdDe(x, tienda) || 0) : Number(x?.pagando_en_dolares_usd ?? x?.usd ?? 0)
+      const b = tienda ? Number((tienda === 'caracas' ? x?.usd_bs_c : x?.usd_bs) || 0) : Number(x?.pagando_en_bolivares_equivale_usd ?? x?.usd_bs ?? 0)
+      return u > 0 && b > u ? (1 - u / b) * 100 : 0
+    })
+    .filter(p => p >= 1)
+    .sort((a, b) => a - b)
+  if (!pcts.length) return OFERTA_DIVISAS
+  const pct = Math.round(pcts[Math.floor(pcts.length * 0.25)])
+  if (!(pct > 0)) return OFERTA_DIVISAS
+  return `Si desea cancelar en divisas podemos realizarle un descuento adicional de ${pct}%✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?`
+}
 function fmtBsHoy(n) {
   const [ent, dec] = (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).split('.')
   return `${ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${dec}`
@@ -691,7 +705,7 @@ function armarListasBaterias(items, tienda, t, tituloEncabezado) {
   return {
     mensaje_lista_bs: armar(false),
     mensaje_lista_divisas: armar(true),
-    mensaje_oferta_divisas: OFERTA_DIVISAS,
+    mensaje_oferta_divisas: ofertaDivisasDe(items, tienda),
   }
 }
 
@@ -754,7 +768,7 @@ function armarListasAceites(items, tienda, t, tipo, presentacion) {
   return {
     mensaje_lista_bs: `${cuerpo(precioBs)}\n\n${pieListaBs(t)}`,
     mensaje_lista_divisas: `${cuerpo(precioUsd)}\n\n${pieUsd}`,
-    mensaje_oferta_divisas: OFERTA_DIVISAS,
+    mensaje_oferta_divisas: ofertaDivisasDe(items, tienda),
   }
 }
 
@@ -1097,7 +1111,7 @@ export async function ejecutar(nombre, input, ctx) {
       listas = {
         mensaje_lista_bs: `${tit}\n\n${ordBs.map(x => `-${nom(x)} = ${x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd}`).join('\n')}\n\n${incluye}\n\n${pieListaBs(t)}`,
         mensaje_lista_divisas: `${tit}\n\n${ordUsd.map(x => `-${nom(x)} = ${x.pagando_en_dolares_usd}`).join('\n')}\n\n${incluye}\n\n${pieUsd}`,
-        mensaje_oferta_divisas: OFERTA_DIVISAS,
+        mensaje_oferta_divisas: ofertaDivisasDe(disp),
       }
       if (Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.clave === `cauchos:${med}`)) {
         const basePregunta = 'Puede revisar las opciones en el enlace enviado arriba e indicarnos qué marca le interesa y cuántas unidades necesita 🙌'
