@@ -1,3 +1,6 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
 const { CHATWOOT_URL, CHATWOOT_TOKEN, CHATWOOT_ACCOUNT_ID } = process.env
 const base = `${CHATWOOT_URL}/api/v1/accounts/${CHATWOOT_ACCOUNT_ID}`
 
@@ -12,8 +15,27 @@ async function api(method, p, body) {
   return r.status === 204 ? null : r.json()
 }
 
-export const sendMessage = (conv, content, isPrivate = false) =>
-  api('POST', `/conversations/${conv}/messages`, { content, message_type: 'outgoing', private: isPrivate, content_attributes: { bot: true } })
+export async function sendMessage(conv, content, isPrivate = false, archivo = null) {
+  if (archivo && fs.existsSync(archivo)) {
+    const fd = new FormData()
+    fd.append('content', content || '')
+    fd.append('message_type', 'outgoing')
+    fd.append('private', String(Boolean(isPrivate)))
+    fd.append('content_attributes', JSON.stringify({ bot: true }))
+    const ext = path.extname(archivo).toLowerCase()
+    const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg'
+    fd.append('attachments[]', new Blob([fs.readFileSync(archivo)], { type: mime }), path.basename(archivo))
+    const r = await fetch(`${base}/conversations/${conv}/messages`, {
+      method: 'POST',
+      headers: { 'api-access-token': CHATWOOT_TOKEN },
+      body: fd,
+      signal: AbortSignal.timeout(25000),
+    })
+    if (!r.ok) throw new Error(`Chatwoot POST /conversations/${conv}/messages (media) -> ${r.status} ${await r.text()}`)
+    return r.status === 204 ? null : r.json()
+  }
+  return api('POST', `/conversations/${conv}/messages`, { content, message_type: 'outgoing', private: isPrivate, content_attributes: { bot: true } })
+}
 export const setStatus = (conv, status) => api('POST', `/conversations/${conv}/toggle_status`, { status })
 // La API reemplaza toda la lista, así que se combina con las etiquetas existentes
 export const addLabels = async (conv, labels) => {

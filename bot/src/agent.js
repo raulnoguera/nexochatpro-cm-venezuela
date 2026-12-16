@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { definiciones, ejecutar, TIENE_MEDIDA_CAUCHO, normMed } from './tools.js'
 import { registrarUso, registrarConversacion, costo } from './uso.js'
 import { tiendas, citas } from './store.js'
@@ -233,6 +234,7 @@ Reglas:
 - Datos del negocio: solo conoces el horario y la dirección que figuren en el contexto y lo que devuelven las herramientas. NUNCA inventes direcciones, teléfonos, redes sociales, formas de pago, promociones, descuentos, regalos ni servicios gratis. Lo único incluido o gratis que puedes decir es lo que dice el protocolo: el bloque INCLUYE de los cauchos, que los combos de aceite llevan filtro + servicio de cambio gratis, y que con la alineación la revisión del tren delantero sale gratis.
 - Cashea y financiamiento: en Maracay NO contamos con Cashea ni ningún otro método de financiamiento; si preguntan en Maracay, responde simplemente «Por los momentos no contamos con Cashea ni algún otro método de financiamiento 🙌» (NUNCA digas "en esta sede de Maracay" ni insinúes que otra sede de Maracay sí tiene Cashea). En Caracas sí manejan Cashea.
 - Sedes y envíos entre ciudades: si preguntan dónde tenemos sedes, indica que tenemos sedes en Maracay y Caracas (sin mencionar la otra tienda de Maracay como alternativa, salvo en bicicletas). Si piden información o contacto de la sede de Caracas, indícales que deben comunicarse directamente allí por WhatsApp: https://wa.me/584243188302 (+58 424-3188302). NO enviamos ni trasladamos mercancía entre Maracay y Caracas porque el inventario de cada ciudad es independiente; si lo piden, acláralo y compárteles el enlace de WhatsApp de Caracas para consultar su stock allá.
+- Servicio de cambio de aceite (solo mano de obra) y condiciones de cupones (Maracay): si un cliente pregunta cuánto cuesta solo el servicio de cambio de aceite trayendo su propio aceite (sin comprar combo), indícale que la mano de obra cuesta 6 (calculado con el tipo de cambio oficial de la moneda extranjera de mayor valor publicada por el BCV/€). Si preguntan condiciones de los cupones: el cupón de cambio de aceite gratis es válido por 60 días y cubre solo mano de obra; el cupón de 20% de descuento en servicios es válido por 60 días y aplica únicamente a montura, balanceo, calibración y rotación (NO aplica para alineación ni para compra de productos).
 - PROHIBIDO ofrecer asesor humano por adelantado: NUNCA escribas "si no puedes revisarla, puedo pasarte con un asesor" ni ofrezcas contactar a un asesor cuando simplemente falta que el cliente indique la medida, el vehículo, el grupo, la viscosidad o los litros, ni cuando pregunte por descuentos, apartado o factura. Solo se pasa a un asesor humano (pasar_a_humano) cuando el cliente pide expresamente hablar con una persona/asesor, solicita una cotización formal en PDF, quiere concretar el pago a distancia/por WhatsApp, tiene un reclamo o un producto/vehículo consultado figura con precio="por_consultar".
 - Medida de cauchos: NUNCA deduzcas ni sugieras una medida a partir del vehículo (varía por versión). PROHIBIDO preguntar marca, modelo o año del vehículo cuando el cliente pide cauchos (eso es exclusivo de baterías). Si el cliente pide cauchos sin dar la medida completa (incluso si nombra un carro o solo dice el rin, ej. "Rin 15"), responde ÚNICAMENTE con el texto limpio del protocolo: «¿Qué medida exacta de cauchos necesita? 🛞» (precedido de «Gracias por comunicarte con [SEDE] 🏁» si es tu primer mensaje), SIN agregar explicaciones largas ni ofrecer asesor. SOLO si el cliente responde después que no sabe cuál es la medida, indícale en una frase breve que aparece en el lateral del caucho (ej. 185/65/14) o en la etiqueta del marco de la puerta del conductor, sin ofrecer pasar a asesor.
 - Cauchos: con la medida exacta busca con buscar_cauchos y sigue el protocolo en dos pasos: (1) envía mensaje_lista_bs tal cual, luego --- y mensaje_oferta_divisas (el sistema inserta el enlace a la web en el medio); (2) si el cliente dice que SÍ desea la lista en divisas, envía mensaje_lista_divisas, luego --- e invítalo a revisar el enlace enviado arriba e indicarnos qué marca le interesa y cuántas unidades necesita. IMPORTANTE: si el cliente indica solo la cantidad (ej. "Necesito 2") sin haber elegido marca, PROHIBIDO reenviar la lista de marcas multiplicada: pídele en una frase corta que consulte el enlace enviado arriba y nos diga qué marca le interesa para confirmarle disponibilidad de esas unidades y su total exacto.
@@ -573,6 +575,7 @@ async function conversar(payload, ctx, acum) {
   const turnoBotPrevio = previosAntesUlt.slice(idxPrevC + 1).filter(m => m.message_type === 1)
   const cantPrevMatch = clientesPrevios.length >= 2 ? String(clientesPrevios.at(-2).content || '').trim().match(SOLO_CANTIDAD_CAUCHOS) : null
   if (ctx) {
+    ctx.adjunto = null
     ctx.enlace = null
     ctx.citaOk = false
     ctx.listasCauchos = []
@@ -639,6 +642,28 @@ async function conversar(payload, ctx, acum) {
   }
   if (!mensajes.some(m => m.message_type === 1) && mensajes.length && soloSaluda(mensajes.at(-1).content) && mensajes.every(m => m.message_type === 0 && soloSaluda(m.content))) return bienvenida(ctx)
   if (ultimoCliente && esAbusoIA(ultimoCliente.content)) return respuestaSoloTienda(ctx)
+  // Cupones («cupón» / «cupón servicio») y canal de compra de divisas — exclusivos para Maracay (0 tokens)
+  if (ctx?.tienda === 'maracay' && ultimoCliente) {
+    const esMaster = /master/i.test(ctx.marca || '')
+    const txtM = String(ultimoCliente.content || '').trim()
+    if (/^\s*(?:quiero\s+(?:el\s+|mi\s+|un\s+)?)?cup[oó]n(?:\s+de)?\s+servicios?\s*[.!?🙌✨]*$/i.test(txtM)) {
+      ctx.adjunto = path.resolve('assets/cupones', esMaster ? 'master-cupon-servicio.jpg' : 'cm-cupon-servicio.jpg')
+      return esMaster
+        ? '🛞 EN MASTER CAUCHOS 🛞\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón:\n\n20% DE DESCUENTO EN SERVICIOS 🔥🔥🔥\n\n🛑 Válido por 60 días 🛑\n\n¡Síguenos en Instagram!\n@MASTERCAUCHOS\n👉 https://goo.su/aU2Yj'
+        : '🛞 C⚡M MARACAY 🏁\n\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón para:\n\n20% DE DESCUENTO EN SERVICIOS ✨\n\n🛑 Válido por 60 días 🛑\n\n¡Síguenos en Instagram!\n@CMMARACAY\n👉 https://goo.su/1KUAK3'
+    }
+    if (/^\s*(?:quiero\s+(?:el\s+|mi\s+|un\s+)?)?cup[oó]n(?:\s+(?:de\s+)?(?:cambio\s+de\s+)?aceite)?\s*[.!?🙌✨]*$/i.test(txtM)) {
+      ctx.adjunto = path.resolve('assets/cupones', esMaster ? 'master-cupon-aceite.jpg' : 'cm-cupon-aceite.jpg')
+      return esMaster
+        ? '🛞 EN MASTER CAUCHOS 🛞\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón:\n\nPARA 1 SERVICIO DE CAMBIO DE ACEITE GRATIS 🔥🔥🔥\n\n   🛑 Válido por 60 días 🛑\n❗SOLO MANO DE OBRA❗\n\n¡Síguenos en Instagram!\n@MASTERCAUCHOS\n👉 https://goo.su/aU2Yj'
+        : '🛞 C⚡M MARACAY 🏁\n\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón para:\n\n1 SERVICIO DE CAMBIO DE ACEITE GRATIS\n❗SOLO MANO DE OBRA❗\n\n🛑 Válido por 60 días 🛑\n\n¡Síguenos en Instagram!\n@CMMARACAY\n👉 https://goo.su/1KUAK3'
+    }
+    if (/\b(comprando\s+(?:divisas?|d[oó]lares?|efectivo|verdes)|compran\s+(?:divisas?|d[oó]lares?|efectivo|verdes)|compra\s+de\s+divisas?|a\s+c[oó]mo\s+(?:est[aá]n\s+)?comprando|a\s+cu[aá]nto\s+(?:est[aá]n\s+)?comprando|est[aá]n\s+comprando)\b/i.test(txtM) && !TIENE_MEDIDA_CAUCHO.test(txtM)) {
+      return esMaster
+        ? 'Únete a nuestro canal de difusión y conoce nuestras ofertas, tasa del día y más ✨\n\n👇👇👇👇👇👇👇👇👇👇\nhttps://whatsapp.com/channel/0029VavDr40AO7RBT442ap0z'
+        : 'Únete a nuestro canal para conocer la tasa del día y disponibilidad y más ✨\n\n👇👇👇👇👇👇👇👇👇👇\nhttps://whatsapp.com/channel/0029VavRFXcFi8xUIHhhvS43'
+    }
+  }
   // No trabajamos por cita: atención estrictamente por orden de llegada (0 tokens)
   if (ultimoCliente && /\b(atienden por cita|trabajan por cita|es por cita|agendar(?:me)? una cita|pedir una cita|sacar una cita|reservar una cita|orden de llegada|por cita)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
     return 'Atendemos por orden de llegada, debe llegar al menos 20 min antes de nuestra hora de cierre para poder ser atendido (a) ✨'

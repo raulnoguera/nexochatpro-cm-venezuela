@@ -127,14 +127,15 @@ async function atender(c) {
     intentado.set(c.id, ultCliente.id)
     const freno = motivoDeFreno(payload)
     if (freno) return frenar(c, ctx, freno)
-    const texto = await responder(payload, { ...ctx })
+    const ctxTurno = { ...ctx }
+    const texto = await responder(payload, ctxTurno)
     if (!texto) throw new Error('respuesta vacía del modelo')   // se reintenta; nunca dejamos al cliente sin respuesta
     // Si el cliente envió otro mensaje mientras Nexo pensaba, descartamos la respuesta parcial y contestamos todo junto
     const antesDeEnviar = await cw.history(c.id).catch(() => payload)
     const nuevoClienteAntes = [...antesDeEnviar].reverse().find(m => m.message_type === 0 && !m.private)
     if (nuevoClienteAntes && nuevoClienteAntes.id > ultCliente.id && ronda < 2) continue
     const partes = texto.split(/\n\s*-{3,}\s*\n/).map(x => x.trim()).filter(Boolean)     // «---» separa mensajes distintos (precios en divisa, precios en bolívares, enlace)
-    for (const [n, parte] of partes.entries()) { if (n) await new Promise(r => setTimeout(r, 1800)); await cw.sendMessage(c.id, parte) }
+    for (const [n, parte] of partes.entries()) { if (n) await new Promise(r => setTimeout(r, 1800)); await cw.sendMessage(c.id, parte, false, n === 0 ? (ctxTurno.adjunto || null) : null) }
     // Si el cliente escribió durante la pausa de 1.8 s entre burbujas, su mensaje quedó debajo de la última burbuja: lo atendemos de inmediato
     if (partes.length > 1 && ronda < 2) {
       const despuesDeEnviar = await cw.history(c.id).catch(() => null)

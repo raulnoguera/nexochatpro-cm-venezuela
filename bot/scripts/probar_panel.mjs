@@ -868,6 +868,12 @@ try {
     { message_type: 1, content: '🔋BATERIAS PARA UNO NUEVAS🔋\n\nPara con el tipo de cambio oficial de la moneda extranjera de mayor valor publicada por el BCV/€.' },
     { message_type: 0, content: 'Esos precios son a BCV o en $?' },
   ], { conversationId: 948, tienda: 'maracay', marca: 'Master Cauchos' })
+  const ctxCupMc = { conversationId: 949, tienda: 'maracay', marca: 'Master Cauchos' }
+  const rCupMc = await responder([{ message_type: 0, content: 'cupón' }], ctxCupMc)
+  const ctxCupSrvCm = { conversationId: 950, tienda: 'maracay', marca: 'CM Maracay' }
+  const rCupSrvCm = await responder([{ message_type: 0, content: 'cupon servicio' }], ctxCupSrvCm)
+  const rDivCm = await responder([{ message_type: 0, content: 'Buenas, están comprando divisas? A cómo compran?' }], { conversationId: 951, tienda: 'maracay', marca: 'CM Maracay' })
+  const rDivMc = await responder([{ message_type: 0, content: 'A cómo están comprando?' }], { conversationId: 952, tienda: 'maracay', marca: 'Master Cauchos' })
   const ctxMarcaSinCant = {
     conversationId: 943,
     tienda: 'maracay',
@@ -910,6 +916,12 @@ try {
     assert.ok(!/en esta sede/i.test(rCashea))
     assert.match(rTasaBs, /para pagos en bolívares, calculados con el tipo de cambio oficial.*BCV \(€\)/i)
     assert.ok(!/son de referencia en d[oó]lares/i.test(rTasaBs))
+    assert.match(rCupMc, /EN MASTER CAUCHOS[\s\S]*CAMBIO DE ACEITE GRATIS/)
+    assert.match(ctxCupMc.adjunto, /master-cupon-aceite\.jpg$/)
+    assert.match(rCupSrvCm, /C⚡M MARACAY[\s\S]*20% DE DESCUENTO EN SERVICIOS/)
+    assert.match(ctxCupSrvCm.adjunto, /cm-cupon-servicio\.jpg$/)
+    assert.match(rDivCm, /0029VavRFXcFi8xUIHhhvS43/)
+    assert.match(rDivMc, /0029VavDr40AO7RBT442ap0z/)
     assert.match(ctxMarcaSinCant.mensajeTotalCauchos, /¿Cuántas unidades necesita/)
     assert.ok(!/1 unidad disponible/.test(ctxMarcaSinCant.mensajeTotalCauchos))
     assert.match(ctxCauOk.mensajeTotalCauchos, /^Sí disponemos la cantidad requerida ✅\n---\n🛞 235\/75\/15 \(2 unidades\)/)
