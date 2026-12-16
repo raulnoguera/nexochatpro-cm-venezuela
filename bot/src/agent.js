@@ -668,18 +668,23 @@ async function conversar(payload, ctx, acum) {
         : 'Únete a nuestro canal para conocer la tasa del día y disponibilidad y más ✨\n\n👇👇👇👇👇👇👇👇👇👇\nhttps://whatsapp.com/channel/0029VavRFXcFi8xUIHhhvS43'
     }
   }
-  // Reclamo / términos de garantía de cauchos (0 tokens): envía requisitos + horario y luego la imagen de términos de la sede
-  if (ultimoCliente && /\bgarant[ií]a\b/i.test(ultimoCliente.content) && /\b(cauch\w*|llant\w*|neum[aá]tic\w*)\b/i.test(ultimoCliente.content) && /\b(reclam\w*|aplicar|hacer\s+valer|pas[oó]|da[nñ][oó]|defect\w*|t[eé]rminos|condiciones|requisitos|c[oó]mo\s+(?:funciona|aplica|hago|es)|proces\w*|cubr\w*)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
-    const esMaster = /master/i.test(ctx?.marca || '')
-    if (ctx) ctx.adjuntoDespues = path.resolve('assets/garantias', esMaster ? 'master-garantia-cauchos.jpg' : 'cm-garantia-cauchos.jpg')
-    return 'Para reclamos por garantía de cauchos debe acercarse a la tienda con el comprobante de compra (Nota de entrega o Factura fiscal)\n\nHORARIO:\nLunes a Viernes\n9:00 am - 3:00 pm'
-  }
-  // Reclamo de garantía de baterías (0 tokens): primero pregunta marca; luego envía tienda+imagen o centro de garantía externo por marca
+  // Reclamo / términos de garantía (0 tokens): si no especifica rubro pregunta caucho o batería; caucho -> requisitos+imagen; batería -> pregunta marca -> tienda+imagen o centro externo
   if (ultimoCliente) {
-    const txtGB = String(ultimoCliente.content || '')
+    const txtGar = String(ultimoCliente.content || '')
+    const sinPrecioNiMed = !TIENE_MEDIDA_CAUCHO.test(txtGar) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(txtGar)
+    const pidioRubroGar = turnoBotPrevio.some(m => /reclamo de garant[ií]a es por caucho o por bater[ií]a/i.test(m.content || ''))
     const pidioMarcaGarBat = turnoBotPrevio.some(m => /qu[eé] marca de bater[ií]a compr[oó]/i.test(m.content || ''))
-    const esReclamoGarBat = /\bgarant[ií]a\b/i.test(txtGB) && /\bbater[ií]a\w*\b/i.test(txtGB) && /\b(reclam\w*|aplicar|hacer\s+valer|pas[oó]|da[nñ][oó]|defect\w*|t[eé]rminos|condiciones|requisitos|c[oó]mo\s+(?:funciona|aplica|hago|es)|proces\w*|cubr\w*|centro\s+de\s+garant[ií]a)\b/i.test(txtGB) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(txtGB)
-    const marcaTiendaBat = /\b(marussi(?:\s+(?:advance|plus|edition|limit))*|moura|pgt(?:\s+edition)?|energon)\b/i.test(txtGB)
+    const mencionaCau = /\b(cauch\w*|llant\w*|neum[aá]tic\w*)\b/i.test(txtGar)
+    const mencionaBat = /\bbater[ií]a\w*\b/i.test(txtGar)
+    const esIntencionGar = /\bgarant[ií]a\b/i.test(txtGar) && /\b(reclam\w*|aplicar|hacer\s+valer|pas[oó]|da[nñ][oó]|defect\w*|t[eé]rminos|condiciones|requisitos|c[oó]mo\s+(?:funciona|aplica|hago|es)|proces\w*|cubr\w*|centro\s+de\s+garant[ií]a|para\s+(?:el|un|una)\s+(?:reclamo|garant[ií]a)|necesito\s+(?:una\s+)?garant[ií]a)\b/i.test(txtGar)
+    const esReclamoGarCau = sinPrecioNiMed && ((esIntencionGar && mencionaCau) || (pidioRubroGar && mencionaCau && !mencionaBat))
+    if (esReclamoGarCau) {
+      const esMaster = /master/i.test(ctx?.marca || '')
+      if (ctx) ctx.adjuntoDespues = path.resolve('assets/garantias', esMaster ? 'master-garantia-cauchos.jpg' : 'cm-garantia-cauchos.jpg')
+      return 'Para reclamos por garantía de cauchos debe acercarse a la tienda con el comprobante de compra (Nota de entrega o Factura fiscal)\n\nHORARIO:\nLunes a Viernes\n9:00 am - 3:00 pm'
+    }
+    const esReclamoGarBat = sinPrecioNiMed && ((esIntencionGar && mencionaBat) || (pidioRubroGar && mencionaBat) || (mencionaBat && /\b(no\s+(?:funciona|sirve|carga|prende|enciende)|da[nñ]\w*|fall\w*|reclam\w*)\b/i.test(txtGar)))
+    const marcaTiendaBat = /\b(marussi(?:\s+(?:advance|plus|edition|limit))*|moura|pgt(?:\s+edition)?|energon)\b/i.test(txtGar)
     if ((esReclamoGarBat || pidioMarcaGarBat) && marcaTiendaBat) {
       const esMaster = /master/i.test(ctx?.marca || '')
       if (ctx) ctx.adjuntoDespues = path.resolve('assets/garantias', esMaster ? 'master-garantia-baterias.jpg' : 'cm-garantia-baterias.jpg')
@@ -694,9 +699,12 @@ async function conversar(payload, ctx, acum) {
         [/\bfulgor\b/i, 'Maracay - CAUCHOS EXPRESS LAS DELICIAS SA\n📍 https://maps.app.goo.gl/y7erRHTKZJjnyvWG9\n📲 0424-3528552\n\nMaracay - AUTOLAVADO SUPREMO SA\n📍 https://maps.app.goo.gl/yxkvZVZAgHrfiCmY6\n📲 0424-3215349\n\nTurmero - FULL POWER CARS, C.A (FULLBATTERY)\n📍 https://maps.app.goo.gl/jpUh4biH3HGyL16J6\n📲 0424-3241939\n\nLa Victoria - DISTRIBUIDORA BATFUL\n📍 https://maps.app.goo.gl/BnUBekrdfpYQk3jMA\n📲 0414-3455662'],
         [/\bac\s*power\b/i, 'Maracay - CAUCHOS EL PROGRESO III, C.A\n📍 https://maps.app.goo.gl/RHipWcoyskLi2Zpc7\n📲 0412-9666576\n\nTurmero - FULL POWER CARS, C.A (FULLBATTERY)\n📍 https://maps.app.goo.gl/jpUh4biH3HGyL16J6\n📲 0424-3241939\n\nLa Victoria - DISTRIBUIDORA BATFUL\n📍 https://maps.app.goo.gl/BnUBekrdfpYQk3jMA\n📲 0414-3455662'],
       ]
-      const hitCentro = centros.find(([re]) => re.test(txtGB))
+      const hitCentro = centros.find(([re]) => re.test(txtGar))
       if (hitCentro) return `${introCentro}\n---\n${hitCentro[1]}`
       if (esReclamoGarBat) return '¿Qué marca de batería compró? 🔋'
+    }
+    if (sinPrecioNiMed && esIntencionGar && !mencionaCau && !mencionaBat) {
+      return '¿El reclamo de garantía es por caucho o por batería? 🙌'
     }
   }
   // No trabajamos por cita: atención estrictamente por orden de llegada (0 tokens)

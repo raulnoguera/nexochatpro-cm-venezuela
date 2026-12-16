@@ -894,6 +894,12 @@ try {
     { message_type: 0, content: 'Duncan' },
   ], { conversationId: 956, tienda: 'maracay', marca: 'Master Cauchos' })
   const rEnvio = await responder([{ message_type: 0, content: 'Hacen envíos por MRW o tienen delivery?' }], { conversationId: 957, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rGarGen = await responder([{ message_type: 0, content: 'Para el reclamo de una garantía por favor' }], { conversationId: 958, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rGarGenBat = await responder([
+    { message_type: 0, content: 'Para el reclamo de una garantía por favor' },
+    { message_type: 1, content: '¿El reclamo de garantía es por caucho o por batería? 🙌' },
+    { message_type: 0, content: 'Mi batería no funciona correctamente' },
+  ], { conversationId: 958, tienda: 'maracay', marca: 'Master Cauchos' })
   const ctxMarcaSinCant = {
     conversationId: 943,
     tienda: 'maracay',
@@ -950,6 +956,8 @@ try {
     assert.match(rGarBatExt, /acercarse al centro de garantía[\s\S]*---\nMaracay - CAUCHOS EXPRESS LAS DELICIAS SA[\s\S]*DISTRIBUIDORA BATFUL/)
     assert.match(rGarBatDun, /acercarse al centro de garantía[\s\S]*---\nPuede ubicar el centro de garantía más cercano[\s\S]*duncan\.com\.ve\/servicentros/)
     assert.match(rEnvio, /No realizamos envíos[\s\S]*delivery[\s\S]*exclusivamente en nuestra tienda/i)
+    assert.equal(rGarGen, '¿El reclamo de garantía es por caucho o por batería? 🙌')
+    assert.equal(rGarGenBat, '¿Qué marca de batería compró? 🔋')
     assert.match(ctxMarcaSinCant.mensajeTotalCauchos, /¿Cuántas unidades necesita/)
     assert.ok(!/1 unidad disponible/.test(ctxMarcaSinCant.mensajeTotalCauchos))
     assert.match(ctxCauOk.mensajeTotalCauchos, /^Sí disponemos la cantidad requerida ✅\n---\n🛞 235\/75\/15 \(2 unidades\)/)
