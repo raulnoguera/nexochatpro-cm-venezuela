@@ -424,17 +424,11 @@ const dibujoBateria = d => {                                  // batería automo
       <path d="M208 86l26-18v10l-26 18z" fill="var(--line)"/>
       <path d="M92 51l116 35 26-18-116-35z" fill="var(--surface)"/>
       ${tapones}
-      <!-- asa arqueada -->
-      <path d="M188 53c-6-31-35-35-46 17" fill="none" stroke-width="4.2"/>
-      <path d="M188 53c-6-31-35-35-46 17" fill="none" stroke="var(--surface)" stroke-width="1.6"/>
-      <circle cx="142" cy="70" r="2.6" fill="var(--surface2)"/>
-      <!-- bornes cilíndricos 3D (- y +) -->
+      <!-- bornes cilíndricos 3D (sin signos: la polaridad varía según la batería) -->
       <path d="M78.5 63v12a7.5 4.2 0 0 0 15 0V63z" fill="var(--surface2)"/>
       <ellipse cx="86" cy="63" rx="7.5" ry="4.2" fill="var(--y)"/>
-      <path d="M83 63h6" stroke="#121212" stroke-width="1.6"/>
       <path d="M176.5 93v12a7.5 4.2 0 0 0 15 0V93z" fill="var(--surface2)"/>
       <ellipse cx="184" cy="93" rx="7.5" ry="4.2" fill="var(--y)"/>
-      <path d="M181 93h6M184 90.8v4.4" stroke="#121212" stroke-width="1.6"/>
     </g>
     <!-- cotas de Largo, Alto y Ancho -->
     <g stroke="currentColor" stroke-width="1.25" fill="none" opacity=".75">
