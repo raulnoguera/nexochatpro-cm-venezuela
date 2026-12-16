@@ -97,6 +97,8 @@ button.del{background:transparent;border:1.5px solid var(--bad);color:var(--bad)
 .colbox label{display:flex;gap:8px;align-items:center;padding:5px 0;font-size:14px;cursor:pointer}.colbox input{width:auto;min-height:0}.colbox .sec{margin-top:8px;min-height:34px;width:100%}
 .xl-pie{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px;color:var(--muted);font-size:12px}
 .fila{display:grid;grid-template-columns:52px minmax(0,1fr) 92px 92px 64px 64px 96px 92px 72px auto;gap:10px;align-items:center;padding:10px 4px;border-top:1px solid var(--line);border-radius:8px;transition:background .3s}
+.fila.mcy{grid-template-columns:52px minmax(0,1fr) 104px 104px 76px 76px auto}
+.fila.ccs{grid-template-columns:52px minmax(0,1fr) 124px 124px 88px auto}
 .fila:first-child{border-top:0}.fila.gu{background:var(--okbg)}.fila.pr{opacity:.55}
 .fila.sinx{grid-template-columns:minmax(0,1fr) auto}
 .th{width:52px;height:52px;border-radius:10px;background:var(--s2);border:1px solid var(--line);object-fit:cover;display:grid;place-items:center;color:var(--muted);font-size:10px;text-align:center;line-height:1.1}
@@ -171,7 +173,7 @@ details summary{cursor:pointer;font-weight:700}
 
 <!-- ===== LISTA DE PRODUCTOS ===== -->
 <section class="vista" id="v-lista">
-  <div class="cab"><div><h1 id="l-tit">Cauchos</h1><p class="sub" id="l-sub"></p></div><div class="acciones"><details class="colmenu" id="colmenu" hidden><summary>Columnas</summary><div class="colbox" id="colbox"></div></details><div class="vsel" role="group" aria-label="Estilo de vista de la lista"><button type="button" data-vista="tarjetas" aria-pressed="true">Tarjetas</button><button type="button" data-vista="tabla" aria-pressed="false">Tabla tipo Excel</button></div><button id="nuevo">＋ Nuevo producto</button></div></div>
+  <div class="cab"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div><h1 id="l-tit">Cauchos</h1><p class="sub" id="l-sub"></p></div><div class="vsel" id="csel" role="group" aria-label="Ciudad del inventario"><button type="button" data-ciudad="maracay" aria-pressed="true">Maracay</button><button type="button" data-ciudad="caracas" aria-pressed="false">Caracas</button></div></div><div class="acciones"><details class="colmenu" id="colmenu" hidden><summary>Columnas</summary><div class="colbox" id="colbox"></div></details><div class="vsel" role="group" aria-label="Estilo de vista de la lista"><button type="button" data-vista="tarjetas" aria-pressed="true">Tarjetas</button><button type="button" data-vista="tabla" aria-pressed="false">Tabla tipo Excel</button></div><button id="nuevo">＋ Nuevo producto</button></div></div>
   <div class="card">
     <div class="barra-h">
       <input id="q" placeholder="Buscar por marca, medida, grupo o tipo" aria-label="Buscar">
@@ -359,14 +361,22 @@ const CFG = {   // campos propios de cada categoría, cómo se titula cada fila 
 }
 
 // ---------- navegación ----------
-const total = i => Math.max(0, (Number(i.cm) || 0) + (Number(i.mc) || 0)) + Math.max(0, Number(i.cc) || 0)
+let CIUDAD = 'maracay'; try { CIUDAD = localStorage.getItem('ciudad_panel') === 'caracas' ? 'caracas' : 'maracay' } catch (_) {}
+const stockMcy = i => Math.max(0, (Number(i.cm) || 0) + (Number(i.mc) || 0))
+const stockCcs = i => Math.max(0, Number(i.cc) || 0)
+const stockCiudad = i => (CIUDAD === 'caracas' ? stockCcs(i) : stockMcy(i))
+const precioCiudad = i => (CIUDAD === 'caracas' ? (Number(i.usd_c) || 0) : (Number(i.usd) || 0))
+const esDeCaracas = i => i.solo === 'caracas' || Number(i.usd_c) > 0 || (i.cc !== '' && i.cc != null) || Boolean(i.codigo_ccs)
+const enCiudadPanel = i => (esTablaEspecial() ? true : CIUDAD === 'caracas' ? esDeCaracas(i) : i.solo !== 'caracas')
+const total = i => stockMcy(i) + stockCcs(i)
 const FILTROS = {
   sin_foto: { t: 'Sin foto', corto: 'sin foto', fn: i => !i.imagen },
-  sin_precio: { t: 'Sin precio', corto: 'sin precio', fn: i => !(i.usd > 0) },
-  agotados: { t: 'Agotados', corto: 'agotados', fn: i => total(i) <= 0 },
+  sin_precio: { t: 'Sin precio', corto: 'sin precio', fn: i => !(precioCiudad(i) > 0) },
+  agotados: { t: 'Agotados', corto: 'agotados', fn: i => stockCiudad(i) <= 0 },
   sin_caracas: { t: 'Sin dato de Caracas', corto: 'sin dato de Caracas', fn: i => i.cc === '' },
   sin_precio_caracas: { t: 'Sin precio en Caracas', corto: 'sin precio en Caracas', fn: i => !(i.usd_c > 0) },
 }
+const filtrosDeCiudad = () => (CIUDAD === 'caracas' ? ['sin_foto', 'sin_precio_caracas', 'agotados'] : ['sin_foto', 'sin_precio', 'agotados'])
 function ruta() { const [v, f] = location.hash.replace(/^#\/?/, '').split('/'); return [NOMBRES[v] || ['inicio', 'ajustes', 'excel', 'carrusel', 'accesos', 'miclave'].includes(v) ? v : 'inicio', FILTROS[f] ? f : ''] }
 async function mostrar() {
   const [v, f] = ruta()
@@ -374,9 +384,12 @@ async function mostrar() {
   $$('.vista').forEach(s => s.classList.remove('on'))
   if (NOMBRES[v]) {
     $('#v-lista').classList.add('on')
-    if (CAT !== v || FILTRO !== f || !ITEMS.length) { CAT = v; FILTRO = f; pag = 0; $('#q').value = ''; $('#fm').value = ''; $('#ord').value = 'marca' }
+    if (CAT !== v || FILTRO !== f || !ITEMS.length) {
+      CAT = v; FILTRO = f; pag = 0; $('#q').value = ''; $('#fm').value = ''; $('#ord').value = 'marca'
+      if (f === 'sin_caracas' || f === 'sin_precio_caracas') { CIUDAD = 'caracas'; try { localStorage.setItem('ciudad_panel', CIUDAD) } catch (_) {} }
+    }
     $('#l-tit').textContent = NOMBRES[v]; $('#nuevo').textContent = CAT === 'servicios_vehiculos' ? '＋ Nuevo servicio' : esTablaEspecial() ? '＋ Nuevo vehículo' : '＋ Nuevo producto'
-    $('#ord').hidden = esTablaEspecial(); $('#aviso').hidden = esTablaEspecial()
+    $('#ord').hidden = esTablaEspecial(); $('#aviso').hidden = esTablaEspecial(); $('#csel').hidden = esTablaEspecial()
     try { await cargar(); if (NUEVO_AL_ABRIR) { NUEVO_AL_ABRIR = false; abrir(null) } } catch (er) { $('#cont').textContent = er.message }
   } else { $('#v-' + v).classList.add('on'); if (v === 'inicio') cargarInicio().catch(er => { $('#ini-sub').textContent = er.message }); if (v === 'accesos') cargarAccesos().catch(er => { $('#acc-msg').textContent = er.message }); if (v === 'carrusel') cargarCarrusel().catch(er => { $('#car-msg').className = 'err'; $('#car-msg').textContent = er.message }); if (v === 'ajustes') cargarAjustes().catch(er => { $('#ajmsg').className = 'err'; $('#ajmsg').textContent = er.message }) }
   window.scrollTo(0, 0)
@@ -417,23 +430,32 @@ async function cargarInicio() {
 $('#ini-nuevo').onclick = () => { NUEVO_AL_ABRIR = true; location.hash = '#cauchos' }
 
 // ---------- lista ----------
+const itemsCiudad = () => {
+  if (esTablaEspecial()) return ITEMS
+  if (CIUDAD === 'caracas' && (FILTRO === 'sin_caracas' || FILTRO === 'sin_precio_caracas')) return ITEMS
+  return ITEMS.filter(enCiudadPanel)
+}
 const ordenar = r => {
   const o = $('#ord').value
-  return esTablaEspecial() ? r : r.slice().sort(o === 'menor' ? (a, b) => (a.usd || 1e9) - (b.usd || 1e9) : o === 'mayor' ? (a, b) => b.usd - a.usd : o === 'stock' ? (a, b) => total(b) - total(a) : (a, b) => a.marca.localeCompare(b.marca, 'es') || CFG[CAT].titulo(a).localeCompare(CFG[CAT].titulo(b), 'es', { numeric: true }))
+  return esTablaEspecial() ? r : r.slice().sort(o === 'menor' ? (a, b) => (precioCiudad(a) || 1e9) - (precioCiudad(b) || 1e9) : o === 'mayor' ? (a, b) => precioCiudad(b) - precioCiudad(a) : o === 'stock' ? (a, b) => stockCiudad(b) - stockCiudad(a) : (a, b) => a.marca.localeCompare(b.marca, 'es') || CFG[CAT].titulo(a).localeCompare(CFG[CAT].titulo(b), 'es', { numeric: true }))
 }
 const filtrados = () => {
   const tok = $('#q').value.split(/\s+/).map(norm).filter(Boolean), m = $('#fm').value
-  return ordenar(ITEMS.filter(i => (!m || i.marca === m) && (!FILTRO || FILTROS[FILTRO].fn(i)) && tok.every(x => norm(CFG[CAT].buscar(i)).includes(x))))
+  return ordenar(itemsCiudad().filter(i => (!m || i.marca === m) && (!FILTRO || FILTROS[FILTRO].fn(i)) && tok.every(x => norm(CFG[CAT].buscar(i)).includes(x))))
 }
 const num = v => (v === '' || v == null ? '' : v)
 function fila(i, c) {
+  const esCcs = CIUDAD === 'caracas'
   const etiq = i.etiqueta ? ` <span class="tag">${esc(i.etiqueta)}</span>` : '', det = c.detalle(i)
-  const avisos = (i.usd > 0 ? '' : '<span class="tag a">Consultar precio</span>') + (total(i) <= 0 ? '<span class="tag r">Agotado</span>' : '') + (i.manual ? '<span class="tag">a mano</span>' : '')
+  const avisos = (precioCiudad(i) > 0 ? '' : '<span class="tag a">Consultar precio</span>') + (stockCiudad(i) <= 0 ? '<span class="tag r">Agotado</span>' : '') + (i.manual ? '<span class="tag">a mano</span>' : '')
   const cel = (f, t, v, step, ph = '') => `<label class="cel"><span>${t}</span><input data-f="${f}" type="number"${['cm', 'mc', 'cc'].includes(f) ? '' : ' min="0"'} step="${step}" inputmode="decimal" value="${esc(num(v))}" placeholder="${ph}" aria-label="${t} de ${esc(i.marca)}"></label>`
-  return `<div class="fila" data-sku="${i.sku}">
+  const celdas = esCcs
+    ? `${cel('usd_c', 'Precio Caracas $', i.usd_c, '0.01', '—')}${cel('usd_bs_c', 'Equiv. Bs Caracas', i.usd_bs_c, '0.01', '—')}${cel('cc', 'Caracas', i.cc, '1', '—')}`
+    : `${cel('usd', 'Precio $', i.usd, '0.01')}${cel('usd_bs', 'Equiv. Bs', i.usd_bs, '0.01')}${cel('cm', 'CM', i.cm, '1')}${cel('mc', 'Master', i.mc, '1')}`
+  return `<div class="fila ${esCcs ? 'ccs' : 'mcy'}" data-sku="${i.sku}">
     ${i.imagen ? `<img class="th" src="${IMG}${i.imagen}" alt="" loading="lazy">` : '<div class="th">Sin foto</div>'}
     <div class="nm"><b>${esc(i.marca)} · ${esc(c.titulo(i))}</b><small>${esc(det)}${etiq}</small> ${avisos}</div>
-    ${cel('usd', 'Precio $', i.usd, '0.01')}${cel('usd_bs', 'Equiv. Bs', i.usd_bs, '0.01')}${cel('cm', 'CM', i.cm, '1')}${cel('mc', 'Master', i.mc, '1')}${cel('usd_c', 'Precio Caracas $', i.usd_c, '0.01', '—')}${cel('usd_bs_c', 'Equiv. Bs Caracas', i.usd_bs_c, '0.01', '—')}${cel('cc', 'Caracas', i.cc, '1', '—')}
+    ${celdas}
     <div class="acc"><button class="sec" data-e="${i.sku}">Editar</button><button class="del" data-d="${i.sku}" title="Eliminar">Eliminar</button></div></div>`
 }
 // Vista «tabla tipo Excel»: las mismas columnas que el archivo, con el precio y las existencias editables en la celda
@@ -458,7 +480,10 @@ const filaTabla = (i, cols, n) => `<tr data-sku="${i.sku}" data-n="${n}"${!esTab
 // columnas que el usuario quiere ver (se recuerdan por categoría) y orden por columna (se toca el título)
 const ocultas = () => { try { return JSON.parse(localStorage.getItem('cols_ocultas_' + CAT) || '[]') } catch (_) { return [] } }
 const guardarOcultas = l => { try { localStorage.setItem('cols_ocultas_' + CAT, JSON.stringify(l)) } catch (_) {} }
-const colsVisibles = () => COLS[CAT].filter(c => !ocultas().includes(c.t))
+const COLS_MCY = new Set(['usd', 'usd_bs', 'cm', 'mc'])
+const COLS_CCS = new Set(['usd_c', 'usd_bs_c', 'cc'])
+const colsDeCiudad = () => COLS[CAT].filter(c => !c.f || esTablaEspecial() || (CIUDAD === 'caracas' ? COLS_CCS.has(c.f) : COLS_MCY.has(c.f)))
+const colsVisibles = () => colsDeCiudad().filter(c => !ocultas().includes(c.t))
 const ORD_T = {}                                                       // por categoría: { t: título de la columna, d: 1 ascendente / -1 descendente }
 const ordenadas = r => {
   const o = ORD_T[CAT], col = o && COLS[CAT].find(c => c.t === o.t); if (!col) return r
@@ -472,7 +497,7 @@ const pintarColumnas = () => {
   $('#colmenu').hidden = VISTA !== 'tabla'
   if (VISTA !== 'tabla') return
   const of = ocultas()
-  $('#colbox').innerHTML = COLS[CAT].map(c => `<label><input type="checkbox" data-col="${esc(c.t)}" ${of.includes(c.t) ? '' : 'checked'}> ${esc(c.t)}</label>`).join('') + '<button type="button" class="sec" data-col-todas>Mostrar todas</button>'
+  $('#colbox').innerHTML = colsDeCiudad().map(c => `<label><input type="checkbox" data-col="${esc(c.t)}" ${of.includes(c.t) ? '' : 'checked'}> ${esc(c.t)}</label>`).join('') + '<button type="button" class="sec" data-col-todas>Mostrar todas</button>'
 }
 document.addEventListener('change', e => {
   const k = e.target.closest('[data-col]'); if (!k) return
@@ -486,25 +511,41 @@ document.addEventListener('click', e => {
   if (th) { const o = ORD_T[CAT]; ORD_T[CAT] = !o || o.t !== th.dataset.t ? { t: th.dataset.t, d: 1 } : o.d === 1 ? { t: th.dataset.t, d: -1 } : null; pag = 0; pintar(); return }   // 1.º ascendente, 2.º descendente, 3.º quita el orden
   if (!e.target.closest('#colmenu')) $('#colmenu').removeAttribute('open')
 })
-const pintarVista = () => $$('.vsel button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === VISTA)))
-$$('.vsel button').forEach(b => b.onclick = () => { VISTA = b.dataset.vista; try { localStorage.setItem('vista_lista', VISTA) } catch (_) {} pag = 0; pintar() })
+const pintarCiudad = () => $$('#csel button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ciudad === CIUDAD)))
+$$('#csel button').forEach(b => b.onclick = () => {
+  CIUDAD = b.dataset.ciudad
+  try { localStorage.setItem('ciudad_panel', CIUDAD) } catch (_) {}
+  if (FILTRO && !filtrosDeCiudad().includes(FILTRO)) { FILTRO = ''; history.replaceState(null, '', '#' + CAT) }
+  pag = 0; $('#fm').value = ''; actualizarMarcasFiltro(); pintar()
+})
+const actualizarMarcasFiltro = () => {
+  const base = itemsCiudad(), marcas = [...new Set(base.map(i => i.marca))].sort(), cur = $('#fm').value
+  $('#fm').innerHTML = '<option value="">Todas las marcas</option>' + marcas.map(m => `<option ${m === cur ? 'selected' : ''}>${esc(m)}</option>`).join('')
+}
+const pintarVista = () => $$('.vsel button[data-vista]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === VISTA)))
+$$('.vsel button[data-vista]').forEach(b => b.onclick = () => { VISTA = b.dataset.vista; try { localStorage.setItem('vista_lista', VISTA) } catch (_) {} pag = 0; pintar() })
 function pintar() {
-  pintarVista(); pintarColumnas()
+  pintarCiudad(); pintarVista(); pintarColumnas()
+  const base = itemsCiudad()
   const r = VISTA === 'tabla' ? ordenadas(filtrados()) : filtrados(), tam = TAM(), max = Math.max(0, Math.ceil(r.length / tam) - 1); pag = Math.min(pag, max); const c = CFG[CAT]
-  $('#chips').innerHTML = esTablaEspecial() ? '' : [['', 'Todos', ITEMS.length], ...Object.entries(FILTROS).map(([k, x]) => [k, x.t, ITEMS.filter(x.fn).length])].map(([k, t, n]) => `<button class="chip" data-fl="${k}" aria-pressed="${FILTRO === k}">${t}<small>${n}</small></button>`).join('')
+  $('#chips').innerHTML = esTablaEspecial() ? '' : [['', 'Todos', base.length], ...filtrosDeCiudad().map(k => [k, FILTROS[k].t, base.filter(FILTROS[k].fn).length])].map(([k, t, n]) => `<button class="chip" data-fl="${k}" aria-pressed="${FILTRO === k}">${t}<small>${n}</small></button>`).join('')
   const etiqPlural = CAT === 'servicios_vehiculos' ? 'tarifas' : esTablaEspecial() ? 'vehículos' : 'productos'
-  $('#l-sub').textContent = `${ITEMS.length} ${esc(etiqPlural)}${r.length !== ITEMS.length ? ` · ${r.length} con este filtro` : ''}`
-  $('#cont').innerHTML = VISTA === 'tabla' ? tablaHtml(r.slice(pag * tam, pag * tam + tam), pag * tam) : esTablaEspecial() ? r.slice(pag * PAG, pag * PAG + PAG).map(i => `<div class="fila sinx"><div class="nm"><b>${esc(i.marca)} · ${esc(c.titulo(i))}${i.manual ? '<span class="tag">a mano</span>' : ''}</b><small>${esc(c.detalle(i))}</small></div>
+  const etiqCiu = esTablaEspecial() ? '' : ` en ${CIUDAD === 'caracas' ? 'Caracas' : 'Maracay'}`
+  $('#l-sub').textContent = `${base.length} ${esc(etiqPlural)}${etiqCiu}${r.length !== base.length ? ` · ${r.length} con este filtro` : ''}`
+  const vacioMsg = CIUDAD === 'caracas' && !base.length && !esTablaEspecial()
+    ? '<p class="muted">Todavía no hay productos cargados para <b>Caracas</b> en esta categoría. Puedes subir el Excel de Caracas desde «Cargar Excel» o agregar uno con «＋ Nuevo producto».</p>'
+    : '<p class="muted">No hay productos con ese filtro.</p>'
+  $('#cont').innerHTML = VISTA === 'tabla' ? (r.length ? tablaHtml(r.slice(pag * tam, pag * tam + tam), pag * tam) : vacioMsg) : esTablaEspecial() ? r.slice(pag * PAG, pag * PAG + PAG).map(i => `<div class="fila sinx"><div class="nm"><b>${esc(i.marca)} · ${esc(c.titulo(i))}${i.manual ? '<span class="tag">a mano</span>' : ''}</b><small>${esc(c.detalle(i))}</small></div>
     <div class="acc"><button class="sec" data-e="${i.sku}">Editar</button><button class="del" data-d="${i.sku}">Eliminar</button></div></div>`).join('') || '<p class="muted">Todavía no hay registros cargados en esta sección.</p>'
-    : r.slice(pag * PAG, pag * PAG + PAG).map(i => fila(i, c)).join('') || '<p class="muted">No hay productos con ese filtro.</p>'
+    : r.slice(pag * PAG, pag * PAG + PAG).map(i => fila(i, c)).join('') || vacioMsg
   $('#pgi').textContent = `Página ${pag + 1} de ${max + 1}${VISTA === 'tabla' && r.length ? ` · filas ${pag * tam + 1}–${Math.min(r.length, pag * tam + tam)} de ${r.length}` : ''}`
   $('#prev').disabled = pag === 0; $('#next').disabled = pag >= max
 }
 const opciones = (id, vals) => { $(id).innerHTML = [...new Set(vals.filter(Boolean))].sort().map(v => `<option value="${esc(v)}">`).join('') }
 async function cargar() {
   ITEMS = await api('GET', `/${CAT}/items`)
-  const marcas = [...new Set(ITEMS.map(i => i.marca))].sort(), cur = $('#fm').value
-  $('#fm').innerHTML = '<option value="">Todas las marcas</option>' + marcas.map(m => `<option ${m === cur ? 'selected' : ''}>${esc(m)}</option>`).join('')
+  actualizarMarcasFiltro()
+  const marcas = [...new Set(ITEMS.map(i => i.marca))].sort()
   opciones('#marcas', marcas); opciones('#grupos', (esCompat() ? (await api('GET', '/baterias/items')) : ITEMS).map(i => i.grupo)); opciones('#tipos', ITEMS.map(i => i.tipo)); opciones('#presentaciones', ITEMS.map(i => i.presentacion))
   pintar()
 }
@@ -533,7 +574,8 @@ document.addEventListener('change', async e => {
     Object.assign(it, { usd: nuevo.usd, usd_bs: nuevo.usd_bs, usd_c: nuevo.usd_c, usd_bs_c: nuevo.usd_bs_c, cm: nuevo.cm, mc: nuevo.mc, cc: nuevo.cc })
     row.outerHTML = row.tagName === 'TR' ? filaTabla(it, colsVisibles(), Number(row.dataset.n)) : fila(it, CFG[CAT])
     const nf = $$('[data-sku]').find(x => x.dataset.sku === it.sku); nf.classList.add('gu'); setTimeout(() => nf.classList.remove('gu'), 1200)
-    $$('#chips .chip').forEach(b => { const k = b.dataset.fl; b.querySelector('small').textContent = k ? ITEMS.filter(FILTROS[k].fn).length : ITEMS.length })
+    const baseC = itemsCiudad()
+    $$('#chips .chip').forEach(b => { const k = b.dataset.fl; b.querySelector('small').textContent = k ? baseC.filter(FILTROS[k].fn).length : baseC.length })
   } catch (er) { row.classList.remove('pr'); inp.value = it[campo] ?? ''; inp.classList.add('mal'); setTimeout(() => inp.classList.remove('mal'), 2500); toast(er.message) }
 })
 
