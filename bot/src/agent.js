@@ -648,15 +648,17 @@ async function conversar(payload, ctx, acum) {
     const txtM = String(ultimoCliente.content || '').trim()
     if (/^\s*(?:quiero\s+(?:el\s+|mi\s+|un\s+)?)?cup[oó]n(?:\s+de)?\s+servicios?\s*[.!?🙌✨]*$/i.test(txtM)) {
       ctx.adjunto = path.resolve('assets/cupones', esMaster ? 'master-cupon-servicio.jpg' : 'cm-cupon-servicio.jpg')
+      const sp = '\n\u200B\n'
       return esMaster
-        ? '🛞 EN MASTER CAUCHOS 🛞\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón:\n\n20% DE DESCUENTO EN SERVICIOS 🔥🔥🔥\n\n🛑 Válido por 60 días 🛑\n\n¡Síguenos en Instagram!\n@MASTERCAUCHOS\n👉 https://goo.su/aU2Yj'
-        : '🛞 C⚡M MARACAY 🏁\n\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón para:\n\n20% DE DESCUENTO EN SERVICIOS ✨\n\n🛑 Válido por 60 días 🛑\n\n¡Síguenos en Instagram!\n@CMMARACAY\n👉 https://goo.su/1KUAK3'
+        ? `🛞 EN MASTER CAUCHOS 🛞\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón:${sp}20% DE DESCUENTO EN SERVICIOS 🔥🔥🔥${sp}🛑 Válido por 60 días 🛑${sp}¡Síguenos en Instagram!\n@MASTERCAUCHOS\n👉 https://goo.su/aU2Yj`
+        : `🛞 C⚡M MARACAY 🏁${sp}Queremos cuidar de tu vehículo. Por eso, te damos un cupón para:${sp}20% DE DESCUENTO EN SERVICIOS ✨${sp}🛑 Válido por 60 días 🛑${sp}¡Síguenos en Instagram!\n@CMMARACAY\n👉 https://goo.su/1KUAK3`
     }
     if (/^\s*(?:quiero\s+(?:el\s+|mi\s+|un\s+)?)?cup[oó]n(?:\s+(?:de\s+)?(?:cambio\s+de\s+)?aceite)?\s*[.!?🙌✨]*$/i.test(txtM)) {
       ctx.adjunto = path.resolve('assets/cupones', esMaster ? 'master-cupon-aceite.jpg' : 'cm-cupon-aceite.jpg')
+      const sp = '\n\u200B\n'
       return esMaster
-        ? '🛞 EN MASTER CAUCHOS 🛞\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón:\n\nPARA 1 SERVICIO DE CAMBIO DE ACEITE GRATIS 🔥🔥🔥\n\n   🛑 Válido por 60 días 🛑\n❗SOLO MANO DE OBRA❗\n\n¡Síguenos en Instagram!\n@MASTERCAUCHOS\n👉 https://goo.su/aU2Yj'
-        : '🛞 C⚡M MARACAY 🏁\n\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón para:\n\n1 SERVICIO DE CAMBIO DE ACEITE GRATIS\n❗SOLO MANO DE OBRA❗\n\n🛑 Válido por 60 días 🛑\n\n¡Síguenos en Instagram!\n@CMMARACAY\n👉 https://goo.su/1KUAK3'
+        ? `🛞 EN MASTER CAUCHOS 🛞\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón:${sp}PARA 1 SERVICIO DE CAMBIO DE ACEITE GRATIS 🔥🔥🔥${sp}🛑 Válido por 60 días 🛑\n❗SOLO MANO DE OBRA❗${sp}¡Síguenos en Instagram!\n@MASTERCAUCHOS\n👉 https://goo.su/aU2Yj`
+        : `🛞 C⚡M MARACAY 🏁${sp}Queremos cuidar de tu vehículo. Por eso, te damos un cupón para:${sp}1 SERVICIO DE CAMBIO DE ACEITE GRATIS\n❗SOLO MANO DE OBRA❗${sp}🛑 Válido por 60 días 🛑${sp}¡Síguenos en Instagram!\n@CMMARACAY\n👉 https://goo.su/1KUAK3`
     }
     if (/\b(comprando\s+(?:divisas?|d[oó]lares?|efectivo|verdes)|compran\s+(?:divisas?|d[oó]lares?|efectivo|verdes)|compra\s+de\s+divisas?|a\s+c[oó]mo\s+(?:est[aá]n\s+)?comprando|a\s+cu[aá]nto\s+(?:est[aá]n\s+)?comprando|est[aá]n\s+comprando)\b/i.test(txtM) && !TIENE_MEDIDA_CAUCHO.test(txtM)) {
       return esMaster
