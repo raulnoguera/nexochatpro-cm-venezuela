@@ -864,6 +864,10 @@ try {
   const rCashea = await responder([
     { message_type: 0, content: 'Tienen cashea?' },
   ], { conversationId: 947, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rTasaBs = await responder([
+    { message_type: 1, content: '🔋BATERIAS PARA UNO NUEVAS🔋\n\nPara con el tipo de cambio oficial de la moneda extranjera de mayor valor publicada por el BCV/€.' },
+    { message_type: 0, content: 'Esos precios son a BCV o en $?' },
+  ], { conversationId: 948, tienda: 'maracay', marca: 'Master Cauchos' })
   const ctxMarcaSinCant = {
     conversationId: 943,
     tienda: 'maracay',
@@ -904,6 +908,8 @@ try {
     assert.match(rCita, /Atendemos por orden de llegada, debe llegar al menos 20 min antes de nuestra hora de cierre/)
     assert.match(rCashea, /no contamos con Cashea ni algún otro método de financiamiento/i)
     assert.ok(!/en esta sede/i.test(rCashea))
+    assert.match(rTasaBs, /para pagos en bolívares, calculados con el tipo de cambio oficial.*BCV \(€\)/i)
+    assert.ok(!/son de referencia en d[oó]lares/i.test(rTasaBs))
     assert.match(ctxMarcaSinCant.mensajeTotalCauchos, /¿Cuántas unidades necesita/)
     assert.ok(!/1 unidad disponible/.test(ctxMarcaSinCant.mensajeTotalCauchos))
     assert.match(ctxCauOk.mensajeTotalCauchos, /^Sí disponemos la cantidad requerida ✅\n---\n🛞 235\/75\/15 \(2 unidades\)/)

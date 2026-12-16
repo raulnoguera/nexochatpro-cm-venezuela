@@ -346,6 +346,13 @@ const FLUJOS = [
         ],
       },
       {
+        u: 'Esos precios son a BCV o en $?',
+        check: (t) => [
+          !/para pagos en bolívares, calculados con el tipo de cambio oficial.*BCV \(€\)/i.test(t) && 'no aclaró que la lista es para pagos en bolívares a tasa BCV (€)',
+          /referencia en d[oó]lares/i.test(t) && 'dijo incorrectamente que son de referencia en dólares',
+        ],
+      },
+      {
         u: 'Marca habilead',
         check: (t) => [
           !/cu[aá]ntas unidades/i.test(t) && 'no preguntó cuántas unidades necesita',
