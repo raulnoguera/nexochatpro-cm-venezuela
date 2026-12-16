@@ -750,7 +750,7 @@ async function cargarLibroXlsx(buffer) {
   }
 }
 
-const HOJAS = { cauchos: /^(inventario\s+(de\s+)?)?caucho/i, baterias: /^(inventario\s+(de\s+)?)?bater/i, aceites: /^(inventario\s+(de\s+)?)?aceite/i, filtros: /^(inventario\s+(de\s+)?)?filtros?\b/i, bicicletas: /bicicleta/i, otros: /^otros?\b/i, servicios_vehiculos: /^servicios?\s+(de\s+)?veh[ií]culos?$|^servicios$/i, alineacion: /alineaci[oó]n/i, compatibilidad: /compat|aplicaci[oó]n/i }
+const HOJAS = { cauchos: /^(inventario\s+(de\s+)?)?caucho/i, baterias: /^(inventario\s+(de\s+)?)?bater/i, aceites: /^(inventario\s+(de\s+)?)?aceite/i, filtros: /^(inventario\s+(de\s+)?)?filtros?\b/i, bicicletas: /bicicleta/i, otros: /^otros?\b/i, servicios_vehiculos: /^servicios?\s+(de\s+)?veh[ií]culos?$|^servicios$/i, alineacion: /alineaci[oó]n/i, compatibilidad: /^(?!.*filtro).*(compat|aplicaci[oó]n)/i }
 export async function leerExcel(buffer, op = {}) {
   const wb = await cargarLibroXlsx(buffer)
   const out = {}
