@@ -801,7 +801,7 @@ export async function ejecutar(nombre, input, ctx) {
     }
     let r = inventario().filter(x => enCiudad(x, tienda))
     if (input.medida) r = r.filter(x => normMed(x.medida).includes(normMed(input.medida)))
-    if (input.rin) r = r.filter(x => x.rin === input.rin)
+    if (input.rin && !input.medida) r = r.filter(x => x.rin === input.rin)
     // Si el cliente dio una medida nueva (ej. "Necesito también caucho 235/75/15") sin elegir marca ni indicar cantidad real, ignorar cantidad inventada por el LLM y no arrastrar marca de otra medida
     const medPedidaNorm = input.medida ? normMed(input.medida) : ''
     const esMismaMedidaActiva = Boolean(ctx?.ultimaMedidaCauchos && (!medPedidaNorm || normMed(ctx.ultimaMedidaCauchos) === medPedidaNorm))
@@ -864,7 +864,8 @@ export async function ejecutar(nombre, input, ctx) {
       if (x.modelo) modRealPorIdx.set(obj, x.modelo)
       resultados.push(obj)
     }
-    const cantCauchos = input.cantidad || ((input.marca || input.codigo) ? (extraerCantidadCauchosTexto(ctx?.ultimoTextoCliente) ?? ctx?.cantidadCauchosPendiente) : undefined)
+    const cantTxtCau = (input.marca || input.codigo) ? extraerCantidadCauchosTexto(ctx?.ultimoTextoCliente) : undefined
+    const cantCauchos = cantTxtCau ?? input.cantidad ?? ((input.marca || input.codigo) ? ctx?.cantidadCauchosPendiente : undefined)
     conTotalesCauchos(resultados, cantCauchos)
     const disp = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd !== undefined)
     // Garantía real de cada caucho (columna GARANTIA del inventario): si todos tienen la misma va en el bloque INCLUYE; si hay mezcla, se indica junto a cada marca
@@ -1121,7 +1122,10 @@ export async function ejecutar(nombre, input, ctx) {
     }
     const cantNumAceite = !bat ? Math.trunc(Number(input.cantidad) || 0) : 0
     if (bat) {
-      if (input.grupo) r = tiene('grupo', input.grupo)
+      if (input.grupo) {
+        const gLimpio = String(input.grupo).replace(/^\s*grupo\s+/i, '').trim()
+        if (gLimpio) r = r.filter(x => gruposDe(x.grupo).some(g => norm(g) === norm(gLimpio)) || norm(x.grupo).includes(norm(gLimpio)))
+      }
       if (input.amperaje) r = r.filter(x => x.amp === input.amperaje)
       if (!input.marca && ctx?.ultimoContextoBat && ctx?.ultimoTextoCliente) {
         const mAuto = detectarMarcaEnTexto(ctx.ultimoTextoCliente, r.flatMap(x => [`${x.marca} ${codigoCortoBateria(x)}`, x.marca]))
