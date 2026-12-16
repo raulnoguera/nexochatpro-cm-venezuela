@@ -482,7 +482,7 @@ try {
     assert.match(b13.mensaje_lista_bs, /BCV\/€\.$/)
     assert.match(b13.mensaje_lista_divisas, /^🛞 165\/70\/13\n\n-Cotechoo = 29\n-Sportrak SP716 = 33\n-Habilead AT = 42\n-Firestone Multihawk = 60\n\n✅ INCLUYE:/)
     assert.match(b13.mensaje_lista_divisas, /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE\.$/)
-    assert.match(b13.mensaje_oferta_divisas, /descuento adicional ✨[\s\S]*pagos en divisas\?$/)
+    assert.match(b13.mensaje_oferta_divisas, /descuento adicional de 9%✨[\s\S]*pagos en divisas\?$/)
   })
   ok('conEnlace une cualquier --- accidental entre marcas e inserta el enlace web con foto y detalles como 2do mensaje antes de la oferta en divisas', () => {
     const malCortado = b13.mensaje_lista_bs.replace('\n-Sportrak', '\n---\n-Sportrak') + '\n---\n' + b13.mensaje_oferta_divisas
