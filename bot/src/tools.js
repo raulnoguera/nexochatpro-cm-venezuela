@@ -1331,12 +1331,16 @@ export async function ejecutar(nombre, input, ctx) {
     let compatFiltro = null
     if (input.vehiculo_marca || input.vehiculo_modelo) {
       const toksMod = String(input.vehiculo_modelo || '').split(/\s+/).map(norm).filter(Boolean)
-      let filas = compatibilidadFiltros().filter(c => {
-        if (input.vehiculo_marca && !norm(c.marca).includes(norm(input.vehiculo_marca))) return false
-        if (toksMod.length && !toksMod.every(tk => norm(`${c.marca} ${c.modelo} ${c.motor || ''}`).includes(tk))) return false
+      const buscarCompat = (toks, conMarca) => compatibilidadFiltros().filter(c => {
+        if (conMarca && input.vehiculo_marca && !norm(c.marca).includes(norm(input.vehiculo_marca))) return false
+        if (toks.length && !toks.every(tk => norm(`${c.marca} ${c.modelo} ${c.motor || ''}`).includes(tk))) return false
         if (input.anio && !((c.desde || 0) <= input.anio && input.anio <= (c.hasta || 9999))) return false
         return true
       })
+      let filas = buscarCompat(toksMod, true)
+      // Versiones comerciales (ej. «Optra Limited», «Aveo LT») que el catálogo Millard agrupa bajo el modelo base: se reintenta quitando palabras del final
+      for (let k = toksMod.length - 1; !filas.length && k >= 1; k--) filas = buscarCompat(toksMod.slice(0, k), true)
+      if (!filas.length && input.vehiculo_marca && toksMod.length) filas = buscarCompat(toksMod.slice(0, 1), false)
       if (input.motor && filas.length) {
         const porMotor = filas.filter(c => norm(c.motor).includes(norm(input.motor)))
         if (porMotor.length) filas = porMotor
@@ -1387,7 +1391,13 @@ export async function ejecutar(nombre, input, ctx) {
       const variosTipos = Boolean(compatFiltro?.aviso_motor)
       const linF = dispFil.map(x => `-${x.marca}${x.modelo_filtro ? ` (${x.modelo_filtro})` : ''}${variosTipos && x.tipo_filtro ? ` [${x.tipo_filtro}]` : ''} = ${x.pagando_en_dolares_usd}`).join('\n')
       const notaMotor = variosTipos ? '\n\n(Este modelo puede usar más de una referencia según la versión del motor; lo confirmamos al revisar su vehículo).' : ''
-      mensajeFiltro = `${cabF}\n\n${linF}${notaMotor}\n\n(Con nuestros combos de cambio de aceite el filtro estándar ya viene incluido; si desea marca Millard solo cancela 2 adicionales).\n\n${pieListaBs(t)}`
+      const pMill = dispFil.filter(x => /millard/i.test(x.marca)).map(x => x.pagando_en_dolares_usd)
+      const pStd = dispFil.filter(x => !/millard/i.test(x.marca)).map(x => x.pagando_en_dolares_usd)
+      const difMill = pMill.length && pStd.length ? Math.round((Math.min(...pMill) - Math.min(...pStd)) * 100) / 100 : 0
+      const notaCombo = difMill > 0
+        ? `(Con nuestros combos de cambio de aceite el filtro estándar ya viene incluido; si desea marca Millard solo cancela ${String(difMill).replace('.', ',')} adicionales).`
+        : '(Con nuestros combos de cambio de aceite el filtro estándar ya viene incluido).'
+      mensajeFiltro = `${cabF}\n\n${linF}${notaMotor}\n\n${notaCombo}\n\n${pieListaBs(t)}`
       if (ctx) ctx.mensajeTotalCauchos = mensajeFiltro
     }
     return {
@@ -1396,7 +1406,7 @@ export async function ejecutar(nombre, input, ctx) {
       ...agrupaTasa(resultados),
       ...(compatFiltro && { compatibilidad: compatFiltro }),
       ...(mensajeFiltro && { mensaje_oficial: mensajeFiltro }),
-      regla_filtros: 'Solo vendemos filtros de aceite. Todas las marcas cuestan 6 excepto Millard que cuesta 8 (si el cliente lleva combo de cambio de aceite y quiere filtro marca Millard, cancela solo 2 adicionales).',
+      regla_filtros: 'Solo vendemos filtros de aceite. Usa exactamente los precios de resultados (Millard es la marca más costosa); con combo de cambio de aceite el filtro estándar ya viene incluido y si quiere Millard solo cancela la diferencia indicada en mensaje_oficial.',
       total_coincidencias: r.length,
       resultados,
       nota: !r.length ? 'Sin existencia disponible de ese filtro en esta ciudad' : undefined,
