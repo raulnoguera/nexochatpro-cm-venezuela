@@ -900,6 +900,18 @@ try {
     { message_type: 1, content: '¿El reclamo de garantía es por caucho o por batería? 🙌' },
     { message_type: 0, content: 'Mi batería no funciona correctamente' },
   ], { conversationId: 958, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rGarPrueba = await responder([
+    { message_type: 0, content: 'Necesito información para una garantía' },
+    { message_type: 0, content: '#prueba' },
+  ], { conversationId: 959, tienda: 'maracay', marca: 'CM Maracay' })
+  const ctxGarPruebaCau = { conversationId: 959, tienda: 'maracay', marca: 'CM Maracay' }
+  const rGarPruebaCau = await responder([
+    { message_type: 0, content: 'Necesito información para una garantía' },
+    { message_type: 0, content: '#prueba' },
+    { message_type: 1, content: 'Gracias por comunicarte con C⚡M MARACAY 🏁\n\n¿El reclamo de garantía es por caucho o por batería? 🙌' },
+    { message_type: 0, content: 'Es un caucho, lo compre hace unos meses' },
+  ], ctxGarPruebaCau)
+  const rGarBatCorta = await responder([{ message_type: 0, content: 'Para garantía de batería' }], { conversationId: 960, tienda: 'maracay', marca: 'CM Maracay' })
   const ctxMarcaSinCant = {
     conversationId: 943,
     tienda: 'maracay',
@@ -958,6 +970,10 @@ try {
     assert.match(rEnvio, /No realizamos envíos[\s\S]*delivery[\s\S]*exclusivamente en nuestra tienda/i)
     assert.equal(rGarGen, '¿El reclamo de garantía es por caucho o por batería? 🙌')
     assert.equal(rGarGenBat, '¿Qué marca de batería compró? 🔋')
+    assert.match(rGarPrueba, /Gracias por comunicarte con C⚡M MARACAY 🏁\n\n¿El reclamo de garantía es por caucho o por batería\? 🙌/)
+    assert.match(rGarPruebaCau, /Para reclamos por garantía de cauchos[\s\S]*Lunes a Viernes\n9:00 am - 3:00 pm/)
+    assert.match(ctxGarPruebaCau.adjuntoDespues, /cm-garantia-cauchos\.jpg$/)
+    assert.equal(rGarBatCorta, '¿Qué marca de batería compró? 🔋')
     assert.match(ctxMarcaSinCant.mensajeTotalCauchos, /¿Cuántas unidades necesita/)
     assert.ok(!/1 unidad disponible/.test(ctxMarcaSinCant.mensajeTotalCauchos))
     assert.match(ctxCauOk.mensajeTotalCauchos, /^Sí disponemos la cantidad requerida ✅\n---\n🛞 235\/75\/15 \(2 unidades\)/)

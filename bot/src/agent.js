@@ -669,14 +669,17 @@ async function conversar(payload, ctx, acum) {
     }
   }
   // Reclamo / términos de garantía (0 tokens): si no especifica rubro pregunta caucho o batería; caucho -> requisitos+imagen; batería -> pregunta marca -> tienda+imagen o centro externo
+  const idxUltBot = mensajes.map(m => m.message_type).lastIndexOf(1)
+  const txtTurnoCliente = mensajes.slice(idxUltBot + 1).filter(m => m.message_type === 0).map(m => String(m.content || '').replace(/#prueba\b/gi, '').trim()).filter(Boolean).join(' ').trim() || String(ultimoCliente?.content || '')
   if (ultimoCliente) {
-    const txtGar = String(ultimoCliente.content || '')
+    const txtGar = txtTurnoCliente
     const sinPrecioNiMed = !TIENE_MEDIDA_CAUCHO.test(txtGar) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(txtGar)
-    const pidioRubroGar = turnoBotPrevio.some(m => /reclamo de garant[ií]a es por caucho o por bater[ií]a/i.test(m.content || ''))
+    const pidioRubroGar = turnoBotPrevio.some(m => /(?:reclamo de |informaci[oó]n.*)?garant[ií]a[\s\S]{0,120}(?:caucho|bater[ií]a)|(?:caucho|bater[ií]a)[\s\S]{0,120}garant[ií]a/i.test(m.content || ''))
     const pidioMarcaGarBat = turnoBotPrevio.some(m => /qu[eé] marca de bater[ií]a compr[oó]/i.test(m.content || ''))
     const mencionaCau = /\b(cauch\w*|llant\w*|neum[aá]tic\w*)\b/i.test(txtGar)
     const mencionaBat = /\bbater[ií]a\w*\b/i.test(txtGar)
-    const esIntencionGar = /\bgarant[ií]a\b/i.test(txtGar) && /\b(reclam\w*|aplicar|hacer\s+valer|pas[oó]|da[nñ][oó]|defect\w*|t[eé]rminos|condiciones|requisitos|c[oó]mo\s+(?:funciona|aplica|hago|es)|proces\w*|cubr\w*|centro\s+de\s+garant[ií]a|para\s+(?:el|un|una)\s+(?:reclamo|garant[ií]a)|necesito\s+(?:una\s+)?garant[ií]a)\b/i.test(txtGar)
+    const preguntaTiempoGar = /\b(cu[aá]nt[oa]s?\s+(?:tiempo|a[nñ]os?|meses?)?\s*(?:de\s+)?garant[ií]a|tiene\s+garant[ií]a|trae\s+garant[ií]a|qu[eé]\s+garant[ií]a\s+(?:tiene|trae|ofrecen|dan))\b/i.test(txtGar)
+    const esIntencionGar = /\bgarant[ií]a\b/i.test(txtGar) && !preguntaTiempoGar
     const esReclamoGarCau = sinPrecioNiMed && ((esIntencionGar && mencionaCau) || (pidioRubroGar && mencionaCau && !mencionaBat))
     if (esReclamoGarCau) {
       const esMaster = /master/i.test(ctx?.marca || '')
@@ -704,7 +707,8 @@ async function conversar(payload, ctx, acum) {
       if (esReclamoGarBat) return '¿Qué marca de batería compró? 🔋'
     }
     if (sinPrecioNiMed && esIntencionGar && !mencionaCau && !mencionaBat) {
-      return '¿El reclamo de garantía es por caucho o por batería? 🙌'
+      const esPrimero = !mensajes.some(m => m.message_type === 1)
+      return (esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + '¿El reclamo de garantía es por caucho o por batería? 🙌'
     }
   }
   // No trabajamos por cita: atención estrictamente por orden de llegada (0 tokens)
@@ -749,7 +753,7 @@ async function conversar(payload, ctx, acum) {
     const tCau = ultimoCliente.content || '', nCau = norm(tCau)
     const pideCauSinMedida = !TIENE_MEDIDA_CAUCHO.test(tCau) &&
       !PALABRAS_ELECCION_O_SERVICIO.test(nCau) &&
-      !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|iva|factur\w*|fiscal|descuent\w*|rebaj\w*|negoci\w*|apart\w*|reserv\w*|citas?|agend\w*|horari\w*|direcci\w*|ubicaci\w*|divisas?|dolares?|zelle|binance|bolivares?|bs|cashea|bornes?|buji\w*|tuerc\w*|esparrag\w*)\b/.test(nCau) &&
+      !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|iva|factur\w*|fiscal|descuent\w*|rebaj\w*|negoci\w*|apart\w*|reserv\w*|citas?|agend\w*|horari\w*|direcci\w*|ubicaci\w*|divisas?|dolares?|zelle|binance|bolivares?|bs|cashea|bornes?|buji\w*|tuerc\w*|esparrag\w*|garanti\w*|reclam\w*|compre|dano|falla)\b/.test(nCau) &&
       !/\b(no\s+(?:se|conozco|tengo|recuerdo)|donde\s+(?:veo|sale|aparece)|cual\s+medida)\b/.test(nCau) &&
       !/\b([1-9]\d?\s*(?:cauchos?|unidades?|llantas?)|solo\s+un\w*|un\s+par|dos\s+cauchos|cuatro\s+cauchos)\b/.test(nCau) &&
       (/\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(nCau) || (/^\s*(?:es\s+|de\s+|para\s+)?rin\s*\d{2}\b/i.test(tCau) && turnoBotPrevio.some(m => /medida exacta de cauchos/i.test(m.content || ''))))
