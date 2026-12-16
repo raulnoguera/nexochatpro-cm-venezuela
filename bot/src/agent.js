@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { definiciones, ejecutar, TIENE_MEDIDA_CAUCHO, normMed } from './tools.js'
+import { definiciones, ejecutar, TIENE_MEDIDA_CAUCHO, normMed, sugerirMedidasCercanas } from './tools.js'
 import { registrarUso, registrarConversacion, costo } from './uso.js'
 import { tiendas, citas } from './store.js'
 
@@ -747,6 +747,20 @@ async function conversar(payload, ctx, acum) {
     const baseWeb = (process.env.WEB_URL || 'https://cmvenezuela.com').replace(/\/$/, '')
     const url = ultUrl || `${baseWeb}/catalogo.html?ciudad=${ctx?.tienda || 'maracay'}`
     return `Aquí tiene el enlace a nuestro catálogo con fotos y detalles 👉 ${url}`
+  }
+  // Respuesta directa en 0 tokens cuando el cliente escribe una medida incompleta o mal formada (ej. "170/13", "205/16")
+  if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
+    const tMal = String(ultimoCliente.content || '').trim()
+    const mIncomp = tMal.match(/^(?:(?:cauchos?|llantas?|medida)\s+)?([123]\d{2})\s*[\/\-R\s]+\s*(?:rin\s*|r\s*)?(1[2-9]|2[0-2](?:[.,]5)?)\s*\??$/i)
+    if (mIncomp) {
+      const sug = sugerirMedidasCercanas(tMal, ctx.tienda, 5)
+      const esPrimero = !mensajes.some(m => m.message_type === 1)
+      const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+      if (sug.medidas.length) {
+        return `${pref}La medida ${mIncomp[1]}/${mIncomp[2]} está incompleta (la medida completa lleva 3 números, ej. ${sug.medidas[0]}, y aparece en el lateral del caucho) 🛞\n\nEn Rin ${sug.rin} tenemos disponibles medidas cercanas como:\n${sug.medidas.map(m => `• ${m}`).join('\n')}\n\n¿Cuál de estas medidas exactas necesita?`
+      }
+      return `${pref}La medida ${mIncomp[1]}/${mIncomp[2]} parece incompleta (normalmente lleva 3 números, ej. 185/65/14, y aparece en el lateral del caucho) 🛞\n\n¿Me confirma la medida exacta completa?`
+    }
   }
   // Respuesta directa en 0 tokens cuando el cliente pide cauchos (o solo dice el rin / vehículo) sin dar la medida completa
   if (ctx?.tienda && ultimoCliente) {
