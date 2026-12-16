@@ -275,7 +275,7 @@ const norm = s => String(s).toUpperCase().replace(/[^0-9A-Z.]/g, '');
 const num = (a, b) => String(a).localeCompare(String(b), 'es', { numeric: true });
 let DATA = {}, COMPAT = [], TASAS = {}, CARRUSEL = {}, CAT = 'cauchos', F = {}, V = {}, mostrar = PAGINA;   // V: vehículo que se está eligiendo; F.vm/vd/va: el que se buscó
 
-const MED = /^(\d+)\/(\d+)R(\d+(?:\.\d)?)$/;
+const MED = /^(?:\d+\/\d+[R\/]\d+(?:\.\d)?|\d+(?:\.\d+)?(?:X\d+(?:\.\d+)?)?R\d+(?:\.\d)?)$/i;
 const ICONOS = {
   cauchos: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5"><circle cx="32" cy="32" r="26"/><circle cx="32" cy="32" r="14"/><circle cx="32" cy="32" r="3" fill="currentColor"/><path d="M32 6v8M32 50v8M6 32h8M50 32h8M13.6 13.6l5.7 5.7M44.7 44.7l5.7 5.7M13.6 50.4l5.7-5.7M44.7 19.3l5.7-5.7"/></svg>',
   baterias: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><rect x="6" y="18" width="52" height="34" rx="4"/><path d="M16 18v-6h8v6M40 18v-6h8v6"/><path d="M33 25l-7 10h8l-3 11 9-13h-8z" fill="currentColor"/></svg>',
@@ -297,12 +297,12 @@ const marcaDe = (p, cat = CAT) => { const t = String(p.m || '').trim(); if (cat 
 const rangoMarca = (cat, m) => { const i = (ORDEN[cat] || []).findIndex(o => o.toLowerCase() === m.toLowerCase()); return i < 0 ? 99 : i; };
 // aceites: 1.º el tipo, 2.º la viscosidad, 3.º la presentación (litro o combos de 4 a 8 litros)
 const NO_ACEITE = /REFRIGERANTE|LIGAS|BUJIA|TUERCA|BORNE|ADITIVO|AMBIENTADOR|ELEVADOR|BASE DE|LIMPIA/i;
-const TIPOS_ACE = { min: 'Mineral', semi: 'Semisintético', sint: 'Sintético', otros: 'Otros (transmisión, 2 tiempos, paila…)' };
-const tipoAce = t => { const u = t.toUpperCase(); return /SEMISINT/.test(u) ? 'semi' : /SINT/.test(u) ? 'sint' : /MINERAL/.test(u) ? 'min' : 'otros'; };
+const TIPOS_ACE = { min: 'Mineral', semi: 'Semisintético', sint: 'Sintético', full: 'Full Sintético', otros: 'Otros (transmisión, 2 tiempos, paila…)' };
+const tipoAce = t => { const u = t.toUpperCase(); return /SEMISINT/.test(u) ? 'semi' : /FULL\s*SINT/.test(u) ? 'full' : /SINT/.test(u) ? 'sint' : /MINERAL/.test(u) ? 'min' : 'otros'; };
 // Ortografía de los nombres que vienen del inventario (se corrige al mostrarlos; el dato original no cambia)
 const CORREGIR = [[/\bSEMISINTETICO\b/gi, 'SEMISINTÉTICO'], [/\bSINTETICO\b/gi, 'SINTÉTICO'], [/\bHIDAULICO\b/gi, 'HIDRÁULICO'], [/\bBujias\b/g, 'Bujías'], [/\bEsparragos\b/g, 'Espárragos'], [/\bNgk\b/g, 'NGK'], [/\b(\d+)w-(\d+)\b/g, '$1W-$2']];
 const corregir = t => CORREGIR.reduce((x, [r, c]) => x.replace(r, c), String(t ?? ''));
-const viscAce = t => corregir(t.toUpperCase().replace(/\s*(SEMISINTETICO|SINTETICO|MINERAL)\s*$/, ''));
+const viscAce = t => corregir(t.toUpperCase().replace(/\s*(FULL\s*SINT[EÉ]TICO|SEMISINT[EÉ]TICO|SINT[EÉ]TICO|MINERAL)\s*$/, ''));
 const esCombo = p => parseInt(p, 10) >= 4 && /Litros/i.test(p);
 const presAce = p => esCombo(p) ? `Combo ${parseInt(p, 10)} litros + Filtro` : /^Litro$/i.test(p) ? '1 litro' : p;      // los combos dicen «+ Filtro»
 const ordPres = (a, b) => (/^Litro$/i.test(b) - /^Litro$/i.test(a)) || num(a, b);      // 1 litro primero, luego de menor a mayor
@@ -354,7 +354,7 @@ const nivel = p => Math.max(0, ...CIUDADES[ciudad()].tiendas.map(k => p[k] ?? 0)
 const pu = p => (ciudad() === 'caracas' ? p.uc || 0 : p.u), pb = p => (ciudad() === 'caracas' ? p.bc || 0 : p.b);   // cada ciudad tiene su precio (Caracas: uc y bc)
 const medDisp = () => {                                     // medidas con existencia en la ciudad elegida: { '175/65R13': { n: opciones, r: rin } }
   const m = {}; const ks = (CIUDADES[ciudad()] || { tiendas: [] }).tiendas;
-  for (const p of DATA.cauchos || []) if (MED.test(p.z) && (F.todos || ks.some(k => (p[k] ?? 0) > 0))) { const e = (m[p.z] = m[p.z] || { n: 0, r: String(p.r) }); e.n++; }
+  for (const p of DATA.cauchos || []) if (p.r && MED.test(p.z) && (F.todos || ks.some(k => (p[k] ?? 0) > 0))) { const e = (m[p.z] = m[p.z] || { n: 0, r: String(p.r) }); e.n++; }
   return m;
 };
 const rinesDisp = md => uniq(Object.values(md).map(e => e.r)).sort((a, b) => a - b);
@@ -684,11 +684,24 @@ const modelosDisp = () => {                                 // modelos de la mar
   if (F.modelo && !m.includes(F.modelo)) m.push(F.modelo);
   return m.sort(num);
 };
-const hayBusqueda = () => CAT === 'otros' || !!(F.q || '').trim() || Object.entries(F).some(([k, v]) => k !== 'todos' && k !== 'q' && v);      // «Mostrar también los agotados» no cuenta como búsqueda
+const hayBusqueda = () => {
+  if (CAT === 'otros' || !!(F.q || '').trim()) return true;
+  if (CAT === 'aceites') {
+    if (F.marca) return true;
+    if (F.atipo || F.tipo) {
+      if (!F.tipo) return false;
+      const ks = (CIUDADES[ciudad()] || { tiendas: [] }).tiendas;
+      const pres = uniq((DATA.aceites || []).filter(p => !NO_ACEITE.test(p.t) && (F.todos || ks.some(k => (p[k] ?? 0) > 0)) && p.t.toUpperCase() === F.tipo.toUpperCase()).map(p => p.p));
+      return Boolean(F.presentacion) || pres.length <= 1;
+    }
+    return Boolean(F.presentacion);
+  }
+  return Object.entries(F).some(([k, v]) => k !== 'todos' && k !== 'q' && v);
+};
 const INDICA = {
   cauchos: 'Elige el rin y la medida, la marca, o escribe la medida (ej. 265/60R18).',
   baterias: 'Elige tu vehículo, el grupo o la marca de la batería.',
-  aceites: 'Elige el tipo, la viscosidad o la marca, o escribe lo que buscas.',
+  aceites: 'Elige el tipo, la viscosidad y la presentación, o busca por marca o combo.',
   otros: 'Escribe lo que buscas.',
   bicicletas: 'Elige el rin o escribe el modelo.',
 };

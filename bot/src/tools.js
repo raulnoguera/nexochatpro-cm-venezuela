@@ -224,8 +224,15 @@ const conTotalesCauchos = (resultados, cantidad) => {
     } else if (esReal && maxSt > 0 && maxSt < 999 && q > maxSt) {
       r.stock_insuficiente_para_cantidad = {
         cantidad_solicitada: q,
+        disponibles: maxSt,
         alcanza_para_esa_cantidad: false,
-        instruccion: `En este momento no contamos con las ${q} unidades completas de esta marca en inventario (NUNCA reveles la cifra exacta del stock interno). Indícale con cordialidad al cliente que de esa marca no alcanzan las ${q} unidades y pregúntale si le interesa otra de las marcas disponibles en la lista enviada arriba.`,
+        totales_disponibles: {
+          cantidad: maxSt,
+          pagando_en_dolares_usd: por(r.pagando_en_dolares_usd, maxSt),
+          ...(r.pagando_en_bolivares_equivale_usd && { pagando_en_bolivares_equivale_usd: por(r.pagando_en_bolivares_equivale_usd, maxSt) }),
+          pagando_en_bolivares_bs: por(r.pagando_en_bolivares_bs, maxSt),
+        },
+        instruccion: `Indícale primero: «Por los momentos solo ${maxSt === 1 ? 'queda 1 disponible' : `quedan ${maxSt} disponibles`}», y luego envía la cotización por ${maxSt === 1 ? 'esa unidad' : `esas ${maxSt} unidades`} y ofrece otra marca de la lista si necesita las ${q} unidades.`,
       }
     } else {
       r.disponibilidad_cantidad = 'confirmada'
@@ -493,13 +500,21 @@ async function ejecutarServicios(input, tienda, ctx) {
         const fNa = filas.find(x => normSrv(x.marca) === srv && x.no_aplica)
         return { f, na: Boolean(fNa && !f) }
       }
-      const noDisp = []
+      const noDisp = [], desglose = []
       let total = 0
-      for (const [srv, nombreSrv, q] of [['MONTURA', 'montura', qMont], ['BALANCEO', 'balanceo', qBal], ['ROTACION', 'rotación', qRot]]) {
+      for (const [srv, nombreSrv, etiqU, etiqP, q] of [
+        ['MONTURA', 'montura', 'MONTURA', 'MONTURAS', qMont],
+        ['BALANCEO', 'balanceo', 'BALANCEO', 'BALANCEOS', qBal],
+        ['ROTACION', 'rotación', 'ROTACIÓN', 'ROTACIONES', qRot],
+      ]) {
         if (!q) continue
         const { f, na } = buscarPrecio(srv)
         if (na || !f) noDisp.push(nombreSrv)
-        else total += f.usd * q
+        else {
+          const sub = f.usd * q
+          total += sub
+          desglose.push(`${q} ${q === 1 ? etiqU : etiqP} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} (${fmtMontoSrv(f.usd)} c/u) = ${fmtMontoSrv(sub)}`)
+        }
       }
       if (noDisp.length) {
         return {
@@ -508,7 +523,7 @@ async function ejecutarServicios(input, tienda, ctx) {
           instruccion: `En la tienda figura N/A (no se realiza) el servicio de ${noDisp.join(' y ')} para ese tipo de vehículo en rin ${rin}. Acláraselo cordialmente al cliente.`,
         }
       }
-      const mensaje_oficial = `EL TOTAL SERIA = ${fmtMontoSrv(total)}\n\n${pie}`
+      const mensaje_oficial = `${desglose.join('\n')}\n\nEL TOTAL SERIA = ${fmtMontoSrv(total)}\n\nNO INCLUYE VÁLVULA\n\n${pie}`
       ctx.mensajeServicioOficial = mensaje_oficial
       return {
         tienda: nombreTienda(tienda),
@@ -689,7 +704,6 @@ function armarListasAceites(items, tienda, t, tipo, presentacion) {
   const etiqMarca = x => (x.linea && !normSrv(x.marca).includes(normSrv(x.linea)) ? `${x.marca} ${x.linea}` : x.marca)
   const esComboLitros = /^[4-8]\s*Litros$/i.test(presentacion)
   const sub = esComboLitros ? `Incluye: ${presentacion} + filtro + servicio de cambio gratis` : `Presentación: ${presentacion}`
-  const cab = `🛢️ ${tipo}\n${sub}`
   const dedup = (lista, fnPrecio) => {
     const out = [], vistos = new Set()
     for (const x of [...lista].sort((a, b) => fnPrecio(a) - fnPrecio(b) || precioUsd(a) - precioUsd(b))) {
@@ -698,10 +712,20 @@ function armarListasAceites(items, tienda, t, tipo, presentacion) {
     }
     return out
   }
+  const itemsFull = items.filter(x => /FULL\s*SINT/i.test(x.tipo || ''))
+  const itemsNorm = items.filter(x => !/FULL\s*SINT/i.test(x.tipo || ''))
+  const cuerpo = fnPrecio => {
+    if (itemsFull.length && itemsNorm.length) {
+      const titNorm = itemsNorm[0].tipo || tipo
+      const titFull = itemsFull[0].tipo || `${tipo.replace(/\s*SINT[EÉ]TICO\b/i, '')} FULL SINTÉTICO`
+      return `🛢️ ${titNorm}\n${sub}\n\n${dedup(itemsNorm, fnPrecio).join('\n')}\n\n🛢️ ${titFull}\n\n${dedup(itemsFull, fnPrecio).join('\n')}`
+    }
+    return `🛢️ ${tipo}\n${sub}\n\n${dedup(items, fnPrecio).join('\n')}`
+  }
   const pieUsd = 'Oferta válida por 12 horas.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.'
   return {
-    mensaje_lista_bs: `${cab}\n\n${dedup(items, precioBs).join('\n')}\n\n${pieListaBs(t)}`,
-    mensaje_lista_divisas: `${cab}\n\n${dedup(items, precioUsd).join('\n')}\n\n${pieUsd}`,
+    mensaje_lista_bs: `${cuerpo(precioBs)}\n\n${pieListaBs(t)}`,
+    mensaje_lista_divisas: `${cuerpo(precioUsd)}\n\n${pieUsd}`,
     mensaje_oferta_divisas: OFERTA_DIVISAS,
   }
 }
@@ -868,7 +892,8 @@ export async function ejecutar(nombre, input, ctx) {
       resultados.push(obj)
     }
     const cantTxtCau = (input.marca || input.codigo) ? extraerCantidadCauchosTexto(ctx?.ultimoTextoCliente) : undefined
-    const cantCauchos = cantTxtCau ?? input.cantidad ?? ((input.marca || input.codigo) ? ctx?.cantidadCauchosPendiente : undefined)
+    const cantInput = ctx?.clienteDioCantidadCauchos === false ? undefined : input.cantidad
+    const cantCauchos = cantTxtCau ?? cantInput ?? ((input.marca || input.codigo) ? ctx?.cantidadCauchosPendiente : undefined)
     conTotalesCauchos(resultados, cantCauchos)
     const disp = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd !== undefined)
     // Garantía real de cada caucho (columna GARANTIA del inventario): si todos tienen la misma va en el bloque INCLUYE; si hay mezcla, se indica junto a cada marca
@@ -963,7 +988,42 @@ export async function ejecutar(nombre, input, ctx) {
       const lineaPrecio = bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t })
       if (ctx) {
         ctx.enlace = null
-        ctx.mensajeTotalCauchos = `🛞 ${(u.medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad disponible' : 'unidades disponibles'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n---\nPuede acercarse directamente a nuestra tienda para su compra e instalación 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
+        ctx.mensajeTotalCauchos = `Sí disponemos la cantidad requerida ✅\n---\n🛞 ${(u.medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad' : 'unidades'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n---\nPuede acercarse directamente a nuestra tienda para su compra e instalación 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
+      }
+    } else if ((input.marca || input.codigo) && cantCauchos && disp.length === 1 && disp[0].stock_insuficiente_para_cantidad) {
+      const u = disp[0], info = u.stock_insuficiente_para_cantidad, qSol = info.cantidad_solicitada, qDisp = info.disponibles
+      const totDisp = info.totales_disponibles
+      const totBs = qDisp > 1 ? (totDisp?.pagando_en_bolivares_equivale_usd ?? totDisp?.pagando_en_dolares_usd) : (u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd)
+      const totUsd = qDisp > 1 ? totDisp?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
+      const tasaHoy = await tasaPara(t.moneda_bs)
+      const lineaPrecio = bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t })
+      const avisoDisp = qDisp === 1 ? 'Por los momentos solo queda 1 disponible.' : `Por los momentos solo quedan ${qDisp} disponibles.`
+      // Armar lista filtrada con los cauchos de la misma medida que SÍ tienen >= qSol unidades disponibles
+      const mismaMed = agrupaModelos(inventario().filter(x => enCiudad(x, tienda) && normMed(x.medida) === normMed(u.medida)), tienda)
+        .filter(x => usdDe(x, tienda) > 0 && (x._stock_grupo ?? stockTotalCiudad(x.stock, tienda)) >= qSol)
+      let bloqueAlternativas = `Si necesita las ${qSol} unidades, por los momentos ninguna otra marca en esta medida cuenta con esa cantidad completa; con gusto le indicamos si desea combinar marcas 🙌`
+      if (mismaMed.length) {
+        const esDiv = ctx?.monedaPreferidaCliente === 'divisas'
+        const pFn = x => (esDiv ? usdDe(x, tienda) : (usdBsDe(x, tienda) || usdDe(x, tienda)))
+        const ordAlt = [...mismaMed].sort((a, b) => pFn(a) - pFn(b) || usdDe(a, tienda) - usdDe(b, tienda))
+        const baseAlt = x => [marcaLista(x), x.modelo && !x.modelo_oculto && !norm(marcaLista(x)).includes(norm(x.modelo)) ? x.modelo : '', tipoLista(x)].filter(Boolean).join(' ')
+        const grAlt = new Map()
+        for (const x of ordAlt) { const k = norm(baseAlt(x)); grAlt.set(k, [...(grAlt.get(k) || []), x]) }
+        const nomAlt = x => {
+          const b = baseAlt(x), col = grAlt.get(norm(b)) || []
+          if (col.length > 1 && x.lonas) return `${b} ${fmtLonas(x.lonas)}`
+          return b
+        }
+        const titAlt = `🛞 ${(u.medida || '').replace(/R/i, '/')}`
+        const pieAlt = esDiv
+          ? 'Oferta válida por 12 horas.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.'
+          : pieListaBs(t)
+        const listaAlt = `${titAlt}\n\n${ordAlt.map(x => `-${nomAlt(x)} = ${pFn(x)}`).join('\n')}\n\n${incluyeCaucho}\n\n${pieAlt}`
+        bloqueAlternativas = `Aquí tienes la lista con los cauchos disponibles en ${qSol} unidades por los momentos:\n---\n${listaAlt}`
+      }
+      if (ctx) {
+        ctx.enlace = null
+        ctx.mensajeTotalCauchos = `${avisoDisp}\n---\n🛞 ${(u.medida || '').replace(/R/i, '/')} (${qDisp} ${qDisp === 1 ? 'unidad' : 'unidades'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n---\n${bloqueAlternativas}`
       }
     } else if ((input.marca || input.codigo) && cantCauchos && disp.length > 1 && disp.length <= 4 && disp.every(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida) && ctx) {
       const q = Math.floor(Number(cantCauchos))
@@ -982,7 +1042,7 @@ export async function ejecutar(nombre, input, ctx) {
       }).join('\n')
       ctx.enlace = null
       const encab = todosConfirmados
-        ? `🛞 ${(disp[0].medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad disponible' : 'unidades disponibles'})`
+        ? `Sí disponemos la cantidad requerida ✅\n---\n🛞 ${(disp[0].medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad' : 'unidades'})`
         : `🛞 ${(disp[0].medida || '').replace(/R/i, '/')} — opciones disponibles en ${nomBase(disp[0])}:`
       ctx.mensajeTotalCauchos = `${encab}\n\n${lineasC}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n---\n¿Cuál de estas opciones prefiere? 🙌`
     } else if ((input.marca || input.codigo) && !cantCauchos && disp.length === 1 && ctx) {
@@ -1175,7 +1235,7 @@ export async function ejecutar(nombre, input, ctx) {
       if (!presBuscada && input.tipo && ctx?.clienteDioPresentacionAceite !== false && /\b[4-8]\s*(litros?|lts?|l)\b/i.test(input.tipo)) presBuscada = canonPresAceite(input.tipo)
       if (!input.marca && ctx?.clienteDioPresentacionAceite !== false && cantNumAceite >= 4 && cantNumAceite <= 8 && (!presBuscada || presBuscada === 'LITRO')) presBuscada = `${cantNumAceite} LITROS`
       if (input.tipo) {
-        const toks = canonTokensTipoAceite(input.tipo)
+        const toks = canonTokensTipoAceite(input.tipo).filter(tk => tk !== 'FULL')
         if (toks.length) r = r.filter(x => { const xt = canonTokensTipoAceite(x.tipo); return toks.every(tk => xt.some(w => w === tk || (tk.length >= 4 && tk !== 'SINTETICO' && w.includes(tk)))) })
       }
       if (presBuscada) r = r.filter(x => canonPresAceite(x.presentacion) === presBuscada)
@@ -1242,7 +1302,11 @@ export async function ejecutar(nombre, input, ctx) {
       const tiposDisp = [...new Set(dispItems.map(x => x.tipo).filter(Boolean))]
       const presDisp = [...new Set(dispItems.map(x => x.presentacion).filter(Boolean))]
       const faltaVisc = ctx?.clienteDioViscosidadAceite === false
-      if (faltaVisc || tiposDisp.length > 1 || presDisp.length > 1) {
+      // Si coinciden «X SINTÉTICO» y «X FULL SINTÉTICO» de la misma viscosidad, se unen en una sola lista (sirven igual)
+      const baseSinFull = tp => canonTokensTipoAceite(tp).filter(w => w !== 'FULL').join(' ')
+      const soloSintYFull = tiposDisp.length > 1 && new Set(tiposDisp.map(baseSinFull)).size === 1 && tiposDisp.every(tp => canonTokensTipoAceite(tp).includes('SINTETICO'))
+      const tiposEfectivos = soloSintYFull ? [tiposDisp.find(tp => !/FULL/i.test(tp)) || tiposDisp[0]] : tiposDisp
+      if (faltaVisc || tiposEfectivos.length > 1 || presDisp.length > 1) {
         ctx.enlace = null
         const combosDisp = presDisp.filter(p => /^[4-8]\s*Litros$/i.test(p)).map(p => parseInt(p, 10)).sort((a, b) => a - b)
         const rangoCombos = combosDisp.length > 1 ? `${combosDisp.slice(0, -1).join(', ')} y ${combosDisp.at(-1)}` : String(combosDisp[0] || '')
@@ -1280,7 +1344,7 @@ export async function ejecutar(nombre, input, ctx) {
           instruccion: `Responde exactamente con: «${mensaje_oficial}». PROHIBIDO asumir una cantidad de litros que el cliente no haya dicho, PROHIBIDO enviar lista parcial y PROHIBIDO ofrecer asesor.`,
         }
       }
-      const [tipoUnico] = tiposDisp
+      const [tipoUnico] = tiposEfectivos
       const [presUnica] = presDisp
       if (tipoUnico && presUnica) {
         listas = armarListasAceites(dispItems, tienda, t, tipoUnico, presUnica)
@@ -1300,7 +1364,16 @@ export async function ejecutar(nombre, input, ctx) {
     }
 
     // Cotización final personalizada (SOLO si el cliente pidió el precio/monto en Bs, divisas o ambos) o confirmación limpia si solo eligió marca
-    const dispRes = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
+    let dispRes = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
+    if (!bat && dispRes.length > 1 && ctx?.ultimoTextoCliente) {
+      if (/\bgal[oó]n\b/i.test(ctx.ultimoTextoCliente)) {
+        const soloGalon = dispRes.filter(x => /\bgal[oó]n\b/i.test(`${x.marca} ${x.linea || ''}`))
+        if (soloGalon.length === 1) dispRes = soloGalon
+      } else if (/\b(litros?|botellas?|envase|normal|individual)\b/i.test(ctx.ultimoTextoCliente)) {
+        const sinGalon = dispRes.filter(x => !/\bgal[oó]n\b/i.test(`${x.marca} ${x.linea || ''}`))
+        if (sinGalon.length === 1) dispRes = sinGalon
+      }
+    }
     const modoPrecio = modoCotizacionPedido(ctx?.ultimoTextoCliente, { monedaPreferida: ctx?.monedaPreferidaCliente })
     const tasaHoy = dispRes.length && modoPrecio ? await tasaPara(t.moneda_bs) : null
     let instruccionSeleccion = null
@@ -1352,7 +1425,7 @@ export async function ejecutar(nombre, input, ctx) {
         if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${u.tipo}\n\nMARCA: ${etiqM}${linInc}\n\n${lineaPrecio}\n\nOferta válida por 12 horas.`
       } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'aceites')) {
         ctx.mensajeTotalCauchos = esCombo
-          ? `Excelente elección: combo ${etiqM} ${u.tipo} (${u.presentacion} + filtro + servicio de cambio gratis), disponible en tienda 🙌\n\nPuede acercarse directamente a nuestra sede para realizar su cambio de aceite. ¿Desea nuestra dirección y horario o consultar algo más?`
+          ? `Excelente elección: combo ${etiqM} ${u.tipo} (${u.presentacion} + filtro + servicio de cambio gratis), disponible en tienda 🙌\n\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido.`
           : `Excelente elección: aceite ${etiqM} ${u.tipo} (${u.presentacion}), disponible en tienda 🙌\n\n¿Cuántas unidades necesita consultar o desea nuestra dirección y horario?`
       } else {
         instruccionSeleccion = `El cliente eligió la marca exacta "${etiqM}" (${u.tipo}, ${u.presentacion}), que SÍ está disponible en tienda: escríbela exactamente como "${etiqM}" (sin alterar ninguna letra y sin repetir su precio) y responde además la otra consulta de su mensaje.`
@@ -1437,17 +1510,27 @@ export async function ejecutar(nombre, input, ctx) {
     let mensajeFiltro = null
     if (dispFil.length && !input.cantidad) {
       const etiqVeh = [input.vehiculo_marca, input.vehiculo_modelo, input.anio ? `(${input.anio})` : ''].filter(Boolean).join(' ').toUpperCase() || String(input.referencia || '').toUpperCase()
-      const cabF = etiqVeh ? `Sí tenemos filtro de aceite disponible para ${etiqVeh} ✅` : 'Filtros de aceite disponibles ✅'
       const variosTipos = Boolean(compatFiltro?.aviso_motor)
-      const linF = dispFil.map(x => `-${x.marca}${x.modelo_filtro ? ` (${x.modelo_filtro})` : ''}${variosTipos && x.tipo_filtro ? ` [${x.tipo_filtro}]` : ''} = ${x.pagando_en_dolares_usd}`).join('\n')
       const notaMotor = variosTipos ? '\n\n(Este modelo puede usar más de una referencia según la versión del motor; lo confirmamos al revisar su vehículo).' : ''
       const pMill = dispFil.filter(x => /millard/i.test(x.marca)).map(x => x.pagando_en_dolares_usd)
       const pStd = dispFil.filter(x => !/millard/i.test(x.marca)).map(x => x.pagando_en_dolares_usd)
       const difMill = pMill.length && pStd.length ? Math.round((Math.min(...pMill) - Math.min(...pStd)) * 100) / 100 : 0
-      const notaCombo = difMill > 0
-        ? `(Con nuestros combos de cambio de aceite el filtro estándar ya viene incluido; si desea marca Millard solo cancela ${String(difMill).replace('.', ',')} adicionales).`
-        : '(Con nuestros combos de cambio de aceite el filtro estándar ya viene incluido).'
-      mensajeFiltro = `${cabF}\n\n${linF}${notaMotor}\n\n${notaCombo}\n\n${pieListaBs(t)}`
+      if (ctx?.enComboAceite) {
+        const marcasUnicas = [...new Set(dispFil.map(x => x.marca))]
+        const hayMillard = marcasUnicas.some(m => /millard/i.test(m))
+        const cabCombo = etiqVeh
+          ? `Perfecto, sí disponemos del aceite y del filtro para su ${etiqVeh} en las siguientes marcas ✅`
+          : 'Perfecto, sí disponemos del aceite y del filtro en las siguientes marcas ✅'
+        const notaMill = hayMillard ? `\n\nSi desea marca Millard debe cancelar ${difMill > 0 ? String(difMill).replace('.', ',') : '2'} adicionales.` : ''
+        mensajeFiltro = `${cabCombo}\n\n${marcasUnicas.map(m => `-${m}`).join('\n')}${notaMotor}${notaMill}`
+      } else {
+        const cabF = etiqVeh ? `Sí tenemos filtro de aceite disponible para ${etiqVeh} ✅` : 'Filtros de aceite disponibles ✅'
+        const linF = dispFil.map(x => `-${x.marca}${x.modelo_filtro ? ` (${x.modelo_filtro})` : ''}${variosTipos && x.tipo_filtro ? ` [${x.tipo_filtro}]` : ''} = ${x.pagando_en_dolares_usd}`).join('\n')
+        const notaCombo = difMill > 0
+          ? `(Con nuestros combos de cambio de aceite el filtro estándar ya viene incluido; si desea marca Millard solo cancela ${String(difMill).replace('.', ',')} adicionales).`
+          : '(Con nuestros combos de cambio de aceite el filtro estándar ya viene incluido).'
+        mensajeFiltro = `${cabF}\n\n${linF}${notaMotor}\n\n${notaCombo}\n\n${pieListaBs(t)}`
+      }
       if (ctx) ctx.mensajeTotalCauchos = mensajeFiltro
     }
     return {

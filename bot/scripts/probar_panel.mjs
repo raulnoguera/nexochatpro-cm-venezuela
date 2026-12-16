@@ -608,7 +608,7 @@ try {
   ok('formatea revisión de tren, montura/balanceo/rotación rin 13, total exacto = 28 y detecta N/A en balanceo de camión', () => {
     assert.match(revTren.mensaje_oficial, /^REVISION DE TREN DELANTERO = 6[\s\S]*---\nSi desea realizar la alineación, la revisión del tren delantero le sale totalmente gratis ✨$/)
     assert.match(rue13.mensaje_oficial, /CADA MONTURA VEHÍCULO RIN 13 = 3\n\nCADA BALANCEO VEHÍCULO RIN 13 = 4\n\nCADA ROTACIÓN VEHÍCULO RIN 13 = 2,5\n\nNO INCLUYE VÁLVULA/)
-    assert.match(rueTot.mensaje_oficial, /^EL TOTAL SERIA = 28\n\nPara con el tipo de cambio oficial/)
+    assert.match(rueTot.mensaje_oficial, /^4 MONTURAS VEHÍCULO RIN 13 \(3 c\/u\) = 12\n4 BALANCEOS VEHÍCULO RIN 13 \(4 c\/u\) = 16\n\nEL TOTAL SERIA = 28\n\nNO INCLUYE VÁLVULA\n\nPara con el tipo de cambio oficial/)
     assert.deepEqual(rueCamNA.servicio_no_disponible, ['balanceo'])
   })
 
@@ -845,6 +845,68 @@ try {
     assert.match(ctxParBs.mensajeTotalCauchos, /-Haida AT\/LT \(6 Lonas\) \(2 unidades\): Monto en Bs = [\d.]+,\d{2} Bs según la tasa BCV\/€ de hoy/)
     assert.match(ctxParBs.mensajeTotalCauchos, /-Haida AT\/LT \(10 Lonas\) \(2 unidades\): Monto en Bs = [\d.]+,\d{2} Bs según la tasa BCV\/€ de hoy/)
     assert.ok(!/reservar|apartar/i.test(ctxParBs.mensajeTotalCauchos))
+  })
+
+  // 22) Reglas 16/12: audios, fotos sin datos, atención por orden de llegada (sin citas), cauchos marca->cantidad->disponibilidad, combo aceite->filtro solo marcas
+  const rAudio = await responder([
+    { message_type: 0, content: 'Precio de cauchos' },
+    { message_type: 1, content: '¿Qué medida exacta de cauchos necesita? 🛞' },
+    { message_type: 0, content: null, attachments: [{ file_type: 'audio' }] },
+  ], { conversationId: 940, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rFoto = await responder([
+    { message_type: 0, content: 'Precio de cauchos' },
+    { message_type: 1, content: '¿Qué medida exacta de cauchos necesita? 🛞' },
+    { message_type: 0, content: 'Está medida', attachments: [{ file_type: 'image' }] },
+  ], { conversationId: 941, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rCita = await responder([
+    { message_type: 0, content: 'Perfecto, atienden por cita?' },
+  ], { conversationId: 942, tienda: 'maracay', marca: 'Master Cauchos' })
+  const ctxMarcaSinCant = {
+    conversationId: 943,
+    tienda: 'maracay',
+    listasCauchos: [],
+    clienteDioMedida: true,
+    clienteDioCantidadCauchos: false,
+    ultimoTextoCliente: 'Marca Compasal',
+  }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75/15', marca: 'Compasal', cantidad: 1 }, ctxMarcaSinCant)
+  const ctxCauOk = {
+    conversationId: 944,
+    tienda: 'maracay',
+    listasCauchos: [],
+    clienteDioMedida: true,
+    clienteDioCantidadCauchos: true,
+    ultimoTextoCliente: 'Necesito 2 cauchos Haida AT/LT',
+  }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75/15', marca: 'Haida', cantidad: 2 }, ctxCauOk)
+  const ctxCauParcial = {
+    conversationId: 945,
+    tienda: 'maracay',
+    listasCauchos: [],
+    clienteDioMedida: true,
+    clienteDioCantidadCauchos: true,
+    ultimoTextoCliente: 'Necesito 4 cauchos Compasal',
+  }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75/15', marca: 'Compasal', cantidad: 4 }, ctxCauParcial)
+  const ctxFilCombo = {
+    conversationId: 946,
+    tienda: 'maracay',
+    enComboAceite: true,
+    ultimoTextoCliente: 'Acura ADX 2025',
+  }
+  const rFilCombo = await ejecutar('buscar_filtros', { tienda: 'maracay', vehiculo_marca: 'Acura', vehiculo_modelo: 'ADX', anio: 2025 }, ctxFilCombo)
+  ok('reglas 16/12: audios, fotos sin datos, sin citas (orden de llegada), caucho marca sin cantidad, disponibilidad previa y filtro en combo sin precios individuales', () => {
+    assert.match(rAudio, /no tenemos disposición de escuchar audios/i)
+    assert.match(rFoto, /no podemos revisar fotos ni archivos/i)
+    assert.match(rCita, /Atendemos por orden de llegada, debe llegar al menos 20 min antes de nuestra hora de cierre/)
+    assert.match(ctxMarcaSinCant.mensajeTotalCauchos, /¿Cuántas unidades necesita/)
+    assert.ok(!/1 unidad disponible/.test(ctxMarcaSinCant.mensajeTotalCauchos))
+    assert.match(ctxCauOk.mensajeTotalCauchos, /^Sí disponemos la cantidad requerida ✅\n---\n🛞 235\/75\/15 \(2 unidades\)/)
+    assert.match(ctxCauParcial.mensajeTotalCauchos, /^Por los momentos solo queda 1 disponible\.\n---\n🛞 235\/75\/15 \(1 unidad\)/)
+    assert.match(ctxCauParcial.mensajeTotalCauchos, /Aquí tienes la lista con los cauchos disponibles en 4 unidades por los momentos:\n---\n🛞 235\/75\/15\n\n-Haida AT\/LT = 86/)
+    assert.match(rFilCombo.mensaje_oficial, /Perfecto, sí disponemos del aceite y del filtro/)
+    assert.match(rFilCombo.mensaje_oficial, /Si desea marca Millard debe cancelar 2 adicionales\./)
+    assert.ok(!/= \d+/.test(rFilCombo.mensaje_oficial))
   })
 
   console.log(`\n${n} comprobaciones correctas`)
