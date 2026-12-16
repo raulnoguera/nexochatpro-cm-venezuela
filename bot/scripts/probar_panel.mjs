@@ -883,6 +883,16 @@ try {
     { message_type: 1, content: '¿Qué marca de batería compró? 🔋' },
     { message_type: 0, content: 'Marussi Advance' },
   ], ctxGarBat2)
+  const rGarBatExt = await responder([
+    { message_type: 0, content: 'Quiero reclamar la garantía de mi batería' },
+    { message_type: 1, content: '¿Qué marca de batería compró? 🔋' },
+    { message_type: 0, content: 'Fulgor Black' },
+  ], { conversationId: 955, tienda: 'maracay', marca: 'CM Maracay' })
+  const rGarBatDun = await responder([
+    { message_type: 0, content: 'Garantía de batería Duncan' },
+    { message_type: 1, content: '¿Qué marca de batería compró? 🔋' },
+    { message_type: 0, content: 'Duncan' },
+  ], { conversationId: 956, tienda: 'maracay', marca: 'Master Cauchos' })
   const ctxMarcaSinCant = {
     conversationId: 943,
     tienda: 'maracay',
@@ -936,6 +946,8 @@ try {
     assert.equal(rGarBat1, '¿Qué marca de batería compró? 🔋')
     assert.match(rGarBat2, /AMBOS DOCUMENTOS SON INDISPENSABLES[\s\S]*Lunes a Viernes\n9:00 am - 3:00 pm/)
     assert.match(ctxGarBat2.adjuntoDespues, /cm-garantia-baterias\.jpg$/)
+    assert.match(rGarBatExt, /acercarse al centro de garantía[\s\S]*---\nMaracay - CAUCHOS EXPRESS LAS DELICIAS SA[\s\S]*DISTRIBUIDORA BATFUL/)
+    assert.match(rGarBatDun, /acercarse al centro de garantía[\s\S]*---\nPuede ubicar el centro de garantía más cercano[\s\S]*duncan\.com\.ve\/servicentros/)
     assert.match(ctxMarcaSinCant.mensajeTotalCauchos, /¿Cuántas unidades necesita/)
     assert.ok(!/1 unidad disponible/.test(ctxMarcaSinCant.mensajeTotalCauchos))
     assert.match(ctxCauOk.mensajeTotalCauchos, /^Sí disponemos la cantidad requerida ✅\n---\n🛞 235\/75\/15 \(2 unidades\)/)
