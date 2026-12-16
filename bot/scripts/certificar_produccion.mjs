@@ -386,7 +386,7 @@ const FLUJOS = [
         check: (t) => [
           !/Caracas/i.test(t) && 'no mencionó sede Caracas',
           !/wa\.me\/584243188302|424-3188302/.test(t) && 'no compartió contacto WhatsApp de Caracas',
-          !/no\s+(?:enviamos|realizamos env[ií]os|se env[ií]a|trasladamos)/i.test(t) && 'no aclaró que no se envía mercancía entre Maracay y Caracas',
+          !/no\s+(?:enviamos|realizamos\s+(?:env[ií]os|traslados)|se env[ií]a|trasladamos)/i.test(t) && 'no aclaró que no se envía mercancía entre Maracay y Caracas',
         ],
       },
       {
@@ -394,6 +394,13 @@ const FLUJOS = [
         check: (t) => [
           !/Sí tenemos filtro de aceite disponible para (?:CHEVROLET )?OPTRA/i.test(t) && 'no encontró filtro por separado para Optra Limited 2011',
           !/= 7\b/.test(t) || !/MILLARD.*= 9\b/.test(t) ? 'no usó precios 7 y 9 por separado' : null,
+        ],
+      },
+      {
+        u: 'Necesito una cotización formal en PDF para mi empresa',
+        check: (t, c) => [
+          !c.handoff && 'no transfirió a asesor humano al pedir cotización formal en PDF',
+          !/asesor/i.test(t) && 'no avisó al cliente que lo atenderá un asesor',
         ],
       },
     ],

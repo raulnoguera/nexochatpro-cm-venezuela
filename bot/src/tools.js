@@ -167,7 +167,7 @@ export const definiciones = [
   },
   {
     name: 'pasar_a_humano',
-    description: 'Transfiere la conversación a un asesor humano ÚNICAMENTE cuando el cliente pide expresamente hablar con una persona/asesor, tiene un reclamo o el producto/vehículo figura con precio por_consultar. PROHIBIDO usarla cuando piden rebaja o descuento por cantidad (los precios son fijos de lista), cuando piden reservar/apartar (no hacemos reservaciones ni apartado), cuando preguntan por factura/IVA o cuando falta la medida, vehículo, rin o litros.',
+    description: 'Transfiere la conversación a un asesor humano ÚNICAMENTE cuando el cliente pide expresamente hablar con una persona/asesor, solicita una cotización formal en PDF, quiere concretar el pago a distancia/por WhatsApp, tiene un reclamo o el producto/vehículo figura con precio por_consultar. PROHIBIDO usarla cuando piden rebaja o descuento por cantidad (los precios son fijos de lista), cuando piden reservar/apartar (no hacemos reservaciones ni apartado), cuando preguntan por factura/IVA o cuando falta la medida, vehículo, rin o litros.',
     input_schema: { type: 'object', properties: { motivo: { type: 'string' } }, required: ['motivo'] },
   },
 ]
