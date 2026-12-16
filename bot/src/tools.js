@@ -1291,7 +1291,11 @@ export async function ejecutar(nombre, input, ctx) {
         const toks = canonTokensTipoAceite(input.tipo).filter(tk => tk !== 'FULL')
         if (toks.length) r = r.filter(x => { const xt = canonTokensTipoAceite(x.tipo); return toks.every(tk => xt.some(w => w === tk || (tk.length >= 4 && tk !== 'SINTETICO' && w.includes(tk)))) })
       }
-      if (presBuscada) r = r.filter(x => canonPresAceite(x.presentacion) === presBuscada)
+      if (presBuscada) {
+        let rf = r.filter(x => canonPresAceite(x.presentacion) === presBuscada)
+        if (!rf.length && presBuscada === 'GALON') rf = r.filter(x => canonPresAceite(x.presentacion) === '4 LITROS')
+        r = rf
+      }
       const vendibles = r.filter(x => usdDe(x, tienda) > 0 && disponibilidad(x.stock, tienda).estado === 'disponible')
       if (vendibles.length) r = vendibles
       if (!input.marca && ctx?.ultimoContextoAceite && ctx?.ultimoTextoCliente) {

@@ -680,6 +680,14 @@ async function conversar(payload, ctx, acum) {
     const mencionaBat = /\bbater[ií]a\w*\b/i.test(txtGar)
     const preguntaTiempoGar = /\b(cu[aá]nt[oa]s?\s+(?:tiempo|a[nñ]os?|meses?)?\s*(?:de\s+)?garant[ií]a|tiene\s+garant[ií]a|trae\s+garant[ií]a|qu[eé]\s+garant[ií]a\s+(?:tiene|trae|ofrecen|dan))\b/i.test(txtGar)
     const esIntencionGar = /\bgarant[ií]a\b/i.test(txtGar) && !preguntaTiempoGar
+    const pideOtraCiudadGar = esIntencionGar && (
+      /\b(otra\s+(?:ciudad|ubicaci[oó]n|parte|estado)|valencia|barquisimeto|maracaibo|puerto\s+la\s+cruz|barcelona|matur[ií]n|san\s+crist[oó]bal|m[eé]rida|puerto\s+ordaz|ciudad\s+bol[ií]var|coro|punto\s+fijo|charallave|los\s+teques|guarenas|guatire|acarigua|barinas|valera|trujillo|san\s+juan|calabozo|el\s+tigre|anaco|cuman[aá]|porlamar|margarita|carabobo|miranda|zulia|lara|t[aá]chira|anzo[aá]tegui|bol[ií]var|monagas|falc[oó]n|gu[aá]rico|portuguesa|cojedes|yaracuy|apure)\b/i.test(txtGar) ||
+      (ctx?.tienda === 'maracay' && /\bcaracas\b/i.test(txtGar))
+    )
+    if (pideOtraCiudadGar) {
+      await ejecutar('pasar_a_humano', { motivo: 'Cliente solicita ubicación de centro de garantía en otra ciudad' }, ctx).catch(() => {})
+      return 'Con gusto, te comunico con un asesor para indicarte la ubicación del centro de garantía en esa ciudad 🙌'
+    }
     const esReclamoGarCau = sinPrecioNiMed && ((esIntencionGar && mencionaCau) || (pidioRubroGar && mencionaCau && !mencionaBat))
     if (esReclamoGarCau) {
       const esMaster = /master/i.test(ctx?.marca || '')
@@ -781,6 +789,20 @@ async function conversar(payload, ctx, acum) {
   if (mSoloCant && turnoBotPrevio.some(m => /qué marca le interesa y cuántas unidades|🛞\s*[0-9]/.test(m.content || '')) && !turnoBotPrevio.some(m => /cu[aá]ntos litros|viscosidad|🛢️|🔋/i.test(m.content || ''))) {
     const q = Number(mSoloCant[1])
     return `Perfecto 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál marca le interesa para confirmarle disponibilidad de ${q === 1 ? 'la unidad' : `las ${q} unidades`} y su monto total.`
+  }
+  // Respuesta directa en 0 tokens cuando el cliente elige una marca de aceite tras recibir una lista de combo (4-8 litros) y aún no indica su vehículo
+  if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
+    const ultListaCombo = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && /\b[4-8]\s*litros\b|combo/i.test(m.content || ''))
+    if (ultListaCombo && turnoBotPrevio.some(m => /🛢️|pagos\s+(?:en\s+)?divisas\?|cu[aá]l\s+opci[oó]n\s+le\s+interesa/i.test(m.content || ''))) {
+      const tEl = ultimoCliente.content || '', nEl = norm(tEl)
+      const marcasLista = [...String(ultListaCombo.content).matchAll(/^\s*-?\s*([A-Za-zÁÉÍÓÚÑ0-9][A-Za-zÁÉÍÓÚÑ0-9 .\-]{1,35}?)\s*=\s*\d/gm)].map(m => norm(m[1])).filter(m => m.length >= 2)
+      const eligioMarcaAceite = marcasLista.some(m => nEl.includes(m))
+      const dioVehiculo = /\b(19\d{2}|20[0-2]\d|aveo|optra|corolla|fiesta|spark|corsa|chevrolet|toyota|ford|hyundai|kia|nissan|honda|mitsubishi|mazda|jeep|renault|peugeot|volkswagen|chery|orinoco|arauca|turpial|centauro|silverado|fortuner|hilux|yaris|accent|elantra|tucson|explorer|ecosport|focus|fusion|civic|accord|lancer|signo|crv|rav4|prado|4runner|camry|sentra|tiida|versa|rio|picanto|cerato|sportage|sorento|grand\s+vitara|vitara|swift|celerio|baleno|alto|d-?max|luv|blazer|tahoe|trailblazer|cruze|sonic|cobalt|malibu|impala|cavalier|sunfire|monte\s+carlo|neon|caliber|journey|cherokee|compass|wrangler|ram|f-?150|f-?250|f-?350|super\s+duty|triton|fx4|ka|laser|festiva|bronco|ranger|expedition|escape|edge)\b/i.test(tEl)
+      const otraCosa = /\b(cauch\w*|bateri\w*|biciclet\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|horari\w*|direcci\w*|ubicaci\w*|divisas?|si\b|no\b)\b/.test(nEl)
+      if (eligioMarcaAceite && !dioVehiculo && !otraCosa) {
+        return 'Excelente elección 🙌 Para verificar la disponibilidad del filtro incluido en el combo, ¿me indica por favor la marca, modelo y año de su vehículo?'
+      }
+    }
   }
   // Respuesta directa en código (0 tokens, sin riesgo de error) cuando el cliente dice "Sí" o "No" a la oferta de lista en divisas
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && quiereListaDivisas(ultimoCliente.content, mensajes)) {

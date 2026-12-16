@@ -302,7 +302,7 @@ const FLUJOS = [
         u: 'Tienen bicicletas rin 20?',
         check: (t) => [
           !/Master Cauchos/i.test(t) && 'no indicó exclusividad de Master Cauchos',
-          !/414-4885724/.test(t) && 'no compartió WhatsApp de Master Cauchos',
+          !/414-?4885724/.test(t) && 'no compartió WhatsApp de Master Cauchos',
         ],
       },
       {
@@ -401,6 +401,130 @@ const FLUJOS = [
         check: (t, c) => [
           !c.handoff && 'no transfirió a asesor humano al pedir cotización formal en PDF',
           !/asesor/i.test(t) && 'no avisó al cliente que lo atenderá un asesor',
+        ],
+      },
+    ],
+  },
+  {
+    nombre: 'Reglas 16/12 tarde: Cupones, Canal Divisas, Sin Envíos y Garantías (Caucho, Duncan, PGT, Otra Ciudad)',
+    ctx: { tienda: 'maracay', marca: 'Master Cauchos', telefono: '+584120000001' },
+    turnos: [
+      {
+        u: 'Cupón',
+        check: (t, c) => [
+          !/PARA 1 SERVICIO DE CAMBIO DE ACEITE GRATIS/.test(t) && 'no envió texto exacto del cupón de aceite',
+          !/master-cupon-aceite\.jpg/.test(String(c.adjunto || '')) && 'no adjuntó imagen master-cupon-aceite.jpg',
+        ],
+      },
+      {
+        u: 'Cupón servicio',
+        check: (t, c) => [
+          !/20% DE DESCUENTO EN SERVICIOS/.test(t) && 'no envió texto exacto del cupón de servicio',
+          !/master-cupon-servicio\.jpg/.test(String(c.adjunto || '')) && 'no adjuntó imagen master-cupon-servicio.jpg',
+        ],
+      },
+      {
+        u: 'Están comprando divisas? A cómo?',
+        check: (t) => [
+          !/0029VavDr40AO7RBT442ap0z/.test(t) && 'no envió el canal de WhatsApp de Master Cauchos para divisas',
+        ],
+      },
+      {
+        u: 'Hacen envíos por MRW o delivery?',
+        check: (t) => [
+          !/no realizamos env[ií]os/i.test(t) && 'no aclaró que no hacen envíos',
+          !/delivery|domicilio/i.test(t) && 'no aclaró que no hacen entregas a domicilio / delivery',
+        ],
+      },
+      {
+        u: 'Para el reclamo de una garantía por favor',
+        check: (t, c) => [
+          c.handoff && 'pasó a asesor en vez de preguntar si es caucho o batería',
+          !/caucho.*bater[ií]a/i.test(t) && 'no preguntó si el reclamo es por caucho o batería',
+        ],
+      },
+      {
+        u: 'Es un caucho, lo compré hace unos meses',
+        check: (t, c) => [
+          /medida exacta/i.test(t) && 'preguntó medida exacta en vez de dar requisitos de garantía de caucho',
+          !/9:00 am - 3:00 pm/.test(t) && 'no indicó horario de garantía de cauchos',
+          !/master-garantia-cauchos\.jpg/.test(String(c.adjuntoDespues || '')) && 'no adjuntó imagen master-garantia-cauchos.jpg',
+        ],
+      },
+      {
+        u: 'Para garantía de batería',
+        check: (t, c) => [
+          c.handoff && 'pasó a asesor en vez de preguntar la marca de batería',
+          !/qu[eé] marca de bater[ií]a/i.test(t) && 'no preguntó qué marca de batería compró',
+        ],
+      },
+      {
+        u: 'Marca Duncan',
+        check: (t, c) => [
+          c.handoff && 'pasó a asesor con Duncan en vez de dar el enlace oficial',
+          !/AMBOS DOCUMENTOS SON INDISPENSABLES/.test(t) && 'faltó aviso de documentos indispensables',
+          !/duncan\.com\.ve\/servicentros/i.test(t) && 'faltó enlace de servicentros Duncan',
+        ],
+      },
+      {
+        u: 'También compré marca PGT',
+        check: (t, c) => [
+          c.handoff && 'pasó a asesor con PGT en vez de dar requisitos de garantía en tienda',
+          !/9:00 am - 3:00 pm/.test(t) && 'faltó horario de garantía en tienda para PGT',
+          !/master-garantia-baterias\.jpg/.test(String(c.adjuntoDespues || '')) && 'no adjuntó imagen master-garantia-baterias.jpg para PGT',
+        ],
+      },
+      {
+        u: 'Necesito un centro de garantía en Valencia',
+        check: (t, c) => [
+          !c.handoff && 'no transfirió a asesor al pedir centro de garantía en otra ciudad',
+        ],
+      },
+    ],
+  },
+  {
+    nombre: 'Reglas 16/12 tarde: Medidas mal escritas (170/13, 170/65/13), 9% divisas, Sintético+Full y Fiesta Balita',
+    ctx: { tienda: 'maracay', marca: 'CM Venezuela', telefono: '+584120000002' },
+    turnos: [
+      {
+        u: 'Precio de cauchos',
+        check: (t) => [
+          !/¿Qué medida exacta de cauchos necesita\? 🛞/.test(t) && 'no pidió medida exacta',
+        ],
+      },
+      {
+        u: '170/13',
+        check: (t) => [
+          !/incompleta/i.test(t) && 'no indicó que 170/13 está incompleta',
+          !/Rin 13/i.test(t) || !/•\s*1\d5\/\d{2}\/13/.test(t) ? 'no recomendó medidas disponibles en Rin 13' : null,
+        ],
+      },
+      {
+        u: '170/65/13',
+        check: (t) => [
+          !/No contamos con disponibilidad en la medida 170\/65\/13/i.test(t) && 'no indicó sin disponibilidad en 170/65/13',
+          !/•\s*1\d5\/\d{2}\/13/.test(t) && 'no recomendó medidas disponibles cercanas en Rin 13',
+        ],
+      },
+      {
+        u: '165/70/13',
+        check: (t) => [
+          !/🛞 165\/70\/13/.test(t) && 'no envió lista 165/70/13',
+          !/descuento adicional de \d+%✨/.test(t) && 'no mostró el % de descuento adicional en divisas',
+        ],
+      },
+      {
+        u: 'Aceite 5W-20 sintético galón',
+        check: (t) => [
+          !/5W-20\s+SINT[EÉ]TICO/i.test(t) && 'faltó bloque 5W-20 SINTÉTICO',
+          !/5W-20\s+FULL\s+SINT[EÉ]TICO/i.test(t) && 'faltó bloque 5W-20 FULL SINTÉTICO en la misma lista',
+        ],
+      },
+      {
+        u: 'Batería para Ford Fiesta Balita 2001',
+        check: (t) => [
+          !/🔋/.test(t) && 'no devolvió lista de baterías para Fiesta Balita 2001',
+          !/42/i.test(t) && 'no identificó grupo 42 para Fiesta Balita',
         ],
       },
     ],
