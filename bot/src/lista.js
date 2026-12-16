@@ -425,22 +425,14 @@ export const AYUDAS_BASE = {
   'TL/TT': 'TL = Tubeless: no requiere tripa y protector. TT = Tube Type: requiere tripa y protector.',
 }
 const PCT_BS_DEF = { cauchos: 10, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5 }
-const AJUSTES_BASE = { servicios_compra: [], servicios_reglas: [], combo_detalle: '', mostrar_pendientes: true, ayudas_espec: AYUDAS_BASE, porcentajes_bs: { maracay: { ...PCT_BS_DEF }, caracas: { ...PCT_BS_DEF } } }
-export const leerAjustes = () => {
+export const leerPorcentajesBs = () => {
   try {
-    const raw = JSON.parse(fs.readFileSync(path.join(dir, 'ajustes_web.json'), 'utf8'))
-    const pb = raw.porcentajes_bs || {}
-    return {
-      ...AJUSTES_BASE, ...raw,
-      porcentajes_bs: {
-        maracay: { ...PCT_BS_DEF, ...(pb.maracay || {}) },
-        caracas: { ...PCT_BS_DEF, ...(pb.caracas || {}) },
-      },
-    }
-  } catch { return { ...AJUSTES_BASE, porcentajes_bs: { maracay: { ...PCT_BS_DEF }, caracas: { ...PCT_BS_DEF } } } }
+    const raw = JSON.parse(fs.readFileSync(path.join(dir, 'porcentajes_bs.json'), 'utf8'))
+    return { maracay: { ...PCT_BS_DEF, ...(raw.maracay || {}) }, caracas: { ...PCT_BS_DEF, ...(raw.caracas || {}) } }
+  } catch { return { maracay: { ...PCT_BS_DEF }, caracas: { ...PCT_BS_DEF } } }
 }
 export const pctGeneralBs = (cat, ciudad = 'maracay') => {
-  const pb = leerAjustes().porcentajes_bs?.[ciudad === 'caracas' ? 'caracas' : 'maracay'] || PCT_BS_DEF
+  const pb = leerPorcentajesBs()[ciudad === 'caracas' ? 'caracas' : 'maracay'] || PCT_BS_DEF
   const v = Number(pb[cat])
   return Number.isFinite(v) && v >= 0 ? v : (PCT_BS_DEF[cat] ?? 5)
 }
@@ -449,6 +441,10 @@ export const calcUsdBs = (usd, pct) => {
   if (!(u > 0)) return 0
   const p = Number(pct) || 0
   return p === 0 ? u : Math.ceil(u * (1 + p / 100) - 1e-6)
+}
+const AJUSTES_BASE = { servicios_compra: [], servicios_reglas: [], combo_detalle: '', mostrar_pendientes: true, ayudas_espec: AYUDAS_BASE }
+export const leerAjustes = () => {
+  try { return { ...AJUSTES_BASE, ...JSON.parse(fs.readFileSync(path.join(dir, 'ajustes_web.json'), 'utf8')) } } catch { return { ...AJUSTES_BASE } }
 }
 // Servicios por marca o por marca + modelo: [{ marca, modelo?, servicios: [..] }]. Se suman a los generales (servicios_compra).
 const lineas = v => (Array.isArray(v) ? v : String(v ?? '').split('\n')).map(x => String(x).trim()).filter(Boolean)
@@ -525,7 +521,7 @@ export function validarAjustes(b) {
   if (servicios.some(x => x.length > 60)) throw new Error('Cada servicio debe tener máximo 60 letras.')
   const combo = String(b.combo_detalle ?? '').trim()
   if (combo.length > 80) throw new Error('El detalle del filtro debe tener máximo 80 letras.')
-  return { servicios_compra: servicios, servicios_reglas: validarReglas(b.servicios_reglas), ayudas_espec: validarAyudas(b.ayudas_espec), combo_detalle: combo, mostrar_pendientes: b.mostrar_pendientes !== false && b.mostrar_pendientes !== 'false', porcentajes_bs: leerAjustes().porcentajes_bs }
+  return { servicios_compra: servicios, servicios_reglas: validarReglas(b.servicios_reglas), ayudas_espec: validarAyudas(b.ayudas_espec), combo_detalle: combo, mostrar_pendientes: b.mostrar_pendientes !== false && b.mostrar_pendientes !== 'false' }
 }
 
 const extra = i => {
@@ -1257,7 +1253,7 @@ export function montarLista(app) {
   })
 
   // ---- productos (CRUD) por categoría
-  api.get('/porcentajes', (_req, res) => res.json(leerAjustes().porcentajes_bs))
+  api.get('/porcentajes', (_req, res) => res.json(leerPorcentajesBs()))
   const cat = express.Router({ mergeParams: true })
   api.use('/:cat', (req, res, next) => (CATS[req.params.cat] ? next() : res.status(404).json({ error: 'Categoría desconocida.' })), cat)
   cat.put('/porcentaje', express.json(), (req, res) => {
@@ -1267,9 +1263,9 @@ export function montarLista(app) {
       const ciudad = req.body?.ciudad === 'caracas' ? 'caracas' : 'maracay'
       const pct = validarPct(req.body?.porcentaje, 'El porcentaje general de aumento en Bs')
       if (pct == null) throw new Error('Escribe un porcentaje válido (ej. 10).')
-      const aj = leerAjustes()
-      aj.porcentajes_bs[ciudad][c] = pct
-      escribir('ajustes_web.json', aj)
+      const pb = leerPorcentajesBs()
+      pb[ciudad][c] = pct
+      escribir('porcentajes_bs.json', pb)
       const items = leer(c)
       let actualizados = 0, omitidos_pct = 0, omitidos_fijo = 0
       for (const it of items) {
@@ -1288,7 +1284,7 @@ export function montarLista(app) {
         }
       }
       respaldar(c); guardar(c, items)
-      res.json({ ok: true, ciudad, categoria: c, porcentaje: pct, actualizados, omitidos_pct, omitidos_fijo, porcentajes_bs: aj.porcentajes_bs })
+      res.json({ ok: true, ciudad, categoria: c, porcentaje: pct, actualizados, omitidos_pct, omitidos_fijo, porcentajes_bs: pb })
     } catch (e) { res.status(400).json({ error: e.message }) }
   })
   cat.get('/items', (req, res) => res.json(leer(req.params.cat).map(i => vista(req.params.cat, i))))
