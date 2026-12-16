@@ -874,6 +874,8 @@ try {
   const rCupSrvCm = await responder([{ message_type: 0, content: 'cupon servicio' }], ctxCupSrvCm)
   const rDivCm = await responder([{ message_type: 0, content: 'Buenas, están comprando divisas? A cómo compran?' }], { conversationId: 951, tienda: 'maracay', marca: 'CM Maracay' })
   const rDivMc = await responder([{ message_type: 0, content: 'A cómo están comprando?' }], { conversationId: 952, tienda: 'maracay', marca: 'Master Cauchos' })
+  const ctxGarCau = { conversationId: 953, tienda: 'maracay', marca: 'Master Cauchos' }
+  const rGarCau = await responder([{ message_type: 0, content: 'Cómo hago un reclamo de garantía de un caucho?' }], ctxGarCau)
   const ctxMarcaSinCant = {
     conversationId: 943,
     tienda: 'maracay',
@@ -922,6 +924,8 @@ try {
     assert.match(ctxCupSrvCm.adjunto, /cm-cupon-servicio\.jpg$/)
     assert.match(rDivCm, /0029VavRFXcFi8xUIHhhvS43/)
     assert.match(rDivMc, /0029VavDr40AO7RBT442ap0z/)
+    assert.match(rGarCau, /Para reclamos por garantía de cauchos[\s\S]*Lunes a Viernes\n9:00 am - 3:00 pm/)
+    assert.match(ctxGarCau.adjuntoDespues, /master-garantia-cauchos\.jpg$/)
     assert.match(ctxMarcaSinCant.mensajeTotalCauchos, /¿Cuántas unidades necesita/)
     assert.ok(!/1 unidad disponible/.test(ctxMarcaSinCant.mensajeTotalCauchos))
     assert.match(ctxCauOk.mensajeTotalCauchos, /^Sí disponemos la cantidad requerida ✅\n---\n🛞 235\/75\/15 \(2 unidades\)/)

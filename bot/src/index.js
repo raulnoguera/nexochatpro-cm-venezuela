@@ -136,6 +136,7 @@ async function atender(c) {
     if (nuevoClienteAntes && nuevoClienteAntes.id > ultCliente.id && ronda < 2) continue
     const partes = texto.split(/\n\s*-{3,}\s*\n/).map(x => x.trim()).filter(Boolean)     // «---» separa mensajes distintos (precios en divisa, precios en bolívares, enlace)
     for (const [n, parte] of partes.entries()) { if (n) await new Promise(r => setTimeout(r, 1800)); await cw.sendMessage(c.id, parte, false, n === 0 ? (ctxTurno.adjunto || null) : null) }
+    if (ctxTurno.adjuntoDespues) { await new Promise(r => setTimeout(r, 1500)); await cw.sendMessage(c.id, '', false, ctxTurno.adjuntoDespues) }
     // Si el cliente escribió durante la pausa de 1.8 s entre burbujas, su mensaje quedó debajo de la última burbuja: lo atendemos de inmediato
     if (partes.length > 1 && ronda < 2) {
       const despuesDeEnviar = await cw.history(c.id).catch(() => null)
