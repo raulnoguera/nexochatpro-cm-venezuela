@@ -565,6 +565,18 @@ async function conversar(payload, ctx, acum) {
     ctx.ultimoContextoBat = null
     ctx.ultimoContextoAceite = null
     ctx.ultimaMedidaCauchos = null
+    ctx.medidasValidasChat = new Set()
+    for (const m of mensajes) {
+      if (!m.content) continue
+      if (m.message_type === 0) {
+        for (const mm of String(m.content).matchAll(new RegExp(TIENE_MEDIDA_CAUCHO.source, 'gi'))) {
+          ctx.medidasValidasChat.add(normMed(mm[0]))
+        }
+      } else if (m.message_type === 1) {
+        const mh = String(m.content).match(/🛞\s*([0-9][^\n—(]*)/)
+        if (mh?.[1]) ctx.medidasValidasChat.add(normMed(mh[1]))
+      }
+    }
     ctx.mensajesBot = mensajes.filter(x => x.message_type === 1).map(x => String(x.content || ''))
     for (const m of [...mensajes].reverse().filter(x => x.message_type === 1 && x.content)) {
       const um = m.content.match(/https?:\/\/\S*catalogo\.html\?(\S+)/)
@@ -574,8 +586,9 @@ async function conversar(payload, ctx, acum) {
         ctx.ultimoContextoBat = { ...(p.get('vm') && { vm: p.get('vm') }), ...(p.get('vd') && { vd: p.get('vd') }), ...(p.get('va') && { va: Number(p.get('va')) }), ...(p.get('grupo') && { grupo: p.get('grupo') }) }
       } else if (cat === 'aceites' && !ctx.ultimoContextoAceite && p.get('tipo')) {
         ctx.ultimoContextoAceite = { tipo: p.get('tipo'), ...(p.get('presentacion') && { presentacion: p.get('presentacion') }) }
-      } else if (cat === 'cauchos' && !ctx.ultimaMedidaCauchos && p.get('medida')) {
-        ctx.ultimaMedidaCauchos = p.get('medida')
+      } else if (cat === 'cauchos' && p.get('medida')) {
+        ctx.medidasValidasChat.add(normMed(p.get('medida')))
+        if (!ctx.ultimaMedidaCauchos) ctx.ultimaMedidaCauchos = p.get('medida')
       }
     }
     const infoAc = analizarConsultaAceite(mensajes)
@@ -600,6 +613,20 @@ async function conversar(payload, ctx, acum) {
     const baseWeb = (process.env.WEB_URL || 'https://cmvenezuela.com').replace(/\/$/, '')
     const url = ultUrl || `${baseWeb}/catalogo.html?ciudad=${ctx?.tienda || 'maracay'}`
     return `Aquí tiene el enlace a nuestro catálogo con fotos y detalles 👉 ${url}`
+  }
+  // Respuesta directa en 0 tokens cuando el cliente pide cauchos (o solo dice el rin / vehículo) sin dar la medida completa
+  if (ctx?.tienda && ultimoCliente) {
+    const tCau = ultimoCliente.content || '', nCau = norm(tCau)
+    const pideCauSinMedida = !TIENE_MEDIDA_CAUCHO.test(tCau) &&
+      !PALABRAS_ELECCION_O_SERVICIO.test(nCau) &&
+      !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|iva|factur\w*|fiscal|descuent\w*|rebaj\w*|negoci\w*|apart\w*|reserv\w*|citas?|agend\w*|horari\w*|direcci\w*|ubicaci\w*|divisas?|dolares?|zelle|binance|bolivares?|bs|cashea|bornes?|buji\w*|tuerc\w*|esparrag\w*)\b/.test(nCau) &&
+      !/\b(no\s+(?:se|conozco|tengo|recuerdo)|donde\s+(?:veo|sale|aparece)|cual\s+medida)\b/.test(nCau) &&
+      !/\b([1-9]\d?\s*(?:cauchos?|unidades?|llantas?)|solo\s+un\w*|un\s+par|dos\s+cauchos|cuatro\s+cauchos)\b/.test(nCau) &&
+      (/\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(nCau) || (/^\s*(?:es\s+|de\s+|para\s+)?rin\s*\d{2}\b/i.test(tCau) && turnoBotPrevio.some(m => /medida exacta de cauchos/i.test(m.content || ''))))
+    if (pideCauSinMedida) {
+      const esPrimero = !mensajes.some(m => m.message_type === 1)
+      return (esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + '¿Qué medida exacta de cauchos necesita? 🛞'
+    }
   }
   // Respuesta directa en 0 tokens cuando el cliente indica solo la cantidad ("Necesito 2") inmediatamente tras una lista de cauchos
   const mSoloCant = ultimoCliente && String(ultimoCliente.content || '').trim().match(SOLO_CANTIDAD_CAUCHOS)
@@ -661,7 +688,7 @@ async function conversar(payload, ctx, acum) {
       continue
     }
     if (!llamadas.length) {
-      if (!ctx?.listasCauchos?.length && /\bviscosidad\b/i.test(texto) && !/combos promocionales/i.test(texto) && !/\b(sint[eé]tico|semi|mineral|\d{1,2}\s*w?\s*[-/ ]\s*\d{2})\b/i.test(ctx?.ultimoTextoCliente || '')) {
+      if (!ctx?.listasCauchos?.length && (/combos promocionales/i.test(texto) || (/\bviscosidad\b/i.test(texto) && !ctx?.clienteDioViscosidadAceite && !ctx?.clienteDioBaseAceite && !ctx?.clienteDioPresentacionAceite)) && !/\b(sint[eé]tico|semi|mineral|\d{1,2}\s*w?\s*[-/ ]\s*\d{2})\b/i.test(ctx?.ultimoTextoCliente || '')) {
         const esPrimero = !mensajes.some(m => m.message_type === 1)
         return (esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + PROTOCOLO_ACEITE
       }
@@ -731,10 +758,18 @@ async function conversar(payload, ctx, acum) {
         return ctx.mensajeServicioOficial
       }
       let textoFinal = ctx?.enlace ? sinMarkdown(texto).replace(/^.*https?:\/\/\S*catalogo\.html\S*.*$/gm, '') : sinMarkdown(texto)
+      textoFinal = textoFinal.replace(/¿(Perfecto|Excelente|Genial|Claro|Listo)!/gi, '¡$1!')
+      if (!/\b(biciclet\w*|bicis?|bornes?|buj[ií]\w*|tuerc\w*|esp[aá]rrag\w*)\b/i.test(textoFinal)) {
+        textoFinal = textoFinal.replace(/\bREF\s+(?=\d)/g, '')
+      }
       if (!/no\s+(?:hacemos|realizamos|manejamos)\s+reserv/i.test(textoFinal)) {
         textoFinal = textoFinal.replace(/[^\n.?!]*\b(?:puedo reservar|reservar(?:te|le)?(?:\s+\d+)?\s+(?:cauchos?|bater[ií]as?|aceites?|unidades?|para ti)|apartar(?:te|le)?\s+(?:los?|las?|el|la))\b[^\n]*/gi, 'Puede acercarse directamente a nuestra tienda para su compra e instalación 🙌')
       }
-      return conEnlace(sinCierreRepetido(textoFinal.replace(/\n{3,}/g, '\n\n').trim(), payload, ctx), payload, ctx)
+      let limpioFinal = sinCierreRepetido(textoFinal.replace(/\n{3,}/g, '\n\n').trim(), payload, ctx)
+      if (!mensajes.some(m => m.message_type === 1) && !/^Gracias por comunicarte/i.test(limpioFinal) && !/^(?:🛞|🔋BATERIAS|🛢|Alineaci[oó]n|CADA MONTURA|REVISION DE TREN|S[ií] tenemos filtro|Estamos a la orden|Art[ií]culos disponibles)/iu.test(limpioFinal)) {
+        limpioFinal = `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n${limpioFinal}`
+      }
+      return conEnlace(limpioFinal, payload, ctx)
     }
     const respuestas = []
     for (const { functionCall: call } of llamadas) {
@@ -748,13 +783,14 @@ async function conversar(payload, ctx, acum) {
     }
     const txtUlt = ctx?.ultimoTextoCliente || ''
     const todasResp = respuestas.map(x => x.functionResponse.response)
+    const respFaltaMedida = todasResp.find(r => r?.falta_medida_caucho && r?.mensaje_oficial)
     const respFaltaMarca = todasResp.find(r => r?.falta_elegir_marca && r?.mensaje_oficial)
     const respFaltaAceite = todasResp.find(r => r?.falta_especificar_aceite && r?.mensaje_oficial)
     const respAceiteProto = /\baceites?\b/i.test(txtUlt) && !/\bbater[ií]a/i.test(txtUlt)
       ? todasResp.find(r => r?.falta_tipo_aceite && r?.mensaje_oficial)
       : null
-    const respDirecta = respFaltaMarca || respFaltaAceite || respAceiteProto || (llamadas.length === 1 ? todasResp[0] : null)
-    if ((respDirecta?.falta_elegir_marca || respDirecta?.falta_especificar_aceite || respDirecta?.falta_vehiculo_bateria || respDirecta?.falta_tipo_aceite || respDirecta?.falta_vehiculo) && respDirecta?.mensaje_oficial) {
+    const respDirecta = respFaltaMedida || respFaltaMarca || respFaltaAceite || respAceiteProto || (llamadas.length === 1 ? todasResp[0] : null)
+    if ((respDirecta?.falta_medida_caucho || respDirecta?.falta_elegir_marca || respDirecta?.falta_especificar_aceite || respDirecta?.falta_vehiculo_bateria || respDirecta?.falta_tipo_aceite || respDirecta?.falta_vehiculo) && respDirecta?.mensaje_oficial) {
       const esPrimero = !mensajes.some(m => m.message_type === 1)
       return (esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + respDirecta.mensaje_oficial
     }

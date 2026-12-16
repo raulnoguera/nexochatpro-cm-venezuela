@@ -514,9 +514,15 @@ const dibujoCaucho = d => {                                   // vista de frente
     <g font-family="inherit" font-size="13" font-weight="800" fill="currentColor"><text transform="translate(190 90) rotate(-90)" text-anchor="middle">Alto ${v('Alto')}</text>
       <text x="85" y="182" text-anchor="middle">Diámetro del rin</text><text x="85" y="198" text-anchor="middle">${v('Diámetro')}</text><text x="250" y="176" text-anchor="middle">Ancho</text><text x="250" y="192" text-anchor="middle">${v('Ancho')}</text></g></svg>`;
 };
+const garantiaCaucho = p => {          // «Garantía: 3 años» a partir de la especificación Garantía del caucho (número = años)
+  const g = String((p.e || {})['Garantía'] ?? '').trim();
+  if (!g) return '';
+  return /^\d+([.,]\d+)?$/.test(g) ? `Garantía: ${g} ${Number(g.replace(',', '.')) === 1 ? 'año' : 'años'}` : `Garantía: ${g}`;
+};
 const bloqueCaucho = p => {
   const pend = '<li class="pend">Por confirmar</li>';
-  const lista = p.sv || SERVICIOS_COMPRA;       // p.sv: servicios de este caucho (generales + por marca/modelo + propios); sin eso, los generales
+  const gar = garantiaCaucho(p);
+  const lista = [...(gar ? [gar] : []), ...(p.sv || SERVICIOS_COMPRA)];       // garantía primero; luego los servicios de este caucho (o los generales)
   const sv = lista.length || MOSTRAR_PENDIENTES ? `<div class="incl"><b>Incluye con tu compra</b><ul>${lista.length ? lista.map(x => `<li>${esc(x)}</li>`).join('') : pend}</ul></div>` : '';
   const es = especCaucho(p), ico = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>';
   const dims = Object.fromEntries(es.filter(([k]) => DIMS_CAUCHO.includes(k))), resto = es.filter(([k]) => !DIMS_CAUCHO.includes(k));
@@ -599,8 +605,7 @@ const aplicarAjustes = a => {
 };
 const bloqueAceite = p => {
   if (!esCombo(p.p)) return '';
-  const pend = !COMBO_DETALLE && MOSTRAR_PENDIENTES ? '<li class="pend">Detalle del filtro: por confirmar</li>' : '';
-  return `<div class="incl"><b>Incluye con tu combo</b><ul><li>Filtro${COMBO_DETALLE ? ' · ' + esc(COMBO_DETALLE) : ''}</li>${pend}</ul></div>`;
+  return `<div class="incl"><b>Incluye con tu combo</b><ul><li>Filtro${COMBO_DETALLE ? ' · ' + esc(COMBO_DETALLE) : ''}</li><li>Cambio de aceite GRATIS</li></ul></div>`;
 };
 // Ciudad con varias tiendas (Maracay): el botón abre la lista para que el cliente elija a cuál escribirle
 const agotada = p => CAT === 'baterias' && nivel(p) === 0;      // batería sin existencia en la ciudad: el botón pasa a «Consultar disponibilidad»

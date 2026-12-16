@@ -782,9 +782,13 @@ export async function ejecutar(nombre, input, ctx) {
     if (input.marca && !input.medida && !input.codigo && ctx?.ultimaMedidaCauchos) {
       input = { ...input, medida: ctx.ultimaMedidaCauchos }
     }
-    if (!input.codigo && (!input.medida || !TIENE_MEDIDA_CAUCHO.test(String(input.medida)) || ctx?.clienteDioMedida === false)) {
+    const pideOtroVehiculoSinMedida = Boolean(ctx?.ultimoTextoCliente && !TIENE_MEDIDA_CAUCHO.test(ctx.ultimoTextoCliente) && !input.marca && !input.codigo && /\bcauchos?\s+para\b/i.test(ctx.ultimoTextoCliente))
+    const medidaNoEstaEnChat = Boolean(input.medida && ctx?.medidasValidasChat instanceof Set && !ctx.medidasValidasChat.has(normMed(input.medida)))
+    if (!input.codigo && (!input.medida || !TIENE_MEDIDA_CAUCHO.test(String(input.medida)) || ctx?.clienteDioMedida === false || medidaNoEstaEnChat || pideOtroVehiculoSinMedida)) {
+      const diceNoSabe = /\b(no\s+(?:s[eé]|conozco|tengo|recuerdo)\b[\s\S]{0,25}\bmedida|cu[aá]l\s+medida\s+usa|qu[eé]\s+medida\s+lleva)\b/i.test(ctx?.ultimoTextoCliente || '')
       return {
         sin_medida: true,
+        ...(!diceNoSabe && { falta_medida_caucho: true, mensaje_oficial: '¿Qué medida exacta de cauchos necesita? 🛞' }),
         instruccion: 'PROHIBIDO buscar o sugerir cauchos sin que el cliente haya dado la medida completa, y PROHIBIDO ofrecer pasar con un asesor. Responde únicamente con el texto limpio del protocolo: «¿Qué medida exacta de cauchos necesita? 🛞» (solo si el cliente responde después que no conoce la medida, indícale brevemente que aparece en el lateral del caucho o en la etiqueta del marco de la puerta del conductor, sin ofrecer asesor).',
       }
     }
@@ -1249,6 +1253,7 @@ export async function ejecutar(nombre, input, ctx) {
     const dispRes = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
     const modoPrecio = modoCotizacionPedido(ctx?.ultimoTextoCliente, { monedaPreferida: ctx?.monedaPreferidaCliente })
     const tasaHoy = dispRes.length && modoPrecio ? await tasaPara(t.moneda_bs) : null
+    let instruccionSeleccion = null
     if (bat && (input.marca || (input.amperaje && (filasCompatBat.length || input.grupo))) && dispRes.length === 1 && dispItems.length >= 1) {
       const u = dispRes[0], x0 = dispItems[0], cod = codigoCortoBateria(x0), emo = emojiMarcaBateria(u.marca)
       if (ctx) ctx.enlace = null
@@ -1299,6 +1304,8 @@ export async function ejecutar(nombre, input, ctx) {
         ctx.mensajeTotalCauchos = esCombo
           ? `Excelente elección: combo ${etiqM} ${u.tipo} (${u.presentacion} + filtro + servicio de cambio gratis), disponible en tienda 🙌\n\nPuede acercarse directamente a nuestra sede para realizar su cambio de aceite. ¿Desea nuestra dirección y horario o consultar algo más?`
           : `Excelente elección: aceite ${etiqM} ${u.tipo} (${u.presentacion}), disponible en tienda 🙌\n\n¿Cuántas unidades necesita consultar o desea nuestra dirección y horario?`
+      } else {
+        instruccionSeleccion = `El cliente eligió la marca exacta "${etiqM}" (${u.tipo}, ${u.presentacion}), que SÍ está disponible en tienda: escríbela exactamente como "${etiqM}" (sin alterar ninguna letra y sin repetir su precio) y responde además la otra consulta de su mensaje.`
       }
     } else if (!bat && input.marca && dispRes.length > 1 && dispRes.length <= 4 && new Set(dispRes.map(x => `${x.tipo}|${x.presentacion}`)).size === 1) {
       if (ctx) ctx.enlace = null
@@ -1316,7 +1323,7 @@ export async function ejecutar(nombre, input, ctx) {
       }
     }
 
-    return { tienda: nombreTienda(tienda), acepta_cashea: t.cashea, etiqueta_tasa: t.etiqueta_tasa, ...agrupaTasa(resultados), ...listas, ...(compat && { compatibilidad: compat }), total_coincidencias: r.length, resultados, nota: !r.length ? 'Sin coincidencias disponibles en inventario para esa búsqueda' : r.length > limite ? `Se muestran ${limite} de ${r.length}; pide marca o presentación para afinar` : undefined }
+    return { tienda: nombreTienda(tienda), acepta_cashea: t.cashea, etiqueta_tasa: t.etiqueta_tasa, ...agrupaTasa(resultados), ...listas, ...(compat && { compatibilidad: compat }), ...(instruccionSeleccion && { instruccion_seleccion: instruccionSeleccion }), total_coincidencias: r.length, resultados, nota: !r.length ? 'Sin coincidencias disponibles en inventario para esa búsqueda' : r.length > limite ? `Se muestran ${limite} de ${r.length}; pide marca o presentación para afinar` : undefined }
   }
   if (nombre === 'buscar_filtros') {
     if (!tienda) return FALTA_TIENDA

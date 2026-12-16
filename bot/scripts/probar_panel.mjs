@@ -790,6 +790,14 @@ try {
   }
   const cau235 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75/15', cantidad: 1 }, ctxNuevaMed)
   const cau235Rin = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75 rin 15' }, { conversationId: 932, tienda: 'maracay', listasCauchos: [], clienteDioMedida: true })
+  const cauAveoAlucinado = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65/15' }, {
+    conversationId: 933,
+    tienda: 'maracay',
+    listasCauchos: [],
+    clienteDioMedida: true,
+    medidasValidasChat: new Set(['19565R15', '16565R13']),
+    ultimoTextoCliente: 'Deseo también precio de cauchos para aveo',
+  })
   const ctxParBs = {
     conversationId: 931,
     tienda: 'maracay',
@@ -808,6 +816,9 @@ try {
     assert.equal(webCau.find(x => x.m === 'Haida' && x.lo === 10).qm, 5)
     assert.equal(cau235.falta_elegir_marca, undefined)
     assert.equal(cau235Rin.mensaje_lista_bs, cau235.mensaje_lista_bs)
+    assert.equal(cauAveoAlucinado.sin_medida, true)
+    assert.equal(cauAveoAlucinado.falta_medida_caucho, true)
+    assert.equal(cauAveoAlucinado.mensaje_oficial, '¿Qué medida exacta de cauchos necesita? 🛞')
     assert.match(cau235.mensaje_lista_bs, /-Haida AT\/LT \(6 Lonas\) = 74\n-Compasal AT = 85\n-Haida AT\/LT \(10 Lonas\) = 86/)
     assert.match(cau235.mensaje_lista_divisas, /-Haida AT\/LT \(6 Lonas\) = 67\n-Compasal AT = 77\n-Haida AT\/LT \(10 Lonas\) = 78/)
     assert.match(ctxParBs.mensajeTotalCauchos, /cantidades pares \(mínimo 2 unidades\)/)
