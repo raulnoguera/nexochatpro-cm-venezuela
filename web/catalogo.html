@@ -382,8 +382,7 @@ function filtrosAceites() {
   return `<div class="grp"><h3>Busca por tipo y viscosidad</h3><div class="two">
     <label><select id="atipo" aria-label="Tipo de aceite"><option value="">Elige el tipo</option>${Object.keys(TIPOS_ACE).filter(k => porTipo[k]).map(k => `<option value="${k}" ${tipo === k ? 'selected' : ''}>${TIPOS_ACE[k]}</option>`).join('')}</select></label>
     <label><select id="avis" aria-label="Viscosidad" ${tipo ? '' : 'disabled'}><option value="">${tipo ? 'Elige la viscosidad' : 'Primero el tipo'}</option>${viscs.map(t => `<option value="${esc(t)}" ${F.tipo && F.tipo.toUpperCase() === t ? 'selected' : ''}>${esc(viscAce(t))}</option>`).join('')}</select></label></div>
-    ${pres.length > 1 ? `<div class="two uno"><label><select id="apres" aria-label="Presentación"><option value="">Elige la presentación</option>${pres.map(p => `<option value="${esc(p)}" ${F.presentacion === p ? 'selected' : ''}>${esc(presAce(p))}</option>`).join('')}</select></label></div>` : ''}</div>
-  ${combos.length ? `<div class="grp"><h3>Combos para cambio de aceite</h3><p class="sub" style="margin:0 0 6px">Incluye filtro + servicio GRATIS</p><div class="chips">${combos.map(p => `<button class="chip" data-combo="${esc(p)}" aria-pressed="${F.presentacion === p && !F.tipo && !F.atipo}">${esc(presAce(p))}</button>`).join('')}</div></div>` : ''}`;
+    ${pres.length > 1 ? `<div class="two uno"><label><select id="apres" aria-label="Presentación"><option value="">Elige la presentación</option>${pres.map(p => `<option value="${esc(p)}" ${F.presentacion === p ? 'selected' : ''}>${esc(presAce(p))}</option>`).join('')}</select></label></div>` : ''}</div>`;
 }
 // Baterías: filtros para quien ya sabe qué batería usa (grupo y marca), aparte del buscador por vehículo
 const MARCA_SUELTA = /^(AC|New)$/i;                                         // nombres cortados en la lista («AC», «New»): no son una marca
@@ -700,7 +699,7 @@ const hayBusqueda = () => {
 const INDICA = {
   cauchos: 'Elige el rin y la medida, la marca, o escribe la medida (ej. 265/60R18).',
   baterias: 'Elige tu vehículo, el grupo o la marca de la batería.',
-  aceites: 'Elige el tipo, la viscosidad y la presentación (o un combo) para ver las opciones.',
+  aceites: 'Elige el tipo, la viscosidad y la presentación para ver las opciones.',
   otros: 'Escribe lo que buscas.',
   bicicletas: 'Elige el rin o escribe el modelo.',
 };
@@ -712,7 +711,7 @@ function paint() {
   $('#filtros').innerHTML = CAT === 'baterias' ? (ciudad() && conDatos(ciudad()) ? filtrosBaterias() : '') : (CAT === 'cauchos' ? (ciudad() && conDatos(ciudad()) ? filtrosCauchos() : '') : CAT === 'aceites' ? (ciudad() && conDatos(ciudad()) ? filtrosAceites() : '') : CAT === 'bicicletas' ? (ciudad() && conDatos(ciudad()) ? filtrosBicis() : '') : CAT === 'otros' ? (ciudad() && conDatos(ciudad()) ? filtrosOtros() : '') : c.filtros(d).map(([key, nombre, vals]) => `<div class="grp"><h3>${nombre}</h3><div class="chips sc">${vals.map(v => `<button class="chip" data-k="${key}" data-v="${esc(v)}" aria-pressed="${F[key] === v}">${esc(v)}</button>`).join('')}</div></div>`).join(''));
   cintaMarcas();
   const otrosVacio = CAT === 'otros' && !(DATA.otros || []).length;      // «Otros» aún sin productos: solo el aviso
-  $('#qgrp').hidden = CAT === 'baterias' || otrosVacio;
+  $('#qgrp').hidden = CAT === 'baterias' || CAT === 'aceites' || otrosVacio;
   const marcas = marcasDisp(d);
   const sinTitulos = CAT === 'cauchos' || CAT === 'aceites';
   $('#mgrp h3').hidden = sinTitulos; $('#mgrp').classList.toggle('sinh3', sinTitulos);                        // en cauchos el texto va dentro de la lista, sin título encima
