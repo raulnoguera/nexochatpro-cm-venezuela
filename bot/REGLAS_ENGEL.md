@@ -45,7 +45,7 @@ Este documento concentra **todas** las reglas, formatos exactos y correcciones v
 - **Bicicletas:**
   - Exclusivas de Master Cauchos (La Pirelli de Parque Aragua, WhatsApp `+58 414-4885724`). En CM Maracay o Caracas informar esa exclusividad y dar el contacto de Master Cauchos.
 
-## 8. Reglas adicionales del 16/12/2026 (Engel)
+## 4. Reglas adicionales del 16/12/2026 (Engel)
 - **Audios (notas de voz):** nunca ignorarlos ni repetir la pregunta anterior; responder directo: `En este momento no tenemos disposición de escuchar audios; para poder atenderle, por favor indíquenos su solicitud por escrito 🙌`.
 - **Fotos / videos / archivos sin datos concretos** (sin medida, viscosidad, marca ni vehículo/año en el texto, ej. `"Está medida"`): responder directo: `En este momento no podemos revisar fotos ni archivos por este medio; para poder atenderle, por favor indíquenos su solicitud por escrito 🙌`.
 - **Atención por orden de llegada (SIN citas):** NO se trabaja por cita ni se agendan citas. Ante cualquier pregunta sobre citas (`"¿Atienden por cita?"`), responder: `Atendemos por orden de llegada, debe llegar al menos 20 min antes de nuestra hora de cierre para poder ser atendido (a) ✨`.
