@@ -232,6 +232,11 @@ def main() -> int:
 
             st_prev = dict(it.get("stock") or {})
             st_new = dict(st_prev)
+            val_prev = dict(it.get("valery") or {})
+            val_new = dict(val_prev)
+            ok_cm = None
+            ok_mc = None
+            ok_ccs = None
 
             if mcy_respondio:
                 cm_raw = st_prev.get("tienda_1", 0)
@@ -270,6 +275,8 @@ def main() -> int:
                     if es_dual or (es_marca_galon and lit >= 4):
                         if mapas["cm"] is not None:
                             m_cm, g_cm, l_cm = stock_aceite_sede(mapas["cm"], cod_cm, no_encontrados["cm"])
+                            if cod_cm:
+                                ok_cm = m_cm != "none"
                             if m_cm == "simple":
                                 g_cm, l_cm = l_cm, 0
                         else:
@@ -278,6 +285,8 @@ def main() -> int:
                             l_cm = litros_por_cod_cm.get(partes_cm[1], 0) if len(partes_cm) >= 2 else 0
                         if mapas["mc"] is not None:
                             m_mc, g_mc, l_mc = stock_aceite_sede(mapas["mc"], cod_mc, no_encontrados["mc"])
+                            if cod_mc:
+                                ok_mc = m_mc != "none"
                             if m_mc == "simple":
                                 g_mc, l_mc = l_mc, 0
                         else:
@@ -321,12 +330,25 @@ def main() -> int:
                 elif cat != "bicicletas":
                     st_new["caracas"] = ccs_raw
 
+            if mapas["cm"] is not None:
+                val_new["cm"] = ok_cm if cod_cm else None
+            if mapas["mc"] is not None:
+                val_new["mc"] = ok_mc if cod_mc else None
+            if mapas["ccs"] is not None:
+                val_new["ccs"] = ok_ccs if cod_ccs else None
+
             if (st_new.get("tienda_1", 0) + st_new.get("tienda_2", 0)) > 0:
                 disponibles_mcy += 1
 
-            if st_new != st_prev:
+            cambio_stock = st_new != st_prev
+            cambio_val = val_new != val_prev
+            if cambio_stock:
                 it["stock"] = st_new
                 cambiados_cat += 1
+            if cambio_val:
+                it["valery"] = val_new
+                if not cambio_stock:
+                    cambiados_cat += 1
 
         if cambiados_cat > 0:
             tmp = ruta.with_suffix(".json.tmp")

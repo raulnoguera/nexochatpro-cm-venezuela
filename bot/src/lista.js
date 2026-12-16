@@ -945,7 +945,7 @@ function validar(cat, b, previo = {}) {
   }
   return item
 }
-const vista = (cat, i) => CATS[cat].vistaCompleta?.(i) ?? ({ sku: i.sku, marca: i.marca, codigo_cm: i.codigo_cm ?? '', codigo_mc: i.codigo_mc ?? '', codigo_ccs: i.codigo_ccs ?? '', usd: i.usd, usd_bs: i.usd_bs, usd_c: i.usd_c ?? '', usd_bs_c: i.usd_bs_c ?? '', ...(i.solo && { solo: i.solo }), cm: i.stock.tienda_1, mc: i.stock.tienda_2, cc: i.stock.caracas ?? '', etiqueta: extra(i), imagen: i.imagen || null, manual: i.sku.startsWith('MAN-'), ...CATS[cat].vista(i) })
+const vista = (cat, i) => CATS[cat].vistaCompleta?.(i) ?? ({ sku: i.sku, marca: i.marca, codigo_cm: i.codigo_cm ?? '', codigo_mc: i.codigo_mc ?? '', codigo_ccs: i.codigo_ccs ?? '', usd: i.usd, usd_bs: i.usd_bs, usd_c: i.usd_c ?? '', usd_bs_c: i.usd_bs_c ?? '', ...(i.solo && { solo: i.solo }), cm: i.stock.tienda_1, mc: i.stock.tienda_2, cc: i.stock.caracas ?? '', valery: i.valery || null, etiqueta: extra(i), imagen: i.imagen || null, manual: i.sku.startsWith('MAN-'), ...CATS[cat].vista(i) })
 
 const TIPOS = [[[0xff, 0xd8, 0xff], 'jpg'], [[0x89, 0x50, 0x4e, 0x47], 'png'], [[0x52, 0x49, 0x46, 0x46], 'webp']]
 const extension = b => TIPOS.find(([m]) => m.every((x, i) => b[i] === x))?.[1]

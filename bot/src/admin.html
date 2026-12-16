@@ -103,7 +103,7 @@ button.del{background:transparent;border:1.5px solid var(--bad);color:var(--bad)
 .fila.sinx{grid-template-columns:minmax(0,1fr) auto}
 .th{width:52px;height:52px;border-radius:10px;background:var(--s2);border:1px solid var(--line);object-fit:cover;display:grid;place-items:center;color:var(--muted);font-size:10px;text-align:center;line-height:1.1}
 .nm b{display:block;font-size:15px}.nm small{color:var(--muted)}
-.tag{display:inline-block;background:var(--s2);border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:11.5px;margin-left:4px;font-weight:700;vertical-align:1px}.tag.a{background:var(--warnbg);color:var(--warn);border-color:transparent}.tag.r{background:var(--badbg);color:var(--bad);border-color:transparent}
+.tag{display:inline-block;background:var(--s2);border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:11.5px;margin-left:4px;font-weight:700;vertical-align:1px}.tag.a{background:var(--warnbg);color:var(--warn);border-color:transparent}.tag.r{background:var(--badbg);color:var(--bad);border-color:transparent}.tag.ok{background:var(--okbg);color:var(--ok);border-color:transparent}
 .cel span{display:block;font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
 .cel input{min-height:36px;padding:0 8px;font-weight:700;text-align:right}
 .acc{display:flex;gap:6px;justify-content:flex-end}.acc button{min-height:36px;padding:0 12px}
@@ -369,14 +369,34 @@ const precioCiudad = i => (CIUDAD === 'caracas' ? (Number(i.usd_c) || 0) : (Numb
 const esDeCaracas = i => i.solo === 'caracas' || Number(i.usd_c) > 0 || (i.cc !== '' && i.cc != null) || Boolean(i.codigo_ccs)
 const enCiudadPanel = i => (esTablaEspecial() ? true : CIUDAD === 'caracas' ? esDeCaracas(i) : i.solo !== 'caracas')
 const total = i => stockMcy(i) + stockCcs(i)
+const valeryInfo = i => {
+  const v = i.valery || {}
+  if (CIUDAD === 'caracas') {
+    if (!i.codigo_ccs) return { estado: 'sin_codigo', txt: 'Sin código CCS', cls: '' }
+    if (v.ccs === true) return { estado: 'ok', txt: 'Valery CCS ✓', cls: 'ok' }
+    if (v.ccs === false) return { estado: 'error', txt: 'Código CCS no encontrado', cls: 'r' }
+    return { estado: 'pendiente', txt: 'Pendiente sync', cls: 'a' }
+  }
+  const tieneCm = Boolean(i.codigo_cm), tieneMc = Boolean(i.codigo_mc)
+  if (!tieneCm && !tieneMc) return { estado: 'sin_codigo', txt: 'Sin código Valery', cls: '' }
+  const p = [], malos = []
+  if (tieneCm) { if (v.cm === true) p.push('CM ✓'); else if (v.cm === false) { p.push('CM ✗'); malos.push('CM') } }
+  if (tieneMc) { if (v.mc === true) p.push('MC ✓'); else if (v.mc === false) { p.push('MC ✗'); malos.push('MC') } }
+  if (!p.length) return { estado: 'pendiente', txt: 'Pendiente sync', cls: 'a' }
+  if (malos.length === (tieneCm + tieneMc)) return { estado: 'error', txt: `No lee en Valery (${malos.join('/')})`, cls: 'r' }
+  if (malos.length) return { estado: 'parcial', txt: `Valery: ${p.join(' · ')}`, cls: 'a' }
+  return { estado: 'ok', txt: `Valery: ${p.join(' · ')}`, cls: 'ok' }
+}
+const valeryProblema = i => ['error', 'parcial', 'sin_codigo'].includes(valeryInfo(i).estado)
 const FILTROS = {
   sin_foto: { t: 'Sin foto', corto: 'sin foto', fn: i => !i.imagen },
   sin_precio: { t: 'Sin precio', corto: 'sin precio', fn: i => !(precioCiudad(i) > 0) },
   agotados: { t: 'Agotados', corto: 'agotados', fn: i => stockCiudad(i) <= 0 },
+  valery_error: { t: 'Sin leer Valery', corto: 'sin leer Valery', fn: i => valeryProblema(i) },
   sin_caracas: { t: 'Sin dato de Caracas', corto: 'sin dato de Caracas', fn: i => i.cc === '' },
   sin_precio_caracas: { t: 'Sin precio en Caracas', corto: 'sin precio en Caracas', fn: i => !(i.usd_c > 0) },
 }
-const filtrosDeCiudad = () => (CIUDAD === 'caracas' ? ['sin_foto', 'sin_precio_caracas', 'agotados'] : ['sin_foto', 'sin_precio', 'agotados'])
+const filtrosDeCiudad = () => (CIUDAD === 'caracas' ? ['sin_foto', 'sin_precio_caracas', 'agotados', 'valery_error'] : ['sin_foto', 'sin_precio', 'agotados', 'valery_error'])
 function ruta() { const [v, f] = location.hash.replace(/^#\/?/, '').split('/'); return [NOMBRES[v] || ['inicio', 'ajustes', 'excel', 'carrusel', 'accesos', 'miclave'].includes(v) ? v : 'inicio', FILTROS[f] ? f : ''] }
 async function mostrar() {
   const [v, f] = ruta()
@@ -447,7 +467,9 @@ const num = v => (v === '' || v == null ? '' : v)
 function fila(i, c) {
   const esCcs = CIUDAD === 'caracas'
   const etiq = i.etiqueta ? ` <span class="tag">${esc(i.etiqueta)}</span>` : '', det = c.detalle(i)
-  const avisos = (precioCiudad(i) > 0 ? '' : '<span class="tag a">Consultar precio</span>') + (stockCiudad(i) <= 0 ? '<span class="tag r">Agotado</span>' : '') + (i.manual ? '<span class="tag">a mano</span>' : '')
+  const vi = valeryInfo(i), codTip = [i.codigo_cm && `CM: ${i.codigo_cm}`, i.codigo_mc && `MC: ${i.codigo_mc}`, i.codigo_ccs && `CCS: ${i.codigo_ccs}`].filter(Boolean).join(' · ')
+  const tagVal = `<span class="tag ${vi.cls}" title="${esc(codTip || 'Sin código asignado')}">${esc(vi.txt)}</span>`
+  const avisos = tagVal + (precioCiudad(i) > 0 ? '' : '<span class="tag a">Consultar precio</span>') + (stockCiudad(i) <= 0 ? '<span class="tag r">Agotado</span>' : '') + (i.manual ? '<span class="tag">a mano</span>' : '')
   const cel = (f, t, v, step, ph = '') => `<label class="cel"><span>${t}</span><input data-f="${f}" type="number"${['cm', 'mc', 'cc'].includes(f) ? '' : ' min="0"'} step="${step}" inputmode="decimal" value="${esc(num(v))}" placeholder="${ph}" aria-label="${t} de ${esc(i.marca)}"></label>`
   const celdas = esCcs
     ? `${cel('usd_c', 'Precio Caracas $', i.usd_c, '0.01', '—')}${cel('usd_bs_c', 'Equiv. Bs Caracas', i.usd_bs_c, '0.01', '—')}${cel('cc', 'Caracas', i.cc, '1', '—')}`
@@ -464,13 +486,14 @@ const TAM = () => (VISTA === 'tabla' ? 100 : PAG)
 const codigoDeFila = i => i.codigo_cm || i.codigo_mc || i.codigo_ccs || ''
 const COLS_PRECIO = [{ t: 'Precio $', f: 'usd', step: '0.01', v: i => i.usd }, { t: 'Bs', f: 'usd_bs', step: '0.01', v: i => i.usd_bs }, { t: 'CM', f: 'cm', step: '1', v: i => i.cm }, { t: 'MC', f: 'mc', step: '1', v: i => i.mc },
   { t: 'Precio Caracas $', f: 'usd_c', step: '0.01', v: i => i.usd_c, ph: '—' }, { t: 'Bs Caracas', f: 'usd_bs_c', step: '0.01', v: i => i.usd_bs_c, ph: '—' }, { t: 'CCS', f: 'cc', step: '1', v: i => i.cc, ph: '—' }]
+const COL_VALERY = { t: 'Valery', v: i => valeryInfo(i).txt }
 const COLS = {
-  cauchos: [{ t: 'Código', v: codigoDeFila }, { t: 'Medida', v: i => i.medida }, { t: 'Marca', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Tipo', v: i => i.tipo }, { t: 'Lonas', n: 1, v: i => i.lonas }, { t: 'Cant. mín.', v: i => i.cant_minima || 'UNIDAD' }, ...COLS_PRECIO],
-  baterias: [{ t: 'Código', v: codigoDeFila }, { t: 'Marca', v: i => i.marca }, { t: 'Grupo', v: i => i.grupo }, { t: 'Descripción', v: i => i.descripcion }, { t: 'Polaridad', v: i => i.polaridad }, { t: 'AMP', n: 1, v: i => i.amp }, { t: 'Garantía (m)', n: 1, v: i => i.garantia }, ...COLS_PRECIO],
-  aceites: [{ t: 'Código', v: codigoDeFila }, { t: 'Aceite', v: i => i.tipo }, { t: 'Combo', v: i => i.presentacion }, { t: 'Marca', v: i => i.marca }, { t: 'Línea', v: i => i.linea || '' }, ...COLS_PRECIO],
-  filtros: [{ t: 'Código', v: codigoDeFila }, { t: 'Marca', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Equivalencia Millard', v: i => i.equivalencia }, { t: 'Tipo', v: i => i.tipo }, ...COLS_PRECIO],
-  bicicletas: [{ t: 'Código', v: codigoDeFila }, { t: 'Rin', n: 1, v: i => i.rin }, { t: 'Modelo', v: i => i.modelo }, { t: 'Para', v: i => i.para }, { t: 'Colores', v: i => i.colores }, ...COLS_PRECIO],
-  otros: [{ t: 'Código', v: codigoDeFila }, { t: 'Nombre', v: i => i.marca }, { t: 'Descripción', v: i => i.descripcion }, ...COLS_PRECIO],
+  cauchos: [{ t: 'Código', v: codigoDeFila }, COL_VALERY, { t: 'Medida', v: i => i.medida }, { t: 'Marca', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Tipo', v: i => i.tipo }, { t: 'Lonas', n: 1, v: i => i.lonas }, { t: 'Cant. mín.', v: i => i.cant_minima || 'UNIDAD' }, ...COLS_PRECIO],
+  baterias: [{ t: 'Código', v: codigoDeFila }, COL_VALERY, { t: 'Marca', v: i => i.marca }, { t: 'Grupo', v: i => i.grupo }, { t: 'Descripción', v: i => i.descripcion }, { t: 'Polaridad', v: i => i.polaridad }, { t: 'AMP', n: 1, v: i => i.amp }, { t: 'Garantía (m)', n: 1, v: i => i.garantia }, ...COLS_PRECIO],
+  aceites: [{ t: 'Código', v: codigoDeFila }, COL_VALERY, { t: 'Aceite', v: i => i.tipo }, { t: 'Combo', v: i => i.presentacion }, { t: 'Marca', v: i => i.marca }, { t: 'Línea', v: i => i.linea || '' }, ...COLS_PRECIO],
+  filtros: [{ t: 'Código', v: codigoDeFila }, COL_VALERY, { t: 'Marca', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Equivalencia Millard', v: i => i.equivalencia }, { t: 'Tipo', v: i => i.tipo }, ...COLS_PRECIO],
+  bicicletas: [{ t: 'Código', v: codigoDeFila }, COL_VALERY, { t: 'Rin', n: 1, v: i => i.rin }, { t: 'Modelo', v: i => i.modelo }, { t: 'Para', v: i => i.para }, { t: 'Colores', v: i => i.colores }, ...COLS_PRECIO],
+  otros: [{ t: 'Código', v: codigoDeFila }, COL_VALERY, { t: 'Nombre', v: i => i.marca }, { t: 'Descripción', v: i => i.descripcion }, ...COLS_PRECIO],
   servicios_vehiculos: [{ t: 'Servicio', v: i => i.marca }, { t: 'Rin', v: i => i.rin }, { t: 'Tipo de carro', v: i => i.tipo_carro }, { t: 'Precio', n: 1, v: i => i.no_aplica ? 'N/A' : (i.usd !== '' ? String(i.usd).replace('.', ',') : '') }, { t: 'Bs', n: 1, v: i => i.no_aplica ? 'N/A' : (i.usd_bs !== '' ? String(i.usd_bs).replace('.', ',') : '') }],
   alineacion: [{ t: 'Marca de vehículo', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Alineación delantera', n: 1, v: i => i.no_aplica ? 'N/A' : (i.delantera || '') }, { t: 'Delantera y trasera', n: 1, v: i => i.no_aplica ? 'N/A' : (i.ambas || '') }, { t: 'Si requiere laina', n: 1, v: i => i.no_aplica ? 'N/A' : (i.laina || '') }],
   compatibilidad: [{ t: 'Marca', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Año desde', n: 1, v: i => i.desde }, { t: 'Año hasta', n: 1, v: i => i.hasta }, { t: 'Grupo(s)', v: i => i.grupo }, { t: 'Grupo por marca de batería', v: i => i.por_marca || '' }],
