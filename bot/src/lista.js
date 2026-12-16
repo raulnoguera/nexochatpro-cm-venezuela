@@ -424,7 +424,7 @@ export const AYUDAS_BASE = {
   'Presión máxima': 'Indica cuánta presión de aire debe tener el caucho al instalarlo. Se debe mantener el nivel correcto para asegurar un buen agarre, estabilidad y un desgaste parejo.',
   'TL/TT': 'TL = Tubeless: no requiere tripa y protector. TT = Tube Type: requiere tripa y protector.',
 }
-const PCT_BS_DEF = { cauchos: 10, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5 }
+const PCT_BS_DEF = { cauchos: 5, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5 }
 export const leerPorcentajesBs = () => {
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(dir, 'porcentajes_bs.json'), 'utf8'))

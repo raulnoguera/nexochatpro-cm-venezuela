@@ -394,8 +394,8 @@ const valeryInfo = i => {
   return { estado: 'ok', txt: `Valery: ${p.join(' · ')}`, cls: 'ok' }
 }
 const valeryProblema = i => ['error', 'parcial', 'sin_codigo'].includes(valeryInfo(i).estado)
-let PCT_BS = { maracay: { cauchos: 10, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5 }, caracas: { cauchos: 10, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5 } }
-const pctGenActual = (cat = CAT, ciu = CIUDAD) => PCT_BS?.[ciu]?.[cat] ?? (cat === 'filtros' ? 0 : cat === 'cauchos' ? 10 : 5)
+let PCT_BS = { maracay: { cauchos: 5, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5 }, caracas: { cauchos: 5, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5 } }
+const pctGenActual = (cat = CAT, ciu = CIUDAD) => PCT_BS?.[ciu]?.[cat] ?? (cat === 'filtros' ? 0 : 5)
 const tienePctPropio = i => (CIUDAD === 'caracas' ? i.pct_bs_c !== '' && i.pct_bs_c != null : i.pct_bs !== '' && i.pct_bs != null)
 const tieneBsFijo = i => (CIUDAD === 'caracas' ? Boolean(i.bs_fijo_c) : Boolean(i.bs_fijo))
 const FILTROS = {
