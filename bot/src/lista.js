@@ -424,9 +424,31 @@ export const AYUDAS_BASE = {
   'Presión máxima': 'Indica cuánta presión de aire debe tener el caucho al instalarlo. Se debe mantener el nivel correcto para asegurar un buen agarre, estabilidad y un desgaste parejo.',
   'TL/TT': 'TL = Tubeless: no requiere tripa y protector. TT = Tube Type: requiere tripa y protector.',
 }
-const AJUSTES_BASE = { servicios_compra: [], servicios_reglas: [], combo_detalle: '', mostrar_pendientes: true, ayudas_espec: AYUDAS_BASE }
+const PCT_BS_DEF = { cauchos: 10, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5 }
+const AJUSTES_BASE = { servicios_compra: [], servicios_reglas: [], combo_detalle: '', mostrar_pendientes: true, ayudas_espec: AYUDAS_BASE, porcentajes_bs: { maracay: { ...PCT_BS_DEF }, caracas: { ...PCT_BS_DEF } } }
 export const leerAjustes = () => {
-  try { return { ...AJUSTES_BASE, ...JSON.parse(fs.readFileSync(path.join(dir, 'ajustes_web.json'), 'utf8')) } } catch { return { ...AJUSTES_BASE } }
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(dir, 'ajustes_web.json'), 'utf8'))
+    const pb = raw.porcentajes_bs || {}
+    return {
+      ...AJUSTES_BASE, ...raw,
+      porcentajes_bs: {
+        maracay: { ...PCT_BS_DEF, ...(pb.maracay || {}) },
+        caracas: { ...PCT_BS_DEF, ...(pb.caracas || {}) },
+      },
+    }
+  } catch { return { ...AJUSTES_BASE, porcentajes_bs: { maracay: { ...PCT_BS_DEF }, caracas: { ...PCT_BS_DEF } } } }
+}
+export const pctGeneralBs = (cat, ciudad = 'maracay') => {
+  const pb = leerAjustes().porcentajes_bs?.[ciudad === 'caracas' ? 'caracas' : 'maracay'] || PCT_BS_DEF
+  const v = Number(pb[cat])
+  return Number.isFinite(v) && v >= 0 ? v : (PCT_BS_DEF[cat] ?? 5)
+}
+export const calcUsdBs = (usd, pct) => {
+  const u = Number(usd) || 0
+  if (!(u > 0)) return 0
+  const p = Number(pct) || 0
+  return p === 0 ? u : Math.ceil(u * (1 + p / 100) - 1e-6)
 }
 // Servicios por marca o por marca + modelo: [{ marca, modelo?, servicios: [..] }]. Se suman a los generales (servicios_compra).
 const lineas = v => (Array.isArray(v) ? v : String(v ?? '').split('\n')).map(x => String(x).trim()).filter(Boolean)
@@ -503,7 +525,7 @@ export function validarAjustes(b) {
   if (servicios.some(x => x.length > 60)) throw new Error('Cada servicio debe tener máximo 60 letras.')
   const combo = String(b.combo_detalle ?? '').trim()
   if (combo.length > 80) throw new Error('El detalle del filtro debe tener máximo 80 letras.')
-  return { servicios_compra: servicios, servicios_reglas: validarReglas(b.servicios_reglas), ayudas_espec: validarAyudas(b.ayudas_espec), combo_detalle: combo, mostrar_pendientes: b.mostrar_pendientes !== false && b.mostrar_pendientes !== 'false' }
+  return { servicios_compra: servicios, servicios_reglas: validarReglas(b.servicios_reglas), ayudas_espec: validarAyudas(b.ayudas_espec), combo_detalle: combo, mostrar_pendientes: b.mostrar_pendientes !== false && b.mostrar_pendientes !== 'false', porcentajes_bs: leerAjustes().porcentajes_bs }
 }
 
 const extra = i => {
@@ -921,20 +943,52 @@ const estadoCarrusel = () => Object.fromEntries(CARRUSEL_CATS.map(c => {
 
 // ---------- acceso: ver acceso.js (pantalla de login, sesión y usuarios del cliente) ----------
 
+function validarPct(v, etiqueta) {
+  if (v === '' || v == null) return null
+  const n = Number(v)
+  if (!Number.isFinite(n) || n < 0 || n > 200) throw new Error(`${etiqueta} debe ser un número entre 0 y 200.`)
+  return Math.round(n * 100) / 100
+}
 function validar(cat, b, previo = {}) {
   if (CATS[cat].validar) return CATS[cat].validar(b, previo)
   const marca = String(b.marca ?? '').trim(), usd = b.usd === '' || b.usd == null ? NaN : Number(b.usd)
   if (!marca || marca.length > 60) throw new Error('Escribe la marca (máximo 60 letras).')
   const propios = CATS[cat].campos(b)
   if (!(usd >= 0)) throw new Error('Escribe el precio en dólares (0 si el precio se consulta).')
-  const usd_bs = usd === 0 ? 0 : Number(b.usd_bs) > 0 ? Number(b.usd_bs) : cat === 'filtros' ? usd : Math.ceil(usd * 1.05 - 1e-6)    // equivalente en dólares si paga en bolívares
+  const pctBs = 'pct_bs' in b ? validarPct(b.pct_bs, 'El porcentaje de aumento en Bs') : (previo.pct_bs ?? null)
+  const autoBs = calcUsdBs(usd, pctBs ?? pctGeneralBs(cat, 'maracay'))
+  let usd_bs = 0, bsFijo = false
+  if (usd > 0) {
+    if (b.usd_bs === '' || b.usd_bs == null) { usd_bs = autoBs; bsFijo = false }
+    else {
+      const n = Number(b.usd_bs)
+      if (!(n >= 0)) throw new Error('Escribe el equivalente en dólares si paga en bolívares.')
+      usd_bs = n > 0 ? n : autoBs
+      bsFijo = n > 0 && (n !== autoBs || Boolean(previo.bs_fijo && previo.usd_bs === n && pctBs == null))
+    }
+  }
   const stock = { tienda_1: entero(b.cm), tienda_2: entero(b.mc) }
   if (b.cc !== '' && b.cc != null) stock.caracas = entero(b.cc)               // vacío = todavía sin dato de Caracas
   if (cat === 'bicicletas') { stock.tienda_1 = 0; delete stock.caracas }      // bicicletas: exclusivas de Master Cauchos
   const item = { ...previo, marca, ...propios, usd, usd_bs, stock }
+  if (pctBs != null && !bsFijo) item.pct_bs = pctBs; else delete item.pct_bs
+  if (bsFijo) item.bs_fijo = true; else delete item.bs_fijo
   const usdc = b.usd_c === '' || b.usd_c == null ? 0 : Number(b.usd_c)                  // precio propio de Caracas (vacío o 0 = sin precio en Caracas)
   if (!(usdc >= 0)) throw new Error('Escribe el precio de Caracas en dólares (vacío si todavía no tiene).')
-  if (usdc > 0) { item.usd_c = usdc; item.usd_bs_c = Number(b.usd_bs_c) > 0 ? Number(b.usd_bs_c) : cat === 'filtros' ? usdc : Math.ceil(usdc * 1.05 - 1e-6) } else { delete item.usd_c; delete item.usd_bs_c }
+  const pctBsC = 'pct_bs_c' in b ? validarPct(b.pct_bs_c, 'El porcentaje de aumento en Bs (Caracas)') : (previo.pct_bs_c ?? null)
+  if (usdc > 0) {
+    item.usd_c = usdc
+    const autoBsC = calcUsdBs(usdc, pctBsC ?? pctGeneralBs(cat, 'caracas'))
+    let bsC = autoBsC, bsFijoC = false
+    if (b.usd_bs_c !== '' && b.usd_bs_c != null) {
+      const n = Number(b.usd_bs_c)
+      if (!(n >= 0)) throw new Error('Escribe el equivalente de Caracas en dólares si paga en bolívares.')
+      if (n > 0) { bsC = n; bsFijoC = n !== autoBsC || Boolean(previo.bs_fijo_c && previo.usd_bs_c === n && pctBsC == null) }
+    }
+    item.usd_bs_c = bsC
+    if (pctBsC != null && !bsFijoC) item.pct_bs_c = pctBsC; else delete item.pct_bs_c
+    if (bsFijoC) item.bs_fijo_c = true; else delete item.bs_fijo_c
+  } else { delete item.usd_c; delete item.usd_bs_c; delete item.pct_bs_c; delete item.bs_fijo_c }
   item.etiqueta = String(b.etiqueta ?? '').trim().slice(0, 60)
   for (const [campo, nombre] of [['codigo_cm', 'CM'], ['codigo_mc', 'MC'], ['codigo_ccs', 'CCS']]) {      // códigos del inventario (como las columnas CODIGO CM / MC / CCS del Excel); vacío = sin código
     if (!(campo in b)) continue
@@ -945,7 +999,7 @@ function validar(cat, b, previo = {}) {
   }
   return item
 }
-const vista = (cat, i) => CATS[cat].vistaCompleta?.(i) ?? ({ sku: i.sku, marca: i.marca, codigo_cm: i.codigo_cm ?? '', codigo_mc: i.codigo_mc ?? '', codigo_ccs: i.codigo_ccs ?? '', usd: i.usd, usd_bs: i.usd_bs, usd_c: i.usd_c ?? '', usd_bs_c: i.usd_bs_c ?? '', ...(i.solo && { solo: i.solo }), cm: i.stock.tienda_1, mc: i.stock.tienda_2, cc: i.stock.caracas ?? '', valery: i.valery || null, etiqueta: extra(i), imagen: i.imagen || null, manual: i.sku.startsWith('MAN-'), ...CATS[cat].vista(i) })
+const vista = (cat, i) => CATS[cat].vistaCompleta?.(i) ?? ({ sku: i.sku, marca: i.marca, codigo_cm: i.codigo_cm ?? '', codigo_mc: i.codigo_mc ?? '', codigo_ccs: i.codigo_ccs ?? '', usd: i.usd, usd_bs: i.usd_bs, pct_bs: i.pct_bs ?? '', bs_fijo: Boolean(i.bs_fijo), usd_c: i.usd_c ?? '', usd_bs_c: i.usd_bs_c ?? '', pct_bs_c: i.pct_bs_c ?? '', bs_fijo_c: Boolean(i.bs_fijo_c), ...(i.solo && { solo: i.solo }), cm: i.stock.tienda_1, mc: i.stock.tienda_2, cc: i.stock.caracas ?? '', valery: i.valery || null, etiqueta: extra(i), imagen: i.imagen || null, manual: i.sku.startsWith('MAN-'), ...CATS[cat].vista(i) })
 
 const TIPOS = [[[0xff, 0xd8, 0xff], 'jpg'], [[0x89, 0x50, 0x4e, 0x47], 'png'], [[0x52, 0x49, 0x46, 0x46], 'webp']]
 const extension = b => TIPOS.find(([m]) => m.every((x, i) => b[i] === x))?.[1]
@@ -1203,8 +1257,40 @@ export function montarLista(app) {
   })
 
   // ---- productos (CRUD) por categoría
+  api.get('/porcentajes', (_req, res) => res.json(leerAjustes().porcentajes_bs))
   const cat = express.Router({ mergeParams: true })
   api.use('/:cat', (req, res, next) => (CATS[req.params.cat] ? next() : res.status(404).json({ error: 'Categoría desconocida.' })), cat)
+  cat.put('/porcentaje', express.json(), (req, res) => {
+    try {
+      const c = req.params.cat
+      if (CATS[c].sinProductos) return res.status(404).json({ error: 'Esta sección no usa porcentaje de aumento en Bs.' })
+      const ciudad = req.body?.ciudad === 'caracas' ? 'caracas' : 'maracay'
+      const pct = validarPct(req.body?.porcentaje, 'El porcentaje general de aumento en Bs')
+      if (pct == null) throw new Error('Escribe un porcentaje válido (ej. 10).')
+      const aj = leerAjustes()
+      aj.porcentajes_bs[ciudad][c] = pct
+      escribir('ajustes_web.json', aj)
+      const items = leer(c)
+      let actualizados = 0, omitidos_pct = 0, omitidos_fijo = 0
+      for (const it of items) {
+        if (ciudad === 'caracas') {
+          if (!(it.usd_c > 0)) continue
+          if (it.bs_fijo_c) { omitidos_fijo++; continue }
+          if (it.pct_bs_c != null) { omitidos_pct++; continue }
+          const nuevo = calcUsdBs(it.usd_c, pct)
+          if (it.usd_bs_c !== nuevo) { it.usd_bs_c = nuevo; actualizados++ }
+        } else {
+          if (it.solo === 'caracas' || !(it.usd > 0)) continue
+          if (it.bs_fijo) { omitidos_fijo++; continue }
+          if (it.pct_bs != null) { omitidos_pct++; continue }
+          const nuevo = calcUsdBs(it.usd, pct)
+          if (it.usd_bs !== nuevo) { it.usd_bs = nuevo; actualizados++ }
+        }
+      }
+      respaldar(c); guardar(c, items)
+      res.json({ ok: true, ciudad, categoria: c, porcentaje: pct, actualizados, omitidos_pct, omitidos_fijo, porcentajes_bs: aj.porcentajes_bs })
+    } catch (e) { res.status(400).json({ error: e.message }) }
+  })
   cat.get('/items', (req, res) => res.json(leer(req.params.cat).map(i => vista(req.params.cat, i))))
   cat.post('/items', (req, res) => {
     try {
@@ -1226,22 +1312,51 @@ export function montarLista(app) {
       if (CATS[c].sinProductos) return res.status(404).json({ error: 'Esta lista no tiene precios.' })
       if (i < 0) return res.status(404).json({ error: 'Ese producto ya no existe.' })
       const it = { ...items[i], stock: { ...items[i].stock } }
+      if ('pct_bs' in b) {
+        const p = validarPct(b.pct_bs, 'El porcentaje de aumento en Bs')
+        if (p == null) { delete it.pct_bs; delete it.bs_fijo; it.usd_bs = calcUsdBs(it.usd, pctGeneralBs(c, 'maracay')) }
+        else { it.pct_bs = p; delete it.bs_fijo; it.usd_bs = calcUsdBs(it.usd, p) }
+      }
       if ('usd' in b) {
         const usd = b.usd === '' || b.usd == null ? NaN : Number(b.usd)
         if (!(usd >= 0)) throw new Error('Escribe el precio en dólares (0 si el precio se consulta).')
-        it.usd = usd; it.usd_bs = usd === 0 ? 0 : Number(b.usd_bs) > 0 ? Number(b.usd_bs) : Math.ceil(usd * 1.05 - 1e-6)
+        it.usd = usd
+        if (usd === 0) it.usd_bs = 0
+        else if ('usd_bs' in b && Number(b.usd_bs) > 0) { it.usd_bs = Number(b.usd_bs); it.bs_fijo = true; delete it.pct_bs }
+        else if (!it.bs_fijo) it.usd_bs = calcUsdBs(usd, it.pct_bs ?? pctGeneralBs(c, 'maracay'))
       } else if ('usd_bs' in b) {
-        const bs = b.usd_bs === '' || b.usd_bs == null ? NaN : Number(b.usd_bs)
-        if (!(bs >= 0)) throw new Error('Escribe el equivalente en dólares si paga en bolívares.')
-        it.usd_bs = bs
+        if (b.usd_bs === '' || b.usd_bs == null) {
+          delete it.bs_fijo
+          it.usd_bs = calcUsdBs(it.usd, it.pct_bs ?? pctGeneralBs(c, 'maracay'))
+        } else {
+          const bs = Number(b.usd_bs)
+          if (!(bs >= 0)) throw new Error('Escribe el equivalente en dólares si paga en bolívares.')
+          it.usd_bs = bs; it.bs_fijo = true; delete it.pct_bs
+        }
+      }
+      if ('pct_bs_c' in b) {
+        if (!(it.usd_c > 0)) throw new Error('Primero escribe el precio de Caracas.')
+        const p = validarPct(b.pct_bs_c, 'El porcentaje de aumento en Bs (Caracas)')
+        if (p == null) { delete it.pct_bs_c; delete it.bs_fijo_c; it.usd_bs_c = calcUsdBs(it.usd_c, pctGeneralBs(c, 'caracas')) }
+        else { it.pct_bs_c = p; delete it.bs_fijo_c; it.usd_bs_c = calcUsdBs(it.usd_c, p) }
       }
       if ('usd_c' in b) {                                                      // precio propio de Caracas
-        if (b.usd_c === '' || b.usd_c == null || Number(b.usd_c) === 0) { delete it.usd_c; delete it.usd_bs_c }
-        else { const u = Number(b.usd_c); if (!(u > 0)) throw new Error('Escribe el precio de Caracas en dólares (vacío si todavía no tiene).'); it.usd_c = u; it.usd_bs_c = Number(b.usd_bs_c) > 0 ? Number(b.usd_bs_c) : Math.ceil(u * 1.05 - 1e-6) }
+        if (b.usd_c === '' || b.usd_c == null || Number(b.usd_c) === 0) { delete it.usd_c; delete it.usd_bs_c; delete it.pct_bs_c; delete it.bs_fijo_c }
+        else {
+          const u = Number(b.usd_c); if (!(u > 0)) throw new Error('Escribe el precio de Caracas en dólares (vacío si todavía no tiene).')
+          it.usd_c = u
+          if ('usd_bs_c' in b && Number(b.usd_bs_c) > 0) { it.usd_bs_c = Number(b.usd_bs_c); it.bs_fijo_c = true; delete it.pct_bs_c }
+          else if (!it.bs_fijo_c) it.usd_bs_c = calcUsdBs(u, it.pct_bs_c ?? pctGeneralBs(c, 'caracas'))
+        }
       } else if ('usd_bs_c' in b) {
         if (!(it.usd_c > 0)) throw new Error('Primero escribe el precio de Caracas.')
-        const bs = b.usd_bs_c === '' || b.usd_bs_c == null ? NaN : Number(b.usd_bs_c); if (!(bs >= 0)) throw new Error('Escribe el equivalente de Caracas en dólares si paga en bolívares.')
-        it.usd_bs_c = bs
+        if (b.usd_bs_c === '' || b.usd_bs_c == null) {
+          delete it.bs_fijo_c
+          it.usd_bs_c = calcUsdBs(it.usd_c, it.pct_bs_c ?? pctGeneralBs(c, 'caracas'))
+        } else {
+          const bs = Number(b.usd_bs_c); if (!(bs >= 0)) throw new Error('Escribe el equivalente de Caracas en dólares si paga en bolívares.')
+          it.usd_bs_c = bs; it.bs_fijo_c = true; delete it.pct_bs_c
+        }
       }
       for (const [campo, tienda] of [['cm', 'tienda_1'], ['mc', 'tienda_2']]) if (campo in b) it.stock[tienda] = entero(b[campo])
       if ('cc' in b) { if (b.cc === '' || b.cc == null) delete it.stock.caracas; else it.stock.caracas = entero(b.cc) }

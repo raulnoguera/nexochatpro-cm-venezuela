@@ -73,6 +73,10 @@ button.del{background:transparent;border:1.5px solid var(--bad);color:var(--bad)
 .vsel{display:inline-flex;background:var(--s2);border:1.5px solid var(--line);border-radius:12px;padding:3px;gap:2px}
 .vsel button{min-height:34px;padding:0 14px;border-radius:9px;background:transparent;color:inherit;font-weight:700;border:0;font-size:14px}
 .vsel button:hover{background:var(--s)}.vsel button[aria-pressed=true]{background:var(--y);color:#141414}
+.pctbox{display:inline-flex;align-items:center;gap:6px;background:var(--s2);border:1.5px solid var(--line);border-radius:12px;padding:3px 6px 3px 10px;font-size:13px;font-weight:700}
+.pctbox label{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:var(--muted)}
+.pctbox input{width:64px;min-height:32px;height:32px;padding:0 6px;text-align:right;font-weight:800;background:var(--s);color:var(--ink)}
+.pctbox button{min-height:32px;padding:0 10px;font-size:13px;border-radius:8px}
 .cab .acciones{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .xl{overflow:auto;max-height:74vh;border:1px solid var(--line);border-radius:10px;background:var(--s)}
 .xl table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:13px;font-variant-numeric:tabular-nums}
@@ -97,8 +101,8 @@ button.del{background:transparent;border:1.5px solid var(--bad);color:var(--bad)
 .colbox label{display:flex;gap:8px;align-items:center;padding:5px 0;font-size:14px;cursor:pointer}.colbox input{width:auto;min-height:0}.colbox .sec{margin-top:8px;min-height:34px;width:100%}
 .xl-pie{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px;color:var(--muted);font-size:12px}
 .fila{display:grid;grid-template-columns:52px minmax(0,1fr) 92px 92px 64px 64px 96px 92px 72px auto;gap:10px;align-items:center;padding:10px 4px;border-top:1px solid var(--line);border-radius:8px;transition:background .3s}
-.fila.mcy{grid-template-columns:52px minmax(0,1fr) 104px 104px 76px 76px auto}
-.fila.ccs{grid-template-columns:52px minmax(0,1fr) 124px 124px 88px auto}
+.fila.mcy{grid-template-columns:52px minmax(0,1fr) 92px 74px 92px 68px 68px auto}
+.fila.ccs{grid-template-columns:52px minmax(0,1fr) 110px 80px 110px 80px auto}
 .fila:first-child{border-top:0}.fila.gu{background:var(--okbg)}.fila.pr{opacity:.55}
 .fila.sinx{grid-template-columns:minmax(0,1fr) auto}
 .th{width:52px;height:52px;border-radius:10px;background:var(--s2);border:1px solid var(--line);object-fit:cover;display:grid;place-items:center;color:var(--muted);font-size:10px;text-align:center;line-height:1.1}
@@ -173,7 +177,7 @@ details summary{cursor:pointer;font-weight:700}
 
 <!-- ===== LISTA DE PRODUCTOS ===== -->
 <section class="vista" id="v-lista">
-  <div class="cab"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div><h1 id="l-tit">Cauchos</h1><p class="sub" id="l-sub"></p></div><div class="vsel" id="csel" role="group" aria-label="Ciudad del inventario"><button type="button" data-ciudad="maracay" aria-pressed="true">Maracay</button><button type="button" data-ciudad="caracas" aria-pressed="false">Caracas</button></div></div><div class="acciones"><details class="colmenu" id="colmenu" hidden><summary>Columnas</summary><div class="colbox" id="colbox"></div></details><div class="vsel" role="group" aria-label="Estilo de vista de la lista"><button type="button" data-vista="tarjetas" aria-pressed="true">Tarjetas</button><button type="button" data-vista="tabla" aria-pressed="false">Tabla tipo Excel</button></div><button id="nuevo">＋ Nuevo producto</button></div></div>
+  <div class="cab"><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><div><h1 id="l-tit">Cauchos</h1><p class="sub" id="l-sub"></p></div><div class="vsel" id="csel" role="group" aria-label="Ciudad del inventario"><button type="button" data-ciudad="maracay" aria-pressed="true">Maracay</button><button type="button" data-ciudad="caracas" aria-pressed="false">Caracas</button></div><div class="pctbox" id="pct-box" title="Porcentaje de aumento general en Bs para esta sección (no toca artículos con % propio ni con Bs fijado manualmente)"><label for="pct-gen">Aumento Bs:<input id="pct-gen" type="number" min="0" max="200" step="0.5" inputmode="decimal" aria-label="Porcentaje general de aumento en Bs">%</label><button type="button" class="sec" id="pct-guardar">Aplicar</button></div></div><div class="acciones"><details class="colmenu" id="colmenu" hidden><summary>Columnas</summary><div class="colbox" id="colbox"></div></details><div class="vsel" role="group" aria-label="Estilo de vista de la lista"><button type="button" data-vista="tarjetas" aria-pressed="true">Tarjetas</button><button type="button" data-vista="tabla" aria-pressed="false">Tabla tipo Excel</button></div><button id="nuevo">＋ Nuevo producto</button></div></div>
   <div class="card">
     <div class="barra-h">
       <input id="q" placeholder="Buscar por marca, medida, grupo o tipo" aria-label="Buscar">
@@ -315,9 +319,11 @@ details summary{cursor:pointer;font-weight:700}
     <label class="p"><span class="l">Código CM Caracas</span><input id="codigo_ccs" maxlength="30" autocomplete="off"></label>
     <div class="sec-t p">Precio y existencias</div>
     <label class="p"><span class="l">Precio en dólares (0 = «Consultar precio»)</span><input id="usd" type="number" step="0.01" min="0" required inputmode="decimal"></label>
-    <label class="p"><span class="l">Equivalente en $ si paga en bolívares</span><input id="usd_bs" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Automático (+5 %)"></label>
+    <label class="p"><span class="l">% aumento Bs propio (vacío = usa % general)</span><input id="pct_bs" type="number" step="0.5" min="0" max="200" inputmode="decimal" placeholder="General"></label>
+    <label class="p"><span class="l">Equiv. $ pagando en Bs (vacío = automático; si lo escribes queda fijo)</span><input id="usd_bs" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Automático"></label>
     <label class="p"><span class="l">Precio en dólares en Caracas (vacío = sin precio en Caracas)</span><input id="usd_c" type="number" step="0.01" min="0" inputmode="decimal"></label>
-    <label class="p"><span class="l">Equivalente en $ en Caracas si paga en bolívares</span><input id="usd_bs_c" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Automático (+5 %)"></label>
+    <label class="p"><span class="l">% aumento Bs Caracas propio (vacío = usa % general)</span><input id="pct_bs_c" type="number" step="0.5" min="0" max="200" inputmode="decimal" placeholder="General"></label>
+    <label class="p"><span class="l">Equiv. $ Caracas pagando en Bs (vacío = automático; si lo escribes queda fijo)</span><input id="usd_bs_c" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Automático"></label>
     <label class="p"><span class="l">Hay en CM Maracay (unidades)</span><input id="cm" type="number" step="1" inputmode="numeric" value="0"></label>
     <label class="p"><span class="l">Hay en Master Cauchos (unidades)</span><input id="mc" type="number" step="1" inputmode="numeric" value="0"></label>
     <label class="p"><span class="l">Hay en CM Caracas (vacío = aún sin dato)</span><input id="cc" type="number" step="1" inputmode="numeric" placeholder="Sin dato"></label>
@@ -388,15 +394,21 @@ const valeryInfo = i => {
   return { estado: 'ok', txt: `Valery: ${p.join(' · ')}`, cls: 'ok' }
 }
 const valeryProblema = i => ['error', 'parcial', 'sin_codigo'].includes(valeryInfo(i).estado)
+let PCT_BS = { maracay: { cauchos: 10, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5 }, caracas: { cauchos: 10, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5 } }
+const pctGenActual = (cat = CAT, ciu = CIUDAD) => PCT_BS?.[ciu]?.[cat] ?? (cat === 'filtros' ? 0 : cat === 'cauchos' ? 10 : 5)
+const tienePctPropio = i => (CIUDAD === 'caracas' ? i.pct_bs_c !== '' && i.pct_bs_c != null : i.pct_bs !== '' && i.pct_bs != null)
+const tieneBsFijo = i => (CIUDAD === 'caracas' ? Boolean(i.bs_fijo_c) : Boolean(i.bs_fijo))
 const FILTROS = {
   sin_foto: { t: 'Sin foto', corto: 'sin foto', fn: i => !i.imagen },
   sin_precio: { t: 'Sin precio', corto: 'sin precio', fn: i => !(precioCiudad(i) > 0) },
   agotados: { t: 'Agotados', corto: 'agotados', fn: i => stockCiudad(i) <= 0 },
   valery_error: { t: 'Sin leer Valery', corto: 'sin leer Valery', fn: i => valeryProblema(i) },
+  pct_propio: { t: '% Bs propio', corto: 'con % propio', fn: i => tienePctPropio(i) },
+  bs_fijo: { t: 'Bs fijo manual', corto: 'con Bs fijo', fn: i => tieneBsFijo(i) },
   sin_caracas: { t: 'Sin dato de Caracas', corto: 'sin dato de Caracas', fn: i => i.cc === '' },
   sin_precio_caracas: { t: 'Sin precio en Caracas', corto: 'sin precio en Caracas', fn: i => !(i.usd_c > 0) },
 }
-const filtrosDeCiudad = () => (CIUDAD === 'caracas' ? ['sin_foto', 'sin_precio_caracas', 'agotados', 'valery_error'] : ['sin_foto', 'sin_precio', 'agotados', 'valery_error'])
+const filtrosDeCiudad = () => (CIUDAD === 'caracas' ? ['sin_foto', 'sin_precio_caracas', 'agotados', 'valery_error', 'pct_propio', 'bs_fijo'] : ['sin_foto', 'sin_precio', 'agotados', 'valery_error', 'pct_propio', 'bs_fijo'])
 function ruta() { const [v, f] = location.hash.replace(/^#\/?/, '').split('/'); return [NOMBRES[v] || ['inicio', 'ajustes', 'excel', 'carrusel', 'accesos', 'miclave'].includes(v) ? v : 'inicio', FILTROS[f] ? f : ''] }
 async function mostrar() {
   const [v, f] = ruta()
@@ -409,7 +421,7 @@ async function mostrar() {
       if (f === 'sin_caracas' || f === 'sin_precio_caracas') { CIUDAD = 'caracas'; try { localStorage.setItem('ciudad_panel', CIUDAD) } catch (_) {} }
     }
     $('#l-tit').textContent = NOMBRES[v]; $('#nuevo').textContent = CAT === 'servicios_vehiculos' ? '＋ Nuevo servicio' : esTablaEspecial() ? '＋ Nuevo vehículo' : '＋ Nuevo producto'
-    $('#ord').hidden = esTablaEspecial(); $('#aviso').hidden = esTablaEspecial(); $('#csel').hidden = esTablaEspecial()
+    $('#ord').hidden = esTablaEspecial(); $('#aviso').hidden = esTablaEspecial(); $('#csel').hidden = esTablaEspecial(); $('#pct-box').hidden = esTablaEspecial()
     try { await cargar(); if (NUEVO_AL_ABRIR) { NUEVO_AL_ABRIR = false; abrir(null) } } catch (er) { $('#cont').textContent = er.message }
   } else { $('#v-' + v).classList.add('on'); if (v === 'inicio') cargarInicio().catch(er => { $('#ini-sub').textContent = er.message }); if (v === 'accesos') cargarAccesos().catch(er => { $('#acc-msg').textContent = er.message }); if (v === 'carrusel') cargarCarrusel().catch(er => { $('#car-msg').className = 'err'; $('#car-msg').textContent = er.message }); if (v === 'ajustes') cargarAjustes().catch(er => { $('#ajmsg').className = 'err'; $('#ajmsg').textContent = er.message }) }
   window.scrollTo(0, 0)
@@ -469,11 +481,14 @@ function fila(i, c) {
   const etiq = i.etiqueta ? ` <span class="tag">${esc(i.etiqueta)}</span>` : '', det = c.detalle(i)
   const vi = valeryInfo(i), codTip = [i.codigo_cm && `CM: ${i.codigo_cm}`, i.codigo_mc && `MC: ${i.codigo_mc}`, i.codigo_ccs && `CCS: ${i.codigo_ccs}`].filter(Boolean).join(' · ')
   const tagVal = `<span class="tag ${vi.cls}" title="${esc(codTip || 'Sin código asignado')}">${esc(vi.txt)}</span>`
-  const avisos = tagVal + (precioCiudad(i) > 0 ? '' : '<span class="tag a">Consultar precio</span>') + (stockCiudad(i) <= 0 ? '<span class="tag r">Agotado</span>' : '') + (i.manual ? '<span class="tag">a mano</span>' : '')
+  const pctP = esCcs ? i.pct_bs_c : i.pct_bs, fijo = esCcs ? i.bs_fijo_c : i.bs_fijo
+  const tagBs = fijo ? '<span class="tag a" title="Precio en Bs fijado manualmente (no cambia con el % general)">Bs fijo</span>' : (pctP !== '' && pctP != null ? `<span class="tag a" title="Usa su propio % de aumento en Bs">% propio: ${esc(pctP)}%</span>` : '')
+  const avisos = tagVal + tagBs + (precioCiudad(i) > 0 ? '' : '<span class="tag a">Consultar precio</span>') + (stockCiudad(i) <= 0 ? '<span class="tag r">Agotado</span>' : '') + (i.manual ? '<span class="tag">a mano</span>' : '')
   const cel = (f, t, v, step, ph = '') => `<label class="cel"><span>${t}</span><input data-f="${f}" type="number"${['cm', 'mc', 'cc'].includes(f) ? '' : ' min="0"'} step="${step}" inputmode="decimal" value="${esc(num(v))}" placeholder="${ph}" aria-label="${t} de ${esc(i.marca)}"></label>`
+  const pctPh = `${pctGenActual()}%`
   const celdas = esCcs
-    ? `${cel('usd_c', 'Precio Caracas $', i.usd_c, '0.01', '—')}${cel('usd_bs_c', 'Equiv. Bs Caracas', i.usd_bs_c, '0.01', '—')}${cel('cc', 'Caracas', i.cc, '1', '—')}`
-    : `${cel('usd', 'Precio $', i.usd, '0.01')}${cel('usd_bs', 'Equiv. Bs', i.usd_bs, '0.01')}${cel('cm', 'CM', i.cm, '1')}${cel('mc', 'Master', i.mc, '1')}`
+    ? `${cel('usd_c', 'Precio Caracas $', i.usd_c, '0.01', '—')}${cel('pct_bs_c', '% Bs', i.pct_bs_c, '0.5', pctPh)}${cel('usd_bs_c', 'Equiv. Bs Ccs', i.usd_bs_c, '0.01', '—')}${cel('cc', 'Caracas', i.cc, '1', '—')}`
+    : `${cel('usd', 'Precio $', i.usd, '0.01')}${cel('pct_bs', '% Bs', i.pct_bs, '0.5', pctPh)}${cel('usd_bs', 'Equiv. Bs', i.usd_bs, '0.01')}${cel('cm', 'CM', i.cm, '1')}${cel('mc', 'Master', i.mc, '1')}`
   return `<div class="fila ${esCcs ? 'ccs' : 'mcy'}" data-sku="${i.sku}">
     ${i.imagen ? `<img class="th" src="${IMG}${i.imagen}" alt="" loading="lazy">` : '<div class="th">Sin foto</div>'}
     <div class="nm"><b>${esc(i.marca)} · ${esc(c.titulo(i))}</b><small>${esc(det)}${etiq}</small> ${avisos}</div>
@@ -484,8 +499,8 @@ function fila(i, c) {
 let VISTA = 'tarjetas'; try { VISTA = localStorage.getItem('vista_lista') === 'tabla' ? 'tabla' : 'tarjetas' } catch (_) {}
 const TAM = () => (VISTA === 'tabla' ? 100 : PAG)
 const codigoDeFila = i => i.codigo_cm || i.codigo_mc || i.codigo_ccs || ''
-const COLS_PRECIO = [{ t: 'Precio $', f: 'usd', step: '0.01', v: i => i.usd }, { t: 'Bs', f: 'usd_bs', step: '0.01', v: i => i.usd_bs }, { t: 'CM', f: 'cm', step: '1', v: i => i.cm }, { t: 'MC', f: 'mc', step: '1', v: i => i.mc },
-  { t: 'Precio Caracas $', f: 'usd_c', step: '0.01', v: i => i.usd_c, ph: '—' }, { t: 'Bs Caracas', f: 'usd_bs_c', step: '0.01', v: i => i.usd_bs_c, ph: '—' }, { t: 'CCS', f: 'cc', step: '1', v: i => i.cc, ph: '—' }]
+const COLS_PRECIO = [{ t: 'Precio $', f: 'usd', step: '0.01', v: i => i.usd }, { t: '% Bs', f: 'pct_bs', step: '0.5', v: i => i.pct_bs, ph: () => `${pctGenActual()}%` }, { t: 'Bs', f: 'usd_bs', step: '0.01', v: i => i.usd_bs }, { t: 'CM', f: 'cm', step: '1', v: i => i.cm }, { t: 'MC', f: 'mc', step: '1', v: i => i.mc },
+  { t: 'Precio Caracas $', f: 'usd_c', step: '0.01', v: i => i.usd_c, ph: '—' }, { t: '% Bs Ccs', f: 'pct_bs_c', step: '0.5', v: i => i.pct_bs_c, ph: () => `${pctGenActual()}%` }, { t: 'Bs Caracas', f: 'usd_bs_c', step: '0.01', v: i => i.usd_bs_c, ph: '—' }, { t: 'CCS', f: 'cc', step: '1', v: i => i.cc, ph: '—' }]
 const COL_VALERY = { t: 'Valery', v: i => valeryInfo(i).txt }
 const COLS = {
   cauchos: [{ t: 'Código', v: codigoDeFila }, COL_VALERY, { t: 'Medida', v: i => i.medida }, { t: 'Marca', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Tipo', v: i => i.tipo }, { t: 'Lonas', n: 1, v: i => i.lonas }, { t: 'Cant. mín.', v: i => i.cant_minima || 'UNIDAD' }, ...COLS_PRECIO],
@@ -498,13 +513,16 @@ const COLS = {
   alineacion: [{ t: 'Marca de vehículo', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Alineación delantera', n: 1, v: i => i.no_aplica ? 'N/A' : (i.delantera || '') }, { t: 'Delantera y trasera', n: 1, v: i => i.no_aplica ? 'N/A' : (i.ambas || '') }, { t: 'Si requiere laina', n: 1, v: i => i.no_aplica ? 'N/A' : (i.laina || '') }],
   compatibilidad: [{ t: 'Marca', v: i => i.marca }, { t: 'Modelo', v: i => i.modelo }, { t: 'Año desde', n: 1, v: i => i.desde }, { t: 'Año hasta', n: 1, v: i => i.hasta }, { t: 'Grupo(s)', v: i => i.grupo }, { t: 'Grupo por marca de batería', v: i => i.por_marca || '' }],
 }
-const celdaTabla = (c, i) => c.f ? `<td class="ed num${c.f === 'usd' && !(Number(i.usd) > 0) ? ' falta' : ''}"><input data-f="${c.f}" type="number"${['cm', 'mc', 'cc'].includes(c.f) ? '' : ' min="0"'} step="${c.step}" inputmode="decimal" value="${esc(num(c.v(i)))}" placeholder="${c.ph || ''}" aria-label="${c.t} de ${esc(i.marca)}"></td>` : `<td class="${c.n ? 'num' : ''}" title="${esc(c.v(i) ?? '')}">${esc(c.v(i) ?? '')}</td>`
+const celdaTabla = (c, i) => {
+  const ph = typeof c.ph === 'function' ? c.ph(i) : (c.ph || '')
+  return c.f ? `<td class="ed num${c.f === 'usd' && !(Number(i.usd) > 0) ? ' falta' : ''}"><input data-f="${c.f}" type="number"${['cm', 'mc', 'cc'].includes(c.f) ? '' : ' min="0"'} step="${c.step}" inputmode="decimal" value="${esc(num(c.v(i)))}" placeholder="${esc(ph)}" aria-label="${c.t} de ${esc(i.marca)}"></td>` : `<td class="${c.n ? 'num' : ''}" title="${esc(c.v(i) ?? '')}">${esc(c.v(i) ?? '')}</td>`
+}
 const filaTabla = (i, cols, n) => `<tr data-sku="${i.sku}" data-n="${n}"${!esTablaEspecial() && total(i) <= 0 ? ' class="ago"' : ''}><td class="rn">${n}</td>${cols.map(c => celdaTabla(c, i)).join('')}<td class="ac"><button class="sec" data-e="${i.sku}">Editar</button><button class="del" data-d="${i.sku}">Eliminar</button></td></tr>`
 // columnas que el usuario quiere ver (se recuerdan por categoría) y orden por columna (se toca el título)
 const ocultas = () => { try { return JSON.parse(localStorage.getItem('cols_ocultas_' + CAT) || '[]') } catch (_) { return [] } }
 const guardarOcultas = l => { try { localStorage.setItem('cols_ocultas_' + CAT, JSON.stringify(l)) } catch (_) {} }
-const COLS_MCY = new Set(['usd', 'usd_bs', 'cm', 'mc'])
-const COLS_CCS = new Set(['usd_c', 'usd_bs_c', 'cc'])
+const COLS_MCY = new Set(['usd', 'pct_bs', 'usd_bs', 'cm', 'mc'])
+const COLS_CCS = new Set(['usd_c', 'pct_bs_c', 'usd_bs_c', 'cc'])
 const colsDeCiudad = () => COLS[CAT].filter(c => !c.f || esTablaEspecial() || (CIUDAD === 'caracas' ? COLS_CCS.has(c.f) : COLS_MCY.has(c.f)))
 const colsVisibles = () => colsDeCiudad().filter(c => !ocultas().includes(c.t))
 const ORD_T = {}                                                       // por categoría: { t: título de la columna, d: 1 ascendente / -1 descendente }
@@ -549,6 +567,7 @@ const pintarVista = () => $$('.vsel button[data-vista]').forEach(b => b.setAttri
 $$('.vsel button[data-vista]').forEach(b => b.onclick = () => { VISTA = b.dataset.vista; try { localStorage.setItem('vista_lista', VISTA) } catch (_) {} pag = 0; pintar() })
 function pintar() {
   pintarCiudad(); pintarVista(); pintarColumnas()
+  if (!esTablaEspecial()) $('#pct-gen').value = pctGenActual()
   const base = itemsCiudad()
   const r = VISTA === 'tabla' ? ordenadas(filtrados()) : filtrados(), tam = TAM(), max = Math.max(0, Math.ceil(r.length / tam) - 1); pag = Math.min(pag, max); const c = CFG[CAT]
   $('#chips').innerHTML = esTablaEspecial() ? '' : [['', 'Todos', base.length], ...filtrosDeCiudad().map(k => [k, FILTROS[k].t, base.filter(FILTROS[k].fn).length])].map(([k, t, n]) => `<button class="chip" data-fl="${k}" aria-pressed="${FILTRO === k}">${t}<small>${n}</small></button>`).join('')
@@ -566,12 +585,29 @@ function pintar() {
 }
 const opciones = (id, vals) => { $(id).innerHTML = [...new Set(vals.filter(Boolean))].sort().map(v => `<option value="${esc(v)}">`).join('') }
 async function cargar() {
-  ITEMS = await api('GET', `/${CAT}/items`)
+  const [its, pcts] = await Promise.all([api('GET', `/${CAT}/items`), api('GET', '/porcentajes').catch(() => null)])
+  ITEMS = its
+  if (pcts) PCT_BS = pcts
   actualizarMarcasFiltro()
   const marcas = [...new Set(ITEMS.map(i => i.marca))].sort()
   opciones('#marcas', marcas); opciones('#grupos', (esCompat() ? (await api('GET', '/baterias/items')) : ITEMS).map(i => i.grupo)); opciones('#tipos', ITEMS.map(i => i.tipo)); opciones('#presentaciones', ITEMS.map(i => i.presentacion))
   pintar()
 }
+async function aplicarPctGeneral() {
+  const v = $('#pct-gen').value
+  if (v === '' || Number(v) < 0 || Number(v) > 200) { toast('Escribe un porcentaje entre 0 y 200.'); return }
+  $('#pct-guardar').disabled = true
+  try {
+    const r = await api('PUT', `/${CAT}/porcentaje`, { ciudad: CIUDAD, porcentaje: Number(v) })
+    if (r.porcentajes_bs) PCT_BS = r.porcentajes_bs
+    const det = [`${r.actualizados} actualizados`, r.omitidos_pct && `${r.omitidos_pct} con % propio`, r.omitidos_fijo && `${r.omitidos_fijo} con Bs fijo`].filter(Boolean).join(' · ')
+    toast(`Aumento Bs de ${NOMBRES[CAT]} (${CIUDAD === 'caracas' ? 'Caracas' : 'Maracay'}) en ${r.porcentaje}%: ${det}`)
+    await cargar()
+  } catch (er) { toast(er.message) }
+  $('#pct-guardar').disabled = false
+}
+$('#pct-guardar').onclick = aplicarPctGeneral
+$('#pct-gen').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); aplicarPctGeneral() } }
 for (const id of ['#q', '#fm', '#ord']) $(id).oninput = () => { pag = 0; pintar() }
 $('#prev').onclick = () => { pag--; pintar(); window.scrollTo(0, 0) }; $('#next').onclick = () => { pag++; pintar(); window.scrollTo(0, 0) }
 
@@ -594,7 +630,7 @@ document.addEventListener('change', async e => {
   row.classList.add('pr')
   try {
     const nuevo = await api('PATCH', `/${CAT}/items/${it.sku}`, { [campo]: inp.value })
-    Object.assign(it, { usd: nuevo.usd, usd_bs: nuevo.usd_bs, usd_c: nuevo.usd_c, usd_bs_c: nuevo.usd_bs_c, cm: nuevo.cm, mc: nuevo.mc, cc: nuevo.cc })
+    Object.assign(it, { usd: nuevo.usd, usd_bs: nuevo.usd_bs, pct_bs: nuevo.pct_bs, bs_fijo: nuevo.bs_fijo, usd_c: nuevo.usd_c, usd_bs_c: nuevo.usd_bs_c, pct_bs_c: nuevo.pct_bs_c, bs_fijo_c: nuevo.bs_fijo_c, cm: nuevo.cm, mc: nuevo.mc, cc: nuevo.cc })
     row.outerHTML = row.tagName === 'TR' ? filaTabla(it, colsVisibles(), Number(row.dataset.n)) : fila(it, CFG[CAT])
     const nf = $$('[data-sku]').find(x => x.dataset.sku === it.sku); nf.classList.add('gu'); setTimeout(() => nf.classList.remove('gu'), 1200)
     const baseC = itemsCiudad()
@@ -609,7 +645,7 @@ const reducir = file => new Promise((ok, no) => {                    // la foto 
     const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? ok(b) : no(new Error('No se pudo procesar la imagen.')), 'image/jpeg', 0.85) }
   img.onerror = () => no(new Error('No se pudo leer la imagen.')); img.src = u
 })
-const COMUNES = ['marca', 'codigo_cm', 'codigo_mc', 'codigo_ccs', 'usd', 'usd_bs', 'usd_c', 'usd_bs_c', 'cm', 'mc', 'cc', 'etiqueta']
+const COMUNES = ['marca', 'codigo_cm', 'codigo_mc', 'codigo_ccs', 'usd', 'pct_bs', 'usd_bs', 'usd_c', 'pct_bs_c', 'usd_bs_c', 'cm', 'mc', 'cc', 'etiqueta']
 const camposDe = () => (esTablaEspecial() ? ['marca', ...CFG[CAT].campos] : [...COMUNES, ...CFG[CAT].campos])
 const CAUCHO_ID = ['modelo', 'tipo', 'lonas', 'cant_minima', 'servicios', 'espec']       // en cauchos estos campos llevan otro id para no chocar con los de bicicletas y aceites
 const BATERIA_ID = ['servicios', 'espec', 'polaridad', 'chatarra_usd', 'chatarra_bs']      // en baterías también llevan otro id
@@ -624,7 +660,9 @@ function abrir(i) {
   for (const k of camposDe()) $('#' + idc(k)).value = i ? (i[k] ?? (k === 'cant_minima' ? 'UNIDAD' : '')) : (k === 'cm' || k === 'mc' ? 0 : k === 'cant_minima' ? 'UNIDAD' : '')
   $('#marca').closest('label').querySelector('.l').textContent = CAT === 'otros' ? 'Artículo (bujías, bornes, tuercas…)' : CAT === 'servicios_vehiculos' ? 'Servicio (ej. BALANCEO, MONTURA, ROTACION)' : CAT === 'alineacion' ? 'Marca del vehículo' : 'Marca'
   const bici = CAT === 'bicicletas'; $('#marca').closest('label').hidden = bici; $('#marca').required = !bici; if (bici && !$('#marca').value) $('#marca').value = 'Bicicleta'   // las bicicletas no llevan marca y solo están en Master Cauchos
-  for (const id of ['#cm', '#cc', '#usd_c', '#usd_bs_c', '#codigo_cm', '#codigo_ccs']) $(id).closest('label').hidden = bici
+  for (const id of ['#cm', '#cc', '#usd_c', '#pct_bs_c', '#usd_bs_c', '#codigo_cm', '#codigo_ccs']) $(id).closest('label').hidden = bici
+  $('#pct_bs').placeholder = `General (${pctGenActual(CAT, 'maracay')}%)`
+  $('#pct_bs_c').placeholder = `General (${pctGenActual(CAT, 'caracas')}%)`
   $('#pv').src = i?.imagen ? IMG + i.imagen : 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#ddd"/></svg>')
   $('#qfoto').hidden = !i?.imagen; actualizarMarca(); if (esCompat()) cargarMarcas()
   $('#dlg').showModal()
@@ -659,8 +697,12 @@ function actualizarMarca() {
   $('#lmarca').hidden = !n; $('#lmarca span').textContent = `Usar también esta foto en los otros ${n} productos de «${m}»`
 }
 $('#marca').oninput = actualizarMarca
-$('#usd').oninput = () => { $('#usd_bs').value = '' }
-$('#usd_c').oninput = () => { $('#usd_bs_c').value = '' }          // al cambiar el precio, el equivalente en bolívares se recalcula solo (+5 %) salvo que lo escribas
+$('#usd').oninput = () => { if (!edit?.bs_fijo) $('#usd_bs').value = '' }
+$('#pct_bs').oninput = () => { $('#usd_bs').value = '' }
+$('#usd_bs').oninput = () => { if ($('#usd_bs').value !== '') $('#pct_bs').value = '' }
+$('#usd_c').oninput = () => { if (!edit?.bs_fijo_c) $('#usd_bs_c').value = '' }
+$('#pct_bs_c').oninput = () => { $('#usd_bs_c').value = '' }
+$('#usd_bs_c').oninput = () => { if ($('#usd_bs_c').value !== '') $('#pct_bs_c').value = '' }
 $('#foto').onchange = () => { const f = $('#foto').files[0]; if (f) { $('#pv').src = URL.createObjectURL(f); quitar = false; $('#qfoto').hidden = false } }
 $('#qfoto').onclick = () => { quitar = true; $('#foto').value = ''; $('#pv').removeAttribute('src'); $('#qfoto').hidden = true }
 $('#cancel').onclick = () => $('#dlg').close()
