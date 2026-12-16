@@ -76,6 +76,8 @@ const FLUJOS = [
         check: (t) => [
           !/🛞 295\/80\/22\.5/.test(t) && 'faltó lista 295/80/22.5',
           !/3 años de garantía/.test(t) && 'no usó garantía real de 3 años del camión',
+          !/No incluye servicios de instalación/.test(t) && 'no aclaró que el camión no incluye instalación gratis',
+          /Balanceo|Calibración/.test(t) && 'prometió Balanceo/Calibración gratis en caucho de camión',
           sinRef(t),
         ],
       },

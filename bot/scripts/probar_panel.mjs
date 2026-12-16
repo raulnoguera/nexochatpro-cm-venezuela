@@ -771,7 +771,7 @@ try {
 
   // 11) Cauchos: diferencia lonas en la misma marca/modelo/tipo, ignora cantidad=1 alucinada en medida nueva, cotiza PAR en Bs según la tasa de hoy sin ofrecer reservas y exporta qm (1..4 y 5=+4) al catálogo web
   const libroCau11 = new ExcelJS.Workbook(), wsCau11 = libroCau11.addWorksheet('INVENTARIO CAUCHOS')
-  wsCau11.addRow(['CODIGO CM', 'CODIGO MC', 'MEDIDA', 'MARCA', 'MODELO', 'TIPO', 'LONAS', 'CANT MINIMA', 'Precio', 'Bs', 'CM', 'MC', 'GARANTIA'])
+  wsCau11.addRow(['CODIGO CM', 'CODIGO MC', 'MEDIDA', 'MARCA', 'MODELO', 'TIPO', 'LONAS', 'CANT MINIMA', 'Precio', 'Bs', 'CM', 'MC', 'GARANTIA', 'SERVICIOS', 'COSTE DE MONTURA'])
   wsCau11.addRow(['H6', '', '235/75R15', 'Haida', 'HD818', 'AT/LT', 6, 'PAR', 67, 74, 2, 0])
   wsCau11.addRow(['H10', '', '235/75R15', 'Haida', 'HD818', 'AT/LT', 10, 'PAR', 78, 86, 6, 0])
   wsCau11.addRow(['C11', '', '235/75R15', 'Compasal', '', 'AT', '', 'UNIDAD', 77, 85, 1, 0])
@@ -779,6 +779,8 @@ try {
   wsCau11.addRow(['G2', '', '205/55R16', 'Beta', '', 'HT', '', 'UNIDAD', 45, 48, 4, 0, 5])
   wsCau11.addRow(['G3', '', '215/60R16', 'Gama', '', 'HT', '', 'UNIDAD', 50, 53, 4, 0, 3])
   wsCau11.addRow(['G4', '', '215/60R16', 'Delta', '', 'HT', '', 'UNIDAD', 55, 58, 4, 0, 3])
+  wsCau11.addRow(['CAM1', '', '295/80R22.5', 'Roadshine', '', 'Mixto', 18, 'UNIDAD', 180, 194, 2, 0, '3 Años', '', 12])
+  wsCau11.addRow(['SM1', '', '235/80R17', 'Yusta', '', 'AT', 10, 'UNIDAD', 90, 99, 4, 0, 5, 'Montura', ''])
   const revCau11 = await raw('/excel/revisar', Buffer.from(await libroCau11.xlsx.writeBuffer()))
   assert.equal(revCau11.s, 200)
   await api('POST', '/excel/publicar', { categorias: ['cauchos'] })
@@ -796,6 +798,8 @@ try {
   const cau235Rin = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75 rin 15' }, { conversationId: 932, tienda: 'maracay', listasCauchos: [], clienteDioMedida: true })
   const cauGarMixta = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '205/55/16' }, { conversationId: 934, tienda: 'maracay', listasCauchos: [], clienteDioMedida: true })
   const cauGar3 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '215/60/16' }, { conversationId: 935, tienda: 'maracay', listasCauchos: [], clienteDioMedida: true })
+  const cauCamion = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '295/80/22.5' }, { conversationId: 936, tienda: 'maracay', listasCauchos: [], clienteDioMedida: true })
+  const cauSoloMont = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/80/17' }, { conversationId: 937, tienda: 'maracay', listasCauchos: [], clienteDioMedida: true })
   const cauAveoAlucinado = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65/15' }, {
     conversationId: 933,
     tienda: 'maracay',
@@ -828,6 +832,10 @@ try {
     assert.ok(!/de garantía/.test(cauGarMixta.mensaje_lista_bs))
     assert.match(cauGar3.mensaje_lista_bs, /-Gama HT = 53\n-Delta HT = 58/)
     assert.match(cauGar3.mensaje_lista_bs, /Calibración \+ 3 años de garantía\./)
+    assert.match(cauCamion.mensaje_lista_bs, /✅ INCLUYE:  3 años de garantía\.\n\(No incluye servicios de instalación; costo de montura: 12 por caucho\)\./)
+    assert.ok(!/Balanceo|Calibración/.test(cauCamion.mensaje_lista_bs))
+    assert.match(cauSoloMont.mensaje_lista_bs, /✅ INCLUYE:  Montura \+ 5 años de garantía\./)
+    assert.ok(!/Balanceo|Calibración/.test(cauSoloMont.mensaje_lista_bs))
     assert.equal(cauAveoAlucinado.sin_medida, true)
     assert.equal(cauAveoAlucinado.falta_medida_caucho, true)
     assert.equal(cauAveoAlucinado.mensaje_oficial, '¿Qué medida exacta de cauchos necesita? 🛞')

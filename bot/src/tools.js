@@ -857,11 +857,14 @@ export async function ejecutar(nombre, input, ctx) {
     // En rin 13 y rin 14 se omite el tipo HT (se sobreentiende); solo se muestra si es AT u otro tipo especial
     const tipoLista = x => (x.tipo && !((x.rin === 13 || x.rin === 14) && /^HT$/i.test(x.tipo.trim())) ? x.tipo.trim() : '')
     const marcaLista = x => ((x.rin === 13 || x.rin === 14) ? String(x.marca || '').replace(/\s+HT$/i, '').trim() : x.marca)
-    const modRealPorIdx = new Map()
+    const modRealPorIdx = new Map(), costoMonturaPorObj = new Map(), rinPorObj = new Map()
     for (const { x, d } of todos.slice(0, MAX_CAUCHOS)) {
       const tip = tipoLista(x)
       const obj = { marca: marcaLista(x), ...(garantiaAnios(x) && { garantia_anios: garantiaAnios(x) }), ...(x.modelo && modeloVisible(x, input) && { modelo: x.modelo }), ...(tip && { tipo: tip }), ...(x.lonas && { lonas: x.lonas }), ...(soloEnPar(x, tienda) && { venta_minima: 'solo_en_par' }), _stock_total: x._stock_grupo ?? stockTotalCiudad(x.stock, tienda), _stock_real: !String(x.sku || '').startsWith('FILA-'), ...(serviciosDe(x).length && { servicios_incluidos: serviciosDe(x) }), ...(x.espec?.length && { especificaciones: x.espec.map(e => `${e.k}: ${e.v}`).join('; ') }), medida: x.medida, ...(x.detalle && { presentacion: x.detalle }), ...(x.nota && { nota: x.nota }), ...(await precioONada(x, tienda)), disponibilidad: d }
       if (x.modelo) modRealPorIdx.set(obj, x.modelo)
+      const cm = (x.espec || []).find(e => e.k === 'Costo de montura')?.v
+      if (cm) costoMonturaPorObj.set(obj, String(cm).trim())
+      if (x.rin) rinPorObj.set(obj, x.rin)
       resultados.push(obj)
     }
     const cantTxtCau = (input.marca || input.codigo) ? extraerCantidadCauchosTexto(ctx?.ultimoTextoCliente) : undefined
@@ -901,9 +904,38 @@ export async function ejecutar(nombre, input, ctx) {
     const med = unico(r.map(x => ({ m: x.medida })), 'm'), rin = unico(r.map(x => ({ r: x.rin })), 'r')
     const enlaceMedida = disp.length && (med || rin) ? enlaceWeb('cauchos', { ...(med && { medida: med }), ...(rin && { rin }) }, tienda) : null
     if (enlaceMedida) ctx.enlace = enlaceMedida
-    const incluyeCaucho = mixtoGar
-      ? '✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración.'
-      : `✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + ${fmtGarantia(garsDisp[0] ?? 5)} de garantía.`
+    // Servicios incluidos reales según columna SERVICIOS y Costo de montura (camión/gandola sin montura, solo Montura, o «Para llevar»)
+    const tipoServicioCau = x => {
+      const svTxt = (x.servicios_incluidos || []).join(', ').trim()
+      const cm = costoMonturaPorObj.get(x), rObj = rinPorObj.get(x)
+      if (/no incluye servicios/i.test(svTxt) || (!svTxt && (cm || rObj === 17.5 || rObj === 20 || rObj === 22.5))) {
+        return { tipo: 'sin', cm: cm || '' }
+      }
+      if (svTxt && !/balanceo/i.test(svTxt)) return { tipo: 'custom', txt: svTxt.replace(/,\s*/g, ' + ') }
+      return { tipo: 'completo' }
+    }
+    const svsDisp = disp.map(tipoServicioCau)
+    const garSuf = mixtoGar ? '' : `${fmtGarantia(garsDisp[0] ?? 5)} de garantía`
+    let incluyeCaucho
+    if (disp.length && svsDisp.every(s => s.tipo === 'sin')) {
+      const cmUnico = unico(svsDisp.filter(s => s.cm), 'cm')
+      const notaSin = cmUnico
+        ? `(No incluye servicios de instalación; costo de montura: ${cmUnico} por caucho).`
+        : '(No incluye servicios de instalación).'
+      incluyeCaucho = garSuf ? `✅ INCLUYE:  ${garSuf}.\n${notaSin}` : notaSin
+    } else if (disp.length && svsDisp.every(s => s.tipo === 'custom') && new Set(svsDisp.map(s => s.txt)).size === 1) {
+      const baseSv = svsDisp[0].txt
+      incluyeCaucho = garSuf ? `✅ INCLUYE:  ${baseSv} + ${garSuf}.` : `✅ INCLUYE:  ${baseSv}.`
+    } else {
+      const lineaBase = garSuf
+        ? `✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + ${garSuf}.`
+        : '✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración.'
+      const tieneSin = svsDisp.some(s => s.tipo === 'sin')
+      const soloParaLlevar = tieneSin && disp.filter((_, i) => svsDisp[i].tipo === 'sin').every(x => /para llevar/i.test(x.marca || ''))
+      incluyeCaucho = tieneSin
+        ? `${lineaBase}\n${soloParaLlevar ? '(La opción «Para llevar» no incluye servicios de instalación).' : '(Las opciones marcadas sin servicios no incluyen instalación).'}`
+        : lineaBase
+    }
     const modoCau = modoCotizacionPedido(ctx?.ultimoTextoCliente, { esCauchoConCantidad: Boolean(cantCauchos), monedaPreferida: ctx?.monedaPreferidaCliente }) || 'ambos'
     if ((input.marca || input.codigo) && cantCauchos && disp.length >= 1 && disp.every(x => x.cantidad_impar_no_permitida) && ctx) {
       const tasaHoy = await tasaPara(t.moneda_bs)

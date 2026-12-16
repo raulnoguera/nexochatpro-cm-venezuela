@@ -28,6 +28,7 @@ Este documento concentra **todas** las reglas, formatos exactos y correcciones v
   - Si el cliente dice solo cantidad (`"Necesito 2"`) sin elegir marca, no multiplicar ni reenviar la lista: pedir que indique qué marca del enlace le interesa.
   - Venta mínima `PAR`: si `cant_minima === 'PAR'` y stock neto de la ciudad es par, rechazar cantidades impares ofreciendo el par (2, 4, 6…). Si el stock neto es impar, habilitar cantidad impar.
   - Garantía real del inventario: si todos en la medida tienen 3 años dice `3 años de garantía`; si todos tienen 5 años dice `5 años de garantía`; si hay mezcla, indica `(3 años)` / `(5 años)` junto a cada marca.
+  - Servicios incluidos reales por caucho: respetar la columna `SERVICIOS` y `Costo de montura` (los cauchos de camión/gandola sin servicios incluidos no prometen montura ni balanceo gratis e informan el costo de montura; los que solo dicen `Montura` muestran únicamente `Montura + garantía`; la opción `Para llevar` aclara que no incluye instalación).
 - **Baterías:**
   - Pedir vehículo y año. Si un modelo tiene varias versiones en el mismo año (ej. `Optra Desing` vs `Optra Limited`), preguntar cuál versión antes de listar.
   - Título: `🔋BATERIAS PARA [MODELO] ([AÑO]) NUEVAS🔋`, agrupado por amperaje de menor a mayor, emojis oficiales por marca, recargo sin chatarra y garantías al final.
