@@ -861,6 +861,9 @@ try {
   const rCita = await responder([
     { message_type: 0, content: 'Perfecto, atienden por cita?' },
   ], { conversationId: 942, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rCashea = await responder([
+    { message_type: 0, content: 'Tienen cashea?' },
+  ], { conversationId: 947, tienda: 'maracay', marca: 'Master Cauchos' })
   const ctxMarcaSinCant = {
     conversationId: 943,
     tienda: 'maracay',
@@ -899,6 +902,8 @@ try {
     assert.match(rAudio, /no tenemos disposición de escuchar audios/i)
     assert.match(rFoto, /no podemos revisar fotos ni archivos/i)
     assert.match(rCita, /Atendemos por orden de llegada, debe llegar al menos 20 min antes de nuestra hora de cierre/)
+    assert.match(rCashea, /no contamos con Cashea ni algún otro método de financiamiento/i)
+    assert.ok(!/en esta sede/i.test(rCashea))
     assert.match(ctxMarcaSinCant.mensajeTotalCauchos, /¿Cuántas unidades necesita/)
     assert.ok(!/1 unidad disponible/.test(ctxMarcaSinCant.mensajeTotalCauchos))
     assert.match(ctxCauOk.mensajeTotalCauchos, /^Sí disponemos la cantidad requerida ✅\n---\n🛞 235\/75\/15 \(2 unidades\)/)

@@ -368,6 +368,21 @@ const FLUJOS = [
         ],
       },
       {
+        u: 'Tienen cashea?',
+        check: (t) => [
+          !/no contamos con Cashea ni algún otro método de financiamiento/i.test(t) && 'no dio la respuesta limpia sin Cashea/financiamiento',
+          /en esta sede/i.test(t) && 'dijo "en esta sede" implicando otra sede en Maracay',
+        ],
+      },
+      {
+        u: 'Dónde tienen sedes? Pueden enviar mercancía de Maracay a Caracas?',
+        check: (t) => [
+          !/Caracas/i.test(t) && 'no mencionó sede Caracas',
+          !/wa\.me\/584243188302|424-3188302/.test(t) && 'no compartió contacto WhatsApp de Caracas',
+          !/no\s+(?:enviamos|realizamos env[ií]os|se env[ií]a|trasladamos)/i.test(t) && 'no aclaró que no se envía mercancía entre Maracay y Caracas',
+        ],
+      },
+      {
         u: 'También venden filtro de aceite por separado para Optra limited 2011?',
         check: (t) => [
           !/Sí tenemos filtro de aceite disponible para (?:CHEVROLET )?OPTRA/i.test(t) && 'no encontró filtro por separado para Optra Limited 2011',
