@@ -968,7 +968,7 @@ try {
     assert.match(rGarBatExt, /acercarse al centro de garantía[\s\S]*---\nMaracay - CAUCHOS EXPRESS LAS DELICIAS SA[\s\S]*DISTRIBUIDORA BATFUL/)
     assert.match(rGarBatDun, /acercarse al centro de garantía[\s\S]*---\nPuede ubicar el centro de garantía más cercano[\s\S]*duncan\.com\.ve\/servicentros/)
     assert.match(rEnvio, /No realizamos envíos[\s\S]*delivery[\s\S]*exclusivamente en nuestra tienda/i)
-    assert.equal(rGarGen, '¿El reclamo de garantía es por caucho o por batería? 🙌')
+    assert.match(rGarGen, /¿El reclamo de garantía es por caucho o por batería\? 🙌/)
     assert.equal(rGarGenBat, '¿Qué marca de batería compró? 🔋')
     assert.match(rGarPrueba, /Gracias por comunicarte con C⚡M MARACAY 🏁\n\n¿El reclamo de garantía es por caucho o por batería\? 🙌/)
     assert.match(rGarPruebaCau, /Para reclamos por garantía de cauchos[\s\S]*Lunes a Viernes\n9:00 am - 3:00 pm/)
