@@ -367,14 +367,23 @@ const datosCaucho = p => `<div class="datos"><div class="fila"><span class="dest
 const tipoLonas = p => { const d = detalleCaucho(p); return [d.tipo, d.lonas ? `(${d.lonas} lonas)` : ''].filter(Boolean).join(' '); };      // a la derecha de la marca: «HT (16 lonas)»
 const ESPEC_ROT = { ic: 'Índice de carga', iv: 'Índice de velocidad' };                  // atajos de campos del catálogo, por si el cliente los envía así
 // Especificaciones: p.e = { 'Índice de carga': '91', ... } (cualquier etiqueta). Sin datos no se muestra nada.
-const especCaucho = p => Object.entries({ ...Object.fromEntries(Object.entries(ESPEC_ROT).filter(([k]) => p[k]).map(([k, et]) => [et, p[k]])), ...(p.e || {}) }).filter(([, v]) => v !== '' && v != null);
-const ayudasDe = es => Object.fromEntries(es.map(([k]) => [k, Object.entries(AYUDAS).find(([n]) => n.trim().toLowerCase() === String(k).trim().toLowerCase())?.[1]]).filter(([, t]) => t));
+const especCaucho = p => Object.entries({ ...Object.fromEntries(Object.entries(ESPEC_ROT).filter(([k]) => p[k]).map(([k, et]) => [et, p[k]])), ...(p.e || {}) }).filter(([, v]) => v !== '' && v != null).map(conUnidad);
+const ayudasDe = es => { const todas = { ...AYUDAS_BAT, ...AYUDAS }; return Object.fromEntries(es.map(([k]) => [k, Object.entries(todas).find(([n]) => n.trim().toLowerCase() === String(k).trim().toLowerCase())?.[1]]).filter(([, t]) => t)); };
 const DIMS_CAUCHO = ['Ancho', 'Alto', 'Diámetro'];
 const dibujoCaucho = d => {                                   // vista de frente (alto y diámetro del rin) y de perfil (ancho)
   const v = k => esc(d[k] || '—');
   return `<svg class="bdib" viewBox="0 0 340 205" role="img" aria-label="Medidas del caucho: ancho ${v('Ancho')}, alto ${v('Alto')}, diámetro del rin ${v('Diámetro')}">
-    <g stroke="currentColor" stroke-width="2"><circle cx="85" cy="90" r="70" fill="#262626"/><circle cx="85" cy="90" r="36" fill="#d9d9d2"/><circle cx="85" cy="90" r="9" fill="var(--y)"/>
-      <rect x="225" y="40" width="50" height="100" rx="16" fill="#262626"/></g>      <!-- colores fijos: el neumático siempre negro y el rin claro, también en el tema oscuro -->
+    <g stroke="currentColor" stroke-width="2"><circle cx="85" cy="90" r="70" fill="#1f1f1f"/>
+      <circle cx="85" cy="90" r="66" fill="none" stroke="#4a4a4a" stroke-width="6" stroke-dasharray="6 3.5"/>        <!-- banda de rodamiento con tacos -->
+      <circle cx="85" cy="90" r="56" fill="#2e2e2e" stroke="#444" stroke-width="1"/>                                <!-- flanco -->
+      <circle cx="85" cy="90" r="36" fill="#d9d9d2"/>                                                               <!-- borde del rin -->
+      <circle cx="85" cy="90" r="30" fill="#b9b9b0" stroke="#8d8d85" stroke-width="1"/>
+      <g fill="#2b2b2b" stroke="none"><ellipse cx="85" cy="70" rx="5" ry="9"/><ellipse cx="85" cy="70" rx="5" ry="9" transform="rotate(72 85 90)"/><ellipse cx="85" cy="70" rx="5" ry="9" transform="rotate(144 85 90)"/><ellipse cx="85" cy="70" rx="5" ry="9" transform="rotate(216 85 90)"/><ellipse cx="85" cy="70" rx="5" ry="9" transform="rotate(288 85 90)"/></g>   <!-- 5 radios del rin -->
+      <circle cx="85" cy="90" r="9" fill="#d9d9d2"/><circle cx="85" cy="90" r="4" fill="var(--y)" stroke="none"/>
+      <path d="M233 40h34q8 0 8 10v80q0 10-8 10h-34q-8 0-8-10V50q0-10 8-10z" fill="#1f1f1f"/>                      <!-- perfil lateral: ancho del caucho -->
+      <path d="M233 40h34q8 0 8 10v6h-50v-6q0-10 8-10z" fill="#4a4a4a" stroke="none"/><path d="M233 47v-5M241 47v-6M250 47v-7M259 47v-6M267 47v-5" stroke="#1f1f1f" stroke-width="1.6"/>   <!-- tacos de la banda -->
+      <path d="M225 66q-3 24 0 48M275 66q3 24 0 48" fill="none" stroke="#444" stroke-width="1.2"/>
+      <rect x="233" y="118" width="34" height="22" rx="3" fill="#d9d9d2" stroke="#8d8d85" stroke-width="1"/></g>      <!-- colores fijos: el neumático siempre negro y el rin claro, también en el tema oscuro -->
     <g stroke="currentColor" stroke-width="1.3" fill="none" opacity=".75"><path d="M168 20v140M163 20h10M163 160h10"/><path d="M49 90h72M49 85v10M121 85v10" stroke-dasharray="4 3"/><path d="M225 154h50M225 149v10M275 149v10"/></g>
     <g font-family="inherit" font-size="13" font-weight="800" fill="currentColor"><text transform="translate(190 90) rotate(-90)" text-anchor="middle">Alto ${v('Alto')}</text>
       <text x="85" y="182" text-anchor="middle">Diámetro del rin</text><text x="85" y="198" text-anchor="middle">${v('Diámetro')}</text><text x="250" y="176" text-anchor="middle">Ancho</text><text x="250" y="192" text-anchor="middle">${v('Ancho')}</text></g></svg>`;
@@ -444,7 +453,7 @@ const dibujoBateria = d => {                                  // batería automo
     </g></svg>`;
 };
 const bloqueBateria = p => {
-  const e = p.e || {}, dims = Object.fromEntries(DIMS_BAT.map(([et, k]) => [k, e[et]]).filter(([, v]) => v)), resto = Object.entries(e).filter(([k, v]) => !DIMS_BAT.some(([et]) => et === k) && v !== '' && v != null);
+  const e = p.e || {}, dims = Object.fromEntries(DIMS_BAT.map(([et, k]) => [k, e[et]]).filter(([, v]) => v)), resto = Object.entries(e).filter(([k, v]) => !DIMS_BAT.some(([et]) => et === k) && v !== '' && v != null).map(conUnidad);
   const lista = p.sv || [], pol = polBat(p) ? polTxt(p) : '';
   const sv = lista.length || MOSTRAR_PENDIENTES ? `<div class="incl"><b>Incluye con tu compra</b><ul>${lista.length ? lista.map(x => `<li>${esc(x)}</li>`).join('') : '<li class="pend">Por confirmar</li>'}</ul></div>` : '';
   const hay = Object.keys(dims).length || resto.length, ico = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>';
@@ -454,6 +463,19 @@ const bloqueBateria = p => {
 // Combos de aceite (4 litros o más): incluyen filtro. El detalle del filtro (marca, tipo…) lo enviará el cliente: se escribe en COMBO_DETALLE y la tarjeta lo muestra sola.
 // Ej.: const COMBO_DETALLE = 'Filtro de aceite';
 let AYUDAS = {};                                // explicaciones de las especificaciones (icono «i»): { 'Índice de carga': '…' }, las edita el administrador
+// Explicaciones de las especificaciones de baterías (icono «i»); si el administrador define una con el mismo nombre, esa manda
+const AYUDAS_BAT = {
+  'Voltaje': 'Tensión eléctrica de la batería. Los vehículos livianos usan 12 V.',
+  'Peso': 'Cuánto pesa la batería.',
+  'Amperios de arranque (CA)': 'Corriente que entrega a 0 °C durante 30 segundos para encender el motor. A más amperios, arranque más fuerte.',
+  'Arranque en frío (CCA)': 'Corriente que entrega a −18 °C durante 30 segundos. Indica qué tan bien enciende el motor con clima frío.',
+  'Capacidad 20 horas (AH)': 'Energía que entrega de forma continua durante 20 horas, en amperios-hora (Ah). A más Ah, más autonomía.',
+  'Amperios por hora (AH)': 'Energía que entrega de forma continua durante 20 horas, en amperios-hora (Ah). A más Ah, más autonomía.',
+  'Capacidad de reserva (CR)': 'Minutos que la batería puede mantener encendido el vehículo si falla el alternador, antes de descargarse.',
+};
+// Unidad que se agrega al valor cuando el inventario trae solo el número
+const UNIDADES = { 'Voltaje': 'V', 'Peso': 'kg', 'Amperios de arranque (CA)': 'A', 'Arranque en frío (CCA)': 'A', 'Capacidad 20 horas (AH)': 'Ah', 'Amperios por hora (AH)': 'Ah', 'Capacidad de reserva (CR)': 'min', 'Índice de carga': 'kg', 'Índice de carga dual': 'kg', 'Código de velocidad': 'km/h', 'Presión máxima': 'psi' };
+const conUnidad = ([k, v]) => { const t = String(v ?? '').trim(); if (!/^\d+([.,]\d+)?$/.test(t)) return [k, v]; if (k === 'Garantía') return [k, `${t} ${Number(t.replace(',', '.')) === 1 ? 'Año' : 'Años'}`]; return [k, UNIDADES[k] ? `${t} ${UNIDADES[k]}` : v]; };
 let COMBO_DETALLE = '';
 const aplicarAjustes = a => {
   if (!a) return
