@@ -595,6 +595,7 @@ async function conversar(payload, ctx, acum) {
   if (ctx) {
     ctx.adjunto = null
     ctx.adjuntoDespues = null
+    ctx.fueraDeHorarioHandoff = null
     ctx.enlace = null
     ctx.citaOk = false
     ctx.listasCauchos = []
@@ -868,6 +869,7 @@ async function conversar(payload, ctx, acum) {
     const llamadas = parts.filter(p => p.functionCall)
     const texto = parts.filter(p => p.text && !p.thought).map(p => p.text).join('').trim()
     if (!llamadas.length && !texto) {      // a veces el modelo responde vacío (sobre todo tras pasar_a_humano): nunca dejamos al cliente sin respuesta
+      if (ctx?.handoff && ctx?.fueraDeHorarioHandoff) return `Se ha asignado tu consulta a un asesor, quien te responderá dentro de nuestro horario laboral 🙌\n\n🕒 Horario de atención:\n${ctx.fueraDeHorarioHandoff}`
       if (ctx?.handoff) return 'Listo, un asesor te atenderá por este mismo chat en breve. 🙏'
       continue
     }
@@ -905,6 +907,9 @@ async function conversar(payload, ctx, acum) {
       continue
     }
     if (!llamadas.length) {
+      if (ctx?.handoff && ctx?.fueraDeHorarioHandoff) {
+        return `Se ha asignado tu consulta a un asesor, quien te responderá dentro de nuestro horario laboral 🙌\n\n🕒 Horario de atención:\n${ctx.fueraDeHorarioHandoff}`
+      }
       if (!ctx?.listasCauchos?.length && (/combos promocionales/i.test(texto) || (/\bviscosidad\b/i.test(texto) && !ctx?.clienteDioViscosidadAceite && !ctx?.clienteDioBaseAceite && !ctx?.clienteDioPresentacionAceite)) && !/\b(sint[eé]tico|semi|mineral|\d{1,2}\s*w?\s*[-/ ]\s*\d{2})\b/i.test(ctx?.ultimoTextoCliente || '')) {
         const esPrimero = !mensajes.some(m => m.message_type === 1)
         return (esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + PROTOCOLO_ACEITE

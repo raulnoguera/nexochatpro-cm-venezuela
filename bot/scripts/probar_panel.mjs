@@ -1020,6 +1020,12 @@ try {
     { message_type: 1, content: 'Puede acercarse directamente a nuestra tienda para su compra e instalación 🙌 ¿Desea nuestra dirección y horario o consultar algo más?' },
     { message_type: 0, content: 'Si, dirección' },
   ], ctxDirMc)
+  const ctxFueraNoche = { conversationId: 978, tienda: 'maracay', marca: 'CM Maracay', ahoraPrueba: '2026-12-17 20:15' }
+  const rFueraNoche = await ejecutar('pasar_a_humano', { motivo: 'Cotización formal en PDF' }, ctxFueraNoche)
+  const ctxFueraDom = { conversationId: 979, tienda: 'maracay', marca: 'Master Cauchos', ahoraPrueba: '2026-12-20 11:00' }
+  const rFueraDom = await ejecutar('pasar_a_humano', { motivo: 'Pago por WhatsApp' }, ctxFueraDom)
+  const ctxEnHora = { conversationId: 980, tienda: 'maracay', marca: 'CM Maracay', ahoraPrueba: '2026-12-17 10:30' }
+  const rEnHora = await ejecutar('pasar_a_humano', { motivo: 'Hablar con asesor' }, ctxEnHora)
   ok('reglas 17/12: Master servicios solo lo pedido y Bs por defecto (divisas solo si piden), alineación sin Cashea, guía lateral en Rin 13 y "uno solo"', () => {
     assert.match(rMcMont.mensaje_oficial, /CADA MONTURA.*= \d+\$/)
     assert.ok(!/BALANCEO|ROTACI[OÓ]N|en divisas al contado/i.test(rMcMont.mensaje_oficial))
@@ -1037,6 +1043,10 @@ try {
     assert.match(ctxDirCm.adjuntoDespues, /cm-ubicacion\.jpg$/)
     assert.match(rDirMc, /Parque Aragua/i)
     assert.match(ctxDirMc.adjuntoDespues, /master-ubicacion\.jpg$/)
+    assert.equal(rFueraNoche.fuera_de_horario_laboral, true)
+    assert.match(rFueraNoche.mensaje_oficial, /horario laboral[\s\S]*Horario de atención/i)
+    assert.equal(rFueraDom.fuera_de_horario_laboral, true)
+    assert.equal(rEnHora.fuera_de_horario_laboral, undefined)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

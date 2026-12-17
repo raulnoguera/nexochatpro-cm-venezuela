@@ -278,6 +278,16 @@ const conTotalesCauchos = (resultados, cantidad) => {
 }
 // La cita debe tener fecha y hora válidas, no estar en el pasado y caer dentro del horario de la tienda (el modelo no lo cumplía solo)
 const aMin = h => { const m = String(h).match(/^(\d{1,2}):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : null }
+export function fueraDeHorarioLaboral(tienda, marca, ahoraPrueba = null) {
+  const hoy = ahoraPrueba || ahoraCaracas()
+  const [fecha, hora] = String(hoy).split(' ')
+  const esDomingo = new Date(`${fecha}T12:00:00-04:00`).getDay() === 0
+  const h = horarioDe(tienda || 'maracay', marca)
+  const min = aMin(hora)
+  const fuera = esDomingo || (h && min !== null && (min < h.desde || min >= h.hasta))
+  const horarioTexto = h?.texto || (tienda === 'caracas' ? 'Lunes a Sábado: 8:00 am - 5:00 pm' : 'Lunes a Sábado: 8:00 am - 5:30 pm')
+  return { fuera: Boolean(fuera), horarioTexto }
+}
 function revisarHorario({ fecha, hora, servicio }, tienda, ctx) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha)) || aMin(hora) === null) return 'La fecha debe ser YYYY-MM-DD y la hora HH:MM en 24 h. Corrígelas y vuelve a llamar.'
   const hoy = ahoraCaracas()
@@ -1824,6 +1834,16 @@ export async function ejecutar(nombre, input, ctx) {
     await cw.addLabels(ctx.conversationId, ['requiere-humano']).catch(() => {})
     await traspasar(ctx.conversationId, ctx.equipo)
     ctx.handoff = true
+    const hor = fueraDeHorarioLaboral(tienda || ctx?.tienda, ctx?.marca, ctx?.ahoraPrueba)
+    if (hor.fuera) {
+      ctx.fueraDeHorarioHandoff = hor.horarioTexto
+      return {
+        ok: true,
+        fuera_de_horario_laboral: true,
+        horario_laboral: hor.horarioTexto,
+        mensaje_oficial: `Se ha asignado tu consulta a un asesor, quien te responderá dentro de nuestro horario laboral 🙌\n\n🕒 Horario de atención:\n${hor.horarioTexto}`,
+      }
+    }
     return { ok: true }
   }
   return { error: 'herramienta desconocida' }
