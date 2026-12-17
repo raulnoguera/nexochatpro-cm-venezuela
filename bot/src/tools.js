@@ -1243,11 +1243,18 @@ export async function ejecutar(nombre, input, ctx) {
       const firmaGrupos = c => `${c.polaridad || ''}|${JSON.stringify(c.grupos || c.grupo || '')}`
       const modelosUnicos = [...new Set(filas.map(c => c.modelo))]
       if (!anioBat && (ctx?.clienteDioAnio === false || modelosUnicos.length > 1 || new Set(filas.map(firmaGrupos)).size > 1)) {
+        const esPrimeroBat = Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.length === 0
+        const sedeBat = /master/i.test(ctx?.marca || '') ? 'MASTER CAUCHOS' : ctx?.tienda === 'caracas' ? 'C⚡M CARACAS' : 'C⚡M MARACAY'
+        const prefBat = esPrimeroBat ? `Gracias por comunicarte con ${sedeBat} 🏁\n\n` : ''
+        const pregBat = modelosUnicos.length > 1
+          ? `Para confirmarte la batería exacta, ¿de qué año es tu vehículo y cuál versión tiene (${modelosUnicos.join(', ')})? 🔋`
+          : 'Para confirmarte la batería exacta, ¿de qué año es tu vehículo? 🔋'
+        if (ctx && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'baterias')) ctx.mensajeTotalCauchos = `${prefBat}${pregBat}`
         return {
           tienda: nombreTienda(tienda),
           falta_anio_vehiculo: true,
           ...(modelosUnicos.length > 1 && { versiones_disponibles: modelosUnicos }),
-          instruccion: `PROHIBIDO mostrar baterías sin conocer el año del vehículo${modelosUnicos.length > 1 ? ` y su versión específica (${modelosUnicos.join(', ')})` : ''}, y PROHIBIDO ofrecer asesor. Pídele brevemente al cliente el año de su vehículo${modelosUnicos.length > 1 ? ` y cuál versión tiene (${modelosUnicos.join(', ')})` : ''}.`,
+          instruccion: `PROHIBIDO mostrar baterías sin conocer el año del vehículo${modelosUnicos.length > 1 ? ` y su versión específica (${modelosUnicos.join(', ')})` : ''}, y PROHIBIDO ofrecer asesor. Responde exactamente con: «${prefBat}${pregBat}»`,
         }
       }
       if (modelosUnicos.length > 1) {
