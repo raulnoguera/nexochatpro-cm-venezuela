@@ -1698,8 +1698,24 @@ export async function ejecutar(nombre, input, ctx) {
       : { estado: 'agotado', detalle: 'Sin existencia en Master Cauchos' })
     const orden = { disponible: 0, pocas_unidades: 0, por_confirmar: 1, agotado: 2 }
     const todos = r.map(x => ({ x, d: dispMaster(x.stock) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, 'maracay') - sinPrecio(b.x, 'maracay') || usdDe(a.x, 'maracay') - usdDe(b.x, 'maracay'))
+    // Agrupar por rin + modelo (los colores disponibles se muestran en el enlace web) para listar todos los modelos sin cortarlos
+    const agrupBici = []
+    const vistosBici = new Map()
+    for (const { x, d } of todos) {
+      const pUsd = usdDe(x, 'maracay')
+      const pBs = usdBsDe(x, 'maracay', true, 'bicicletas') || pUsd
+      const k = `${x.rin || ''}|${norm(x.modelo || '')}|${norm(x.para || '')}|${pUsd}|${pBs}|${d.estado}`
+      if (vistosBici.has(k)) {
+        const g = vistosBici.get(k)
+        if (x.colores && !g.coloresList.includes(x.colores)) g.coloresList.push(x.colores)
+      } else {
+        const g = { x, d, coloresList: x.colores ? [x.colores] : [] }
+        vistosBici.set(k, g)
+        agrupBici.push(g)
+      }
+    }
     const resultados = []
-    for (const { x, d } of todos.slice(0, MAX_RESULTADOS)) resultados.push({ modelo: x.modelo, rin: x.rin, ...(x.para && { para: x.para }), ...(x.colores && { colores: x.colores }), ...(await precioONada(x, 'maracay', true, 'bicicletas')), disponibilidad: d })
+    for (const { x, d, coloresList } of agrupBici.slice(0, MAX_CAUCHOS)) resultados.push({ modelo: x.modelo, rin: x.rin, ...(x.para && { para: x.para }), ...(coloresList.length && { colores: coloresList.join(', ') }), ...(await precioONada(x, 'maracay', true, 'bicicletas')), disponibilidad: d })
     conTotales(resultados, input.cantidad)
     const rinUnico = unico(r.map(x => ({ r: x.rin })), 'r')
     const enlaceBici = resultados.some(x => x.pagando_en_dolares_usd) ? enlaceWeb('bicicletas', rinUnico ? { rin: rinUnico } : {}, 'maracay') : null
@@ -1709,10 +1725,9 @@ export async function ejecutar(nombre, input, ctx) {
     const dispBici = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
     let listasBici = {}
     if (dispBici.length) {
-      const conFactura = pideFacturaFiscal(ctx), mult = conFactura ? 1.16 : 1
-      const ordBs = [...dispBici].sort((a, b) => (a.pagando_en_bolivares_equivale_usd ?? a.pagando_en_dolares_usd) - (b.pagando_en_bolivares_equivale_usd ?? b.pagando_en_dolares_usd))
-      const ordUsd = [...dispBici].sort((a, b) => a.pagando_en_dolares_usd - b.pagando_en_dolares_usd)
-      const fmtLin = (x, val) => `-Rin ${x.rin} Modelo ${x.modelo}${x.para ? ` (${x.para})` : ''}${x.colores ? ` · ${x.colores}` : ''} = ${fmtUsdIva(val * mult)}$`
+      const ordBs = [...dispBici].sort((a, b) => (a.pagando_en_bolivares_equivale_usd ?? a.pagando_en_dolares_usd) - (b.pagando_en_bolivares_equivale_usd ?? b.pagando_en_dolares_usd) || a.rin - b.rin || String(a.modelo).localeCompare(String(b.modelo), 'es', { numeric: true }))
+      const ordUsd = [...dispBici].sort((a, b) => a.pagando_en_dolares_usd - b.pagando_en_dolares_usd || a.rin - b.rin || String(a.modelo).localeCompare(String(b.modelo), 'es', { numeric: true }))
+      const fmtLin = (x, val) => `-Rin ${x.rin} Modelo ${x.modelo}${x.para ? ` (${x.para})` : ''} = ${fmtUsdIva(val)}$`
       const pieUsd = 'Oferta válida por 12 horas.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.'
       const msgSede = !esMaster
         ? `\n---\nEste artículo solo está disponible en nuestra tienda aliada Master Cauchos.\n\n📍 Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay (La Pirelli de Parque Aragua)\n🕒 Lunes a Sábado: 8:00 am - 5:30 pm\n📲 WhatsApp Master Cauchos: https://wa.me/584144885724`
@@ -1730,7 +1745,7 @@ export async function ejecutar(nombre, input, ctx) {
           bs: listasBici.mensaje_lista_bs,
           divisas: listasBici.mensaje_lista_divisas,
           oferta: listasBici.mensaje_oferta_divisas,
-          preguntaUnidades: 'Puede revisar los modelos en el enlace enviado arriba e indicarnos cuál le interesa 🙌',
+          preguntaUnidades: 'Puede revisar los modelos y colores disponibles en el enlace enviado arriba e indicarnos cuál le interesa 🙌',
         })
       }
     }
