@@ -524,9 +524,9 @@ function dioCantidadCauchosReal(texto, cantPrevMatch) {
     .replace(/\b\d+\s*(?:lonas?|pr|amp\w*|litros?|lts?|meses?|años?)\b/gi, ' ')
     .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
   if (tieneMedida) {
-    return /\b([2-9]|1\d|solo\s+1|solo\s+un[oa]?|un\s+par|dos|tres|cuatro|cinco|seis|ocho|\d+\s*(?:unidades?|cauchos?|llantas?))\b/i.test(limpio)
+    return /\b([2-9]|1\d|solo\s+1|solo\s+un[oa]?|un[oa]\s+sol[oa]|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|un\s+par|dos|tres|cuatro|cinco|seis|ocho|\d+\s*(?:unidades?|cauchos?|llantas?))\b/i.test(limpio)
   }
-  return /\b([1-9]\d?|un\s+caucho|una\s+unidad|solo\s+un[oa]?|un\s+par|dos|tres|cuatro|cinco|seis|ocho)\b/i.test(limpio)
+  return /\b([1-9]\d?|un\s+caucho|una\s+unidad|solo\s+un[oa]?|un[oa]\s+sol[oa]|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|un\s+par|dos|tres|cuatro|cinco|seis|ocho)\b/i.test(limpio) || /^\s*un[oa]\s*[.!?]*$/i.test(limpio)
 }
 
 function detectarMonedaPreferida(clientesPrevios) {
@@ -786,15 +786,21 @@ async function conversar(payload, ctx, acum) {
   // Respuesta directa en 0 tokens cuando el cliente pide cauchos (o solo dice el rin / vehículo) sin dar la medida completa
   if (ctx?.tienda && ultimoCliente) {
     const tCau = ultimoCliente.content || '', nCau = norm(tCau)
+    const yaPidioMedida = turnoBotPrevio.some(m => /medida exacta de cauchos|Ind[ií]queme la medida/i.test(m.content || ''))
+    const soloRin = /\brin\s*1[2-9]\b|\brin\s*2[0-2](?:[.,]5)?\b/i.test(tCau)
+    const noSabeMedida = /\b(no\s+(?:se|conozco|tengo|recuerdo)|donde\s+(?:veo|sale|aparece)|cual\s+medida)\b/.test(nCau) && (yaPidioMedida || /\b(cauch\w*|llant\w*|rin\s*\d)\b/.test(nCau))
     const pideCauSinMedida = !TIENE_MEDIDA_CAUCHO.test(tCau) &&
       !PALABRAS_ELECCION_O_SERVICIO.test(nCau) &&
       !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|iva|factur\w*|fiscal|descuent\w*|rebaj\w*|negoci\w*|apart\w*|reserv\w*|citas?|agend\w*|horari\w*|direcci\w*|ubicaci\w*|divisas?|dolares?|zelle|binance|bolivares?|bs|cashea|bornes?|buji\w*|tuerc\w*|esparrag\w*|garanti\w*|reclam\w*|compre|dano|falla)\b/.test(nCau) &&
-      !/\b(no\s+(?:se|conozco|tengo|recuerdo)|donde\s+(?:veo|sale|aparece)|cual\s+medida)\b/.test(nCau) &&
-      !/\b([1-9]\d?\s*(?:cauchos?|unidades?|llantas?)|solo\s+un\w*|un\s+par|dos\s+cauchos|cuatro\s+cauchos)\b/.test(nCau) &&
-      (/\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(nCau) || (/^\s*(?:es\s+|de\s+|para\s+)?rin\s*\d{2}\b/i.test(tCau) && turnoBotPrevio.some(m => /medida exacta de cauchos/i.test(m.content || ''))))
+      !/\b([1-9]\d?\s*(?:cauchos?|unidades?|llantas?)|solo\s+un\w*|un[oa]\s+sol[oa]|un\s+par|dos\s+cauchos|cuatro\s+cauchos)\b/.test(nCau) &&
+      (noSabeMedida || /\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(nCau) || (/^\s*(?:es\s+|de\s+|para\s+)?rin\s*\d{2}\b/i.test(tCau) && yaPidioMedida))
     if (pideCauSinMedida) {
       const esPrimero = !mensajes.some(m => m.message_type === 1)
-      return (esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + '¿Qué medida exacta de cauchos necesita? 🛞'
+      const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+      if (yaPidioMedida || soloRin || noSabeMedida) {
+        return `${pref}Puede ubicar la medida exacta que usa su vehículo en el lateral del caucho, tendrá un serial de tres partes como: 175/70/13\n\nIndíqueme la medida por favor 🙌`
+      }
+      return `${pref}¿Qué medida exacta de cauchos necesita? 🛞`
     }
   }
   // Respuesta directa en 0 tokens cuando el cliente indica solo la cantidad ("Necesito 2") inmediatamente tras una lista de cauchos
@@ -864,7 +870,7 @@ async function conversar(payload, ctx, acum) {
       /\b[4-8]\s*(litros?|lts?)\b/i.test(txtCliGuard) ||
       Boolean(ctx?.aceiteParcial?.presentacionUltimoTurno) ||
       (turnoBotPrevio.some(m => /cu[aá]ntos litros|presentaci[oó]n/i.test(m.content || '')) && /\b([1-8]|litro|gal[oó]n|paila)\b/i.test(txtCliGuard)) ||
-      (turnoBotPrevio.some(m => /cu[aá]ntas unidades.*necesita/i.test(m.content || '')) && /\b[1-9]\d?\b/.test(txtCliGuard)) ||
+      (turnoBotPrevio.some(m => /cu[aá]ntas unidades.*necesita/i.test(m.content || '')) && /\b([1-9]\d?|un[oa]|dos|tres|cuatro|cinco|seis|ocho|par)\b/i.test(txtCliGuard)) ||
       (PALABRAS_ELECCION_O_SERVICIO.test(norm(txtCliGuard)) && /\b(monto|precio|cuanto|cotiz\w*|divisas?|bolivares?|bs|total|interesa|quiero|llevo|quedo|gustar[ií]a)\b/i.test(norm(txtCliGuard)))
     )
     if (!llamadas.length && !corregidoLista && !ctx?.listasCauchos?.length && !ctx?.mensajeServicioOficial && !ctx?.mensajeTotalCauchos && (DICE_LISTA_SIN_TOOL.test(texto) || faltoToolServicio || negoSinBuscar || dioDatoSinBuscar)) {

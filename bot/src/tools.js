@@ -865,7 +865,7 @@ function extraerCantidadCauchosTexto(texto) {
     .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
   const mNum = limpio.match(/\b([1-9]\d?)\s*(?:cauchos?|unidades?|llantas?)\b/i)
   if (mNum) return Number(mNum[1])
-  if (/\b(solo\s+1|solo\s+un[oa]?|un\s+solo|un\s+caucho|una\s+unidad)\b/i.test(limpio)) return 1
+  if (/\b(solo\s+1|solo\s+un[oa]?|un\s+solo|un[oa]\s+sol[oa]|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|un\s+caucho|una\s+unidad)\b/i.test(limpio) || /^\s*un[oa]\s*[.!?]*$/i.test(limpio)) return 1
   if (/\b(un\s+par|dos)\b/i.test(limpio)) return 2
   if (/\btres\b/i.test(limpio)) return 3
   if (/\bcuatro\b/i.test(limpio)) return 4
