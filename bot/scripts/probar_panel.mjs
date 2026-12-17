@@ -1009,7 +1009,7 @@ try {
     { message_type: 0, content: 'Rin 13' },
   ], { conversationId: 974, tienda: 'maracay', marca: 'CM Maracay' })
   const ctxUnoSolo = { conversationId: 975, tienda: 'maracay', listasCauchos: [], clienteDioMedida: true, clienteDioCantidadCauchos: true, ultimoTextoCliente: 'Uno solo' }
-  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75/15', marca: 'Haida', cantidad: 1 }, ctxUnoSolo)
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75/15', marca: 'Compasal', cantidad: 1 }, ctxUnoSolo)
   ok('reglas 17/12: Master servicios solo lo pedido y Bs por defecto (divisas solo si piden), alineación sin Cashea, guía lateral en Rin 13 y "uno solo"', () => {
     assert.match(rMcMont.mensaje_oficial, /CADA MONTURA.*= \d+\$/)
     assert.ok(!/BALANCEO|ROTACI[OÓ]N|en divisas al contado/i.test(rMcMont.mensaje_oficial))
@@ -1022,6 +1022,7 @@ try {
     assert.match(rMcAliDiv.mensaje_oficial, /CHEVROLET AVEO = 12\$/)
     assert.match(rRin13, /lateral del caucho.*175\/70\/13/i)
     assert.match(ctxUnoSolo.mensajeTotalCauchos, /^Sí disponemos la cantidad requerida ✅\n---\n🛞 235\/75\/15 \(1 unidad\)/)
+    assert.match(rCashea, /directamente en la tienda.*online ni por WhatsApp/i)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

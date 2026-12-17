@@ -83,7 +83,7 @@ Este documento concentra **todas** las reglas, formatos exactos y correcciones v
   - En `/admin`: casillas de `% Bs CM` / `% Bs Master` (arriba) y `% Desc. CM` / `% Desc. Master` (debajo), precios/porcentajes propios y precios fijos en Bs por artículo para cada tienda, filtros por tienda, y casillas de Master ocultas en la vista de Caracas.
   - **Chatarra en Bs de Master Cauchos 100% manual** (sin `%` automático), con edición masiva **por grupo de batería** (`🔋 Chatarra por grupo` en `/admin → Baterías` para actualizar Divisas, Bs CM y Bs Master de todo un grupo a la vez).
 - **Cashea activo únicamente en Master Cauchos:**
-  - **Master Cauchos:** Cashea disponible (`Inicial de 40% a tres cuotas (20% c/u)`). Los precios en Bs aplican tanto para **Cashea** como **al contado** a tasa dólar BCV.
+  - **Master Cauchos:** Cashea disponible (`Inicial de 40% a tres cuotas (20% c/u)`), **únicamente de forma presencial directamente en la tienda (no hay Cashea online ni por WhatsApp)**. Los precios en Bs aplican tanto para **Cashea** como **al contado** a tasa dólar BCV.
   - **CM Maracay:** solo pagos al contado (sin Cashea). Si el cliente pregunta por Cashea, referir a la tienda aliada Master Cauchos con el mensaje oficial + enlace `https://wa.me/584144885724` (y si venía consultando bicicletas, incluir las condiciones de Cashea).
   - **Servicios en Master Cauchos:** NO promocionar Cashea en el mensaje inicial (cierran con `✨Tasa dólar BCV✨`); solo si el cliente pregunta expresamente si aplica Cashea, confirmarle que sí.
 - **Formato de listas y signo `$` en Master Cauchos:**
