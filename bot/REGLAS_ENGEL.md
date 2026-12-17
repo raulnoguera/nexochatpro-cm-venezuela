@@ -72,3 +72,30 @@ Este documento concentra **todas** las reglas, formatos exactos y correcciones v
     - **Fulgor (Black / Everlite / Supremo):** Maracay (Cauchos Express Las Delicias `0424-3528552`, Autolavado Supremo `0424-3215349`), Turmero (Full Power Cars `0424-3241939`), La Victoria (Distribuidora Batful `0414-3455662`)
     - **AC Power:** Maracay (Cauchos El Progreso III `0412-9666576`), Turmero (Full Power Cars `0424-3241939`), La Victoria (Distribuidora Batful `0414-3455662`).
     - **Otra ubicación:** si el cliente solicita la ubicación de un centro de garantía en otra ciudad/ubicación fuera de las listadas, transferir la conversación a un asesor humano (`pasar_a_humano`).
+
+## 5. Reglas y cambios del 17/12/2026 (Engel)
+- **Tasas BCV truncadas a 2 decimales sin redondear:** las tasas del BCV (tanto en cotizaciones del bot como en la web) se truncan a 2 decimales exactos sin redondear (ej. `939,9151` → `939,91`, `1005,0418` → `1005,04`). En la barra superior de la web se muestra primero **Tasa dólar BCV** y luego **Tasa euro BCV**, sin texto adicional.
+- **Página web (`cmvenezuela.com`) sin precios visibles:** se retiraron los precios de las tarjetas en la web; queda como catálogo visual de fotos, especificaciones, servicios incluidos, compatibilidad, disponibilidad y botón de WhatsApp.
+- **Separación de precios en Bs entre CM Maracay y Master Cauchos:**
+  - Ambas tiendas comparten el precio en divisas (`usd`), pero manejan precios en Bs independientes:
+    - **CM Maracay:** `%` general propio sobre divisas a **tasa Euro BCV** (`0%` en filtros, servicios de taller y alineación).
+    - **Master Cauchos:** `%` general propio (por defecto `+30%` en productos, filtros, servicios de taller y alineación) a **tasa Dólar BCV**.
+  - En `/admin`: casillas de `% Bs CM` / `% Bs Master` (arriba) y `% Desc. CM` / `% Desc. Master` (debajo), precios/porcentajes propios y precios fijos en Bs por artículo para cada tienda, filtros por tienda, y casillas de Master ocultas en la vista de Caracas.
+  - **Chatarra en Bs de Master Cauchos 100% manual** (sin `%` automático), con edición masiva **por grupo de batería** (`🔋 Chatarra por grupo` en `/admin → Baterías` para actualizar Divisas, Bs CM y Bs Master de todo un grupo a la vez).
+- **Cashea activo únicamente en Master Cauchos:**
+  - **Master Cauchos:** Cashea disponible (`Inicial de 40% a tres cuotas (20% c/u)`). Los precios en Bs aplican tanto para **Cashea** como **al contado** a tasa dólar BCV.
+  - **CM Maracay:** solo pagos al contado (sin Cashea). Si el cliente pregunta por Cashea, referir a la tienda aliada Master Cauchos con el mensaje oficial + enlace `https://wa.me/584144885724` (y si venía consultando bicicletas, incluir las condiciones de Cashea).
+  - **Servicios en Master Cauchos:** NO promocionar Cashea en el mensaje inicial (cierran con `✨Tasa dólar BCV✨`); solo si el cliente pregunta expresamente si aplica Cashea, confirmarle que sí.
+- **Formato de listas y signo `$` en Master Cauchos:**
+  - En **Master Cauchos**, todos los precios llevan el signo `$` al lado (tanto a tasa dólar BCV como en divisas al contado).
+  - **Cauchos, baterías, aceites y bicicletas:** subtítulo `✨Cashea y tasa dólar BCV✨` debajo del encabezado y cierre `Oferta válida por 12 horas`, siguiendo el mismo flujo de 3 burbujas (1. lista Bs, 2. enlace web, 3. oferta de descuento en divisas al contado).
+  - **Descuento en divisas en Master Cauchos:** aplica exclusivamente para pagos **en divisas al contado** (incluyendo chatarra, filtros, servicios y alineación), anunciando el `%` configurado en `/admin`.
+- **Nota de entrega e IVA (+16%):**
+  - Las cotizaciones cierran por defecto con `Con nota de entrega / No incluye IVA`.
+  - Si el cliente pide expresamente **factura fiscal**, se suma el **16% de IVA** al cálculo (en divisas y Bs) y cierra con `Con factura fiscal`.
+- **Cauchos — guía de medida en lateral, sugerencias cercanas y cantidad `"uno solo"`:**
+  - Si el cliente solo indica el rin (ej. `"Rin 13"`), no sabe la medida o vuelve a responder sin los 3 números, guiarlo con: `Puede ubicar la medida exacta que usa su vehículo en el lateral del caucho, tendrá un serial de tres partes como: 175/70/13 / Indíqueme la medida por favor 🙌`.
+  - Si escribe una medida incompleta o sin existencia, sugerir medidas cercanas disponibles en el mismo rin.
+  - Reconocer `"quiero uno"`, `"uno solo"`, `"una sola"`, `"dame uno"`, `"uno"` como `1` unidad sin quedarse en bucle preguntando cantidad.
+- **Límites operativos:** se eliminó el tope semanal global de gasto (`TOPE_SEMANAL = 0` ilimitado); se mantienen solo los límites anti-spam por cliente (`15/hora`, `20/día`).
+- **Panel `/admin` — lectura en vivo de Valery y SKUs con barras:** se muestra la lectura real en Valery (`CM ✓ · MC ✓` / `No lee en Valery`) y filtro `Sin leer Valery`; la edición/eliminación pasa `?sku=` codificado para soportar códigos Valery con `/` (ej. `VINMAX 205/70/15`).
