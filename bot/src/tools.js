@@ -291,9 +291,11 @@ function revisarHorario({ fecha, hora, servicio }, tienda, ctx) {
   return null
 }
 const HORARIO_ALINEACION = 'Horario para alineación:\nLunes a Sábado\n(8:00 am - 4:00 pm)'
-const pieServicio = (tienda, esMaster = false) => (tienda === 'caracas' || esMaster
-  ? 'Para pagos en bolívares al tipo de cambio oficial del dólar publicado por el BCV.'
-  : 'Para con el tipo de cambio oficial de la moneda extranjera  de mayor valor  publicada por el BCV/€.')
+const pieServicio = (tienda, esMaster = false) => (esMaster
+  ? '✨Tasa dólar BCV✨'
+  : tienda === 'caracas'
+    ? 'Para pagos en bolívares al tipo de cambio oficial del dólar publicado por el BCV.'
+    : 'Para con el tipo de cambio oficial de la moneda extranjera  de mayor valor  publicada por el BCV/€.')
 const fmtMontoSrv = n => {
   const r = Math.round(Number(n) * 100) / 100
   return Number.isInteger(r) ? String(r) : String(r).replace('.', ',')
@@ -384,10 +386,13 @@ async function ejecutarServicios(input, tienda, ctx) {
   const pie = pieServicio(tienda, esMaster)
   const pctSrv = esMaster ? pctGeneralBs('servicios_vehiculos', 'master') : pctGeneralBs('servicios_vehiculos', tienda)
   const pctAli = esMaster ? pctGeneralBs('alineacion', 'master') : pctGeneralBs('alineacion', tienda)
+  const sufD = esMaster ? '$' : ''
   const montoSrvBs = (v, pct) => (pct > 0 ? calcUsdBs(v, pct) : v)
   const fmtSrvDual = (v, pct) => {
     const b = montoSrvBs(v, pct)
-    return pct > 0 && b !== v ? `${fmtMontoSrv(b)} (en divisas al contado: ${fmtMontoSrv(v)})` : fmtMontoSrv(v)
+    return pct > 0 && b !== v
+      ? `${fmtMontoSrv(b)}${sufD} (en divisas al contado: ${fmtMontoSrv(v)}${sufD})`
+      : `${fmtMontoSrv(v)}${sufD}`
   }
   const reglaDivisas = esMaster
     ? `En Master Cauchos los precios en bolívares llevan ${pctSrv}% sobre el precio en divisas (a tasa oficial dólar BCV). El descuento en divisas aplica únicamente para pagos al contado.`
@@ -560,8 +565,8 @@ async function ejecutarServicios(input, tienda, ctx) {
           const sub = f.usd * q, subBs = uBs * q
           total += sub; totalBs += subBs
           desglose.push(pctSrv > 0 && uBs !== f.usd
-            ? `${q} ${q === 1 ? etiqU : etiqP} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} (${fmtMontoSrv(uBs)} c/u) = ${fmtMontoSrv(subBs)} (en divisas al contado: ${fmtMontoSrv(sub)})`
-            : `${q} ${q === 1 ? etiqU : etiqP} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} (${fmtMontoSrv(f.usd)} c/u) = ${fmtMontoSrv(sub)}`)
+            ? `${q} ${q === 1 ? etiqU : etiqP} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} (${fmtMontoSrv(uBs)}${sufD} c/u) = ${fmtMontoSrv(subBs)}${sufD} (en divisas al contado: ${fmtMontoSrv(sub)}${sufD})`
+            : `${q} ${q === 1 ? etiqU : etiqP} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} (${fmtMontoSrv(f.usd)}${sufD} c/u) = ${fmtMontoSrv(sub)}${sufD}`)
         }
       }
       if (noDisp.length) {
@@ -572,8 +577,8 @@ async function ejecutarServicios(input, tienda, ctx) {
         }
       }
       const lineaTot = pctSrv > 0 && totalBs !== total
-        ? `EL TOTAL SERIA = ${fmtMontoSrv(totalBs)} (en divisas al contado: ${fmtMontoSrv(total)})`
-        : `EL TOTAL SERIA = ${fmtMontoSrv(total)}`
+        ? `EL TOTAL SERIA = ${fmtMontoSrv(totalBs)}${sufD} (en divisas al contado: ${fmtMontoSrv(total)}${sufD})`
+        : `EL TOTAL SERIA = ${fmtMontoSrv(total)}${sufD}`
       const mensaje_oficial = `${desglose.join('\n')}\n\n${lineaTot}\n\nNO INCLUYE VÁLVULA\n\n${pie}`
       ctx.mensajeServicioOficial = mensaje_oficial
       return {
@@ -836,17 +841,20 @@ const fmtUsdIva = n => {
 
 function bloquePrecioCotizacion({ modo, montoUsd, refBs, tasaHoy, t, enLinea = false, conFactura = false }) {
   const mult = conFactura ? 1.16 : 1
+  const esMc = Boolean(t?.cashea)
+  const sufD = esMc ? '$' : ''
+  const sufCont = esMc ? ' al contado' : ''
   const uFin = fmtUsdIva((Number(montoUsd) || 0) * mult)
   const rFin = (Number(refBs) || 0) * mult
   const etiqTasa = t?.moneda_bs === 'EUR' ? 'según la tasa BCV/€ de hoy' : 'según la tasa BCV de hoy'
   const lineaBs = tasaHoy?.rate > 0
     ? `${fmtBsHoy(rFin * tasaHoy.rate)} Bs ${etiqTasa}`
-    : `Referencia ${fmtUsdIva(rFin)} (${etiqTasa})`
+    : `Referencia ${fmtUsdIva(rFin)}${sufD} (${etiqTasa})`
   if (modo === 'bs') return `Monto en Bs = ${lineaBs}`
-  if (modo === 'divisas') return `Precio = ${uFin} (oferta para pagos en divisas)`
+  if (modo === 'divisas') return `Precio = ${uFin}${sufD} (oferta para pagos en divisas${sufCont})`
   return enLinea
-    ? `Precio = ${uFin} (oferta en divisas) · ${lineaBs}`
-    : `Precio = ${uFin} (oferta en divisas)\n\n${lineaBs}`
+    ? `Precio = ${uFin}${sufD} (oferta en divisas${sufCont}) · ${lineaBs}`
+    : `Precio = ${uFin}${sufD} (oferta en divisas${sufCont})\n\n${lineaBs}`
 }
 
 function extraerCantidadCauchosTexto(texto) {
@@ -1645,25 +1653,26 @@ export async function ejecutar(nombre, input, ctx) {
       const pMill = dispFil.filter(x => /millard/i.test(x.marca)).map(x => x.pagando_en_dolares_usd)
       const pStd = dispFil.filter(x => !/millard/i.test(x.marca)).map(x => x.pagando_en_dolares_usd)
       const difMill = pMill.length && pStd.length ? Math.round((Math.min(...pMill) - Math.min(...pStd)) * 100) / 100 : 0
+      const sufDFil = esMasterFil ? '$' : ''
       if (ctx?.enComboAceite) {
         const marcasUnicas = [...new Set(dispFil.map(x => x.marca))]
         const hayMillard = marcasUnicas.some(m => /millard/i.test(m))
         const cabCombo = etiqVeh
           ? `Perfecto, sí disponemos del aceite y del filtro para su ${etiqVeh} en las siguientes marcas ✅`
           : 'Perfecto, sí disponemos del aceite y del filtro en las siguientes marcas ✅'
-        const notaMill = hayMillard ? `\n\nSi desea marca Millard debe cancelar ${difMill > 0 ? String(difMill).replace('.', ',') : '2'} adicionales.` : ''
+        const notaMill = hayMillard ? `\n\nSi desea marca Millard debe cancelar ${difMill > 0 ? String(difMill).replace('.', ',') : '2'}${sufDFil} adicionales.` : ''
         mensajeFiltro = `${cabCombo}\n\n${marcasUnicas.map(m => `-${m}`).join('\n')}${notaMotor}${notaMill}`
       } else {
         const cabF = etiqVeh ? `Sí tenemos filtro de aceite disponible para ${etiqVeh} ✅` : 'Filtros de aceite disponibles ✅'
         const linF = dispFil.map(x => {
           const pBs = x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd
-          const pTxt = pBs !== x.pagando_en_dolares_usd ? `${pBs} (en divisas al contado: ${x.pagando_en_dolares_usd})` : `${x.pagando_en_dolares_usd}`
+          const pTxt = pBs !== x.pagando_en_dolares_usd ? `${pBs}${sufDFil} (en divisas al contado: ${x.pagando_en_dolares_usd}${sufDFil})` : `${x.pagando_en_dolares_usd}${sufDFil}`
           return `-${x.marca}${x.modelo_filtro ? ` (${x.modelo_filtro})` : ''}${variosTipos && x.tipo_filtro ? ` [${x.tipo_filtro}]` : ''} = ${pTxt}`
         }).join('\n')
         const notaCombo = difMill > 0
-          ? `(Con nuestros combos de cambio de aceite el filtro estándar ya viene incluido; si desea marca Millard solo cancela ${String(difMill).replace('.', ',')} adicionales).`
+          ? `(Con nuestros combos de cambio de aceite el filtro estándar ya viene incluido; si desea marca Millard solo cancela ${String(difMill).replace('.', ',')}${sufDFil} adicionales).`
           : '(Con nuestros combos de cambio de aceite el filtro estándar ya viene incluido).'
-        mensajeFiltro = `${cabF}\n\n${linF}${notaMotor}\n\n${notaCombo}\n\n${pieListaBs(t)}`
+        mensajeFiltro = `${cabF}\n\n${linF}${notaMotor}\n\n${notaCombo}\n\n${esMasterFil ? '✨Tasa dólar BCV✨' : pieListaBs(t)}`
       }
       if (ctx) ctx.mensajeTotalCauchos = mensajeFiltro
     }

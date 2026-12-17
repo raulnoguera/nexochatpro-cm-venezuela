@@ -750,7 +750,7 @@ async function conversar(payload, ctx, acum) {
   }
   // Aclaración de tasa / moneda de las listas enviadas (0 tokens): "Esos precios son a BCV o en $?", "A qué tasa trabajan?"
   if (ultimoCliente && /\b(a\s*bcv|son\s+(?:a\s+)?bcv|en\s+bs\s+o\s+en|en\s+bol[ií]vares\s+o\s+en|bcv\s+o\s+en|bcv\s+o\s+d[oó]lar|bcv\s+o\s+divisa|a\s+qu[eé]\s+tasa|qu[eé]\s+tasa\s+(?:usan|manejan|trabajan)|tasa\s+euro\s+o\s+d[oó]lar|euro\s+o\s+d[oó]lar|son\s+a\s+euro|son\s+en\s+d[oó]lares|son\s+en\s+divisas|son\s+en\s+bol[ií]vares)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content)) {
-    const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS|Cashea y tasa d[oó]lar BCV|tipo de cambio oficial de la moneda extranjera|tipo de cambio oficial.*BCV/i.test(m.content || ''))
+    const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS|Cashea y tasa d[oó]lar BCV|Tasa d[oó]lar BCV|tipo de cambio oficial de la moneda extranjera|tipo de cambio oficial.*BCV/i.test(m.content || ''))
     const esMasterTasa = /master/i.test(ctx?.marca || '')
     const usaDolarBcv = ctx?.tienda === 'caracas' || esMasterTasa
     const tasaTxt = usaDolarBcv
