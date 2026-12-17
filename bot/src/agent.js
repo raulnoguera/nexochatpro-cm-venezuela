@@ -329,7 +329,21 @@ function aMensajes(payload) {
 
 export async function responder(payload, ctx) {
   const acum = { llamadas: 0, entrada: 0, cache: 0, salida: 0, pensando: 0, usd: 0 }
-  try { return await conversar(payload, ctx, acum) } finally { registrarConversacion(ctx?.conversationId, acum, ctx?.canal) }
+  try {
+    const resp = await conversar(payload, ctx, acum)
+    if (ctx?.tienda === 'maracay' && typeof resp === 'string' && resp && !ctx.adjunto && !ctx.adjuntoDespues) {
+      const esMaster = /master/i.test(ctx.marca || '')
+      const esAvisoBiciAliada = !esMaster && /tienda aliada Master Cauchos/i.test(resp)
+      const tieneDirPropia = esMaster
+        ? /parque\s+aragua|bol[ií]var\s+este\s*#?\s*150/i.test(resp)
+        : /c\.?c\.?\s*global|la\s+barraca|av\.?\s*bol[ií]var/i.test(resp)
+      const yaEnvioFotoUbi = Array.isArray(payload) && payload.some(m => m.message_type === 1 && Array.isArray(m.attachments) && m.attachments.some(a => /ubicacion/i.test(a?.data_url || a?.file_name || '')))
+      if (tieneDirPropia && !esAvisoBiciAliada && !yaEnvioFotoUbi) {
+        ctx.adjuntoDespues = path.resolve('assets/ubicacion', esMaster ? 'master-ubicacion.jpg' : 'cm-ubicacion.jpg')
+      }
+    }
+    return resp
+  } finally { registrarConversacion(ctx?.conversationId, acum, ctx?.canal) }
 }
 
 const SEP = '\n---\n'      // separa mensajes distintos dentro de una misma respuesta (index.js los envía uno por uno)
@@ -767,6 +781,12 @@ async function conversar(payload, ctx, acum) {
       ? `Esos precios aplican tanto para Cashea como al contado para pagos en bolívares, calculados ${tasaTxt} ✨`
       : `Esos precios son para pagos en bolívares, calculados ${tasaTxt} ✨`
     return `${baseBs}\n\nSi desea cancelar en divisas${sufCont} (efectivo, Binance o Zelle), tenemos un precio de descuento adicional. ¿Desea que le envíe la lista del precio de descuento para pagos en divisas${sufCont}?`
+  }
+  // Confirmación directa de dirección y horario (0 tokens) cuando el bot preguntó «¿Desea nuestra dirección y horario...?»
+  if (ctx?.tienda && ultimoCliente && turnoBotPrevio.some(m => /desea nuestra direcci[oó]n y horario/i.test(m.content || ''))) {
+    const tDir = norm(ultimoCliente.content || '')
+    const pideDir = /^(si|si por favor|por favor|claro|dale|ok|okay|si gracias|direccion|ubicacion|horario|si direccion|si ubicacion|si la direccion|si pasame la direccion|si enviame la direccion|si enviamela|si pasamela|si porfa)$/.test(tDir)
+    if (pideDir && sedeDe(ctx).cierre) return sedeDe(ctx).cierre
   }
   // Si el cliente pregunta expresamente por el enlace o la página web, nunca decir que no podemos compartir enlaces
   if (ultimoCliente && /^\s*¿?\s*(?:cu[aá]l es el (?:enlace|link)|p[aá]sa(?:me)? el (?:enlace|link)|env[ií]a(?:me)? el (?:enlace|link)|no (?:veo|tengo|me sali[oó]) el (?:enlace|link)|(?:me )?(?:das|pasas|mandas) el (?:enlace|link)|enlace de la p[aá]gina|link de la p[aá]gina)\s*\??[.!\s]*$/i.test(ultimoCliente.content)) {

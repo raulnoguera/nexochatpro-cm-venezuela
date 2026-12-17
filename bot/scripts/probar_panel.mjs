@@ -1010,6 +1010,16 @@ try {
   ], { conversationId: 974, tienda: 'maracay', marca: 'CM Maracay' })
   const ctxUnoSolo = { conversationId: 975, tienda: 'maracay', listasCauchos: [], clienteDioMedida: true, clienteDioCantidadCauchos: true, ultimoTextoCliente: 'Uno solo' }
   await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75/15', marca: 'Compasal', cantidad: 1 }, ctxUnoSolo)
+  const ctxDirCm = { conversationId: 976, tienda: 'maracay', marca: 'CM Maracay' }
+  const rDirCm = await responder([
+    { message_type: 1, content: 'Puede acercarse directamente a nuestra tienda para su compra e instalación 🙌 ¿Desea nuestra dirección y horario o consultar algo más?' },
+    { message_type: 0, content: 'Sí por favor' },
+  ], ctxDirCm)
+  const ctxDirMc = { conversationId: 977, tienda: 'maracay', marca: 'Master Cauchos' }
+  const rDirMc = await responder([
+    { message_type: 1, content: 'Puede acercarse directamente a nuestra tienda para su compra e instalación 🙌 ¿Desea nuestra dirección y horario o consultar algo más?' },
+    { message_type: 0, content: 'Si, dirección' },
+  ], ctxDirMc)
   ok('reglas 17/12: Master servicios solo lo pedido y Bs por defecto (divisas solo si piden), alineación sin Cashea, guía lateral en Rin 13 y "uno solo"', () => {
     assert.match(rMcMont.mensaje_oficial, /CADA MONTURA.*= \d+\$/)
     assert.ok(!/BALANCEO|ROTACI[OÓ]N|en divisas al contado/i.test(rMcMont.mensaje_oficial))
@@ -1023,6 +1033,10 @@ try {
     assert.match(rRin13, /lateral del caucho.*175\/70\/13/i)
     assert.match(ctxUnoSolo.mensajeTotalCauchos, /^Sí disponemos la cantidad requerida ✅\n---\n🛞 235\/75\/15 \(1 unidad\)/)
     assert.match(rCashea, /directamente en la tienda.*online ni por WhatsApp/i)
+    assert.match(rDirCm, /Global|Barraca/i)
+    assert.match(ctxDirCm.adjuntoDespues, /cm-ubicacion\.jpg$/)
+    assert.match(rDirMc, /Parque Aragua/i)
+    assert.match(ctxDirMc.adjuntoDespues, /master-ubicacion\.jpg$/)
   })
 
   console.log(`\n${n} comprobaciones correctas`)
