@@ -5,7 +5,7 @@ import { precio, disponibilidad, nombreTienda, horarioDe, ahoraCaracas } from '.
 import { tasaPara } from './tasa.js'
 import * as cw from './chatwoot.js'
 import { traspasar } from './equipos.js'
-import { gruposDe, serviciosDe, marcasConGrupos, gruposParaBateria, sirvePolaridad, soloEnPar, stockTotalCiudad } from './lista.js'
+import { gruposDe, serviciosDe, marcasConGrupos, gruposParaBateria, sirvePolaridad, soloEnPar, stockTotalCiudad, calcUsdBs, pctGeneralBs } from './lista.js'
 
 const MAX_RESULTADOS = 6
 const MAX_CAUCHOS = 14        // el protocolo de la tienda lista TODAS las opciones de una medida
@@ -219,11 +219,17 @@ const agrupaModelos = (r, tienda) => {
 const modeloVisible = (x, input) => Boolean(input.codigo) || !x.modelo_oculto
 // Productos sin precio en la lista: no se inventa ningún monto; Nexo debe decir que un asesor lo confirma
 // Cada ciudad tiene su precio: Maracay usa usd y usd_bs; Caracas, usd_c y usd_bs_c. Los productos que solo se venden en Caracas no se ofrecen en Maracay.
+const esMasterCtx = (tienda, ctx) => tienda === 'maracay' && /master/i.test(ctx?.marca || '')
+const tiendaEfectiva = (t, esMaster) => (esMaster ? { ...t, moneda_bs: 'USD', etiqueta_tasa: 'tasa dólar BCV', cashea: true } : t)
 const usdDe = (x, tienda) => (tienda === 'caracas' ? x.usd_c : x.usd) || 0
-const usdBsDe = (x, tienda) => (tienda === 'caracas' ? x.usd_bs_c : x.usd_bs)
+const usdBsDe = (x, tienda, esMaster = false, cat = 'cauchos') => {
+  if (tienda === 'caracas') return x.usd_bs_c
+  if (esMaster) return x.usd_bs_mc > 0 ? x.usd_bs_mc : (x.usd > 0 ? calcUsdBs(x.usd, x.pct_bs_mc ?? pctGeneralBs(cat, 'master')) : 0)
+  return x.usd_bs
+}
 const enCiudad = (x, tienda) => !(x.solo === 'caracas' && tienda !== 'caracas')
 const sinPrecio = (x, tienda) => (usdDe(x, tienda) > 0 ? 0 : 1)
-const precioONada = async (x, tienda) => (usdDe(x, tienda) > 0 ? precio(usdDe(x, tienda), tienda, usdBsDe(x, tienda)) : { precio: 'por_consultar', instruccion: 'No hay precio publicado: dile al cliente que un asesor le confirma el precio; no des ningún monto.' })
+const precioONada = async (x, tienda, esMaster = false, cat = 'cauchos') => (usdDe(x, tienda) > 0 ? precio(usdDe(x, tienda), tienda, usdBsDe(x, tienda, esMaster, cat), esMaster) : { precio: 'por_consultar', instruccion: 'No hay precio publicado: dile al cliente que un asesor le confirma el precio; no des ningún monto.' })
 // La tasa es la misma en todas las filas: se informa una sola vez para no repetirla en cada resultado
 const agrupaTasa = rs => { const tasa = rs.find(r => r.tasa_usada)?.tasa_usada; rs.forEach(r => delete r.tasa_usada); return tasa ? { tasa_usada: tasa } : {} }
 // Totales exactos calculados aquí: el modelo no multiplica (se equivocaba en los bolívares)
@@ -604,11 +610,11 @@ async function ejecutarServicios(input, tienda, ctx) {
 const FALTA_TIENDA = { error: 'tienda_desconocida', instruccion: 'Pregunta al cliente si comprará en Maracay o en Caracas y vuelve a llamar la herramienta con la ciudad.' }
 
 const OFERTA_DIVISAS = 'Si desea cancelar en divisas podemos realizarle un descuento adicional ✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?'
-function ofertaDivisasDe(items = [], tienda = null) {
+function ofertaDivisasDe(items = [], tienda = null, esMaster = false, cat = 'cauchos') {
   const pcts = items
     .map(x => {
       const u = tienda ? Number(usdDe(x, tienda) || 0) : Number(x?.pagando_en_dolares_usd ?? x?.usd ?? 0)
-      const b = tienda ? Number((tienda === 'caracas' ? x?.usd_bs_c : x?.usd_bs) || 0) : Number(x?.pagando_en_bolivares_equivale_usd ?? x?.usd_bs ?? 0)
+      const b = tienda ? Number(usdBsDe(x, tienda, esMaster, cat) || 0) : Number(x?.pagando_en_bolivares_equivale_usd ?? x?.usd_bs ?? 0)
       return u > 0 && b > u ? (1 - u / b) * 100 : 0
     })
     .filter(p => p >= 1)
@@ -645,8 +651,8 @@ function codigoCortoBateria(x) {
   if (/BORNE|TORNILLO/i.test(nom)) return g === '30HCT' ? g : `${g} (${nom})`
   return nom.startsWith(g) ? nom : `${g}${nom}`
 }
-function armarListasBaterias(items, tienda, t, tituloEncabezado) {
-  const precioBs = x => (tienda === 'caracas' ? x.usd_bs_c : x.usd_bs) || usdDe(x, tienda)
+function armarListasBaterias(items, tienda, t, tituloEncabezado, esMaster = false) {
+  const precioBs = x => usdBsDe(x, tienda, esMaster, 'baterias') || usdDe(x, tienda)
   const precioUsd = x => usdDe(x, tienda)
   // Deduplicar posibles filas con igual marca, código corto, amperaje y precio
   const dedup = []
@@ -706,7 +712,7 @@ function armarListasBaterias(items, tienda, t, tituloEncabezado) {
   return {
     mensaje_lista_bs: armar(false),
     mensaje_lista_divisas: armar(true),
-    mensaje_oferta_divisas: ofertaDivisasDe(items, tienda),
+    mensaje_oferta_divisas: ofertaDivisasDe(items, tienda, esMaster, 'baterias'),
   }
 }
 
@@ -741,8 +747,8 @@ function canonPresAceite(s) {
   if (/\b1\s*(?:LITRO|LT|L)\b|\bLITROS?\b|^1$/.test(u)) return 'LITRO'
   return normSrv(u)
 }
-function armarListasAceites(items, tienda, t, tipo, presentacion) {
-  const precioBs = x => (tienda === 'caracas' ? x.usd_bs_c : x.usd_bs) || usdDe(x, tienda)
+function armarListasAceites(items, tienda, t, tipo, presentacion, esMaster = false) {
+  const precioBs = x => usdBsDe(x, tienda, esMaster, 'aceites') || usdDe(x, tienda)
   const precioUsd = x => usdDe(x, tienda)
   const etiqMarca = x => (x.linea && !normSrv(x.marca).includes(normSrv(x.linea)) ? `${x.marca} ${x.linea}` : x.marca)
   const esComboLitros = /^[4-8]\s*Litros$/i.test(presentacion)
@@ -769,7 +775,7 @@ function armarListasAceites(items, tienda, t, tipo, presentacion) {
   return {
     mensaje_lista_bs: `${cuerpo(precioBs)}\n\n${pieListaBs(t)}`,
     mensaje_lista_divisas: `${cuerpo(precioUsd)}\n\n${pieUsd}`,
-    mensaje_oferta_divisas: ofertaDivisasDe(items, tienda),
+    mensaje_oferta_divisas: ofertaDivisasDe(items, tienda, esMaster, 'aceites'),
   }
 }
 
@@ -788,16 +794,29 @@ function modoCotizacionPedido(textoCliente, { esCauchoConCantidad = false, moned
   return null
 }
 
-function bloquePrecioCotizacion({ modo, montoUsd, refBs, tasaHoy, t, enLinea = false }) {
+function pideFacturaFiscal(ctx) {
+  const textos = [ctx?.ultimoTextoCliente, ...(Array.isArray(ctx?.mensajesCliente) ? ctx.mensajesCliente.slice(-4) : [])].filter(Boolean).join(' ')
+  return /\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|sum[aá](?:le)?\s+el\s+iva|incluy\w*\s+(?:el\s+)?iva|con\s+iva)\b/i.test(textos)
+}
+const pieFiscal = conFactura => (conFactura ? 'Con factura fiscal' : 'Con nota de entrega\nNo incluye IVA')
+const fmtUsdIva = n => {
+  const r = Math.round(Number(n) * 100) / 100
+  return Number.isInteger(r) ? String(r) : r.toFixed(2).replace('.', ',')
+}
+
+function bloquePrecioCotizacion({ modo, montoUsd, refBs, tasaHoy, t, enLinea = false, conFactura = false }) {
+  const mult = conFactura ? 1.16 : 1
+  const uFin = fmtUsdIva((Number(montoUsd) || 0) * mult)
+  const rFin = (Number(refBs) || 0) * mult
   const etiqTasa = t?.moneda_bs === 'EUR' ? 'según la tasa BCV/€ de hoy' : 'según la tasa BCV de hoy'
   const lineaBs = tasaHoy?.rate > 0
-    ? `${fmtBsHoy(refBs * tasaHoy.rate)} Bs ${etiqTasa}`
-    : `Referencia ${refBs} (${etiqTasa})`
+    ? `${fmtBsHoy(rFin * tasaHoy.rate)} Bs ${etiqTasa}`
+    : `Referencia ${fmtUsdIva(rFin)} (${etiqTasa})`
   if (modo === 'bs') return `Monto en Bs = ${lineaBs}`
-  if (modo === 'divisas') return `Precio = ${montoUsd} (oferta para pagos en divisas)`
+  if (modo === 'divisas') return `Precio = ${uFin} (oferta para pagos en divisas)`
   return enLinea
-    ? `Precio = ${montoUsd} (oferta en divisas) · ${lineaBs}`
-    : `Precio = ${montoUsd} (oferta en divisas)\n\n${lineaBs}`
+    ? `Precio = ${uFin} (oferta en divisas) · ${lineaBs}`
+    : `Precio = ${uFin} (oferta en divisas)\n\n${lineaBs}`
 }
 
 function extraerCantidadCauchosTexto(texto) {
@@ -916,18 +935,19 @@ export async function ejecutar(nombre, input, ctx) {
       if (ctx) ctx.cantidadCauchosPendiente = Math.floor(Number(input.cantidad))
       input = { ...input, cantidad: undefined }
     }
-    const t = (await import('./store.js')).tiendas()[tienda]
+    const esMaster = esMasterCtx(tienda, ctx)
+    const t = tiendaEfectiva((await import('./store.js')).tiendas()[tienda], esMaster)
     const resultados = []
     const orden = { disponible: 0, pocas_unidades: 0, por_confirmar: 1, agotado: 2 }
     // Orden estricto de menor a mayor precio (primero referencia Bs, luego divisa)
-    const todos = r.map(x => ({ x, d: disponibilidad(x.stock, tienda) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, tienda) - sinPrecio(b.x, tienda) || (usdBsDe(a.x, tienda) || usdDe(a.x, tienda)) - (usdBsDe(b.x, tienda) || usdDe(b.x, tienda)) || usdDe(a.x, tienda) - usdDe(b.x, tienda))
+    const todos = r.map(x => ({ x, d: disponibilidad(x.stock, tienda) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, tienda) - sinPrecio(b.x, tienda) || (usdBsDe(a.x, tienda, esMaster, 'cauchos') || usdDe(a.x, tienda)) - (usdBsDe(b.x, tienda, esMaster, 'cauchos') || usdDe(b.x, tienda)) || usdDe(a.x, tienda) - usdDe(b.x, tienda))
     // En rin 13 y rin 14 se omite el tipo HT (se sobreentiende); solo se muestra si es AT u otro tipo especial
     const tipoLista = x => (x.tipo && !((x.rin === 13 || x.rin === 14) && /^HT$/i.test(x.tipo.trim())) ? x.tipo.trim() : '')
     const marcaLista = x => ((x.rin === 13 || x.rin === 14) ? String(x.marca || '').replace(/\s+HT$/i, '').trim() : x.marca)
     const modRealPorIdx = new Map(), costoMonturaPorObj = new Map(), rinPorObj = new Map()
     for (const { x, d } of todos.slice(0, MAX_CAUCHOS)) {
       const tip = tipoLista(x)
-      const obj = { marca: marcaLista(x), ...(garantiaAnios(x) && { garantia_anios: garantiaAnios(x) }), ...(x.modelo && modeloVisible(x, input) && { modelo: x.modelo }), ...(tip && { tipo: tip }), ...(x.lonas && { lonas: x.lonas }), ...(soloEnPar(x, tienda) && { venta_minima: 'solo_en_par' }), _stock_total: x._stock_grupo ?? stockTotalCiudad(x.stock, tienda), _stock_real: !String(x.sku || '').startsWith('FILA-'), ...(serviciosDe(x).length && { servicios_incluidos: serviciosDe(x) }), ...(x.espec?.length && { especificaciones: x.espec.map(e => `${e.k}: ${e.v}`).join('; ') }), medida: x.medida, ...(x.detalle && { presentacion: x.detalle }), ...(x.nota && { nota: x.nota }), ...(await precioONada(x, tienda)), disponibilidad: d }
+      const obj = { marca: marcaLista(x), ...(garantiaAnios(x) && { garantia_anios: garantiaAnios(x) }), ...(x.modelo && modeloVisible(x, input) && { modelo: x.modelo }), ...(tip && { tipo: tip }), ...(x.lonas && { lonas: x.lonas }), ...(soloEnPar(x, tienda) && { venta_minima: 'solo_en_par' }), _stock_total: x._stock_grupo ?? stockTotalCiudad(x.stock, tienda), _stock_real: !String(x.sku || '').startsWith('FILA-'), ...(serviciosDe(x).length && { servicios_incluidos: serviciosDe(x) }), ...(x.espec?.length && { especificaciones: x.espec.map(e => `${e.k}: ${e.v}`).join('; ') }), medida: x.medida, ...(x.detalle && { presentacion: x.detalle }), ...(x.nota && { nota: x.nota }), ...(await precioONada(x, tienda, esMaster, 'cauchos')), disponibilidad: d }
       if (x.modelo) modRealPorIdx.set(obj, x.modelo)
       const cm = (x.espec || []).find(e => e.k === 'Costo de montura')?.v
       if (cm) costoMonturaPorObj.set(obj, String(cm).trim())
@@ -1004,6 +1024,7 @@ export async function ejecutar(nombre, input, ctx) {
         ? `${lineaBase}\n${soloParaLlevar ? '(La opción «Para llevar» no incluye servicios de instalación).' : '(Las opciones marcadas sin servicios no incluyen instalación).'}`
         : lineaBase
     }
+    const conFactura = pideFacturaFiscal(ctx), pieFis = pieFiscal(conFactura)
     const modoCau = modoCotizacionPedido(ctx?.ultimoTextoCliente, { esCauchoConCantidad: Boolean(cantCauchos), monedaPreferida: ctx?.monedaPreferidaCliente }) || 'ambos'
     if ((input.marca || input.codigo) && cantCauchos && disp.length >= 1 && disp.every(x => x.cantidad_impar_no_permitida) && ctx) {
       const tasaHoy = await tasaPara(t.moneda_bs)
@@ -1013,25 +1034,25 @@ export async function ejecutar(nombre, input, ctx) {
       ctx.enlace = null
       if (disp.length === 1) {
         const u = disp[0]
-        const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: op0.pagando_en_dolares_usd, refBs: op0.pagando_en_bolivares_equivale_usd ?? op0.pagando_en_dolares_usd, tasaHoy, t })
-        ctx.mensajeTotalCauchos = `El caucho ${nom(u)} en medida ${medTxt} está disponible únicamente para venta en cantidades pares (mínimo ${qPar} unidades).\n\nTotal por ${qPar} unidades:\n${lp}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n---\nPuede acercarse directamente a nuestra tienda para su compra e instalación 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
+        const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: op0.pagando_en_dolares_usd, refBs: op0.pagando_en_bolivares_equivale_usd ?? op0.pagando_en_dolares_usd, tasaHoy, t, conFactura })
+        ctx.mensajeTotalCauchos = `El caucho ${nom(u)} en medida ${medTxt} está disponible únicamente para venta en cantidades pares (mínimo ${qPar} unidades).\n\nTotal por ${qPar} unidades:\n${lp}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\nPuede acercarse directamente a nuestra tienda para su compra e instalación 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
       } else if (disp.length <= 4) {
         const lineasP = disp.map(u => {
           const op = u.cantidad_impar_no_permitida.opciones_en_par[0]
-          const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: op.pagando_en_dolares_usd, refBs: op.pagando_en_bolivares_equivale_usd ?? op.pagando_en_dolares_usd, tasaHoy, t, enLinea: true })
+          const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: op.pagando_en_dolares_usd, refBs: op.pagando_en_bolivares_equivale_usd ?? op.pagando_en_dolares_usd, tasaHoy, t, enLinea: true, conFactura })
           return `-${nom(u)} (${op.cantidad} unidades): ${lp}`
         }).join('\n')
-        ctx.mensajeTotalCauchos = `El caucho ${nomBase(disp[0])} en medida ${medTxt} está disponible únicamente para venta en cantidades pares (mínimo ${qPar} unidades).\n\nTotal por ${qPar} unidades según las lonas:\n${lineasP}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n---\n¿Cuál de estas opciones prefiere? 🙌`
+        ctx.mensajeTotalCauchos = `El caucho ${nomBase(disp[0])} en medida ${medTxt} está disponible únicamente para venta en cantidades pares (mínimo ${qPar} unidades).\n\nTotal por ${qPar} unidades según las lonas:\n${lineasP}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\n¿Cuál de estas opciones prefiere? 🙌`
       }
     } else if ((input.marca || input.codigo) && cantCauchos && disp.length === 1 && disp[0].disponibilidad_cantidad === 'confirmada') {
       const u = disp[0], q = Math.floor(Number(cantCauchos))
       const totBs = q > 1 ? (u.totales?.pagando_en_bolivares_equivale_usd ?? u.totales?.pagando_en_dolares_usd) : (u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd)
       const totUsd = q > 1 ? u.totales?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
       const tasaHoy = await tasaPara(t.moneda_bs)
-      const lineaPrecio = bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t })
+      const lineaPrecio = bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t, conFactura })
       if (ctx) {
         ctx.enlace = null
-        ctx.mensajeTotalCauchos = `Sí disponemos la cantidad requerida ✅\n---\n🛞 ${(u.medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad' : 'unidades'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n---\nPuede acercarse directamente a nuestra tienda para su compra e instalación 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
+        ctx.mensajeTotalCauchos = `Sí disponemos la cantidad requerida ✅\n---\n🛞 ${(u.medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad' : 'unidades'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\nPuede acercarse directamente a nuestra tienda para su compra e instalación 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
       }
     } else if ((input.marca || input.codigo) && cantCauchos && disp.length === 1 && disp[0].stock_insuficiente_para_cantidad) {
       const u = disp[0], info = u.stock_insuficiente_para_cantidad, qSol = info.cantidad_solicitada, qDisp = info.disponibles
@@ -1039,7 +1060,7 @@ export async function ejecutar(nombre, input, ctx) {
       const totBs = qDisp > 1 ? (totDisp?.pagando_en_bolivares_equivale_usd ?? totDisp?.pagando_en_dolares_usd) : (u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd)
       const totUsd = qDisp > 1 ? totDisp?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
       const tasaHoy = await tasaPara(t.moneda_bs)
-      const lineaPrecio = bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t })
+      const lineaPrecio = bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t, conFactura })
       const avisoDisp = qDisp === 1 ? 'Por los momentos solo queda 1 disponible.' : `Por los momentos solo quedan ${qDisp} disponibles.`
       // Armar lista filtrada con los cauchos de la misma medida que SÍ tienen >= qSol unidades disponibles
       const mismaMed = agrupaModelos(inventario().filter(x => enCiudad(x, tienda) && normMed(x.medida) === normMed(u.medida)), tienda)
@@ -1047,7 +1068,7 @@ export async function ejecutar(nombre, input, ctx) {
       let bloqueAlternativas = `Si necesita las ${qSol} unidades, por los momentos ninguna otra marca en esta medida cuenta con esa cantidad completa; con gusto le indicamos si desea combinar marcas 🙌`
       if (mismaMed.length) {
         const esDiv = ctx?.monedaPreferidaCliente === 'divisas'
-        const pFn = x => (esDiv ? usdDe(x, tienda) : (usdBsDe(x, tienda) || usdDe(x, tienda)))
+        const pFn = x => (esDiv ? usdDe(x, tienda) : (usdBsDe(x, tienda, esMaster, 'cauchos') || usdDe(x, tienda)))
         const ordAlt = [...mismaMed].sort((a, b) => pFn(a) - pFn(b) || usdDe(a, tienda) - usdDe(b, tienda))
         const baseAlt = x => [marcaLista(x), x.modelo && !x.modelo_oculto && !norm(marcaLista(x)).includes(norm(x.modelo)) ? x.modelo : '', tipoLista(x)].filter(Boolean).join(' ')
         const grAlt = new Map()
@@ -1066,7 +1087,7 @@ export async function ejecutar(nombre, input, ctx) {
       }
       if (ctx) {
         ctx.enlace = null
-        ctx.mensajeTotalCauchos = `${avisoDisp}\n---\n🛞 ${(u.medida || '').replace(/R/i, '/')} (${qDisp} ${qDisp === 1 ? 'unidad' : 'unidades'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n---\n${bloqueAlternativas}`
+        ctx.mensajeTotalCauchos = `${avisoDisp}\n---\n🛞 ${(u.medida || '').replace(/R/i, '/')} (${qDisp} ${qDisp === 1 ? 'unidad' : 'unidades'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\n${bloqueAlternativas}`
       }
     } else if ((input.marca || input.codigo) && cantCauchos && disp.length > 1 && disp.length <= 4 && disp.every(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida) && ctx) {
       const q = Math.floor(Number(cantCauchos))
@@ -1075,19 +1096,19 @@ export async function ejecutar(nombre, input, ctx) {
       const lineasC = disp.map(u => {
         if (u.cantidad_impar_no_permitida) {
           const op = u.cantidad_impar_no_permitida.opciones_en_par[0]
-          const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: op.pagando_en_dolares_usd, refBs: op.pagando_en_bolivares_equivale_usd ?? op.pagando_en_dolares_usd, tasaHoy, t, enLinea: true })
+          const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: op.pagando_en_dolares_usd, refBs: op.pagando_en_bolivares_equivale_usd ?? op.pagando_en_dolares_usd, tasaHoy, t, enLinea: true, conFactura })
           return `-${nom(u)} (solo venta en par, mínimo ${op.cantidad} unidades): ${lp}`
         }
         const totBs = q > 1 ? (u.totales?.pagando_en_bolivares_equivale_usd ?? u.totales?.pagando_en_dolares_usd) : (u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd)
         const totUsd = q > 1 ? u.totales?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
-        const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t, enLinea: true })
+        const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t, enLinea: true, conFactura })
         return todosConfirmados ? `-${nom(u)}: ${lp}` : `-${nom(u)} (${q} ${q === 1 ? 'unidad' : 'unidades'}): ${lp}`
       }).join('\n')
       ctx.enlace = null
       const encab = todosConfirmados
         ? `Sí disponemos la cantidad requerida ✅\n---\n🛞 ${(disp[0].medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad' : 'unidades'})`
         : `🛞 ${(disp[0].medida || '').replace(/R/i, '/')} — opciones disponibles en ${nomBase(disp[0])}:`
-      ctx.mensajeTotalCauchos = `${encab}\n\n${lineasC}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n---\n¿Cuál de estas opciones prefiere? 🙌`
+      ctx.mensajeTotalCauchos = `${encab}\n\n${lineasC}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\n¿Cuál de estas opciones prefiere? 🙌`
     } else if ((input.marca || input.codigo) && !cantCauchos && disp.length === 1 && ctx) {
       const u = disp[0]
       const notaPar = u.venta_minima === 'solo_en_par' ? '\n(Este modelo está disponible para venta en cantidades pares: 2, 4, 6…).' : ''
@@ -1096,8 +1117,8 @@ export async function ejecutar(nombre, input, ctx) {
       if (modoUnit) {
         const tasaHoy = await tasaPara(t.moneda_bs)
         const refBs = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
-        const lineaPrecio = bloquePrecioCotizacion({ modo: modoUnit, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t })
-        ctx.mensajeTotalCauchos = `🛞 ${(u.medida || '').replace(/R/i, '/')}\n\nMARCA: ${nom(u)}\n\n${lineaPrecio} (por unidad)\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n---\n¿Cuántas unidades necesita para confirmarle disponibilidad y el monto total? 🙌${notaPar}`
+        const lineaPrecio = bloquePrecioCotizacion({ modo: modoUnit, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, conFactura })
+        ctx.mensajeTotalCauchos = `🛞 ${(u.medida || '').replace(/R/i, '/')}\n\nMARCA: ${nom(u)}\n\n${lineaPrecio} (por unidad)\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\n¿Cuántas unidades necesita para confirmarle disponibilidad y el monto total? 🙌${notaPar}`
       } else if (ctx.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'cauchos')) {
         ctx.mensajeTotalCauchos = `Excelente elección: caucho ${nom(u)} (${(u.medida || '').replace(/R/i, '/')}) 🙌\n\n¿Cuántas unidades necesita para confirmarle disponibilidad y su monto total?${notaPar}`
       }
@@ -1323,14 +1344,15 @@ export async function ejecutar(nombre, input, ctx) {
       }
     }
     const cantEfectiva = !bat && !input.marca ? undefined : input.cantidad
-    const t = (await import('./store.js')).tiendas()[tienda]
+    const esMaster = esMasterCtx(tienda, ctx), catAct = bat ? 'baterias' : 'aceites'
+    const t = tiendaEfectiva((await import('./store.js')).tiendas()[tienda], esMaster)
     const orden = { disponible: 0, pocas_unidades: 0, por_confirmar: 1, agotado: 2 }
-    const todos = r.map(x => ({ x, d: disponibilidad(x.stock, tienda) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, tienda) - sinPrecio(b.x, tienda) || (usdBsDe(a.x, tienda) || usdDe(a.x, tienda)) - (usdBsDe(b.x, tienda) || usdDe(b.x, tienda)) || usdDe(a.x, tienda) - usdDe(b.x, tienda))
+    const todos = r.map(x => ({ x, d: disponibilidad(x.stock, tienda) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, tienda) - sinPrecio(b.x, tienda) || (usdBsDe(a.x, tienda, esMaster, catAct) || usdDe(a.x, tienda)) - (usdBsDe(b.x, tienda, esMaster, catAct) || usdDe(b.x, tienda)) || usdDe(a.x, tienda) - usdDe(b.x, tienda))
     const limite = !input.marca && !cantEfectiva ? 60 : MAX_RESULTADOS
     const resultados = []
     for (const { x, d } of todos.slice(0, limite)) resultados.push({
       marca: x.marca, ...(bat ? { descripcion: x.descripcion, grupo: x.grupo, ...(x.amp && { amperaje: x.amp }), ...(x.garantia && { garantia_meses: x.garantia }), ...(x.chatarra && { chatarra: x.chatarra }), ...((x.servicios || []).filter(z => !z.startsWith('-')).length && { servicios_incluidos: x.servicios.filter(z => !z.startsWith('-')) }), ...(x.espec?.length && { especificaciones: x.espec.map(e => `${e.k}: ${e.v}`).join('; ') }) } : { ...(x.linea && { linea: x.linea }), tipo: x.tipo, presentacion: x.presentacion }),
-      ...(x.nota && { nota: x.nota }), ...(await precioONada(x, tienda)), disponibilidad: d })
+      ...(x.nota && { nota: x.nota }), ...(await precioONada(x, tienda, esMaster, catAct)), disponibilidad: d })
     conTotales(resultados, cantEfectiva)
 
     let enlaceCat = null
@@ -1358,7 +1380,7 @@ export async function ejecutar(nombre, input, ctx) {
         : gTxt
           ? (/^PARA\s+/i.test(gTxt) ? `BATERIAS ${gTxt} NUEVAS` : `BATERIAS GRUPO ${gTxt} NUEVAS`)
           : 'BATERIAS NUEVAS'
-      listas = armarListasBaterias(dispItems, tienda, t, tituloBat)
+      listas = armarListasBaterias(dispItems, tienda, t, tituloBat, esMaster)
       const clave = `baterias:${tituloBat}`
       if (Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.clave === clave)) {
         ctx.listasCauchos.push({
@@ -1420,7 +1442,7 @@ export async function ejecutar(nombre, input, ctx) {
       const [tipoUnico] = tiposEfectivos
       const [presUnica] = presDisp
       if (tipoUnico && presUnica) {
-        listas = armarListasAceites(dispItems, tienda, t, tipoUnico, presUnica)
+        listas = armarListasAceites(dispItems, tienda, t, tipoUnico, presUnica, esMaster)
         const clave = `aceites:${tipoUnico}|${presUnica}`
         if (Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.clave === clave)) {
           ctx.listasCauchos.push({
@@ -1447,6 +1469,7 @@ export async function ejecutar(nombre, input, ctx) {
         if (sinGalon.length === 1) dispRes = sinGalon
       }
     }
+    const conFactura = pideFacturaFiscal(ctx), pieFis = pieFiscal(conFactura)
     const modoPrecio = modoCotizacionPedido(ctx?.ultimoTextoCliente, { monedaPreferida: ctx?.monedaPreferidaCliente })
     const tasaHoy = dispRes.length && modoPrecio ? await tasaPara(t.moneda_bs) : null
     let instruccionSeleccion = null
@@ -1462,8 +1485,8 @@ export async function ejecutar(nombre, input, ctx) {
         const cabBat = `🔋 ${u.amperaje ? `${u.amperaje} AMP` : 'BATERIA'}${sufVeh}`
         const bloqueGar = u.garantia_meses ? `\n\n\nGarantía: ${u.garantia_meses} Meses ${u.marca}` : ''
         const bloqueChat = u.chatarra?.usd > 0 ? '\n\nDebe traer la chatarra al momento de la compra.' : ''
-        const lineaPrecio = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd, refBs, tasaHoy, t })
-        if (ctx) ctx.mensajeTotalCauchos = `${cabBat}\n\nMARCA: ${emo}${u.marca}${cod ? `\nMODELO: ${cod}` : ''}\n\n${lineaPrecio}${bloqueGar}\n\nOferta válida por 12 horas.${bloqueChat}`
+        const lineaPrecio = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd, refBs, tasaHoy, t, conFactura })
+        if (ctx) ctx.mensajeTotalCauchos = `${cabBat}\n\nMARCA: ${emo}${u.marca}${cod ? `\nMODELO: ${cod}` : ''}\n\n${lineaPrecio}${bloqueGar}\n\nOferta válida por 12 horas.${bloqueChat}\n\n${pieFis}`
       } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'baterias')) {
         ctx.mensajeTotalCauchos = `Excelente elección: batería ${emo}${u.marca}${cod ? ' ' + cod : ''}${u.amperaje ? ` (${u.amperaje} AMP)` : ''}, disponible en tienda 🙌\n\nPuede acercarse directamente a nuestra sede para su compra e instalación. ¿Desea nuestra dirección y horario o consultar algo más?`
       }
@@ -1473,10 +1496,10 @@ export async function ejecutar(nombre, input, ctx) {
         const lineasV = dispRes.map((u, idx) => {
           const x0 = dispItems[idx] || u, cod = codigoCortoBateria(x0), emo = emojiMarcaBateria(u.marca)
           const refBs = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
-          const lp = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, enLinea: true })
+          const lp = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, enLinea: true, conFactura })
           return `${emo}${u.marca}${cod ? ' ' + cod : ''}${u.amperaje ? ` (${u.amperaje} AMP)` : ''}\n${lp}`
         }).join('\n\n')
-        if (ctx) ctx.mensajeTotalCauchos = `${lineasV}\n\nOferta válida por 12 horas.\n\nDebe traer la chatarra al momento de la compra.\n---\n¿Cuál de estos modelos desea elegir? 🙌`
+        if (ctx) ctx.mensajeTotalCauchos = `${lineasV}\n\nOferta válida por 12 horas.\n\nDebe traer la chatarra al momento de la compra.\n\n${pieFis}\n---\n¿Cuál de estos modelos desea elegir? 🙌`
       } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'baterias')) {
         const opts = dispRes.map((u, idx) => {
           const x0 = dispItems[idx] || u, cod = codigoCortoBateria(x0)
@@ -1494,8 +1517,8 @@ export async function ejecutar(nombre, input, ctx) {
         const q = Math.max(1, Math.trunc(Number(cantEfectiva) || 1))
         const refBs = q > 1 ? (u.totales?.pagando_en_bolivares_equivale_usd ?? u.totales?.pagando_en_dolares_usd) : (u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd)
         const montoUsd = q > 1 ? u.totales?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
-        const lineaPrecio = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd, refBs, tasaHoy, t })
-        if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${u.tipo}\n\nMARCA: ${etiqM}${linInc}\n\n${lineaPrecio}\n\nOferta válida por 12 horas.`
+        const lineaPrecio = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd, refBs, tasaHoy, t, conFactura })
+        if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${u.tipo}\n\nMARCA: ${etiqM}${linInc}\n\n${lineaPrecio}\n\nOferta válida por 12 horas.\n\n${pieFis}`
       } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'aceites')) {
         ctx.mensajeTotalCauchos = esCombo
           ? `Excelente elección: combo ${etiqM} ${u.tipo} (${u.presentacion} + filtro + servicio de cambio gratis), disponible en tienda 🙌\n\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido.`
@@ -1629,15 +1652,30 @@ export async function ejecutar(nombre, input, ctx) {
     const orden = { disponible: 0, pocas_unidades: 0, por_confirmar: 1, agotado: 2 }
     const todos = r.map(x => ({ x, d: dispMaster(x.stock) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, 'maracay') - sinPrecio(b.x, 'maracay') || usdDe(a.x, 'maracay') - usdDe(b.x, 'maracay'))
     const resultados = []
-    for (const { x, d } of todos.slice(0, MAX_RESULTADOS)) resultados.push({ modelo: x.modelo, rin: x.rin, ...(x.para && { para: x.para }), ...(x.colores && { colores: x.colores }), ...(await precioONada(x, 'maracay')), disponibilidad: d })
+    for (const { x, d } of todos.slice(0, MAX_RESULTADOS)) resultados.push({ modelo: x.modelo, rin: x.rin, ...(x.para && { para: x.para }), ...(x.colores && { colores: x.colores }), ...(await precioONada(x, 'maracay', true, 'bicicletas')), disponibilidad: d })
     conTotales(resultados, input.cantidad)
     if (resultados.some(x => x.pagando_en_dolares_usd)) { const rin = unico(r.map(x => ({ r: x.rin })), 'r'); ctx.enlace = enlaceWeb('bicicletas', rin ? { rin } : {}, 'maracay') }
-    const t = (await import('./store.js')).tiendas().maracay
+    const t = tiendaEfectiva((await import('./store.js')).tiendas().maracay, true)
     const esMaster = /master/i.test(ctx?.marca || '')
+    const dispBici = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
+    if (dispBici.length && ctx && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'bicicletas')) {
+      const conFactura = pideFacturaFiscal(ctx), pieFis = pieFiscal(conFactura)
+      const mult = conFactura ? 1.16 : 1
+      const linBici = dispBici.map(x => {
+        const pBs = fmtUsdIva((x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd) * mult)
+        const pDiv = fmtUsdIva(x.pagando_en_dolares_usd * mult)
+        return `-Rin ${x.rin} Modelo ${x.modelo}${x.para ? ` (${x.para})` : ''}${x.colores ? ` · ${x.colores}` : ''} = ${pBs} (en divisas: ${pDiv})`
+      }).join('\n')
+      const msgPrecios = `🚲 BICICLETAS DISPONIBLES\n\n${linBici}\n\n${pieListaBs(t)}\n\n${pieFis}`
+      const msgSede = !esMaster
+        ? `\n---\nEste artículo solo está disponible en nuestra tienda aliada Master Cauchos.\n\n📍 Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay (La Pirelli de Parque Aragua)\n🕒 Lunes a Sábado: 8:00 am - 5:30 pm\n📲 WhatsApp Master Cauchos: https://wa.me/584144885724`
+        : ''
+      ctx.mensajeTotalCauchos = `${msgPrecios}${msgSede}`
+    }
     return {
       tienda: 'Master Cauchos (Maracay)',
       sede_exclusiva: 'Master Cauchos · Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay · WhatsApp +58 414-4885724',
-      ...(!esMaster && { aviso_sede: 'Las bicicletas están disponibles únicamente en nuestra sede Master Cauchos en Maracay (diagonal al C.C. Parque Aragua). Acláraselo al cliente y dale el contacto directo de Master Cauchos: +58 414-4885724.' }),
+      ...(!esMaster && { aviso_sede: 'Este artículo solo está disponible en nuestra tienda aliada Master Cauchos (Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay · Lunes a Sábado 8:00 am - 5:30 pm · WhatsApp +58 414-4885724).' }),
       etiqueta_tasa: t.etiqueta_tasa,
       ...agrupaTasa(resultados),
       total_coincidencias: r.length,
@@ -1657,11 +1695,12 @@ export async function ejecutar(nombre, input, ctx) {
     const orden = { disponible: 0, pocas_unidades: 0, por_confirmar: 1, agotado: 2 }
     const todos = r.map(x => ({ x, d: disponibilidad(x.stock, tienda) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, tienda) - sinPrecio(b.x, tienda) || usdDe(a.x, tienda) - usdDe(b.x, tienda))
     const limiteOtros = Math.max(MAX_RESULTADOS, 10)
+    const esMasterOt = esMasterCtx(tienda, ctx)
     const resultados = []
-    for (const { x, d } of todos.slice(0, limiteOtros)) resultados.push({ articulo: x.marca, descripcion: x.descripcion, ...(await precioONada(x, tienda)), disponibilidad: d })
+    for (const { x, d } of todos.slice(0, limiteOtros)) resultados.push({ articulo: x.marca, descripcion: x.descripcion, ...(await precioONada(x, tienda, esMasterOt, 'otros')), disponibilidad: d })
     conTotales(resultados, input.cantidad)
     if (resultados.some(x => x.pagando_en_dolares_usd)) ctx.enlace = enlaceWeb('otros', {}, tienda)
-    const t = (await import('./store.js')).tiendas()[tienda]
+    const t = tiendaEfectiva((await import('./store.js')).tiendas()[tienda], esMasterOt)
     const dispOt = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
     let mensajeOtros = null
     if (dispOt.length && !input.cantidad) {

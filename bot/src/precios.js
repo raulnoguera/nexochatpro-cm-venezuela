@@ -7,14 +7,16 @@ export const nombreTienda = id => tiendas()[id]?.nombre
 //  - lista real (usdBs informado): el USD ya es el precio de contado y usdBs el equivalente si paga en bolívares
 //  - sin usdBs (servicios, datos de ejemplo): USD = lista con el descuento de la tienda, Bs = lista a la tasa
 //  - en bolívares: equivalente x tasa de la moneda de la tienda (euro en Maracay, dólar BCV en Caracas)
-export async function precio(lista, tienda, usdBs) {
+export async function precio(lista, tienda, usdBs, esMaster = false) {
   const t = tiendas()[tienda]
-  const tasa = await tasaPara(t.moneda_bs)
+  const monedaBs = esMaster && tienda === 'maracay' ? 'USD' : t.moneda_bs
+  const etiqTasa = esMaster && tienda === 'maracay' ? 'tasa dólar BCV' : t.etiqueta_tasa
+  const tasa = await tasaPara(monedaBs)
   return {
     pagando_en_dolares_usd: usdBs ? lista : Math.round(lista * (1 - t.descuento_usd)),
     ...(usdBs && { pagando_en_bolivares_equivale_usd: usdBs }),
     pagando_en_bolivares_bs: bs(usdBs ?? lista, tasa.rate),
-    tasa_usada: `${t.etiqueta_tasa}: Bs ${tasa.rate.toLocaleString('es-VE', { maximumFractionDigits: 2 })}${tasa.fecha ? ' (' + tasa.fecha + ')' : ''}`,
+    tasa_usada: `${etiqTasa}: Bs ${tasa.rate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${tasa.fecha ? ' (' + tasa.fecha + ')' : ''}`,
   }
 }
 

@@ -7,16 +7,18 @@ const FUENTE = { USD: 'dolares/oficial', EUR: 'euros/oficial' }
 const RESPALDO = { USD: Number(process.env.FALLBACK_RATE_USD) || 0, EUR: Number(process.env.FALLBACK_RATE_EUR) || 0 }
 const cache = {}
 const hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Caracas' })
+// Las tasas BCV se truncan a los dos primeros decimales SIN redondear (ej. 939,9151 -> 939,91; 1005,0418 -> 1005,04) para coincidir con facturación.
+export const truncar2 = n => Math.floor((Number(n) || 0) * 100 + 1e-9) / 100
 
 const ARCHIVO = () => path.resolve('data/tasas.json')
 const leerManuales = () => { try { return JSON.parse(fs.readFileSync(ARCHIVO(), 'utf8')) } catch { return {} } }
 function manual(moneda) {
   const m = leerManuales()[moneda]
-  return m && m.valor > 0 && m.fecha === hoy() ? { rate: m.valor, fecha: m.fecha, fuente: 'fijada a mano' } : null
+  return m && m.valor > 0 && m.fecha === hoy() ? { rate: truncar2(m.valor), fecha: m.fecha, fuente: 'fijada a mano' } : null
 }
 // Tasas fijadas a mano que valen hoy, tal como las lee la web desde catalogo.json: { euro: { valor, fecha }, dolar: { valor, fecha } }
 export const manualesVigentes = () => {
-  const m = leerManuales(), vale = x => (x && x.valor > 0 && x.fecha === hoy() ? { valor: x.valor, fecha: x.fecha } : null)
+  const m = leerManuales(), vale = x => (x && x.valor > 0 && x.fecha === hoy() ? { valor: truncar2(x.valor), fecha: x.fecha } : null)
   return { euro: vale(m.EUR), dolar: vale(m.USD) }
 }
 
@@ -33,8 +35,9 @@ export async function consultarTasaApi(moneda) {
   try {
     const r = await fetch(`https://ve.dolarapi.com/v1/${FUENTE[moneda]}`, { signal: AbortSignal.timeout(6000) })
     const j = await r.json()
-    const rate = moneda === 'EUR' && j.promedio ? ajustarEuro(j.promedio, (await tasaPara('USD')).rate) : j.promedio
-    if (rate > 0) return (cache[moneda] = { rate, fecha: j.fechaActualizacion?.slice(0, 10), fuente: rate === j.promedio ? 'BCV' : 'BCV (escala corregida)', ts: Date.now() })
+    const rawRate = moneda === 'EUR' && j.promedio ? ajustarEuro(j.promedio, (await tasaPara('USD')).rate) : j.promedio
+    const rate = rawRate > 0 ? truncar2(rawRate) : 0
+    if (rate > 0) return (cache[moneda] = { rate, fecha: j.fechaActualizacion?.slice(0, 10), fuente: rawRate === j.promedio ? 'BCV' : 'BCV (escala corregida)', ts: Date.now() })
   } catch { /* sin respuesta de la API */ }
   return null
 }
@@ -44,7 +47,7 @@ export async function tasaPara(moneda) {
   const a = await consultarTasaApi(moneda); if (a) return a
   const c = cache[moneda]
   if (c) return { ...c, ts: Date.now() - VIGENCIA + 60 * 1000 }   // última buena, reintenta en un minuto
-  return (cache[moneda] = { rate: RESPALDO[moneda], fecha: null, fuente: 'respaldo', ts: Date.now() - VIGENCIA + 60 * 1000 })
+  return (cache[moneda] = { rate: truncar2(RESPALDO[moneda]), fecha: null, fuente: 'respaldo', ts: Date.now() - VIGENCIA + 60 * 1000 })
 }
 
 // Descarta lo guardado de la API para volver a consultarla en la próxima lectura (botón «Actualizar del BCV» del panel)
@@ -68,7 +71,7 @@ export async function fijarTasas(cambios) {
     if (cambios[k] === null) { delete nuevo[moneda]; continue }
     const v = Number(String(cambios[k]).replace(',', '.'))
     if (!(v > 0) || v > 1e7) throw new Error(`Escribe la tasa del ${k === 'euro' ? 'euro' : 'dólar'} como un número mayor que 0 (ejemplo 1006,03).`)
-    nuevo[moneda] = { valor: Math.round(v * 1e4) / 1e4, fecha: hoy() }
+    nuevo[moneda] = { valor: truncar2(v), fecha: hoy() }
   }
   fs.writeFileSync(ARCHIVO() + '.tmp', JSON.stringify(nuevo)); fs.renameSync(ARCHIVO() + '.tmp', ARCHIVO())
   const e = await estadoTasas()

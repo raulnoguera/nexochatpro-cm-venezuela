@@ -736,14 +736,23 @@ async function conversar(payload, ctx, acum) {
       ? `${prefSedes}${baseEnv}\n\nSi busca disponibilidad en Caracas, puede escribir directamente a nuestra sede allá: https://wa.me/584243188302`
       : `${prefSedes}${baseEnv}`
   }
-  // Cashea / financiamiento en Maracay (0 tokens): nunca insinuar que otra sede de Maracay sí tiene financiamiento
+  // Cashea / financiamiento en Maracay (0 tokens): Master Cauchos SÍ tiene Cashea (40% inicial + 3 cuotas de 20%); CM Maracay refiere a Master Cauchos
   if (ctx?.tienda === 'maracay' && ultimoCliente && /\b(cashea|financiam\w*|cuotas?|cr[eé]dito|krece|chollo|lysto|pagar por partes)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
-    return 'Por los momentos no contamos con Cashea ni algún otro método de financiamiento 🙌'
+    const esMaster = /master/i.test(ctx?.marca || '')
+    if (esMaster) {
+      return '¡Sí! En Master Cauchos contamos con Cashea disponible ✨\n\nCondiciones: Inicial de 40% a tres cuotas (20% c/u).\n\n¿Qué producto desea cotizar?'
+    }
+    const veniaDeBici = turnoBotPrevio.some(m => /bicicleta|tienda aliada Master Cauchos/i.test(m.content || ''))
+    if (veniaDeBici) {
+      return 'En nuestra tienda aliada Master Cauchos sí hay disponible Cashea 🙌\n\nCondiciones: Inicial de 40% a tres cuotas (20% c/u).\n\nPuede comunicarse con ellos y con gusto le cotizan ✨\n\nhttps://wa.me/584144885724'
+    }
+    return 'No contamos con algún método de financiación, sin embargo en nuestra tienda aliada Master Cauchos sí hay disponible Cashea.\n\nPuede comunicarse con ellos y con gusto le cotizan ✨\n\nhttps://wa.me/584144885724'
   }
   // Aclaración de tasa / moneda de las listas enviadas (0 tokens): "Esos precios son a BCV o en $?", "A qué tasa trabajan?"
   if (ultimoCliente && /\b(a\s*bcv|son\s+(?:a\s+)?bcv|en\s+bs\s+o\s+en|en\s+bol[ií]vares\s+o\s+en|bcv\s+o\s+en|bcv\s+o\s+d[oó]lar|bcv\s+o\s+divisa|a\s+qu[eé]\s+tasa|qu[eé]\s+tasa\s+(?:usan|manejan|trabajan)|tasa\s+euro\s+o\s+d[oó]lar|euro\s+o\s+d[oó]lar|son\s+a\s+euro|son\s+en\s+d[oó]lares|son\s+en\s+divisas|son\s+en\s+bol[ií]vares)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content)) {
-    const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS|tipo de cambio oficial de la moneda extranjera/i.test(m.content || ''))
-    const tasaTxt = ctx?.tienda === 'caracas'
+    const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS|tipo de cambio oficial de la moneda extranjera|tipo de cambio oficial.*BCV/i.test(m.content || ''))
+    const usaDolarBcv = ctx?.tienda === 'caracas' || /master/i.test(ctx?.marca || '')
+    const tasaTxt = usaDolarBcv
       ? 'a la tasa oficial del dólar BCV'
       : 'con el tipo de cambio oficial de la moneda extranjera de mayor valor publicada por el BCV (€)'
     if (ultLista && /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i.test(ultLista.content || '')) {

@@ -108,7 +108,8 @@ const FLUJOS = [
         u: 'Quiero solo un caucho en marca haida AT/LT',
         check: (t) => [
           !/6 Lonas/.test(t) || !/10 Lonas/.test(t) ? 'no mostró ambas variantes de lonas (6 y 10)' : null,
-          !/según la tasa BCV\/€ de hoy/.test(t) && 'faltó "según la tasa BCV/€ de hoy" en Bs',
+          !/según la tasa BCV de hoy/.test(t) && 'faltó "según la tasa BCV de hoy" en Bs (Master Cauchos usa dólar BCV)',
+          !/Con nota de entrega\nNo incluye IVA/.test(t) && 'faltó pie "Con nota de entrega / No incluye IVA"',
           !/par|mínimo 2/i.test(t) && 'no explicó venta mínima en par',
           sinReserva(t), sinRef(t),
         ],
@@ -348,7 +349,7 @@ const FLUJOS = [
       {
         u: 'Esos precios son a BCV o en $?',
         check: (t) => [
-          !/para pagos en bolívares, calculados con el tipo de cambio oficial.*BCV \(€\)/i.test(t) && 'no aclaró que la lista es para pagos en bolívares a tasa BCV (€)',
+          !/para pagos en bolívares, calculados a la tasa oficial del dólar BCV/i.test(t) && 'no aclaró que Master Cauchos usa la tasa oficial del dólar BCV',
           /referencia en d[oó]lares/i.test(t) && 'dijo incorrectamente que son de referencia en dólares',
         ],
       },
@@ -377,8 +378,8 @@ const FLUJOS = [
       {
         u: 'Tienen cashea?',
         check: (t) => [
-          !/no contamos con Cashea ni algún otro método de financiamiento/i.test(t) && 'no dio la respuesta limpia sin Cashea/financiamiento',
-          /en esta sede/i.test(t) && 'dijo "en esta sede" implicando otra sede en Maracay',
+          !/Cashea disponible/i.test(t) && 'no confirmó que Master Cauchos tiene Cashea disponible',
+          !/40%.*tres cuotas|40%.*3 cuotas/i.test(t) && 'no indicó condiciones de Cashea (40% inicial y 3 cuotas de 20%)',
         ],
       },
       {
