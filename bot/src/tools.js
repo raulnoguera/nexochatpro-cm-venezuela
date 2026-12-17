@@ -498,6 +498,7 @@ async function ejecutarServicios(input, tienda, ctx) {
     }
     const tiposUnicos = [...new Set(delRin.map(x => normSrv(x.tipo_carro)))]
     let tipoPedido = deducirTipoCarro(input)
+    if (!tipoPedido && Array.isArray(ctx?.mensajesCliente)) tipoPedido = deducirTipoCarro({ vehiculo_modelo: ctx.mensajesCliente.slice(-6).join(' ') })
     if (!tipoPedido) {
       if (tiposUnicos.every(t => /^VEHICULO/.test(t))) tipoPedido = 'vehiculo'
       else if (tiposUnicos.length === 1 && tiposUnicos[0] === 'CAMION') tipoPedido = 'camion'

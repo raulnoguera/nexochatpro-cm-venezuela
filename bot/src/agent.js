@@ -605,6 +605,7 @@ async function conversar(payload, ctx, acum) {
       }
     }
     ctx.mensajesBot = mensajes.filter(x => x.message_type === 1).map(x => String(x.content || ''))
+    ctx.mensajesCliente = mensajes.filter(x => x.message_type === 0).map(x => String(x.content || ''))
     for (const m of [...mensajes].reverse().filter(x => x.message_type === 1 && x.content)) {
       const um = m.content.match(/https?:\/\/\S*catalogo\.html\?(\S+)/)
       if (!um) continue
