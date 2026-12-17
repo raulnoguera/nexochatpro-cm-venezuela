@@ -750,15 +750,17 @@ async function conversar(payload, ctx, acum) {
   }
   // Aclaración de tasa / moneda de las listas enviadas (0 tokens): "Esos precios son a BCV o en $?", "A qué tasa trabajan?"
   if (ultimoCliente && /\b(a\s*bcv|son\s+(?:a\s+)?bcv|en\s+bs\s+o\s+en|en\s+bol[ií]vares\s+o\s+en|bcv\s+o\s+en|bcv\s+o\s+d[oó]lar|bcv\s+o\s+divisa|a\s+qu[eé]\s+tasa|qu[eé]\s+tasa\s+(?:usan|manejan|trabajan)|tasa\s+euro\s+o\s+d[oó]lar|euro\s+o\s+d[oó]lar|son\s+a\s+euro|son\s+en\s+d[oó]lares|son\s+en\s+divisas|son\s+en\s+bol[ií]vares)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content)) {
-    const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS|tipo de cambio oficial de la moneda extranjera|tipo de cambio oficial.*BCV/i.test(m.content || ''))
-    const usaDolarBcv = ctx?.tienda === 'caracas' || /master/i.test(ctx?.marca || '')
+    const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS|Cashea y tasa d[oó]lar BCV|tipo de cambio oficial de la moneda extranjera|tipo de cambio oficial.*BCV/i.test(m.content || ''))
+    const esMasterTasa = /master/i.test(ctx?.marca || '')
+    const usaDolarBcv = ctx?.tienda === 'caracas' || esMasterTasa
     const tasaTxt = usaDolarBcv
       ? 'a la tasa oficial del dólar BCV'
       : 'con el tipo de cambio oficial de la moneda extranjera de mayor valor publicada por el BCV (€)'
+    const sufCont = esMasterTasa ? ' al contado' : ''
     if (ultLista && /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i.test(ultLista.content || '')) {
-      return `Esa última lista corresponde a la oferta exclusiva para pagos en divisas (efectivo, Binance o Zelle) ✨\n\nPara pagos en bolívares aplica la primera lista enviada arriba, calculada ${tasaTxt}.`
+      return `Esa última lista corresponde a la oferta exclusiva para pagos en divisas${sufCont} (efectivo, Binance o Zelle) ✨\n\nPara pagos en bolívares aplica la primera lista enviada arriba, calculada ${tasaTxt}.`
     }
-    return `Esos precios son para pagos en bolívares, calculados ${tasaTxt} ✨\n\nSi desea cancelar en divisas (efectivo, Binance o Zelle), tenemos un precio de descuento adicional. ¿Desea que le envíe la lista del precio de descuento para pagos en divisas?`
+    return `Esos precios son para pagos en bolívares, calculados ${tasaTxt} ✨\n\nSi desea cancelar en divisas${sufCont} (efectivo, Binance o Zelle), tenemos un precio de descuento adicional. ¿Desea que le envíe la lista del precio de descuento para pagos en divisas${sufCont}?`
   }
   // Si el cliente pregunta expresamente por el enlace o la página web, nunca decir que no podemos compartir enlaces
   if (ultimoCliente && /^\s*¿?\s*(?:cu[aá]l es el (?:enlace|link)|p[aá]sa(?:me)? el (?:enlace|link)|env[ií]a(?:me)? el (?:enlace|link)|no (?:veo|tengo|me sali[oó]) el (?:enlace|link)|(?:me )?(?:das|pasas|mandas) el (?:enlace|link)|enlace de la p[aá]gina|link de la p[aá]gina)\s*\??[.!\s]*$/i.test(ultimoCliente.content)) {

@@ -652,9 +652,12 @@ function fmtBsHoy(n) {
   const [ent, dec] = (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).split('.')
   return `${ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${dec}`
 }
-const pieListaBs = t => (t.moneda_bs === 'EUR'
-  ? 'Oferta válida por 12 horas\nPara con el tipo de cambio oficial de la moneda extranjera de mayor valor publicada por el BCV/€.'
-  : 'Oferta válida por 12 horas\nPara pagos en bolívares al tipo de cambio oficial publicado por el BCV.')
+const SUB_MASTER_BS = '✨Cashea y tasa dólar BCV✨'
+const pieListaBs = (t, esMaster = false) => (esMaster
+  ? 'Oferta válida por 12 horas'
+  : t.moneda_bs === 'EUR'
+    ? 'Oferta válida por 12 horas\nPara con el tipo de cambio oficial de la moneda extranjera de mayor valor publicada por el BCV/€.'
+    : 'Oferta válida por 12 horas\nPara pagos en bolívares al tipo de cambio oficial publicado por el BCV.')
 const RUTA_EMOJIS_BAT_DEFAULT = new URL('../data/emojis_baterias.json', import.meta.url)
 const emojisBaterias = () => {
   for (const p of [path.resolve('data', 'emojis_baterias.json'), RUTA_EMOJIS_BAT_DEFAULT]) {
@@ -686,12 +689,13 @@ function armarListasBaterias(items, tienda, t, tituloEncabezado, esMaster = fals
     const k = `${normSrv(x.marca)}|${cod}|${x.amp || 0}|${precioUsd(x)}|${precioBs(x)}`
     if (!vistos.has(k)) { vistos.add(k); dedup.push({ x, cod }) }
   }
+  const sufD = esMaster ? '$' : ''
   const amps = [...new Set(dedup.map(d => d.x.amp || 0))].sort((a, b) => (a || 99999) - (b || 99999))
   const cuerpo = enDivisa => amps.map(amp => {
     const grupoAmp = dedup.filter(d => (d.x.amp || 0) === amp)
       .sort((a, b) => (enDivisa ? precioUsd(a.x) - precioUsd(b.x) : precioBs(a.x) - precioBs(b.x)) || precioUsd(a.x) - precioUsd(b.x))
     const cab = amp > 0 ? `🔋 ${amp} AMP` : '🔋 OPCIONES DISPONIBLES'
-    const lineas = grupoAmp.map(({ x, cod }) => `${emojiMarcaBateria(x.marca)}${x.marca}${cod ? ' ' + cod : ''} = ${enDivisa ? precioUsd(x) : precioBs(x)}`)
+    const lineas = grupoAmp.map(({ x, cod }) => `${emojiMarcaBateria(x.marca)}${x.marca}${cod ? ' ' + cod : ''} = ${enDivisa ? precioUsd(x) : precioBs(x)}${sufD}`)
     return `${cab}\n${lineas.join('\n')}`
   }).join('\n\n')
 
@@ -726,11 +730,11 @@ function armarListasBaterias(items, tienda, t, tituloEncabezado, esMaster = fals
 
   const pieUsd = 'Oferta válida por 12 horas.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE O ZELLE.'
   const armar = (enDivisa) => [
-    `🔋${tituloEncabezado}🔋`,
+    !enDivisa && esMaster ? `🔋${tituloEncabezado}🔋\n${SUB_MASTER_BS}` : `🔋${tituloEncabezado}🔋`,
     cuerpo(enDivisa),
-    enDivisa ? (chatUsd > 0 ? `Sin Chatarra + ${chatUsd}` : '') : (chatBs > 0 ? `Sin chatarra + ${chatBs}` : ''),
+    enDivisa ? (chatUsd > 0 ? `Sin Chatarra + ${chatUsd}${sufD}` : '') : (chatBs > 0 ? `Sin chatarra + ${chatBs}${sufD}` : ''),
     bloqueGarantias,
-    enDivisa ? pieUsd : pieListaBs(t),
+    enDivisa ? pieUsd : pieListaBs(t, esMaster),
   ].filter(Boolean).join('\n\n')
 
   return {
@@ -777,28 +781,30 @@ function armarListasAceites(items, tienda, t, tipo, presentacion, esMaster = fal
   const etiqMarca = x => (x.linea && !normSrv(x.marca).includes(normSrv(x.linea)) ? `${x.marca} ${x.linea}` : x.marca)
   const esComboLitros = /^[4-8]\s*Litros$/i.test(presentacion)
   const sub = esComboLitros ? `Incluye: ${presentacion} + filtro + servicio de cambio gratis` : `Presentación: ${presentacion}`
+  const sufD = esMaster ? '$' : ''
   const dedup = (lista, fnPrecio) => {
     const out = [], vistos = new Set()
     for (const x of [...lista].sort((a, b) => fnPrecio(a) - fnPrecio(b) || precioUsd(a) - precioUsd(b))) {
       const k = `${normSrv(etiqMarca(x))}|${fnPrecio(x)}`
-      if (!vistos.has(k)) { vistos.add(k); out.push(`-${etiqMarca(x)} = ${fnPrecio(x)}`) }
+      if (!vistos.has(k)) { vistos.add(k); out.push(`-${etiqMarca(x)} = ${fnPrecio(x)}${sufD}`) }
     }
     return out
   }
   const itemsFull = items.filter(x => /FULL\s*SINT/i.test(x.tipo || ''))
   const itemsNorm = items.filter(x => !/FULL\s*SINT/i.test(x.tipo || ''))
-  const cuerpo = fnPrecio => {
+  const cuerpo = (fnPrecio, enDivisa) => {
+    const subMaster = !enDivisa && esMaster ? `\n${SUB_MASTER_BS}` : ''
     if (itemsFull.length && itemsNorm.length) {
       const titNorm = itemsNorm[0].tipo || tipo
       const titFull = itemsFull[0].tipo || `${tipo.replace(/\s*SINT[EÉ]TICO\b/i, '')} FULL SINTÉTICO`
-      return `🛢️ ${titNorm}\n${sub}\n\n${dedup(itemsNorm, fnPrecio).join('\n')}\n\n🛢️ ${titFull}\n\n${dedup(itemsFull, fnPrecio).join('\n')}`
+      return `🛢️ ${titNorm}${subMaster}\n${sub}\n\n${dedup(itemsNorm, fnPrecio).join('\n')}\n\n🛢️ ${titFull}\n\n${dedup(itemsFull, fnPrecio).join('\n')}`
     }
-    return `🛢️ ${tipo}\n${sub}\n\n${dedup(items, fnPrecio).join('\n')}`
+    return `🛢️ ${tipo}${subMaster}\n${sub}\n\n${dedup(items, fnPrecio).join('\n')}`
   }
   const pieUsd = 'Oferta válida por 12 horas.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.'
   return {
-    mensaje_lista_bs: `${cuerpo(precioBs)}\n\n${pieListaBs(t)}`,
-    mensaje_lista_divisas: `${cuerpo(precioUsd)}\n\n${pieUsd}`,
+    mensaje_lista_bs: `${cuerpo(precioBs, false)}\n\n${pieListaBs(t, esMaster)}`,
+    mensaje_lista_divisas: `${cuerpo(precioUsd, true)}\n\n${pieUsd}`,
     mensaje_oferta_divisas: ofertaDivisasDe(items, tienda, esMaster, 'aceites'),
   }
 }
@@ -1102,11 +1108,12 @@ export async function ejecutar(nombre, input, ctx) {
           if (col.length > 1 && x.lonas) return `${b} ${fmtLonas(x.lonas)}`
           return b
         }
-        const titAlt = `🛞 ${(u.medida || '').replace(/R/i, '/')}`
+        const sufD = esMaster ? '$' : ''
+        const titAlt = !esDiv && esMaster ? `🛞 ${(u.medida || '').replace(/R/i, '/')}\n${SUB_MASTER_BS}` : `🛞 ${(u.medida || '').replace(/R/i, '/')}`
         const pieAlt = esDiv
           ? 'Oferta válida por 12 horas.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.'
-          : pieListaBs(t)
-        const listaAlt = `${titAlt}\n\n${ordAlt.map(x => `-${nomAlt(x)} = ${pFn(x)}`).join('\n')}\n\n${incluyeCaucho}\n\n${pieAlt}`
+          : pieListaBs(t, esMaster)
+        const listaAlt = `${titAlt}\n\n${ordAlt.map(x => `-${nomAlt(x)} = ${pFn(x)}${sufD}`).join('\n')}\n\n${incluyeCaucho}\n\n${pieAlt}`
         bloqueAlternativas = `Aquí tienes la lista con los cauchos disponibles en ${qSol} unidades por los momentos:\n---\n${listaAlt}`
       }
       if (ctx) {
@@ -1150,13 +1157,15 @@ export async function ejecutar(nombre, input, ctx) {
     let listas = {}
     if (!cantCauchos && !input.marca && !input.codigo && med && disp.length) {
       const tit = `🛞 ${med.replace(/R/i, '/')}`
+      const titBs = esMaster ? `${tit}\n${SUB_MASTER_BS}` : tit
+      const sufD = esMaster ? '$' : ''
       const incluye = incluyeCaucho
       const ordBs = [...disp].sort((a, b) => (a.pagando_en_bolivares_equivale_usd ?? a.pagando_en_dolares_usd) - (b.pagando_en_bolivares_equivale_usd ?? b.pagando_en_dolares_usd))
       const ordUsd = [...disp].sort((a, b) => a.pagando_en_dolares_usd - b.pagando_en_dolares_usd)
       const pieUsd = 'Oferta válida por 12 horas.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.'
       listas = {
-        mensaje_lista_bs: `${tit}\n\n${ordBs.map(x => `-${nom(x)} = ${x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd}`).join('\n')}\n\n${incluye}\n\n${pieListaBs(t)}`,
-        mensaje_lista_divisas: `${tit}\n\n${ordUsd.map(x => `-${nom(x)} = ${x.pagando_en_dolares_usd}`).join('\n')}\n\n${incluye}\n\n${pieUsd}`,
+        mensaje_lista_bs: `${titBs}\n\n${ordBs.map(x => `-${nom(x)} = ${x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd}${sufD}`).join('\n')}\n\n${incluye}\n\n${pieListaBs(t, esMaster)}`,
+        mensaje_lista_divisas: `${tit}\n\n${ordUsd.map(x => `-${nom(x)} = ${x.pagando_en_dolares_usd}${sufD}`).join('\n')}\n\n${incluye}\n\n${pieUsd}`,
         mensaje_oferta_divisas: ofertaDivisasDe(disp, null, esMaster, 'cauchos'),
       }
       if (Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.clave === `cauchos:${med}`)) {
@@ -1693,9 +1702,9 @@ export async function ejecutar(nombre, input, ctx) {
       const linBici = dispBici.map(x => {
         const pBs = fmtUsdIva((x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd) * mult)
         const pDiv = fmtUsdIva(x.pagando_en_dolares_usd * mult)
-        return `-Rin ${x.rin} Modelo ${x.modelo}${x.para ? ` (${x.para})` : ''}${x.colores ? ` · ${x.colores}` : ''} = ${pBs} (en divisas: ${pDiv})`
+        return `-Rin ${x.rin} Modelo ${x.modelo}${x.para ? ` (${x.para})` : ''}${x.colores ? ` · ${x.colores}` : ''} = ${pBs}$ (en divisas al contado: ${pDiv}$)`
       }).join('\n')
-      const msgPrecios = `🚲 BICICLETAS DISPONIBLES\n\n${linBici}\n\n${pieListaBs(t)}\n\n${pieFis}`
+      const msgPrecios = `🚲 BICICLETAS DISPONIBLES\n${SUB_MASTER_BS}\n\n${linBici}\n\n${pieListaBs(t, true)}\n\n${pieFis}`
       const msgSede = !esMaster
         ? `\n---\nEste artículo solo está disponible en nuestra tienda aliada Master Cauchos.\n\n📍 Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay (La Pirelli de Parque Aragua)\n🕒 Lunes a Sábado: 8:00 am - 5:30 pm\n📲 WhatsApp Master Cauchos: https://wa.me/584144885724`
         : ''
