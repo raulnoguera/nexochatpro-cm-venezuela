@@ -745,7 +745,7 @@ document.addEventListener('change', async e => {
   if (String(it[campo] ?? '') === inp.value) return
   row.classList.add('pr')
   try {
-    const nuevo = await api('PATCH', `/${CAT}/items/${it.sku}`, { [campo]: inp.value })
+    const nuevo = await api('PATCH', `/${CAT}/item?sku=${encodeURIComponent(it.sku)}`, { [campo]: inp.value })
     Object.assign(it, { usd: nuevo.usd, usd_bs: nuevo.usd_bs, pct_bs: nuevo.pct_bs, bs_fijo: nuevo.bs_fijo, usd_bs_mc: nuevo.usd_bs_mc, pct_bs_mc: nuevo.pct_bs_mc, bs_fijo_mc: nuevo.bs_fijo_mc, usd_c: nuevo.usd_c, usd_bs_c: nuevo.usd_bs_c, pct_bs_c: nuevo.pct_bs_c, bs_fijo_c: nuevo.bs_fijo_c, cm: nuevo.cm, mc: nuevo.mc, cc: nuevo.cc })
     row.outerHTML = row.tagName === 'TR' ? filaTabla(it, colsVisibles(), Number(row.dataset.n)) : fila(it, CFG[CAT])
     const nf = $$('[data-sku]').find(x => x.dataset.sku === it.sku); nf.classList.add('gu'); setTimeout(() => nf.classList.remove('gu'), 1200)
@@ -830,10 +830,10 @@ $('#frm').onsubmit = async e => {
   e.preventDefault(); $('#guardar').disabled = true; $('#emsg').textContent = ''
   try {
     const body = Object.fromEntries(camposDe().map(k => [k, $('#' + idc(k)).value]))
-    const sku = edit ? (await api('PUT', `/${CAT}/items/${edit.sku}`, body)).sku : (await api('POST', `/${CAT}/items`, body)).sku
+    const sku = edit ? (await api('PUT', `/${CAT}/item?sku=${encodeURIComponent(edit.sku)}`, body)).sku : (await api('POST', `/${CAT}/items`, body)).sku
     const f = esCompat() ? null : $('#foto').files[0]
-    if (f) { const b = await reducir(f); await api('POST', `/${CAT}/items/${sku}/imagen?marca=${$('#cmarca').checked && !$('#lmarca').hidden ? 1 : 0}`, b, 'image/jpeg') }
-    else if (!esCompat() && quitar && edit?.imagen) await api('DELETE', `/${CAT}/items/${sku}/imagen`)
+    if (f) { const b = await reducir(f); await api('POST', `/${CAT}/item/imagen?sku=${encodeURIComponent(sku)}&marca=${$('#cmarca').checked && !$('#lmarca').hidden ? 1 : 0}`, b, 'image/jpeg') }
+    else if (!esCompat() && quitar && edit?.imagen) await api('DELETE', `/${CAT}/item/imagen?sku=${encodeURIComponent(sku)}`)
     $('#dlg').close(); toast('Guardado. Ya se ve en la web y en Nexo.'); await cargar()
   } catch (er) { $('#emsg').textContent = er.message }
   $('#guardar').disabled = false
@@ -843,7 +843,7 @@ document.addEventListener('click', async e => {
   if (ed) abrir(ITEMS.find(i => i.sku === ed.dataset.e))
   if (de) { const i = ITEMS.find(x => x.sku === de.dataset.d)
     if (!confirm(`¿Eliminar «${i.marca} ${CFG[CAT].titulo(i)}»?${i.manual ? '' : '\n\nSi este producto sigue en el Excel, volverá a aparecer con la próxima carga.'}`)) return
-    try { await api('DELETE', `/${CAT}/items/${i.sku}`); toast('Producto eliminado.'); await cargar() } catch (er) { toast(er.message) } }
+    try { await api('DELETE', `/${CAT}/item?sku=${encodeURIComponent(i.sku)}`); toast('Producto eliminado.'); await cargar() } catch (er) { toast(er.message) } }
 })
 
 // ---------- Ajustes de la web ----------

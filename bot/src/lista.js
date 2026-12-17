@@ -1437,16 +1437,18 @@ export function montarLista(app) {
       respaldar(c); guardar(c, [...items, item]); res.json(vista(c, item))
     } catch (e) { res.status(400).json({ error: e.message }) }
   })
-  cat.put('/items/:sku', (req, res) => {
+  const putItem = (req, res) => {
     try {
-      const c = req.params.cat, items = leer(c), i = items.findIndex(x => x.sku === req.params.sku)
+      const sku = req.params.sku ?? req.query.sku
+      const c = req.params.cat, items = leer(c), i = items.findIndex(x => x.sku === sku)
       if (i < 0) return res.status(404).json({ error: 'Ese producto ya no existe.' })
       items[i] = { ...validar(c, req.body, items[i]), modificado_panel: new Date().toISOString() }; guardar(c, items); res.json(vista(c, items[i]))      // marca de edición a mano: la próxima carga de Excel avisa antes de pisarlo
     } catch (e) { res.status(400).json({ error: e.message }) }
-  })
-  cat.patch('/items/:sku', (req, res) => {                                     // edición rápida desde la lista: precio y existencias, sin tocar el resto
+  }
+  const patchItem = (req, res) => {                                     // edición rápida desde la lista: precio y existencias, sin tocar el resto
     try {
-      const c = req.params.cat, items = leer(c), i = items.findIndex(x => x.sku === req.params.sku), b = req.body || {}
+      const sku = req.params.sku ?? req.query.sku
+      const c = req.params.cat, items = leer(c), i = items.findIndex(x => x.sku === sku), b = req.body || {}
       if (CATS[c].sinProductos) return res.status(404).json({ error: 'Esta lista no tiene precios.' })
       if (i < 0) return res.status(404).json({ error: 'Ese producto ya no existe.' })
       const it = { ...items[i], stock: { ...items[i].stock } }
@@ -1522,17 +1524,25 @@ export function montarLista(app) {
       if (c === 'bicicletas') { it.stock.tienda_1 = 0; delete it.stock.caracas }
       it.modificado_panel = new Date().toISOString(); items[i] = it; guardar(c, items); res.json(vista(c, it))
     } catch (e) { res.status(400).json({ error: e.message }) }
-  })
-  cat.delete('/items/:sku', (req, res) => {
-    const c = req.params.cat, items = leer(c), i = items.findIndex(x => x.sku === req.params.sku)
+  }
+  const deleteItem = (req, res) => {
+    const sku = req.params.sku ?? req.query.sku
+    const c = req.params.cat, items = leer(c), i = items.findIndex(x => x.sku === sku)
     if (i < 0) return res.status(404).json({ error: 'Ese producto ya no existe.' })
     const [quitado] = items.splice(i, 1)
     respaldar(c); guardar(c, items); borrarSiSobra(quitado.imagen); res.json({ ok: true })
-  })
+  }
+  cat.put('/item', putItem)
+  cat.put('/items/:sku', putItem)
+  cat.patch('/item', patchItem)
+  cat.patch('/items/:sku', patchItem)
+  cat.delete('/item', deleteItem)
+  cat.delete('/items/:sku', deleteItem)
 
   // ---- foto del producto (el navegador la reduce antes de subirla)
-  cat.post('/items/:sku/imagen', express.raw({ type: () => true, limit: '5mb' }), (req, res) => {
-    const c = req.params.cat, items = leer(c), it = items.find(x => x.sku === req.params.sku)
+  const postImg = (req, res) => {
+    const sku = req.params.sku ?? req.query.sku
+    const c = req.params.cat, items = leer(c), it = items.find(x => x.sku === sku)
     if (!it) return res.status(404).json({ error: 'Ese producto ya no existe.' })
     const ext = Buffer.isBuffer(req.body) && extension(req.body)
     if (!ext) return res.status(400).json({ error: 'La imagen debe ser JPG, PNG o WebP.' })
@@ -1543,10 +1553,15 @@ export function montarLista(app) {
     cambiados.forEach(x => { x.imagen = archivo })
     guardar(c, items); viejas.forEach(borrarSiSobra)
     res.json({ imagen: archivo, aplicados: cambiados.length })
-  })
-  cat.delete('/items/:sku/imagen', (req, res) => {
-    const c = req.params.cat, items = leer(c), it = items.find(x => x.sku === req.params.sku)
+  }
+  const deleteImg = (req, res) => {
+    const sku = req.params.sku ?? req.query.sku
+    const c = req.params.cat, items = leer(c), it = items.find(x => x.sku === sku)
     if (!it) return res.status(404).json({ error: 'Ese producto ya no existe.' })
     const f = it.imagen; delete it.imagen; guardar(c, items); borrarSiSobra(f); res.json({ ok: true })
-  })
+  }
+  cat.post('/item/imagen', express.raw({ type: () => true, limit: '5mb' }), postImg)
+  cat.post('/items/:sku/imagen', express.raw({ type: () => true, limit: '5mb' }), postImg)
+  cat.delete('/item/imagen', deleteImg)
+  cat.delete('/items/:sku/imagen', deleteImg)
 }
