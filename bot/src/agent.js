@@ -846,6 +846,7 @@ async function conversar(payload, ctx, acum) {
     const negoSinBuscar = !ctx?.llamoBusquedaEnTurno && /\b(no tenemos|no contamos|no hay disponibilidad|sin disponibilidad|sin existencia|agotad[oa]s?|no disponemos)\b/i.test(texto) && !/\b(cashea|filtro de aire|filtro de gasolina|filtro de cabina)\b/i.test(texto)
     const dioDatoSinBuscar = !ctx?.llamoBusquedaEnTurno && (
       TIENE_MEDIDA_CAUCHO.test(txtCliGuard) ||
+      (/\bbater[ií]a\w*\b/i.test(txtCliGuard) && /\b(?:para|de|grupo|[a-z]{3,}\s+\d{2,4}|\d{3,4}\s*amp)\b/i.test(txtCliGuard)) ||
       /\b(0|5|10|15|20|25)\s*w?\s*[-/ ]\s*(20|30|40|50|60)\b/i.test(txtCliGuard) ||
       /\b[4-8]\s*(litros?|lts?)\b/i.test(txtCliGuard) ||
       Boolean(ctx?.aceiteParcial?.presentacionUltimoTurno) ||
