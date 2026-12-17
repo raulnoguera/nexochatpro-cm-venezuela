@@ -177,7 +177,7 @@ details summary{cursor:pointer;font-weight:700}
 
 <!-- ===== LISTA DE PRODUCTOS ===== -->
 <section class="vista" id="v-lista">
-  <div class="cab"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div><h1 id="l-tit">Cauchos</h1><p class="sub" id="l-sub"></p></div><div class="vsel" id="csel" role="group" aria-label="Ciudad del inventario"><button type="button" data-ciudad="maracay" aria-pressed="true">Maracay</button><button type="button" data-ciudad="caracas" aria-pressed="false">Caracas</button></div><div class="pctbox" id="pct-box" title="Porcentaje de aumento general en Bs (no toca artículos con % propio ni con Bs fijado manualmente)"><label for="pct-gen"><span id="pct-lbl">% Bs CM:</span><input id="pct-gen" type="number" min="0" max="200" step="0.5" inputmode="decimal" aria-label="Porcentaje general de aumento en Bs">%</label><button type="button" class="sec" id="pct-guardar">Aplicar</button></div><div class="pctbox" id="pct-mc-box" title="Porcentaje de aumento general en Bs para Master Cauchos (tasa $ BCV; no toca artículos con % propio ni Bs fijo)"><label for="pct-mc-gen">% Bs Master:<input id="pct-mc-gen" type="number" min="0" max="200" step="0.5" inputmode="decimal" aria-label="Porcentaje general de aumento en Bs Master Cauchos">%</label><button type="button" class="sec" id="pct-mc-guardar">Aplicar</button></div></div><div class="acciones"><details class="colmenu" id="colmenu" hidden><summary>Columnas</summary><div class="colbox" id="colbox"></div></details><div class="vsel" role="group" aria-label="Estilo de vista de la lista"><button type="button" data-vista="tarjetas" aria-pressed="true">Tarjetas</button><button type="button" data-vista="tabla" aria-pressed="false">Tabla tipo Excel</button></div><button id="nuevo">＋ Nuevo producto</button></div></div>
+  <div class="cab"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div><h1 id="l-tit">Cauchos</h1><p class="sub" id="l-sub"></p></div><div class="vsel" id="csel" role="group" aria-label="Ciudad del inventario"><button type="button" data-ciudad="maracay" aria-pressed="true">Maracay</button><button type="button" data-ciudad="caracas" aria-pressed="false">Caracas</button></div><div id="pct-panel" style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:8px;flex-wrap:wrap"><div class="pctbox" id="pct-box" title="Porcentaje de aumento general en Bs (no toca artículos con % propio ni con Bs fijado manualmente)"><label for="pct-gen"><span id="pct-lbl">% Bs CM:</span><input id="pct-gen" type="number" min="0" max="200" step="0.5" inputmode="decimal" aria-label="Porcentaje general de aumento en Bs">%</label><button type="button" class="sec" id="pct-guardar">Aplicar</button></div><div class="pctbox" id="pct-mc-box" title="Porcentaje de aumento general en Bs para Master Cauchos (tasa $ BCV; no toca artículos con % propio ni Bs fijo)"><label for="pct-mc-gen">% Bs Master:<input id="pct-mc-gen" type="number" min="0" max="200" step="0.5" inputmode="decimal" aria-label="Porcentaje general de aumento en Bs Master Cauchos">%</label><button type="button" class="sec" id="pct-mc-guardar">Aplicar</button></div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><div class="pctbox" id="desc-box" title="Porcentaje de descuento en divisas que anuncia Nexo (vacío = automático según precios)"><label for="desc-gen"><span id="desc-lbl">% Desc. CM:</span><input id="desc-gen" type="number" min="0" max="99" step="0.5" inputmode="decimal" placeholder="Auto" aria-label="Porcentaje de descuento en divisas">%</label><button type="button" class="sec" id="desc-guardar">Guardar</button></div><div class="pctbox" id="desc-mc-box" title="Porcentaje de descuento en divisas que anuncia Nexo en Master Cauchos (vacío = automático)"><label for="desc-mc-gen">% Desc. Master:<input id="desc-mc-gen" type="number" min="0" max="99" step="0.5" inputmode="decimal" placeholder="Auto" aria-label="Porcentaje de descuento en divisas Master Cauchos">%</label><button type="button" class="sec" id="desc-mc-guardar">Guardar</button></div></div></div></div><div class="acciones"><details class="colmenu" id="colmenu" hidden><summary>Columnas</summary><div class="colbox" id="colbox"></div></details><div class="vsel" role="group" aria-label="Estilo de vista de la lista"><button type="button" data-vista="tarjetas" aria-pressed="true">Tarjetas</button><button type="button" data-vista="tabla" aria-pressed="false">Tabla tipo Excel</button></div><button id="nuevo">＋ Nuevo producto</button></div></div>
   <div class="card">
     <div class="barra-h">
       <input id="q" placeholder="Buscar por marca, medida, grupo o tipo" aria-label="Buscar">
@@ -278,7 +278,8 @@ details summary{cursor:pointer;font-weight:700}
     <label class="c c-baterias"><span class="l">Garantía en meses (opcional)</span><input id="garantia" type="number" min="0" step="1" inputmode="numeric"></label>
     <label class="c c-baterias"><span class="l">Polaridad (opcional; se agrega a la descripción)</span><select id="bpolaridad"><option value="">Sin dato</option><option value="DERECHA">Derecha</option><option value="IZQUIERDA">Izquierda</option></select></label>
     <label class="c c-baterias"><span class="l">Recargo batería vieja (chatarra), en dólares (opcional)</span><input id="bchatarra_usd" type="number" min="0" step="0.01" inputmode="decimal"></label>
-    <label class="c c-baterias"><span class="l">Recargo batería vieja (chatarra), en bolívares (opcional)</span><input id="bchatarra_bs" type="number" min="0" step="0.01" inputmode="decimal"></label>
+    <label class="c c-baterias"><span class="l">Recargo chatarra en Bs CM Maracay (opcional)</span><input id="bchatarra_bs" type="number" min="0" step="0.01" inputmode="decimal"></label>
+    <label class="c c-baterias"><span class="l">Recargo chatarra en Bs Master (vacío = +% Master)</span><input id="bchatarra_bs_mc" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Automático (+% Master)"></label>
     <label class="c c-baterias w"><span class="l">Servicios de esta batería (opcional, uno por línea)</span><textarea id="bservicios" rows="3" placeholder="Instalación gratis"></textarea></label>
     <label class="c c-baterias w"><span class="l">Medidas y especificaciones (opcional, una por línea: «Nombre: valor»; Largo, Ancho, Alto, Voltaje, Amperios de arranque (CA), Arranque en frío (CCA), Amperios por hora (AH), Capacidad de reserva (CR))</span><textarea id="bespec" rows="5" placeholder="Largo: 260&#10;Ancho: 173&#10;Alto: 225&#10;Voltaje: 12 V"></textarea></label>
     <label class="c c-compatibilidad"><span class="l">Modelo del vehículo</span><input id="vmodelo" maxlength="60" placeholder="COROLLA" autocomplete="off"></label>
@@ -358,7 +359,7 @@ const esCompat = () => CAT === 'compatibilidad'
 const esTablaEspecial = () => ['compatibilidad', 'servicios_vehiculos', 'alineacion'].includes(CAT)
 const CFG = {   // campos propios de cada categoría, cómo se titula cada fila y por cuáles se busca
   cauchos: { campos: ['medida', 'modelo', 'tipo', 'lonas', 'cant_minima', 'servicios', 'espec'], titulo: i => i.medida, detalle: i => [i.modelo, i.tipo, i.lonas && `${i.lonas} lonas`, i.cant_minima === 'PAR' && 'Venta en par'].filter(Boolean).join(' · '), buscar: i => i.marca + i.medida + (i.modelo || '') + (i.tipo || '') + (i.cant_minima || '') },
-  baterias: { campos: ['descripcion', 'grupo', 'amp', 'garantia', 'polaridad', 'chatarra_usd', 'chatarra_bs', 'servicios', 'espec'], titulo: i => i.descripcion, detalle: i => [i.grupo, i.garantia && 'garantía ' + i.garantia + ' m'].filter(Boolean).join(' · '), buscar: i => i.marca + i.descripcion + i.grupo },
+  baterias: { campos: ['descripcion', 'grupo', 'amp', 'garantia', 'polaridad', 'chatarra_usd', 'chatarra_bs', 'chatarra_bs_mc', 'servicios', 'espec'], titulo: i => i.descripcion, detalle: i => [i.grupo, i.garantia && 'garantía ' + i.garantia + ' m'].filter(Boolean).join(' · '), buscar: i => i.marca + i.descripcion + i.grupo },
   compatibilidad: { campos: ['modelo', 'desde', 'hasta', 'grupo', 'polaridad', 'amp_min', 'grupos'], titulo: i => i.modelo, detalle: i => `${i.desde || 'cualquier año'}${i.hasta ? '–' + i.hasta : i.desde ? ' en adelante' : ''} · batería: ${i.por_marca || i.grupo}`, buscar: i => i.marca + i.modelo + i.grupo + (i.por_marca || '') },
   servicios_vehiculos: { campos: ['rin', 'tipo_carro', 'no_aplica', 'usd', 'usd_bs'], titulo: i => [i.rin && `Rin ${i.rin}`, i.tipo_carro].filter(Boolean).join(' · ') || 'Tarifa general', detalle: i => i.no_aplica ? 'N/A (no se realiza en tienda)' : Number(i.usd) > 0 ? `Precio: ${String(i.usd).replace('.', ',')} (mismo monto en Bs y divisas)` : 'Sin tarifa cargada', buscar: i => i.marca + (i.rin || '') + (i.tipo_carro || '') },
   alineacion: { campos: ['modelo', 'no_aplica', 'delantera', 'ambas', 'laina'], titulo: i => i.modelo, detalle: i => i.no_aplica ? 'N/A (no se alinea en tienda)' : Number(i.delantera) > 0 ? `Delantera: ${i.delantera}${Number(i.ambas) > 0 ? ' · Del. y tras.: ' + i.ambas : ''}${Number(i.laina) > 0 ? ' · No incluye lainas' : ''}` : 'Sin tarifa cargada (pasa a asesor)', buscar: i => i.marca + i.modelo },
@@ -398,6 +399,7 @@ const valeryInfo = i => {
 const valeryProblema = i => ['error', 'parcial', 'sin_codigo'].includes(valeryInfo(i).estado)
 let PCT_BS = { maracay: { cauchos: 5, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5, servicios_vehiculos: 0, alineacion: 0 }, master: { cauchos: 30, baterias: 30, aceites: 30, filtros: 30, bicicletas: 30, otros: 30, servicios_vehiculos: 30, alineacion: 30 }, caracas: { cauchos: 5, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5, servicios_vehiculos: 0, alineacion: 0 } }
 const pctGenActual = (cat = CAT, sede = CIUDAD) => PCT_BS?.[sede]?.[cat] ?? (['filtros', 'servicios_vehiculos', 'alineacion'].includes(cat) && sede !== 'master' ? 0 : sede === 'master' ? 30 : 5)
+const descGenActual = (cat = CAT, sede = CIUDAD) => PCT_BS?.descuentos?.[sede]?.[cat] ?? ''
 const FILTROS = {
   sin_foto: { t: 'Sin foto', corto: 'sin foto', fn: i => !i.imagen },
   sin_precio: { t: 'Sin precio', corto: 'sin precio', fn: i => !(precioCiudad(i) > 0) },
@@ -428,7 +430,7 @@ async function mostrar() {
     }
     $('#l-tit').textContent = NOMBRES[v]; $('#nuevo').textContent = CAT === 'servicios_vehiculos' ? '＋ Nuevo servicio' : esTablaEspecial() ? '＋ Nuevo vehículo' : '＋ Nuevo producto'
     const conPct = CAT !== 'compatibilidad'
-    $('#ord').hidden = esTablaEspecial(); $('#aviso').hidden = esTablaEspecial(); $('#csel').hidden = esTablaEspecial(); $('#pct-box').hidden = !conPct; $('#pct-mc-box').hidden = !conPct || (!esTablaEspecial() && CIUDAD === 'caracas')
+    $('#ord').hidden = esTablaEspecial(); $('#aviso').hidden = esTablaEspecial(); $('#csel').hidden = esTablaEspecial(); $('#pct-panel').hidden = !conPct; $('#pct-mc-box').hidden = !conPct || (!esTablaEspecial() && CIUDAD === 'caracas'); $('#desc-mc-box').hidden = !conPct || (!esTablaEspecial() && CIUDAD === 'caracas')
     try { await cargar(); if (NUEVO_AL_ABRIR) { NUEVO_AL_ABRIR = false; abrir(null) } } catch (er) { $('#cont').textContent = er.message }
   } else { $('#v-' + v).classList.add('on'); if (v === 'inicio') cargarInicio().catch(er => { $('#ini-sub').textContent = er.message }); if (v === 'accesos') cargarAccesos().catch(er => { $('#acc-msg').textContent = er.message }); if (v === 'carrusel') cargarCarrusel().catch(er => { $('#car-msg').className = 'err'; $('#car-msg').textContent = er.message }); if (v === 'ajustes') cargarAjustes().catch(er => { $('#ajmsg').className = 'err'; $('#ajmsg').textContent = er.message }) }
   window.scrollTo(0, 0)
@@ -582,6 +584,10 @@ function pintar() {
     $('#pct-gen').value = pctGenActual(CAT, sedePct)
     $('#pct-mc-box').hidden = !esTablaEspecial() && CIUDAD === 'caracas'
     $('#pct-mc-gen').value = pctGenActual(CAT, 'master')
+    $('#desc-lbl').textContent = sedePct === 'caracas' ? '% Desc. CCS:' : '% Desc. CM:'
+    $('#desc-gen').value = descGenActual(CAT, sedePct)
+    $('#desc-mc-box').hidden = !esTablaEspecial() && CIUDAD === 'caracas'
+    $('#desc-mc-gen').value = descGenActual(CAT, 'master')
   }
   const base = itemsCiudad()
   const r = VISTA === 'tabla' ? ordenadas(filtrados()) : filtrados(), tam = TAM(), max = Math.max(0, Math.ceil(r.length / tam) - 1); pag = Math.min(pag, max); const c = CFG[CAT]
@@ -628,6 +634,25 @@ $('#pct-guardar').onclick = () => aplicarPctGeneral(CIUDAD)
 $('#pct-gen').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); aplicarPctGeneral(CIUDAD) } }
 $('#pct-mc-guardar').onclick = () => aplicarPctGeneral('master')
 $('#pct-mc-gen').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); aplicarPctGeneral('master') } }
+async function guardarDescGeneral(sede = CIUDAD) {
+  const sedeReal = sede === 'master' ? 'master' : (esTablaEspecial() ? 'maracay' : CIUDAD)
+  const inp = sede === 'master' ? $('#desc-mc-gen') : $('#desc-gen')
+  const btn = sede === 'master' ? $('#desc-mc-guardar') : $('#desc-guardar')
+  const v = inp.value
+  if (v !== '' && (Number(v) < 0 || Number(v) > 99)) { toast('Escribe un descuento entre 0 y 99 (o déjalo vacío para automático).'); return }
+  btn.disabled = true
+  try {
+    const r = await api('PUT', `/${CAT}/descuento`, { ciudad: sedeReal, descuento: v === '' ? '' : Number(v) })
+    if (r.porcentajes_bs) PCT_BS = r.porcentajes_bs
+    const nomSede = sedeReal === 'caracas' ? 'Caracas' : sedeReal === 'master' ? 'Master Cauchos' : 'CM Maracay'
+    toast(r.descuento == null ? `% descuento en divisas de ${NOMBRES[CAT]} (${nomSede}): automático` : `% descuento en divisas de ${NOMBRES[CAT]} (${nomSede}): ${r.descuento}%`)
+  } catch (er) { toast(er.message) }
+  btn.disabled = false
+}
+$('#desc-guardar').onclick = () => guardarDescGeneral(CIUDAD)
+$('#desc-gen').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); guardarDescGeneral(CIUDAD) } }
+$('#desc-mc-guardar').onclick = () => guardarDescGeneral('master')
+$('#desc-mc-gen').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); guardarDescGeneral('master') } }
 for (const id of ['#q', '#fm', '#ord']) $(id).oninput = () => { pag = 0; pintar() }
 $('#prev').onclick = () => { pag--; pintar(); window.scrollTo(0, 0) }; $('#next').onclick = () => { pag++; pintar(); window.scrollTo(0, 0) }
 
@@ -668,7 +693,7 @@ const reducir = file => new Promise((ok, no) => {                    // la foto 
 const COMUNES = ['marca', 'codigo_cm', 'codigo_mc', 'codigo_ccs', 'usd', 'pct_bs', 'usd_bs', 'pct_bs_mc', 'usd_bs_mc', 'usd_c', 'pct_bs_c', 'usd_bs_c', 'cm', 'mc', 'cc', 'etiqueta']
 const camposDe = () => (esTablaEspecial() ? ['marca', ...CFG[CAT].campos] : [...COMUNES, ...CFG[CAT].campos])
 const CAUCHO_ID = ['modelo', 'tipo', 'lonas', 'cant_minima', 'servicios', 'espec']       // en cauchos estos campos llevan otro id para no chocar con los de bicicletas y aceites
-const BATERIA_ID = ['servicios', 'espec', 'polaridad', 'chatarra_usd', 'chatarra_bs']      // en baterías también llevan otro id
+const BATERIA_ID = ['servicios', 'espec', 'polaridad', 'chatarra_usd', 'chatarra_bs', 'chatarra_bs_mc']      // en baterías también llevan otro id
 const FILTRO_ID = ['modelo', 'equivalencia', 'tipo']
 const idc = k => (esCompat() && k !== 'marca' ? 'v' + k : CAT === 'servicios_vehiculos' && k !== 'marca' ? 'sv_' + k : CAT === 'alineacion' && k !== 'marca' ? 'al_' + k : CAT === 'cauchos' && CAUCHO_ID.includes(k) ? 'c' + k : CAT === 'baterias' && BATERIA_ID.includes(k) ? 'b' + k : CAT === 'filtros' && FILTRO_ID.includes(k) ? 'f' + k : k)
 function abrir(i) {

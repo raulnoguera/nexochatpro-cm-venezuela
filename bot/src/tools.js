@@ -5,7 +5,7 @@ import { precio, disponibilidad, nombreTienda, horarioDe, ahoraCaracas } from '.
 import { tasaPara } from './tasa.js'
 import * as cw from './chatwoot.js'
 import { traspasar } from './equipos.js'
-import { gruposDe, serviciosDe, marcasConGrupos, gruposParaBateria, sirvePolaridad, soloEnPar, stockTotalCiudad, calcUsdBs, pctGeneralBs } from './lista.js'
+import { gruposDe, serviciosDe, marcasConGrupos, gruposParaBateria, sirvePolaridad, soloEnPar, stockTotalCiudad, calcUsdBs, pctGeneralBs, descuentoDivisas } from './lista.js'
 
 const MAX_RESULTADOS = 6
 const MAX_CAUCHOS = 14        // el protocolo de la tienda lista TODAS las opciones de una medida
@@ -627,6 +627,13 @@ const FALTA_TIENDA = { error: 'tienda_desconocida', instruccion: 'Pregunta al cl
 
 const OFERTA_DIVISAS = 'Si desea cancelar en divisas podemos realizarle un descuento adicional ✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?'
 function ofertaDivisasDe(items = [], tienda = null, esMaster = false, cat = 'cauchos') {
+  const sede = tienda === 'caracas' ? 'caracas' : esMaster ? 'master' : 'maracay'
+  const fijo = descuentoDivisas(cat, sede)
+  if (fijo != null) {
+    return fijo > 0
+      ? `Si desea cancelar en divisas podemos realizarle un descuento adicional de ${fijo}%✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?`
+      : OFERTA_DIVISAS
+  }
   const pcts = items
     .map(x => {
       const u = tienda ? Number(usdDe(x, tienda) || 0) : Number(x?.pagando_en_dolares_usd ?? x?.usd ?? 0)
@@ -693,7 +700,9 @@ function armarListasBaterias(items, tienda, t, tituloEncabezado, esMaster = fals
     for (const v of vals.filter(n => n > 0)) c.set(v, (c.get(v) || 0) + 1)
     return [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || 0
   }
-  const chatBs = modaPos(dedup.map(d => d.x.chatarra?.bs || 0))
+  const chatBs = modaPos(dedup.map(d => (esMaster
+    ? (d.x.chatarra?.bs_mc > 0 ? d.x.chatarra.bs_mc : calcUsdBs(d.x.chatarra?.usd, pctGeneralBs('baterias', 'master')))
+    : (d.x.chatarra?.bs || 0))))
   const chatUsd = modaPos(dedup.map(d => d.x.chatarra?.usd || 0))
 
   // Garantías agrupadas por meses de menor a mayor (si una misma marca tiene distintos meses en la lista, especifica el código corto en la excepción)
@@ -1149,7 +1158,7 @@ export async function ejecutar(nombre, input, ctx) {
       listas = {
         mensaje_lista_bs: `${tit}\n\n${ordBs.map(x => `-${nom(x)} = ${x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd}`).join('\n')}\n\n${incluye}\n\n${pieListaBs(t)}`,
         mensaje_lista_divisas: `${tit}\n\n${ordUsd.map(x => `-${nom(x)} = ${x.pagando_en_dolares_usd}`).join('\n')}\n\n${incluye}\n\n${pieUsd}`,
-        mensaje_oferta_divisas: ofertaDivisasDe(disp),
+        mensaje_oferta_divisas: ofertaDivisasDe(disp, null, esMaster, 'cauchos'),
       }
       if (Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.clave === `cauchos:${med}`)) {
         const basePregunta = 'Puede revisar las opciones en el enlace enviado arriba e indicarnos qué marca le interesa y cuántas unidades necesita 🙌'

@@ -429,12 +429,23 @@ const PCT_BS_MC_DEF = { cauchos: 30, baterias: 30, aceites: 30, filtros: 30, bic
 export const leerPorcentajesBs = () => {
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(dir, 'porcentajes_bs.json'), 'utf8'))
+    const d = raw.descuentos || {}
     return {
       maracay: { ...PCT_BS_DEF, ...(raw.maracay || {}) },
       master: { ...PCT_BS_MC_DEF, ...(raw.master || {}) },
       caracas: { ...PCT_BS_DEF, ...(raw.caracas || {}) },
+      descuentos: {
+        maracay: { ...(d.maracay || {}) },
+        master: { ...(d.master || {}) },
+        caracas: { ...(d.caracas || {}) },
+      },
     }
-  } catch { return { maracay: { ...PCT_BS_DEF }, master: { ...PCT_BS_MC_DEF }, caracas: { ...PCT_BS_DEF } } }
+  } catch { return { maracay: { ...PCT_BS_DEF }, master: { ...PCT_BS_MC_DEF }, caracas: { ...PCT_BS_DEF }, descuentos: { maracay: {}, master: {}, caracas: {} } } }
+}
+export const descuentoDivisas = (cat, sede = 'maracay') => {
+  const k = sede === 'caracas' ? 'caracas' : sede === 'master' ? 'master' : 'maracay'
+  const v = leerPorcentajesBs().descuentos?.[k]?.[cat]
+  return v !== '' && v != null && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null
 }
 export const pctGeneralBs = (cat, sede = 'maracay') => {
   const k = sede === 'caracas' ? 'caracas' : sede === 'master' ? 'master' : 'maracay'
@@ -585,14 +596,14 @@ export const CATS = {
       const servicios = lineas(b.servicios)
       if (servicios.length > 12) throw new Error('Máximo 12 servicios por producto.')
       if (servicios.some(x => x.length > 61)) throw new Error('Cada servicio debe tener máximo 60 letras.')
-      const cu = b.chatarra_usd === '' || b.chatarra_usd == null ? 0 : Number(b.chatarra_usd), cb = b.chatarra_bs === '' || b.chatarra_bs == null ? 0 : Number(b.chatarra_bs)
-      if (!(cu >= 0) || !(cb >= 0)) throw new Error('El recargo de la batería vieja (chatarra) debe ser un número.')
-      const o = { descripcion: desc, grupo, servicios, espec: especDeTexto(b.espec), chatarra: cu > 0 || cb > 0 ? { usd: cu, bs: cb } : undefined }
+      const cu = b.chatarra_usd === '' || b.chatarra_usd == null ? 0 : Number(b.chatarra_usd), cb = b.chatarra_bs === '' || b.chatarra_bs == null ? 0 : Number(b.chatarra_bs), cbmc = b.chatarra_bs_mc === '' || b.chatarra_bs_mc == null ? 0 : Number(b.chatarra_bs_mc)
+      if (!(cu >= 0) || !(cb >= 0) || !(cbmc >= 0)) throw new Error('El recargo de la batería vieja (chatarra) debe ser un número.')
+      const o = { descripcion: desc, grupo, servicios, espec: especDeTexto(b.espec), chatarra: cu > 0 || cb > 0 || cbmc > 0 ? { usd: cu, bs: cb, ...(cbmc > 0 && { bs_mc: cbmc }) } : undefined }
       if (amp) o.amp = Number(amp)
       if (Number(b.garantia) > 0) o.garantia = Math.round(Number(b.garantia))
       return o
     },
-    vista: i => ({ descripcion: i.descripcion, grupo: i.grupo, amp: i.amp ?? '', garantia: i.garantia ?? '', polaridad: polaridadDe(i.descripcion), servicios: (i.servicios || []).join('\n'), espec: especATexto(i.espec), chatarra_usd: i.chatarra?.usd ?? '', chatarra_bs: i.chatarra?.bs ?? '' }),
+    vista: i => ({ descripcion: i.descripcion, grupo: i.grupo, amp: i.amp ?? '', garantia: i.garantia ?? '', polaridad: polaridadDe(i.descripcion), servicios: (i.servicios || []).join('\n'), espec: especATexto(i.espec), chatarra_usd: i.chatarra?.usd ?? '', chatarra_bs: i.chatarra?.bs ?? '', chatarra_bs_mc: i.chatarra?.bs_mc ?? '' }),
   },
   aceites: {
     archivo: 'aceites.json', hoja: 'ACEITES', leer: filasAceites,
@@ -1316,6 +1327,24 @@ export function montarLista(app) {
       }
       respaldar(c); guardar(c, items)
       res.json({ ok: true, ciudad, categoria: c, porcentaje: pct, actualizados, omitidos_pct, omitidos_fijo, porcentajes_bs: pb })
+    } catch (e) { res.status(400).json({ error: e.message }) }
+  })
+  cat.put('/descuento', express.json(), (req, res) => {
+    try {
+      const c = req.params.cat
+      if (c === 'compatibilidad') return res.status(404).json({ error: 'Esta sección no usa porcentaje de descuento.' })
+      const ciudad = req.body?.ciudad === 'caracas' ? 'caracas' : req.body?.ciudad === 'master' ? 'master' : 'maracay'
+      const raw = req.body?.descuento
+      const pb = leerPorcentajesBs()
+      if (raw === '' || raw == null) {
+        delete pb.descuentos[ciudad][c]
+      } else {
+        const n = Number(raw)
+        if (!Number.isFinite(n) || n < 0 || n > 99) throw new Error('El porcentaje de descuento debe ser un número entre 0 y 99.')
+        pb.descuentos[ciudad][c] = Math.round(n * 100) / 100
+      }
+      escribir('porcentajes_bs.json', pb)
+      res.json({ ok: true, ciudad, categoria: c, descuento: pb.descuentos[ciudad][c] ?? null, porcentajes_bs: pb })
     } catch (e) { res.status(400).json({ error: e.message }) }
   })
   cat.get('/items', (req, res) => res.json(leer(req.params.cat).map(i => vista(req.params.cat, i))))
