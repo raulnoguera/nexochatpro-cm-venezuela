@@ -373,7 +373,7 @@ export function quiereListaDivisas(textoCliente, mensajes = []) {
   const idxPrevCliente = previos.map(m => m.message_type).lastIndexOf(0)
   const turnoBot = previos.slice(idxPrevCliente + 1).filter(m => m.message_type === 1)
   if (turnoBot.some(m => /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i.test(m.content || ''))) return false
-  const ofrecioDivisas = turnoBot.some(m => /pagos\s+(?:en\s+)?divisas\?/i.test(m.content || ''))
+  const ofrecioDivisas = turnoBot.some(m => /pagos\s+(?:en\s+)?divisas(?:\s+al\s+contado)?\?/i.test(m.content || ''))
   if (/\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(n) && !/\bno\b/.test(n) && !/\b(bolivares?|bs)\b/.test(n) && !/\b\d+\s+(cauchos?|unidades?|litros?)\b/.test(n)) {
     return ofrecioDivisas || turnoBot.some(m => /(?:🛞|🔋|🛢)/u.test(m.content || ''))
   }
@@ -804,7 +804,7 @@ async function conversar(payload, ctx, acum) {
   // Respuesta directa en 0 tokens cuando el cliente elige una marca de aceite tras recibir una lista de combo (4-8 litros) y aún no indica su vehículo
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const ultListaCombo = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && /\b[4-8]\s*litros\b|combo/i.test(m.content || ''))
-    if (ultListaCombo && turnoBotPrevio.some(m => /🛢️|pagos\s+(?:en\s+)?divisas\?|cu[aá]l\s+opci[oó]n\s+le\s+interesa/i.test(m.content || ''))) {
+    if (ultListaCombo && turnoBotPrevio.some(m => /🛢️|pagos\s+(?:en\s+)?divisas(?:\s+al\s+contado)?\?|cu[aá]l\s+opci[oó]n\s+le\s+interesa/i.test(m.content || ''))) {
       const tEl = ultimoCliente.content || '', nEl = norm(tEl)
       const marcasLista = [...String(ultListaCombo.content).matchAll(/^\s*-?\s*([A-Za-zÁÉÍÓÚÑ0-9][A-Za-zÁÉÍÓÚÑ0-9 .\-]{1,35}?)\s*=\s*\d/gm)].map(m => m[1].trim()).filter(m => norm(m).length >= 2)
       const marcaElegida = marcasLista.find(m => nEl.includes(norm(m)))
@@ -820,7 +820,7 @@ async function conversar(payload, ctx, acum) {
     const listasPrev = await recuperarListaDivisas(mensajes, ctx)
     if (listasPrev?.length) return formatearListasCauchos(listasPrev, true, payload)
   }
-  if (ultimoCliente && turnoBotPrevio.some(m => /pagos\s+(?:en\s+)?divisas\?/i.test(m.content || ''))) {
+  if (ultimoCliente && turnoBotPrevio.some(m => /pagos\s+(?:en\s+)?divisas(?:\s+al\s+contado)?\?/i.test(m.content || ''))) {
     const tNo = ultimoCliente.content || '', nNo = norm(tNo)
     if (/\bno\b/.test(nNo) && nNo.split(' ').length <= 10 && !TIENE_MEDIDA_CAUCHO.test(tNo) && !PALABRAS_ELECCION_O_SERVICIO.test(nNo) && !/\b([1-9]\d?|un\s+caucho|un\s+par|dos|tres|cuatro)\b/i.test(tNo) && !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|iva|factur\w*|descuent\w*|apart\w*|reserv\w*|horari\w*|direcci\w*)\b/.test(nNo)) {
       return turnoBotPrevio.some(m => /🛞|cat=cauchos/u.test(m.content || ''))

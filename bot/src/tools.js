@@ -632,8 +632,8 @@ function ofertaDivisasDe(items = [], tienda = null, esMaster = false, cat = 'cau
   const fijo = descuentoDivisas(cat, sede)
   if (fijo != null) {
     return fijo > 0
-      ? `Si desea cancelar en divisas${sufContado} podemos realizarle un descuento adicional de ${fijo}%✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?`
-      : OFERTA_DIVISAS
+      ? `Si desea cancelar en divisas${sufContado} podemos realizarle un descuento adicional de ${fijo}%✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas${sufContado}?`
+      : `Si desea cancelar en divisas${sufContado} podemos realizarle un descuento adicional ✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas${sufContado}?`
   }
   const pcts = items
     .map(x => {
@@ -643,10 +643,10 @@ function ofertaDivisasDe(items = [], tienda = null, esMaster = false, cat = 'cau
     })
     .filter(p => p >= 1)
     .sort((a, b) => a - b)
-  if (!pcts.length) return OFERTA_DIVISAS
+  if (!pcts.length) return `Si desea cancelar en divisas${sufContado} podemos realizarle un descuento adicional ✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas${sufContado}?`
   const pct = Math.round(pcts[Math.floor(pcts.length * 0.25)])
-  if (!(pct > 0)) return OFERTA_DIVISAS
-  return `Si desea cancelar en divisas${sufContado} podemos realizarle un descuento adicional de ${pct}%✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?`
+  if (!(pct > 0)) return `Si desea cancelar en divisas${sufContado} podemos realizarle un descuento adicional ✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas${sufContado}?`
+  return `Si desea cancelar en divisas${sufContado} podemos realizarle un descuento adicional de ${pct}%✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas${sufContado}?`
 }
 function fmtBsHoy(n) {
   const [ent, dec] = (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).split('.')
