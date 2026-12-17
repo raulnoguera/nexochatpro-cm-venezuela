@@ -424,8 +424,8 @@ export const AYUDAS_BASE = {
   'Presión máxima': 'Indica cuánta presión de aire debe tener el caucho al instalarlo. Se debe mantener el nivel correcto para asegurar un buen agarre, estabilidad y un desgaste parejo.',
   'TL/TT': 'TL = Tubeless: no requiere tripa y protector. TT = Tube Type: requiere tripa y protector.',
 }
-const PCT_BS_DEF = { cauchos: 5, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5 }
-const PCT_BS_MC_DEF = { cauchos: 30, baterias: 30, aceites: 30, filtros: 0, bicicletas: 30, otros: 30 }
+const PCT_BS_DEF = { cauchos: 5, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5, servicios_vehiculos: 0, alineacion: 0 }
+const PCT_BS_MC_DEF = { cauchos: 30, baterias: 30, aceites: 30, filtros: 30, bicicletas: 30, otros: 30, servicios_vehiculos: 30, alineacion: 30 }
 export const leerPorcentajesBs = () => {
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(dir, 'porcentajes_bs.json'), 'utf8'))
@@ -1281,13 +1281,16 @@ export function montarLista(app) {
   cat.put('/porcentaje', express.json(), (req, res) => {
     try {
       const c = req.params.cat
-      if (CATS[c].sinProductos) return res.status(404).json({ error: 'Esta sección no usa porcentaje de aumento en Bs.' })
+      if (c === 'compatibilidad') return res.status(404).json({ error: 'Esta sección no usa porcentaje de aumento en Bs.' })
       const ciudad = req.body?.ciudad === 'caracas' ? 'caracas' : req.body?.ciudad === 'master' ? 'master' : 'maracay'
       const pct = validarPct(req.body?.porcentaje, 'El porcentaje general de aumento en Bs')
       if (pct == null) throw new Error('Escribe un porcentaje válido (ej. 10).')
       const pb = leerPorcentajesBs()
       pb[ciudad][c] = pct
       escribir('porcentajes_bs.json', pb)
+      if (CATS[c].sinProductos) {
+        return res.json({ ok: true, ciudad, categoria: c, porcentaje: pct, actualizados: 0, omitidos_pct: 0, omitidos_fijo: 0, porcentajes_bs: pb })
+      }
       const items = leer(c)
       let actualizados = 0, omitidos_pct = 0, omitidos_fijo = 0
       for (const it of items) {

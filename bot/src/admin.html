@@ -396,8 +396,8 @@ const valeryInfo = i => {
   return { estado: 'ok', txt: `Valery: ${p.join(' · ')}`, cls: 'ok' }
 }
 const valeryProblema = i => ['error', 'parcial', 'sin_codigo'].includes(valeryInfo(i).estado)
-let PCT_BS = { maracay: { cauchos: 5, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5 }, master: { cauchos: 30, baterias: 30, aceites: 30, filtros: 0, bicicletas: 30, otros: 30 }, caracas: { cauchos: 5, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5 } }
-const pctGenActual = (cat = CAT, sede = CIUDAD) => PCT_BS?.[sede]?.[cat] ?? (cat === 'filtros' ? 0 : sede === 'master' ? 30 : 5)
+let PCT_BS = { maracay: { cauchos: 5, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5, servicios_vehiculos: 0, alineacion: 0 }, master: { cauchos: 30, baterias: 30, aceites: 30, filtros: 30, bicicletas: 30, otros: 30, servicios_vehiculos: 30, alineacion: 30 }, caracas: { cauchos: 5, baterias: 5, aceites: 5, filtros: 0, bicicletas: 5, otros: 5, servicios_vehiculos: 0, alineacion: 0 } }
+const pctGenActual = (cat = CAT, sede = CIUDAD) => PCT_BS?.[sede]?.[cat] ?? (['filtros', 'servicios_vehiculos', 'alineacion'].includes(cat) && sede !== 'master' ? 0 : sede === 'master' ? 30 : 5)
 const FILTROS = {
   sin_foto: { t: 'Sin foto', corto: 'sin foto', fn: i => !i.imagen },
   sin_precio: { t: 'Sin precio', corto: 'sin precio', fn: i => !(precioCiudad(i) > 0) },
@@ -427,7 +427,8 @@ async function mostrar() {
       if (f === 'sin_caracas' || f === 'sin_precio_caracas') { CIUDAD = 'caracas'; try { localStorage.setItem('ciudad_panel', CIUDAD) } catch (_) {} }
     }
     $('#l-tit').textContent = NOMBRES[v]; $('#nuevo').textContent = CAT === 'servicios_vehiculos' ? '＋ Nuevo servicio' : esTablaEspecial() ? '＋ Nuevo vehículo' : '＋ Nuevo producto'
-    $('#ord').hidden = esTablaEspecial(); $('#aviso').hidden = esTablaEspecial(); $('#csel').hidden = esTablaEspecial(); $('#pct-box').hidden = esTablaEspecial(); $('#pct-mc-box').hidden = esTablaEspecial() || CIUDAD === 'caracas'
+    const conPct = CAT !== 'compatibilidad'
+    $('#ord').hidden = esTablaEspecial(); $('#aviso').hidden = esTablaEspecial(); $('#csel').hidden = esTablaEspecial(); $('#pct-box').hidden = !conPct; $('#pct-mc-box').hidden = !conPct || (!esTablaEspecial() && CIUDAD === 'caracas')
     try { await cargar(); if (NUEVO_AL_ABRIR) { NUEVO_AL_ABRIR = false; abrir(null) } } catch (er) { $('#cont').textContent = er.message }
   } else { $('#v-' + v).classList.add('on'); if (v === 'inicio') cargarInicio().catch(er => { $('#ini-sub').textContent = er.message }); if (v === 'accesos') cargarAccesos().catch(er => { $('#acc-msg').textContent = er.message }); if (v === 'carrusel') cargarCarrusel().catch(er => { $('#car-msg').className = 'err'; $('#car-msg').textContent = er.message }); if (v === 'ajustes') cargarAjustes().catch(er => { $('#ajmsg').className = 'err'; $('#ajmsg').textContent = er.message }) }
   window.scrollTo(0, 0)
@@ -575,10 +576,11 @@ const pintarVista = () => $$('.vsel button[data-vista]').forEach(b => b.setAttri
 $$('.vsel button[data-vista]').forEach(b => b.onclick = () => { VISTA = b.dataset.vista; try { localStorage.setItem('vista_lista', VISTA) } catch (_) {} pag = 0; pintar() })
 function pintar() {
   pintarCiudad(); pintarVista(); pintarColumnas()
-  if (!esTablaEspecial()) {
-    $('#pct-lbl').textContent = CIUDAD === 'caracas' ? '% Bs CCS:' : '% Bs CM:'
-    $('#pct-gen').value = pctGenActual(CAT, CIUDAD)
-    $('#pct-mc-box').hidden = CIUDAD === 'caracas'
+  if (CAT !== 'compatibilidad') {
+    const sedePct = esTablaEspecial() ? 'maracay' : CIUDAD
+    $('#pct-lbl').textContent = sedePct === 'caracas' ? '% Bs CCS:' : '% Bs CM:'
+    $('#pct-gen').value = pctGenActual(CAT, sedePct)
+    $('#pct-mc-box').hidden = !esTablaEspecial() && CIUDAD === 'caracas'
     $('#pct-mc-gen').value = pctGenActual(CAT, 'master')
   }
   const base = itemsCiudad()

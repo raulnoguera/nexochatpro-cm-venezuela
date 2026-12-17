@@ -291,8 +291,8 @@ function revisarHorario({ fecha, hora, servicio }, tienda, ctx) {
   return null
 }
 const HORARIO_ALINEACION = 'Horario para alineación:\nLunes a Sábado\n(8:00 am - 4:00 pm)'
-const pieServicio = tienda => (tienda === 'caracas'
-  ? 'Para con el tipo de cambio oficial publicado por el BCV.'
+const pieServicio = (tienda, esMaster = false) => (tienda === 'caracas' || esMaster
+  ? 'Para pagos en bolívares al tipo de cambio oficial del dólar publicado por el BCV.'
   : 'Para con el tipo de cambio oficial de la moneda extranjera  de mayor valor  publicada por el BCV/€.')
 const fmtMontoSrv = n => {
   const r = Math.round(Number(n) * 100) / 100
@@ -380,8 +380,18 @@ async function ejecutarServicios(input, tienda, ctx) {
     for (const s of servicios()) lista.push({ servicio: s.nombre, duracion_min: s.min, ...(await precio(s.usd, tienda)) })
     return { tienda: nombreTienda(tienda), etiqueta_tasa: tiendas()[tienda].etiqueta_tasa, ...agrupaTasa(lista), servicios: lista }
   }
-  const pie = pieServicio(tienda)
-  const reglaDivisas = 'En todos los servicios del taller aplica exactamente el mismo monto nominal tanto en bolívares (a tasa oficial BCV/€) como para pagos en divisas (no hay descuento adicional en divisas).'
+  const esMaster = esMasterCtx(tienda, ctx)
+  const pie = pieServicio(tienda, esMaster)
+  const pctSrv = esMaster ? pctGeneralBs('servicios_vehiculos', 'master') : pctGeneralBs('servicios_vehiculos', tienda)
+  const pctAli = esMaster ? pctGeneralBs('alineacion', 'master') : pctGeneralBs('alineacion', tienda)
+  const montoSrvBs = (v, pct) => (pct > 0 ? calcUsdBs(v, pct) : v)
+  const fmtSrvDual = (v, pct) => {
+    const b = montoSrvBs(v, pct)
+    return pct > 0 && b !== v ? `${fmtMontoSrv(b)} (en divisas: ${fmtMontoSrv(v)})` : fmtMontoSrv(v)
+  }
+  const reglaDivisas = esMaster
+    ? `En Master Cauchos los precios en bolívares llevan ${pctSrv}% sobre el precio en divisas (a tasa oficial dólar BCV).`
+    : 'En todos los servicios del taller aplica exactamente el mismo monto nominal tanto en bolívares (a tasa oficial BCV/€) como para pagos en divisas (no hay descuento adicional en divisas).'
   const txtUltSrv = String(ctx?.ultimoTextoCliente || '')
   let modo = input.tipo_consulta || ''
   if (input.rin || input.cant_montura || input.cant_balanceo || input.cant_rotacion || /\brin\s*\d/i.test(txtUltSrv)) modo = 'ruedas'
@@ -394,7 +404,7 @@ async function ejecutarServicios(input, tienda, ctx) {
     const esTrasero = input.eje === 'trasero' || /\btrasero\b/i.test(txtUltSrv)
     const buscado = esTrasero ? 'REVISION DE TREN TRASERO' : 'REVISION DE TREN DELANTERO'
     const fila = tablasSrv.find(x => normSrv(x.marca).includes(esTrasero ? 'TRASERO' : 'DELANTERO') && normSrv(x.marca).includes('REVISION')) || { marca: buscado, usd: 6 }
-    const monto = fmtMontoSrv(fila.usd || 6)
+    const monto = fmtSrvDual(fila.usd || 6, pctSrv)
     const msg1 = `${buscado} = ${monto}\n\n${HORARIO_ALINEACION}\n\n${pie}`
     const msg2 = 'Si desea realizar la alineación, la revisión del tren delantero le sale totalmente gratis ✨'
     const mensaje_oficial = `${msg1}\n---\n${msg2}`
@@ -441,8 +451,8 @@ async function ejecutarServicios(input, tienda, ctx) {
     const tieneDosTrenes = f.ambas > 0, tieneLaina = f.laina > 0
     const bloqueLaina = tieneLaina ? '\n\n\nNO INCLUYE LAINAS\n\nPara la cotización completa debe acercarse a la tienda para que nuestro alineador realice la evaluación completa del estado del vehículo 🙌' : ''
     const subTren = (tieneDosTrenes || tieneLaina) ? '\nTren delantero' : ''
-    const msgInicial = `Alineación computarizada 3D 🔥\n\n${tituloVeh} = ${fmtMontoSrv(f.delantera)}${subTren}${bloqueLaina}${tieneLaina ? '\n\n' : '\n\n\n'}${HORARIO_ALINEACION}\n\n${pie}`
-    const msgTrasero = tieneDosTrenes ? `Mismo precio para tren trasero!\n\nSi desea realizar ambas le quedaría en ${fmtMontoSrv(f.ambas)}✨` : ''
+    const msgInicial = `Alineación computarizada 3D 🔥\n\n${tituloVeh} = ${fmtSrvDual(f.delantera, pctAli)}${subTren}${bloqueLaina}${tieneLaina ? '\n\n' : '\n\n\n'}${HORARIO_ALINEACION}\n\n${pie}`
+    const msgTrasero = tieneDosTrenes ? `Mismo precio para tren trasero!\n\nSi desea realizar ambas le quedaría en ${fmtSrvDual(f.ambas, pctAli)}✨` : ''
 
     if ((input.eje === 'trasero' || input.eje === 'ambos') && tieneDosTrenes) {
       const mensaje_oficial = input.eje === 'ambos' && !ctx.yaMostroAlineacion ? `${msgInicial}\n---\n${msgTrasero}` : msgTrasero
@@ -536,7 +546,7 @@ async function ejecutarServicios(input, tienda, ctx) {
         return { f, na: Boolean(fNa && !f) }
       }
       const noDisp = [], desglose = []
-      let total = 0
+      let total = 0, totalBs = 0
       for (const [srv, nombreSrv, etiqU, etiqP, q] of [
         ['MONTURA', 'montura', 'MONTURA', 'MONTURAS', qMont],
         ['BALANCEO', 'balanceo', 'BALANCEO', 'BALANCEOS', qBal],
@@ -546,9 +556,12 @@ async function ejecutarServicios(input, tienda, ctx) {
         const { f, na } = buscarPrecio(srv)
         if (na || !f) noDisp.push(nombreSrv)
         else {
-          const sub = f.usd * q
-          total += sub
-          desglose.push(`${q} ${q === 1 ? etiqU : etiqP} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} (${fmtMontoSrv(f.usd)} c/u) = ${fmtMontoSrv(sub)}`)
+          const uBs = montoSrvBs(f.usd, pctSrv)
+          const sub = f.usd * q, subBs = uBs * q
+          total += sub; totalBs += subBs
+          desglose.push(pctSrv > 0 && uBs !== f.usd
+            ? `${q} ${q === 1 ? etiqU : etiqP} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} (${fmtMontoSrv(uBs)} c/u) = ${fmtMontoSrv(subBs)} (en divisas: ${fmtMontoSrv(sub)})`
+            : `${q} ${q === 1 ? etiqU : etiqP} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} (${fmtMontoSrv(f.usd)} c/u) = ${fmtMontoSrv(sub)}`)
         }
       }
       if (noDisp.length) {
@@ -558,7 +571,10 @@ async function ejecutarServicios(input, tienda, ctx) {
           instruccion: `En la tienda figura N/A (no se realiza) el servicio de ${noDisp.join(' y ')} para ese tipo de vehículo en rin ${rin}. Acláraselo cordialmente al cliente.`,
         }
       }
-      const mensaje_oficial = `${desglose.join('\n')}\n\nEL TOTAL SERIA = ${fmtMontoSrv(total)}\n\nNO INCLUYE VÁLVULA\n\n${pie}`
+      const lineaTot = pctSrv > 0 && totalBs !== total
+        ? `EL TOTAL SERIA = ${fmtMontoSrv(totalBs)} (en divisas: ${fmtMontoSrv(total)})`
+        : `EL TOTAL SERIA = ${fmtMontoSrv(total)}`
+      const mensaje_oficial = `${desglose.join('\n')}\n\n${lineaTot}\n\nNO INCLUYE VÁLVULA\n\n${pie}`
       ctx.mensajeServicioOficial = mensaje_oficial
       return {
         tienda: nombreTienda(tienda),
@@ -577,7 +593,7 @@ async function ejecutarServicios(input, tienda, ctx) {
       const deEste = filas.filter(x => normSrv(x.marca) === clave)
       for (const f of deEste) {
         if (f.no_aplica) noRealizados.push(`${etiq} (${f.tipo_carro})`)
-        else if (f.usd > 0) lineas.push(`CADA ${etiq} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} = ${fmtMontoSrv(f.usd)}`)
+        else if (f.usd > 0) lineas.push(`CADA ${etiq} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} = ${fmtSrvDual(f.usd, pctSrv)}`)
       }
     }
     if (!lineas.length && noRealizados.length) {
@@ -1587,7 +1603,8 @@ export async function ejecutar(nombre, input, ctx) {
     if (input.marca) r = r.filter(x => norm(x.marca).includes(norm(input.marca)))
     const vendibles = r.filter(x => usdDe(x, tienda) > 0 && disponibilidad(x.stock, tienda).estado === 'disponible')
     if (vendibles.length) r = vendibles
-    const t = (await import('./store.js')).tiendas()[tienda]
+    const esMasterFil = esMasterCtx(tienda, ctx)
+    const t = tiendaEfectiva((await import('./store.js')).tiendas()[tienda], esMasterFil)
     const orden = { disponible: 0, pocas_unidades: 0, por_confirmar: 1, agotado: 2 }
     const todos = r.map(x => ({ x, d: disponibilidad(x.stock, tienda) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, tienda) - sinPrecio(b.x, tienda) || usdDe(a.x, tienda) - usdDe(b.x, tienda))
     const resultados = []
@@ -1597,7 +1614,7 @@ export async function ejecutar(nombre, input, ctx) {
         modelo_filtro: x.modelo,
         ...(x.equivalencia && { equivalencia_millard: x.equivalencia }),
         ...(x.tipo && { tipo_filtro: x.tipo }),
-        ...(await precioONada(x, tienda)),
+        ...(await precioONada(x, tienda, esMasterFil, 'filtros')),
         disponibilidad: d,
       })
     }
@@ -1621,7 +1638,11 @@ export async function ejecutar(nombre, input, ctx) {
         mensajeFiltro = `${cabCombo}\n\n${marcasUnicas.map(m => `-${m}`).join('\n')}${notaMotor}${notaMill}`
       } else {
         const cabF = etiqVeh ? `Sí tenemos filtro de aceite disponible para ${etiqVeh} ✅` : 'Filtros de aceite disponibles ✅'
-        const linF = dispFil.map(x => `-${x.marca}${x.modelo_filtro ? ` (${x.modelo_filtro})` : ''}${variosTipos && x.tipo_filtro ? ` [${x.tipo_filtro}]` : ''} = ${x.pagando_en_dolares_usd}`).join('\n')
+        const linF = dispFil.map(x => {
+          const pBs = x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd
+          const pTxt = pBs !== x.pagando_en_dolares_usd ? `${pBs} (en divisas: ${x.pagando_en_dolares_usd})` : `${x.pagando_en_dolares_usd}`
+          return `-${x.marca}${x.modelo_filtro ? ` (${x.modelo_filtro})` : ''}${variosTipos && x.tipo_filtro ? ` [${x.tipo_filtro}]` : ''} = ${pTxt}`
+        }).join('\n')
         const notaCombo = difMill > 0
           ? `(Con nuestros combos de cambio de aceite el filtro estándar ya viene incluido; si desea marca Millard solo cancela ${String(difMill).replace('.', ',')} adicionales).`
           : '(Con nuestros combos de cambio de aceite el filtro estándar ya viene incluido).'
