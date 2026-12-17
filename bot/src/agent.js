@@ -413,7 +413,7 @@ async function recuperarListaDivisas(mensajes, ctx) {
   // Respaldo tras reinicio del contenedor leyendo el último enlace o encabezado enviado por el bot
   const bots = [...mensajes].reverse().filter(m => m.message_type === 1 && m.content)
   for (const m of bots) {
-    const ctxRec = { tienda: ctx.tienda, listasCauchos: [] }
+    const ctxRec = { tienda: ctx.tienda, marca: ctx.marca, listasCauchos: [] }
     const urlMatch = m.content.match(/https?:\/\/\S*catalogo\.html\?(\S+)/)
     if (urlMatch) {
       const p = new URLSearchParams(urlMatch[1]), cat = p.get('cat')
@@ -425,6 +425,9 @@ async function recuperarListaDivisas(mensajes, ctx) {
         if (ctxRec.listasCauchos.length) return ctxRec.listasCauchos
       } else if (cat === 'aceites' && p.get('tipo') && p.get('presentacion')) {
         await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: p.get('tipo'), presentacion: p.get('presentacion') }, ctxRec).catch(() => {})
+        if (ctxRec.listasCauchos.length) return ctxRec.listasCauchos
+      } else if (cat === 'bicicletas') {
+        await ejecutar('buscar_bicicletas', { tienda: ctx.tienda, ...(p.get('rin') && { rin: Number(p.get('rin')) }) }, ctxRec).catch(() => {})
         if (ctxRec.listasCauchos.length) return ctxRec.listasCauchos
       }
     }
@@ -760,7 +763,10 @@ async function conversar(payload, ctx, acum) {
     if (ultLista && /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i.test(ultLista.content || '')) {
       return `Esa última lista corresponde a la oferta exclusiva para pagos en divisas${sufCont} (efectivo, Binance o Zelle) ✨\n\nPara pagos en bolívares aplica la primera lista enviada arriba, calculada ${tasaTxt}.`
     }
-    return `Esos precios son para pagos en bolívares, calculados ${tasaTxt} ✨\n\nSi desea cancelar en divisas${sufCont} (efectivo, Binance o Zelle), tenemos un precio de descuento adicional. ¿Desea que le envíe la lista del precio de descuento para pagos en divisas${sufCont}?`
+    const baseBs = esMasterTasa
+      ? `Esos precios aplican tanto para Cashea como al contado para pagos en bolívares, calculados ${tasaTxt} ✨`
+      : `Esos precios son para pagos en bolívares, calculados ${tasaTxt} ✨`
+    return `${baseBs}\n\nSi desea cancelar en divisas${sufCont} (efectivo, Binance o Zelle), tenemos un precio de descuento adicional. ¿Desea que le envíe la lista del precio de descuento para pagos en divisas${sufCont}?`
   }
   // Si el cliente pregunta expresamente por el enlace o la página web, nunca decir que no podemos compartir enlaces
   if (ultimoCliente && /^\s*¿?\s*(?:cu[aá]l es el (?:enlace|link)|p[aá]sa(?:me)? el (?:enlace|link)|env[ií]a(?:me)? el (?:enlace|link)|no (?:veo|tengo|me sali[oó]) el (?:enlace|link)|(?:me )?(?:das|pasas|mandas) el (?:enlace|link)|enlace de la p[aá]gina|link de la p[aá]gina)\s*\??[.!\s]*$/i.test(ultimoCliente.content)) {

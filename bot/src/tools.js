@@ -1701,23 +1701,38 @@ export async function ejecutar(nombre, input, ctx) {
     const resultados = []
     for (const { x, d } of todos.slice(0, MAX_RESULTADOS)) resultados.push({ modelo: x.modelo, rin: x.rin, ...(x.para && { para: x.para }), ...(x.colores && { colores: x.colores }), ...(await precioONada(x, 'maracay', true, 'bicicletas')), disponibilidad: d })
     conTotales(resultados, input.cantidad)
-    if (resultados.some(x => x.pagando_en_dolares_usd)) { const rin = unico(r.map(x => ({ r: x.rin })), 'r'); ctx.enlace = enlaceWeb('bicicletas', rin ? { rin } : {}, 'maracay') }
+    const rinUnico = unico(r.map(x => ({ r: x.rin })), 'r')
+    const enlaceBici = resultados.some(x => x.pagando_en_dolares_usd) ? enlaceWeb('bicicletas', rinUnico ? { rin: rinUnico } : {}, 'maracay') : null
+    if (enlaceBici) ctx.enlace = enlaceBici
     const t = tiendaEfectiva((await import('./store.js')).tiendas().maracay, true)
     const esMaster = /master/i.test(ctx?.marca || '')
     const dispBici = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
-    if (dispBici.length && ctx && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'bicicletas')) {
-      const conFactura = pideFacturaFiscal(ctx), pieFis = pieFiscal(conFactura)
-      const mult = conFactura ? 1.16 : 1
-      const linBici = dispBici.map(x => {
-        const pBs = fmtUsdIva((x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd) * mult)
-        const pDiv = fmtUsdIva(x.pagando_en_dolares_usd * mult)
-        return `-Rin ${x.rin} Modelo ${x.modelo}${x.para ? ` (${x.para})` : ''}${x.colores ? ` · ${x.colores}` : ''} = ${pBs}$ (en divisas al contado: ${pDiv}$)`
-      }).join('\n')
-      const msgPrecios = `🚲 BICICLETAS DISPONIBLES\n${SUB_MASTER_BS}\n\n${linBici}\n\n${pieListaBs(t, true)}\n\n${pieFis}`
+    let listasBici = {}
+    if (dispBici.length) {
+      const conFactura = pideFacturaFiscal(ctx), mult = conFactura ? 1.16 : 1
+      const ordBs = [...dispBici].sort((a, b) => (a.pagando_en_bolivares_equivale_usd ?? a.pagando_en_dolares_usd) - (b.pagando_en_bolivares_equivale_usd ?? b.pagando_en_dolares_usd))
+      const ordUsd = [...dispBici].sort((a, b) => a.pagando_en_dolares_usd - b.pagando_en_dolares_usd)
+      const fmtLin = (x, val) => `-Rin ${x.rin} Modelo ${x.modelo}${x.para ? ` (${x.para})` : ''}${x.colores ? ` · ${x.colores}` : ''} = ${fmtUsdIva(val * mult)}$`
+      const pieUsd = 'Oferta válida por 12 horas.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.'
       const msgSede = !esMaster
         ? `\n---\nEste artículo solo está disponible en nuestra tienda aliada Master Cauchos.\n\n📍 Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay (La Pirelli de Parque Aragua)\n🕒 Lunes a Sábado: 8:00 am - 5:30 pm\n📲 WhatsApp Master Cauchos: https://wa.me/584144885724`
         : ''
-      ctx.mensajeTotalCauchos = `${msgPrecios}${msgSede}`
+      listasBici = {
+        mensaje_lista_bs: `🚲 BICICLETAS DISPONIBLES\n${SUB_MASTER_BS}\n\n${ordBs.map(x => fmtLin(x, x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd)).join('\n')}\n\n${pieListaBs(t, true)}${msgSede}`,
+        mensaje_lista_divisas: `🚲 BICICLETAS DISPONIBLES\n\n${ordUsd.map(x => fmtLin(x, x.pagando_en_dolares_usd)).join('\n')}\n\n${pieUsd}`,
+        mensaje_oferta_divisas: ofertaDivisasDe(dispBici, null, true, 'bicicletas'),
+      }
+      if (Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.clave === `bicicletas:${rinUnico || 'todas'}`)) {
+        ctx.listasCauchos.push({
+          clave: `bicicletas:${rinUnico || 'todas'}`,
+          categoria: 'bicicletas',
+          enlace: enlaceBici,
+          bs: listasBici.mensaje_lista_bs,
+          divisas: listasBici.mensaje_lista_divisas,
+          oferta: listasBici.mensaje_oferta_divisas,
+          preguntaUnidades: 'Puede revisar los modelos en el enlace enviado arriba e indicarnos cuál le interesa 🙌',
+        })
+      }
     }
     return {
       tienda: 'Master Cauchos (Maracay)',
@@ -1725,6 +1740,7 @@ export async function ejecutar(nombre, input, ctx) {
       ...(!esMaster && { aviso_sede: 'Este artículo solo está disponible en nuestra tienda aliada Master Cauchos (Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay · Lunes a Sábado 8:00 am - 5:30 pm · WhatsApp +58 414-4885724).' }),
       etiqueta_tasa: t.etiqueta_tasa,
       ...agrupaTasa(resultados),
+      ...listasBici,
       total_coincidencias: r.length,
       resultados,
       nota: !r.length ? 'Sin coincidencias en inventario' : r.length > MAX_RESULTADOS ? `Se muestran ${MAX_RESULTADOS} de ${r.length}; pide el rin para afinar` : undefined,
