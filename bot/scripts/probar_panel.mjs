@@ -701,7 +701,7 @@ try {
     assert.match(burbSiBat[1], /¿Cuál opción le interesa\?/)
     const histTrasDivisas = [...histBat, { message_type: 0, content: 'Sí por favor' }, ...burbSiBat.map(c => ({ message_type: 1, content: c }))]
     assert.equal(quiereListaDivisas('La fulgor de 850 amp, indícame el monto en divisas y Monto en Bs por favor', [...histTrasDivisas, { message_type: 0, content: 'La fulgor de 850 amp, indícame el monto en divisas y Monto en Bs por favor' }]), false)
-    assert.match(ctxCotAmbos.mensajeTotalCauchos, /^🔋 850 AMP PARA OPTRA LIMITED \(2011\)\n\nMARCA: 💪Fulgor\nMODELO: 86\n\nPrecio = 75 \(oferta en divisas\)\n\n[\d.]+,\d{2} Bs según la tasa BCV\/€ de hoy\n\n\nGarantía: 18 Meses Fulgor\n\nOferta válida por 12 horas\.\n\nDebe traer la chatarra al momento de la compra\.$/)
+    assert.match(ctxCotAmbos.mensajeTotalCauchos, /^🔋 850 AMP PARA OPTRA LIMITED \(2011\)\n\nMARCA: 💪Fulgor\nMODELO: 86\n\nPrecio = 75 \(oferta en divisas\)\n\n[\d.]+,\d{2} Bs según la tasa BCV\/€ de hoy\n\n\nGarantía: 18 Meses Fulgor\n\nOferta válida por 12 horas\.\n\nDebe traer la chatarra al momento de la compra\.\n\nCon nota de entrega\nNo incluye IVA$/)
     assert.match(ctxCotBs.mensajeTotalCauchos, /Monto en Bs = [\d.]+,\d{2} Bs según la tasa BCV\/€ de hoy/)
     assert.ok(!/divisas|75/.test(ctxCotBs.mensajeTotalCauchos))
     assert.match(ctxCotDiv.mensajeTotalCauchos, /Precio = 75 \(oferta para pagos en divisas\)/)
