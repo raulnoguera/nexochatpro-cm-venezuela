@@ -383,21 +383,22 @@ async function ejecutarServicios(input, tienda, ctx) {
     return { tienda: nombreTienda(tienda), etiqueta_tasa: tiendas()[tienda].etiqueta_tasa, ...agrupaTasa(lista), servicios: lista }
   }
   const esMaster = esMasterCtx(tienda, ctx)
-  const pie = pieServicio(tienda, esMaster)
+  const txtUltSrv = String(ctx?.ultimoTextoCliente || '')
+  const txtRecSrv = [txtUltSrv, ...(Array.isArray(ctx?.mensajesCliente) ? ctx.mensajesCliente.slice(-2) : [])].filter(Boolean).join(' ')
+  const pideDivSrv = (/\b(divis\w*|d[oó]lar\w*|efectivo|zelle|binance|usdt)\b/i.test(txtUltSrv) || /\$/.test(txtUltSrv)) && !/\b(bs|bol[ií]var\w*|bcv)\b/i.test(txtUltSrv)
+  const pideDivRec = pideDivSrv || (/\b(en\s+divis\w*|en\s+d[oó]lar\w*|con\s+divis\w*|pago\s+en\s+divis\w*|precio\s+en\s+divis\w*|zelle|binance)\b/i.test(txtRecSrv) && !/\b(bs|bol[ií]var\w*|bcv)\b/i.test(txtUltSrv))
+  const pie = pideDivRec
+    ? (esMaster ? '✨Oferta exclusiva para pagos en divisas al contado, Binance o Zelle✨' : 'OFERTA EXCLUSIVA PARA PAGOS EN DIVISAS, BINANCE O ZELLE.')
+    : pieServicio(tienda, esMaster)
   const pctSrv = esMaster ? pctGeneralBs('servicios_vehiculos', 'master') : pctGeneralBs('servicios_vehiculos', tienda)
   const pctAli = esMaster ? pctGeneralBs('alineacion', 'master') : pctGeneralBs('alineacion', tienda)
   const sufD = esMaster ? '$' : ''
   const montoSrvBs = (v, pct) => (pct > 0 ? calcUsdBs(v, pct) : v)
-  const fmtSrvDual = (v, pct) => {
-    const b = montoSrvBs(v, pct)
-    return pct > 0 && b !== v
-      ? `${fmtMontoSrv(b)}${sufD} (en divisas al contado: ${fmtMontoSrv(v)}${sufD})`
-      : `${fmtMontoSrv(v)}${sufD}`
-  }
+  const montoSrvMostrado = (v, pct) => (pideDivRec ? v : montoSrvBs(v, pct))
+  const fmtSrvDual = (v, pct) => `${fmtMontoSrv(montoSrvMostrado(v, pct))}${sufD}`
   const reglaDivisas = esMaster
-    ? `En Master Cauchos los precios en bolívares llevan ${pctSrv}% sobre el precio en divisas (a tasa oficial dólar BCV). El descuento en divisas aplica únicamente para pagos al contado.`
+    ? `En Master Cauchos los precios en bolívares llevan ${pctSrv}% sobre el precio en divisas (a tasa oficial dólar BCV). El descuento en divisas aplica únicamente para pagos al contado y solo se indica si el cliente pregunta por divisas.`
     : 'En todos los servicios del taller aplica exactamente el mismo monto nominal tanto en bolívares (a tasa oficial BCV/€) como para pagos en divisas (no hay descuento adicional en divisas).'
-  const txtUltSrv = String(ctx?.ultimoTextoCliente || '')
   let modo = input.tipo_consulta || ''
   if (input.rin || input.cant_montura || input.cant_balanceo || input.cant_rotacion || /\brin\s*\d/i.test(txtUltSrv)) modo = 'ruedas'
   else if (/\brevisi[oó]n\b/i.test(txtUltSrv) && !/\balineaci[oó]n\b/i.test(txtUltSrv)) modo = 'revision'
@@ -561,12 +562,10 @@ async function ejecutarServicios(input, tienda, ctx) {
         const { f, na } = buscarPrecio(srv)
         if (na || !f) noDisp.push(nombreSrv)
         else {
-          const uBs = montoSrvBs(f.usd, pctSrv)
-          const sub = f.usd * q, subBs = uBs * q
-          total += sub; totalBs += subBs
-          desglose.push(pctSrv > 0 && uBs !== f.usd
-            ? `${q} ${q === 1 ? etiqU : etiqP} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} (${fmtMontoSrv(uBs)}${sufD} c/u) = ${fmtMontoSrv(subBs)}${sufD} (en divisas al contado: ${fmtMontoSrv(sub)}${sufD})`
-            : `${q} ${q === 1 ? etiqU : etiqP} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} (${fmtMontoSrv(f.usd)}${sufD} c/u) = ${fmtMontoSrv(sub)}${sufD}`)
+          const uMost = montoSrvMostrado(f.usd, pctSrv)
+          const subMost = uMost * q
+          total += f.usd * q; totalBs += subMost
+          desglose.push(`${q} ${q === 1 ? etiqU : etiqP} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} (${fmtMontoSrv(uMost)}${sufD} c/u) = ${fmtMontoSrv(subMost)}${sufD}`)
         }
       }
       if (noDisp.length) {
@@ -576,9 +575,7 @@ async function ejecutarServicios(input, tienda, ctx) {
           instruccion: `En la tienda figura N/A (no se realiza) el servicio de ${noDisp.join(' y ')} para ese tipo de vehículo en rin ${rin}. Acláraselo cordialmente al cliente.`,
         }
       }
-      const lineaTot = pctSrv > 0 && totalBs !== total
-        ? `EL TOTAL SERIA = ${fmtMontoSrv(totalBs)}${sufD} (en divisas al contado: ${fmtMontoSrv(total)}${sufD})`
-        : `EL TOTAL SERIA = ${fmtMontoSrv(total)}${sufD}`
+      const lineaTot = `EL TOTAL SERIA = ${fmtMontoSrv(totalBs)}${sufD}`
       const mensaje_oficial = `${desglose.join('\n')}\n\n${lineaTot}\n\nNO INCLUYE VÁLVULA\n\n${pie}`
       ctx.mensajeServicioOficial = mensaje_oficial
       return {
@@ -591,8 +588,14 @@ async function ejecutarServicios(input, tienda, ctx) {
       }
     }
 
-    // Lista inicial de precios unitarios (CADA MONTURA / CADA BALANCEO / CADA ROTACIÓN)
-    const ordenSrv = [['MONTURA', 'MONTURA'], ['BALANCEO', 'BALANCEO'], ['ROTACION', 'ROTACIÓN']]
+    // Lista inicial de precios unitarios: si el cliente pidió un servicio específico (ej. solo montura), mostrar solo ese
+    const histRuedas = [txtUltSrv, ...(Array.isArray(ctx?.mensajesCliente) ? ctx.mensajesCliente.slice(-3) : [])].filter(Boolean).join(' ')
+    const pidioMont = /\b(montur\w*|montaj\w*|montar)\b/i.test(histRuedas)
+    const pidioBal = /\bbalance\w*\b/i.test(histRuedas)
+    const pidioRot = /\brotaci[oó]n(?:es)?|rotar\b/i.test(histRuedas)
+    const todosSrv = [['MONTURA', 'MONTURA', pidioMont], ['BALANCEO', 'BALANCEO', pidioBal], ['ROTACION', 'ROTACIÓN', pidioRot]]
+    const hayEspecifico = pidioMont || pidioBal || pidioRot
+    const ordenSrv = hayEspecifico ? todosSrv.filter(([, , p]) => p) : todosSrv
     const lineas = [], noRealizados = []
     for (const [clave, etiq] of ordenSrv) {
       const deEste = filas.filter(x => normSrv(x.marca) === clave)
@@ -608,7 +611,8 @@ async function ejecutarServicios(input, tienda, ctx) {
         instruccion: `En la tienda no se realiza ${noRealizados.join(', ')} en rin ${rin} (figura N/A). Indícaselo amablemente al cliente.`,
       }
     }
-    const mensaje_oficial = `${lineas.join('\n\n')}\n\nNO INCLUYE VÁLVULA\n\n\n${pie}`
+    const notaValvula = (!hayEspecifico || pidioMont) ? '\n\nNO INCLUYE VÁLVULA\n\n\n' : '\n\n'
+    const mensaje_oficial = `${lineas.join('\n\n')}${notaValvula}${pie}`
     if (!noRealizados.length) ctx.mensajeServicioOficial = mensaje_oficial
     return {
       tienda: nombreTienda(tienda),

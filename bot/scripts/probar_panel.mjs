@@ -994,5 +994,35 @@ try {
     assert.ok(!/= \d+/.test(rFilCombo.mensaje_oficial))
   })
 
+  // 20) Reglas 17/12: Master Cauchos (servicios solo lo pedido + Bs por defecto + divisas solo si preguntan, guía lateral en Rin 13, "uno solo")
+  const ctxMcMont = { conversationId: 970, tienda: 'maracay', marca: 'Master Cauchos', ultimoTextoCliente: 'Tengo un Aveo, rin 13', mensajesCliente: ['Precio de montura', 'Tengo un Aveo, rin 13'] }
+  const rMcMont = await ejecutar('listar_servicios', { tienda: 'maracay', tipo_consulta: 'ruedas', rin: '13', vehiculo_modelo: 'Aveo' }, ctxMcMont)
+  const ctxMcMontDiv = { conversationId: 971, tienda: 'maracay', marca: 'Master Cauchos', ultimoTextoCliente: 'Y cuánto sería en divisas?', mensajesCliente: ['Precio de montura', 'Tengo un Aveo, rin 13', 'Y cuánto sería en divisas?'] }
+  const rMcMontDiv = await ejecutar('listar_servicios', { tienda: 'maracay', tipo_consulta: 'ruedas', rin: '13', vehiculo_modelo: 'Aveo' }, ctxMcMontDiv)
+  const ctxMcAliBs = { conversationId: 972, tienda: 'maracay', marca: 'Master Cauchos', ultimoTextoCliente: 'Alineación para Aveo', mensajesCliente: ['Alineación para Aveo'] }
+  const rMcAliBs = await ejecutar('listar_servicios', { tienda: 'maracay', tipo_consulta: 'alineacion', vehiculo_marca: 'Chevrolet', vehiculo_modelo: 'Aveo' }, ctxMcAliBs)
+  const ctxMcAliDiv = { conversationId: 973, tienda: 'maracay', marca: 'Master Cauchos', ultimoTextoCliente: 'Cuánto es en divisas?', mensajesCliente: ['Alineación para Aveo', 'Cuánto es en divisas?'] }
+  const rMcAliDiv = await ejecutar('listar_servicios', { tienda: 'maracay', tipo_consulta: 'alineacion', vehiculo_marca: 'Chevrolet', vehiculo_modelo: 'Aveo' }, ctxMcAliDiv)
+  const rRin13 = await responder([
+    { message_type: 0, content: 'Deseo precio de caucho' },
+    { message_type: 1, content: '¿Qué medida exacta de cauchos necesita? 🛞' },
+    { message_type: 0, content: 'Rin 13' },
+  ], { conversationId: 974, tienda: 'maracay', marca: 'CM Maracay' })
+  const ctxUnoSolo = { conversationId: 975, tienda: 'maracay', listasCauchos: [], clienteDioMedida: true, clienteDioCantidadCauchos: true, ultimoTextoCliente: 'Uno solo' }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75/15', marca: 'Haida', cantidad: 1 }, ctxUnoSolo)
+  ok('reglas 17/12: Master servicios solo lo pedido y Bs por defecto (divisas solo si piden), alineación sin Cashea, guía lateral en Rin 13 y "uno solo"', () => {
+    assert.match(rMcMont.mensaje_oficial, /CADA MONTURA.*= \d+\$/)
+    assert.ok(!/BALANCEO|ROTACI[OÓ]N|en divisas al contado/i.test(rMcMont.mensaje_oficial))
+    assert.match(rMcMont.mensaje_oficial, /✨Tasa dólar BCV✨/)
+    assert.match(rMcMontDiv.mensaje_oficial, /CADA MONTURA.*= 3\$/)
+    assert.match(rMcMontDiv.mensaje_oficial, /divisas al contado/i)
+    assert.match(rMcAliBs.mensaje_oficial, /CHEVROLET AVEO = 16\$/)
+    assert.ok(!/en divisas al contado|Cashea/i.test(rMcAliBs.mensaje_oficial))
+    assert.match(rMcAliBs.mensaje_oficial, /✨Tasa dólar BCV✨/)
+    assert.match(rMcAliDiv.mensaje_oficial, /CHEVROLET AVEO = 12\$/)
+    assert.match(rRin13, /lateral del caucho.*175\/70\/13/i)
+    assert.match(ctxUnoSolo.mensajeTotalCauchos, /^Sí disponemos la cantidad requerida ✅\n---\n🛞 235\/75\/15 \(1 unidad\)/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
