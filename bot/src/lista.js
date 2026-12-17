@@ -603,7 +603,7 @@ export const CATS = {
       if (Number(b.garantia) > 0) o.garantia = Math.round(Number(b.garantia))
       return o
     },
-    vista: i => ({ descripcion: i.descripcion, grupo: i.grupo, amp: i.amp ?? '', garantia: i.garantia ?? '', polaridad: polaridadDe(i.descripcion), servicios: (i.servicios || []).join('\n'), espec: especATexto(i.espec), chatarra_usd: i.chatarra?.usd ?? '', chatarra_bs: i.chatarra?.bs ?? '', chatarra_bs_mc: i.chatarra?.bs_mc ?? '' }),
+    vista: i => ({ descripcion: i.descripcion, grupo: i.grupo, amp: i.amp ?? '', garantia: i.garantia ?? '', polaridad: polaridadDe(i.descripcion), servicios: (i.servicios || []).join('\n'), espec: especATexto(i.espec), chatarra_usd: i.chatarra?.usd > 0 ? i.chatarra.usd : '', chatarra_bs: i.chatarra?.bs > 0 ? i.chatarra.bs : '', chatarra_bs_mc: i.chatarra?.bs_mc > 0 ? i.chatarra.bs_mc : '' }),
   },
   aceites: {
     archivo: 'aceites.json', hoja: 'ACEITES', leer: filasAceites,

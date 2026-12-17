@@ -394,7 +394,7 @@ const FLUJOS = [
         u: 'También venden filtro de aceite por separado para Optra limited 2011?',
         check: (t) => [
           !/Sí tenemos filtro de aceite disponible para (?:CHEVROLET )?OPTRA/i.test(t) && 'no encontró filtro por separado para Optra Limited 2011',
-          !/en divisas: 7\)/.test(t) || !/MILLARD.*en divisas: 9\)/.test(t) ? 'no usó precios 7 y 9 en divisas (y +30% Bs en Master)' : null,
+          !/en divisas(?: al contado)?: 7\)/.test(t) || !/MILLARD.*en divisas(?: al contado)?: 9\)/.test(t) ? 'no usó precios 7 y 9 en divisas (y +30% Bs en Master)' : null,
         ],
       },
       {

@@ -740,7 +740,7 @@ async function conversar(payload, ctx, acum) {
   if (ctx?.tienda === 'maracay' && ultimoCliente && /\b(cashea|financiam\w*|cuotas?|cr[eé]dito|krece|chollo|lysto|pagar por partes)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
     const esMaster = /master/i.test(ctx?.marca || '')
     if (esMaster) {
-      return '¡Sí! En Master Cauchos contamos con Cashea disponible ✨\n\nCondiciones: Inicial de 40% a tres cuotas (20% c/u).\n\n¿Qué producto desea cotizar?'
+      return '¡Sí! En Master Cauchos contamos con Cashea disponible ✨\n\nCondiciones: Inicial de 40% a tres cuotas (20% c/u).\n(Los descuentos en divisas aplican únicamente para pagos al contado).\n\n¿Qué producto desea cotizar?'
     }
     const veniaDeBici = turnoBotPrevio.some(m => /bicicleta|tienda aliada Master Cauchos/i.test(m.content || ''))
     if (veniaDeBici) {

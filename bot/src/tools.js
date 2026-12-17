@@ -387,10 +387,10 @@ async function ejecutarServicios(input, tienda, ctx) {
   const montoSrvBs = (v, pct) => (pct > 0 ? calcUsdBs(v, pct) : v)
   const fmtSrvDual = (v, pct) => {
     const b = montoSrvBs(v, pct)
-    return pct > 0 && b !== v ? `${fmtMontoSrv(b)} (en divisas: ${fmtMontoSrv(v)})` : fmtMontoSrv(v)
+    return pct > 0 && b !== v ? `${fmtMontoSrv(b)} (en divisas al contado: ${fmtMontoSrv(v)})` : fmtMontoSrv(v)
   }
   const reglaDivisas = esMaster
-    ? `En Master Cauchos los precios en bolívares llevan ${pctSrv}% sobre el precio en divisas (a tasa oficial dólar BCV).`
+    ? `En Master Cauchos los precios en bolívares llevan ${pctSrv}% sobre el precio en divisas (a tasa oficial dólar BCV). El descuento en divisas aplica únicamente para pagos al contado.`
     : 'En todos los servicios del taller aplica exactamente el mismo monto nominal tanto en bolívares (a tasa oficial BCV/€) como para pagos en divisas (no hay descuento adicional en divisas).'
   const txtUltSrv = String(ctx?.ultimoTextoCliente || '')
   let modo = input.tipo_consulta || ''
@@ -560,7 +560,7 @@ async function ejecutarServicios(input, tienda, ctx) {
           const sub = f.usd * q, subBs = uBs * q
           total += sub; totalBs += subBs
           desglose.push(pctSrv > 0 && uBs !== f.usd
-            ? `${q} ${q === 1 ? etiqU : etiqP} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} (${fmtMontoSrv(uBs)} c/u) = ${fmtMontoSrv(subBs)} (en divisas: ${fmtMontoSrv(sub)})`
+            ? `${q} ${q === 1 ? etiqU : etiqP} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} (${fmtMontoSrv(uBs)} c/u) = ${fmtMontoSrv(subBs)} (en divisas al contado: ${fmtMontoSrv(sub)})`
             : `${q} ${q === 1 ? etiqU : etiqP} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} (${fmtMontoSrv(f.usd)} c/u) = ${fmtMontoSrv(sub)}`)
         }
       }
@@ -572,7 +572,7 @@ async function ejecutarServicios(input, tienda, ctx) {
         }
       }
       const lineaTot = pctSrv > 0 && totalBs !== total
-        ? `EL TOTAL SERIA = ${fmtMontoSrv(totalBs)} (en divisas: ${fmtMontoSrv(total)})`
+        ? `EL TOTAL SERIA = ${fmtMontoSrv(totalBs)} (en divisas al contado: ${fmtMontoSrv(total)})`
         : `EL TOTAL SERIA = ${fmtMontoSrv(total)}`
       const mensaje_oficial = `${desglose.join('\n')}\n\n${lineaTot}\n\nNO INCLUYE VÁLVULA\n\n${pie}`
       ctx.mensajeServicioOficial = mensaje_oficial
@@ -627,11 +627,12 @@ const FALTA_TIENDA = { error: 'tienda_desconocida', instruccion: 'Pregunta al cl
 
 const OFERTA_DIVISAS = 'Si desea cancelar en divisas podemos realizarle un descuento adicional ✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?'
 function ofertaDivisasDe(items = [], tienda = null, esMaster = false, cat = 'cauchos') {
+  const sufContado = esMaster ? ' al contado' : ''
   const sede = tienda === 'caracas' ? 'caracas' : esMaster ? 'master' : 'maracay'
   const fijo = descuentoDivisas(cat, sede)
   if (fijo != null) {
     return fijo > 0
-      ? `Si desea cancelar en divisas podemos realizarle un descuento adicional de ${fijo}%✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?`
+      ? `Si desea cancelar en divisas${sufContado} podemos realizarle un descuento adicional de ${fijo}%✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?`
       : OFERTA_DIVISAS
   }
   const pcts = items
@@ -645,7 +646,7 @@ function ofertaDivisasDe(items = [], tienda = null, esMaster = false, cat = 'cau
   if (!pcts.length) return OFERTA_DIVISAS
   const pct = Math.round(pcts[Math.floor(pcts.length * 0.25)])
   if (!(pct > 0)) return OFERTA_DIVISAS
-  return `Si desea cancelar en divisas podemos realizarle un descuento adicional de ${pct}%✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?`
+  return `Si desea cancelar en divisas${sufContado} podemos realizarle un descuento adicional de ${pct}%✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?`
 }
 function fmtBsHoy(n) {
   const [ent, dec] = (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).split('.')
@@ -700,9 +701,7 @@ function armarListasBaterias(items, tienda, t, tituloEncabezado, esMaster = fals
     for (const v of vals.filter(n => n > 0)) c.set(v, (c.get(v) || 0) + 1)
     return [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || 0
   }
-  const chatBs = modaPos(dedup.map(d => (esMaster
-    ? (d.x.chatarra?.bs_mc > 0 ? d.x.chatarra.bs_mc : calcUsdBs(d.x.chatarra?.usd, pctGeneralBs('baterias', 'master')))
-    : (d.x.chatarra?.bs || 0))))
+  const chatBs = modaPos(dedup.map(d => (esMaster ? (d.x.chatarra?.bs_mc || 0) : (d.x.chatarra?.bs || 0))))
   const chatUsd = modaPos(dedup.map(d => d.x.chatarra?.usd || 0))
 
   // Garantías agrupadas por meses de menor a mayor (si una misma marca tiene distintos meses en la lista, especifica el código corto en la excepción)
@@ -1649,7 +1648,7 @@ export async function ejecutar(nombre, input, ctx) {
         const cabF = etiqVeh ? `Sí tenemos filtro de aceite disponible para ${etiqVeh} ✅` : 'Filtros de aceite disponibles ✅'
         const linF = dispFil.map(x => {
           const pBs = x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd
-          const pTxt = pBs !== x.pagando_en_dolares_usd ? `${pBs} (en divisas: ${x.pagando_en_dolares_usd})` : `${x.pagando_en_dolares_usd}`
+          const pTxt = pBs !== x.pagando_en_dolares_usd ? `${pBs} (en divisas al contado: ${x.pagando_en_dolares_usd})` : `${x.pagando_en_dolares_usd}`
           return `-${x.marca}${x.modelo_filtro ? ` (${x.modelo_filtro})` : ''}${variosTipos && x.tipo_filtro ? ` [${x.tipo_filtro}]` : ''} = ${pTxt}`
         }).join('\n')
         const notaCombo = difMill > 0
