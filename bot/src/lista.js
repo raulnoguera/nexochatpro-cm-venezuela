@@ -1347,6 +1347,88 @@ export function montarLista(app) {
       res.json({ ok: true, ciudad, categoria: c, descuento: pb.descuentos[ciudad][c] ?? null, porcentajes_bs: pb })
     } catch (e) { res.status(400).json({ error: e.message }) }
   })
+  cat.get('/chatarra-grupos', (req, res) => {
+    if (req.params.cat !== 'baterias') return res.status(404).json({ error: 'Solo disponible para baterías.' })
+    const items = leer('baterias')
+    const mapa = new Map()
+    for (const it of items) {
+      const g = String(it.grupo || '').trim().toUpperCase()
+      if (!g) continue
+      const arr = mapa.get(g) || []
+      arr.push(it)
+      mapa.set(g, arr)
+    }
+    const moda = vals => {
+      const c = new Map()
+      for (const v of vals) {
+        const k = v > 0 ? v : 0
+        c.set(k, (c.get(k) || 0) + 1)
+      }
+      const pos = [...c.entries()].filter(([k]) => k > 0).sort((a, b) => b[1] - a[1] || a[0] - b[0])
+      return pos.length ? pos[0][0] : ''
+    }
+    const grupos = [...mapa.entries()]
+      .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
+      .map(([grupo, arr]) => {
+        const usds = arr.map(x => Number(x.chatarra?.usd) || 0)
+        const bss = arr.map(x => Number(x.chatarra?.bs) || 0)
+        const bsmcs = arr.map(x => Number(x.chatarra?.bs_mc) || 0)
+        const mixto = new Set(usds).size > 1 || new Set(bss).size > 1 || new Set(bsmcs).size > 1
+        return {
+          grupo,
+          cantidad: arr.length,
+          chatarra_usd: moda(usds),
+          chatarra_bs: moda(bss),
+          chatarra_bs_mc: moda(bsmcs),
+          mixto,
+        }
+      })
+    res.json({ grupos })
+  })
+  cat.put('/chatarra-grupos', express.json(), (req, res) => {
+    try {
+      if (req.params.cat !== 'baterias') return res.status(404).json({ error: 'Solo disponible para baterías.' })
+      const lista = Array.isArray(req.body?.grupos) ? req.body.grupos : []
+      if (!lista.length) throw new Error('Envía al menos un grupo de batería.')
+      const numCh = (v, etiq) => {
+        if (v === '' || v == null) return 0
+        const n = Number(v)
+        if (!Number.isFinite(n) || n < 0) throw new Error(`${etiq} debe ser un número mayor o igual a 0.`)
+        return Math.round(n * 100) / 100
+      }
+      const porGrupo = new Map()
+      for (const g of lista) {
+        const k = String(g?.grupo || '').trim().toUpperCase()
+        if (!k) continue
+        const usd = numCh(g.chatarra_usd, `Chatarra Divisas del grupo ${k}`)
+        const bs = numCh(g.chatarra_bs, `Chatarra Bs CM del grupo ${k}`)
+        const bs_mc = numCh(g.chatarra_bs_mc, `Chatarra Bs Master del grupo ${k}`)
+        porGrupo.set(k, { usd, bs, bs_mc })
+      }
+      if (!porGrupo.size) throw new Error('No se encontró ningún grupo válido.')
+      const items = leer('baterias')
+      const ahora = new Date().toISOString()
+      let actualizadas = 0
+      const gruposTocados = new Set()
+      for (const it of items) {
+        const k = String(it.grupo || '').trim().toUpperCase()
+        if (!porGrupo.has(k)) continue
+        const { usd, bs, bs_mc } = porGrupo.get(k)
+        const ch = {}
+        if (usd > 0) ch.usd = usd
+        if (bs > 0) ch.bs = bs
+        if (bs_mc > 0) ch.bs_mc = bs_mc
+        if (Object.keys(ch).length) it.chatarra = ch
+        else delete it.chatarra
+        it.modificado_panel = ahora
+        actualizadas++
+        gruposTocados.add(k)
+      }
+      respaldar('baterias')
+      guardar('baterias', items)
+      res.json({ ok: true, grupos_actualizados: gruposTocados.size, baterias_actualizadas: actualizadas })
+    } catch (e) { res.status(400).json({ error: e.message }) }
+  })
   cat.get('/items', (req, res) => res.json(leer(req.params.cat).map(i => vista(req.params.cat, i))))
   cat.post('/items', (req, res) => {
     try {

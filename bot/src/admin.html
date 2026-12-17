@@ -177,7 +177,7 @@ details summary{cursor:pointer;font-weight:700}
 
 <!-- ===== LISTA DE PRODUCTOS ===== -->
 <section class="vista" id="v-lista">
-  <div class="cab"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div><h1 id="l-tit">Cauchos</h1><p class="sub" id="l-sub"></p></div><div class="vsel" id="csel" role="group" aria-label="Ciudad del inventario"><button type="button" data-ciudad="maracay" aria-pressed="true">Maracay</button><button type="button" data-ciudad="caracas" aria-pressed="false">Caracas</button></div><div id="pct-panel" style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:8px;flex-wrap:wrap"><div class="pctbox" id="pct-box" title="Porcentaje de aumento general en Bs (no toca artículos con % propio ni con Bs fijado manualmente)"><label for="pct-gen"><span id="pct-lbl">% Bs CM:</span><input id="pct-gen" type="number" min="0" max="200" step="0.5" inputmode="decimal" aria-label="Porcentaje general de aumento en Bs">%</label><button type="button" class="sec" id="pct-guardar">Aplicar</button></div><div class="pctbox" id="pct-mc-box" title="Porcentaje de aumento general en Bs para Master Cauchos (tasa $ BCV; no toca artículos con % propio ni Bs fijo)"><label for="pct-mc-gen">% Bs Master:<input id="pct-mc-gen" type="number" min="0" max="200" step="0.5" inputmode="decimal" aria-label="Porcentaje general de aumento en Bs Master Cauchos">%</label><button type="button" class="sec" id="pct-mc-guardar">Aplicar</button></div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><div class="pctbox" id="desc-box" title="Porcentaje de descuento en divisas que anuncia Nexo (vacío = automático según precios)"><label for="desc-gen"><span id="desc-lbl">% Desc. CM:</span><input id="desc-gen" type="number" min="0" max="99" step="0.5" inputmode="decimal" placeholder="Auto" aria-label="Porcentaje de descuento en divisas">%</label><button type="button" class="sec" id="desc-guardar">Guardar</button></div><div class="pctbox" id="desc-mc-box" title="Porcentaje de descuento en divisas que anuncia Nexo en Master Cauchos (vacío = automático)"><label for="desc-mc-gen">% Desc. Master:<input id="desc-mc-gen" type="number" min="0" max="99" step="0.5" inputmode="decimal" placeholder="Auto" aria-label="Porcentaje de descuento en divisas Master Cauchos">%</label><button type="button" class="sec" id="desc-mc-guardar">Guardar</button></div></div></div></div><div class="acciones"><details class="colmenu" id="colmenu" hidden><summary>Columnas</summary><div class="colbox" id="colbox"></div></details><div class="vsel" role="group" aria-label="Estilo de vista de la lista"><button type="button" data-vista="tarjetas" aria-pressed="true">Tarjetas</button><button type="button" data-vista="tabla" aria-pressed="false">Tabla tipo Excel</button></div><button id="nuevo">＋ Nuevo producto</button></div></div>
+  <div class="cab"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div><h1 id="l-tit">Cauchos</h1><p class="sub" id="l-sub"></p></div><div class="vsel" id="csel" role="group" aria-label="Ciudad del inventario"><button type="button" data-ciudad="maracay" aria-pressed="true">Maracay</button><button type="button" data-ciudad="caracas" aria-pressed="false">Caracas</button></div><div id="pct-panel" style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:8px;flex-wrap:wrap"><div class="pctbox" id="pct-box" title="Porcentaje de aumento general en Bs (no toca artículos con % propio ni con Bs fijado manualmente)"><label for="pct-gen"><span id="pct-lbl">% Bs CM:</span><input id="pct-gen" type="number" min="0" max="200" step="0.5" inputmode="decimal" aria-label="Porcentaje general de aumento en Bs">%</label><button type="button" class="sec" id="pct-guardar">Aplicar</button></div><div class="pctbox" id="pct-mc-box" title="Porcentaje de aumento general en Bs para Master Cauchos (tasa $ BCV; no toca artículos con % propio ni Bs fijo)"><label for="pct-mc-gen">% Bs Master:<input id="pct-mc-gen" type="number" min="0" max="200" step="0.5" inputmode="decimal" aria-label="Porcentaje general de aumento en Bs Master Cauchos">%</label><button type="button" class="sec" id="pct-mc-guardar">Aplicar</button></div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><div class="pctbox" id="desc-box" title="Porcentaje de descuento en divisas que anuncia Nexo (vacío = automático según precios)"><label for="desc-gen"><span id="desc-lbl">% Desc. CM:</span><input id="desc-gen" type="number" min="0" max="99" step="0.5" inputmode="decimal" placeholder="Auto" aria-label="Porcentaje de descuento en divisas">%</label><button type="button" class="sec" id="desc-guardar">Guardar</button></div><div class="pctbox" id="desc-mc-box" title="Porcentaje de descuento en divisas que anuncia Nexo en Master Cauchos (vacío = automático)"><label for="desc-mc-gen">% Desc. Master:<input id="desc-mc-gen" type="number" min="0" max="99" step="0.5" inputmode="decimal" placeholder="Auto" aria-label="Porcentaje de descuento en divisas Master Cauchos">%</label><button type="button" class="sec" id="desc-mc-guardar">Guardar</button></div></div></div></div><div class="acciones"><button type="button" class="sec" id="btn-chatarra-grupos" hidden>🔋 Chatarra por grupo</button><details class="colmenu" id="colmenu" hidden><summary>Columnas</summary><div class="colbox" id="colbox"></div></details><div class="vsel" role="group" aria-label="Estilo de vista de la lista"><button type="button" data-vista="tarjetas" aria-pressed="true">Tarjetas</button><button type="button" data-vista="tabla" aria-pressed="false">Tabla tipo Excel</button></div><button id="nuevo">＋ Nuevo producto</button></div></div>
   <div class="card">
     <div class="barra-h">
       <input id="q" placeholder="Buscar por marca, medida, grupo o tipo" aria-label="Buscar">
@@ -338,6 +338,20 @@ details summary{cursor:pointer;font-weight:700}
       <button type="button" class="sec" id="qfoto" style="margin-top:6px;min-height:34px">Quitar foto</button></div></div>
   </div></div>
   <div class="df"><p id="emsg" class="err" style="margin:0;flex:1"></p><span style="display:flex;gap:8px"><button type="button" class="sec" id="cancel">Cancelar</button><button id="guardar">Guardar</button></span></div>
+</form></dialog>
+<dialog id="dlg-chatarra" style="max-width:740px"><form id="f-chatarra" method="dialog">
+  <div class="dh"><h2>Chatarra por grupo de batería</h2><button type="button" class="sec" id="ch-cerrar" style="min-height:32px;padding:0 10px">✕</button></div>
+  <div class="db">
+    <p class="muted" style="margin:0 0 10px">Cambia el recargo de chatarra para <b>todas las baterías de cada grupo</b> de una sola vez (Divisas compartido, Bs CM y Bs Master manual). Deja vacío o en 0 si ese grupo no lleva recargo.</p>
+    <input id="ch-q" placeholder="Filtrar grupo (ej. 24, 27, 36, 4D…)" autocomplete="off" style="margin-bottom:10px;width:100%">
+    <div style="max-height:52vh;overflow:auto;border:1px solid var(--b);border-radius:10px">
+      <table class="xl" style="width:100%;margin:0">
+        <thead><tr><th style="text-align:left">Grupo</th><th>Divisas ($)</th><th>Bs CM</th><th>Bs Master</th></tr></thead>
+        <tbody id="ch-filas"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="df"><p id="ch-msg" class="err" style="margin:0;flex:1"></p><span style="display:flex;gap:8px"><button type="button" class="sec" id="ch-cancel">Cancelar</button><button id="ch-guardar">Guardar cambios</button></span></div>
 </form></dialog>
 <datalist id="marcas"></datalist><datalist id="dl-bmarcas"></datalist><datalist id="dl-marcas"></datalist><datalist id="grupos"></datalist><datalist id="tipos"></datalist><datalist id="presentaciones"></datalist><datalist id="tiposcaucho"><option value="HT"><option value="AT"><option value="MT"><option value="RT"><option value="Direccional"><option value="Mixto"></datalist>
 <div class="toast" id="toast" role="status"></div>
@@ -578,6 +592,7 @@ const pintarVista = () => $$('.vsel button[data-vista]').forEach(b => b.setAttri
 $$('.vsel button[data-vista]').forEach(b => b.onclick = () => { VISTA = b.dataset.vista; try { localStorage.setItem('vista_lista', VISTA) } catch (_) {} pag = 0; pintar() })
 function pintar() {
   pintarCiudad(); pintarVista(); pintarColumnas()
+  $('#btn-chatarra-grupos').hidden = CAT !== 'baterias'
   if (CAT !== 'compatibilidad') {
     const sedePct = esTablaEspecial() ? 'maracay' : CIUDAD
     $('#pct-lbl').textContent = sedePct === 'caracas' ? '% Bs CCS:' : '% Bs CM:'
@@ -653,6 +668,62 @@ $('#desc-guardar').onclick = () => guardarDescGeneral(CIUDAD)
 $('#desc-gen').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); guardarDescGeneral(CIUDAD) } }
 $('#desc-mc-guardar').onclick = () => guardarDescGeneral('master')
 $('#desc-mc-gen').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); guardarDescGeneral('master') } }
+let CH_GRUPOS = []
+function pintarChatarraGrupos() {
+  const q = ($('#ch-q').value || '').trim().toUpperCase()
+  const lista = q ? CH_GRUPOS.filter(g => g.grupo.includes(q)) : CH_GRUPOS
+  $('#ch-filas').innerHTML = lista.length
+    ? lista.map(g => `<tr data-ch-grupo="${esc(g.grupo)}">
+        <td style="text-align:left;padding:8px 10px"><b>Grupo ${esc(g.grupo)}</b> <small class="muted">(${g.cantidad} ${g.cantidad === 1 ? 'batería' : 'baterías'}${g.mixto ? ' · valores distintos' : ''})</small></td>
+        <td><input type="number" step="0.01" min="0" inputmode="decimal" data-ch-f="chatarra_usd" value="${esc(g.chatarra_usd)}" placeholder="0" style="width:92px"></td>
+        <td><input type="number" step="0.01" min="0" inputmode="decimal" data-ch-f="chatarra_bs" value="${esc(g.chatarra_bs)}" placeholder="0" style="width:92px"></td>
+        <td><input type="number" step="0.01" min="0" inputmode="decimal" data-ch-f="chatarra_bs_mc" value="${esc(g.chatarra_bs_mc)}" placeholder="0" style="width:92px"></td>
+      </tr>`).join('')
+    : '<tr><td colspan="4" class="muted" style="padding:14px;text-align:center">No hay grupos que coincidan.</td></tr>'
+}
+$('#btn-chatarra-grupos').onclick = async () => {
+  $('#ch-msg').textContent = ''
+  $('#ch-q').value = ''
+  $('#ch-filas').innerHTML = '<tr><td colspan="4" class="muted" style="padding:14px;text-align:center">Cargando grupos…</td></tr>'
+  $('#dlg-chatarra').showModal()
+  try {
+    const r = await api('GET', '/baterias/chatarra-grupos')
+    CH_GRUPOS = (r.grupos || []).map(g => ({ ...g, _orig: `${g.chatarra_usd}|${g.chatarra_bs}|${g.chatarra_bs_mc}` }))
+    pintarChatarraGrupos()
+  } catch (er) { $('#ch-msg').textContent = er.message }
+}
+$('#ch-q').oninput = pintarChatarraGrupos
+$('#ch-filas').addEventListener('input', e => {
+  const inp = e.target.closest('input[data-ch-f]'); if (!inp) return
+  const g = CH_GRUPOS.find(x => x.grupo === inp.closest('tr').dataset.chGrupo)
+  if (g) g[inp.dataset.chF] = inp.value
+})
+$('#ch-filas').addEventListener('keydown', e => {
+  const inp = e.target.closest('input[data-ch-f]'); if (!inp) return
+  if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault()
+    const tr = inp.closest('tr'), sig = e.key === 'ArrowUp' ? tr.previousElementSibling : tr.nextElementSibling
+    sig?.querySelector(`input[data-ch-f="${inp.dataset.chF}"]`)?.focus()
+  }
+})
+$('#ch-cerrar').onclick = $('#ch-cancel').onclick = () => $('#dlg-chatarra').close()
+$('#f-chatarra').onsubmit = async e => {
+  e.preventDefault()
+  $('#ch-msg').textContent = ''
+  const cambiados = CH_GRUPOS.filter(g => g.mixto || `${g.chatarra_usd}|${g.chatarra_bs}|${g.chatarra_bs_mc}` !== g._orig)
+  const enviar = cambiados.length ? cambiados : CH_GRUPOS
+  if (!enviar.length) { $('#dlg-chatarra').close(); return }
+  const btn = $('#ch-guardar'); btn.disabled = true
+  try {
+    const r = await api('PUT', '/baterias/chatarra-grupos', {
+      grupos: enviar.map(g => ({ grupo: g.grupo, chatarra_usd: g.chatarra_usd, chatarra_bs: g.chatarra_bs, chatarra_bs_mc: g.chatarra_bs_mc })),
+    })
+    $('#dlg-chatarra').close()
+    toast(`Chatarra actualizada en ${r.baterias_actualizadas} baterías (${r.grupos_actualizados} grupos)`)
+    await cargar()
+  } catch (er) { $('#ch-msg').textContent = er.message }
+  btn.disabled = false
+}
 for (const id of ['#q', '#fm', '#ord']) $(id).oninput = () => { pag = 0; pintar() }
 $('#prev').onclick = () => { pag--; pintar(); window.scrollTo(0, 0) }; $('#next').onclick = () => { pag++; pintar(); window.scrollTo(0, 0) }
 
