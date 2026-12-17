@@ -1222,8 +1222,14 @@ export async function ejecutar(nombre, input, ctx) {
       const rawMod = String(input.vehiculo_modelo || '')
       const pidioBase = /\b(NORMAL|SENCILL[OA]|BASIC[OA]|ESTANDAR|STANDARD|TRADICIONAL|CLASIC[OA])\b/i.test(rawMod)
       const qMar = canonCompatBat(input.vehiculo_marca)
-      const qMod = canonCompatBat(rawMod.replace(/\b(NORMAL|SENCILL[OA]|BASIC[OA]|ESTANDAR|STANDARD|TRADICIONAL|CLASIC[OA])\b/gi, ' '))
-      const toksMod = qMod.split(' ').filter(Boolean)
+      let qMod = canonCompatBat(rawMod.replace(/\b(NORMAL|SENCILL[OA]|BASIC[OA]|ESTANDAR|STANDARD|TRADICIONAL|CLASIC[OA])\b/gi, ' '))
+      let toksMod = qMod.split(' ').filter(Boolean)
+      if (toksMod.length > 1 && Array.isArray(ctx?.mensajesCliente) && ctx.mensajesCliente.length) {
+        const histCli = canonCompatBat(ctx.mensajesCliente.join(' '))
+        const SUBVER = new Set(['LIMITED', 'DESIGN', 'ADVANCE', 'HATCHBACK', 'SEDAN', 'POWER', 'BALITA', 'MOVE', 'TITANIUM', 'SPEED', 'SPORT', 'LT', 'LTZ', 'LS', 'GL', 'GLS', 'XLI', 'GLI'])
+        const filtrados = toksMod.filter(tk => !SUBVER.has(tk) || histCli.includes(tk))
+        if (filtrados.length) { toksMod = filtrados; qMod = filtrados.join(' ') }
+      }
       let filasSinAnio = compatibilidad().filter(c => {
         if (input.modelo_exacto && input.vehiculo_modelo) return c.modelo === input.vehiculo_modelo && (!qMar || canonCompatBat(c.marca) === qMar)
         const marC = canonCompatBat(c.marca), modC = canonCompatBat(c.modelo), fullC = `${marC} ${modC}`.trim()
@@ -1259,6 +1265,8 @@ export async function ejecutar(nombre, input, ctx) {
         }
       }
       if (modelosUnicos.length > 1) {
+        const pregVer = `Para ese vehículo${anioBat ? ' del año ' + anioBat : ''} tenemos estas versiones: ${modelosUnicos.join(', ')}. ¿Cuál versión específica tiene para confirmarle la batería exacta? 🔋`
+        if (ctx && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'baterias')) ctx.mensajeTotalCauchos = pregVer
         return {
           tienda: nombreTienda(tienda),
           falta_version_vehiculo: true,

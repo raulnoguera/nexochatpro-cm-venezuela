@@ -729,11 +729,12 @@ async function conversar(payload, ctx, acum) {
     return 'Nuestros precios son fijos y no son negociables (son los indicados en lista). Con gusto le atendemos en tienda con cualquiera de las opciones disponibles 🙌'
   }
   // Sin envíos nacionales / agencias / delivery (0 tokens)
-  if (ultimoCliente && /\b(hacen\s+env[ií]os?|realizan\s+env[ií]os?|env[ií]os?\s+(?:a|al|por|nacionales?|gratis)|env[ií]an\s+(?:a|al|por|mercanc[ií]a)|delivery|a\s+domicilio|entrega\s+a\s+domicilio|mrw|zoom|tealca|domesa|encomienda)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
+  if (ultimoCliente && /\b(hacen\s+env[ií]os?|realizan\s+env[ií]os?|env[ií]os?\s+(?:a|al|por|nacionales?|gratis)|env[ií]an\s+(?:a|al|por|mercanc[ií]a)|enviar\s+(?:a|al|por|mercanc[ií]a)|delivery|a\s+domicilio|entrega\s+a\s+domicilio|mrw|zoom|tealca|domesa|encomienda)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
     const baseEnv = 'No realizamos envíos (ni a Caracas ni al interior del país, tampoco por agencias de encomienda) ni entregas a domicilio o delivery 🙌\n\nTodas las compras y retiros son exclusivamente en nuestra tienda dentro del horario laboral.'
+    const prefSedes = /\b(d[oó]nde\s+tienen\s+sedes?|sedes?)\b/i.test(ultimoCliente.content) ? 'Contamos con sedes en Maracay y Caracas.\n\n' : ''
     return /\bcaracas\b/i.test(ultimoCliente.content)
-      ? `${baseEnv}\n\nSi busca disponibilidad en Caracas, puede escribir directamente a nuestra sede allá: https://wa.me/584243188302`
-      : baseEnv
+      ? `${prefSedes}${baseEnv}\n\nSi busca disponibilidad en Caracas, puede escribir directamente a nuestra sede allá: https://wa.me/584243188302`
+      : `${prefSedes}${baseEnv}`
   }
   // Cashea / financiamiento en Maracay (0 tokens): nunca insinuar que otra sede de Maracay sí tiene financiamiento
   if (ctx?.tienda === 'maracay' && ultimoCliente && /\b(cashea|financiam\w*|cuotas?|cr[eé]dito|krece|chollo|lysto|pagar por partes)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
