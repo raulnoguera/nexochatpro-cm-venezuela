@@ -1235,5 +1235,19 @@ try {
     assert.ok(!/oferta en divisas|oferta para pagos en divisas/i.test(ctxUnitBs.mensajeTotalCauchos))
   })
 
+  const ctxAnio91 = { conversationId: 1001, tienda: 'maracay', listasCauchos: [], clienteDioAnio: true, ultimoTextoCliente: '91' }
+  const rAnio91 = await ejecutar('buscar_baterias', { tienda: 'maracay', vehiculo_marca: 'Chevrolet', vehiculo_modelo: 'Aveo', anio: 91 }, ctxAnio91)
+  const ctxAnio91Txt = { conversationId: 1002, tienda: 'maracay', listasCauchos: [], clienteDioAnio: true, ultimoTextoCliente: '91' }
+  const rAnio91Txt = await ejecutar('buscar_baterias', { tienda: 'maracay', vehiculo_marca: 'Chevrolet', vehiculo_modelo: 'Aveo' }, ctxAnio91Txt)
+  ok('año de 2 dígitos en baterías: convierte 91 -> 1991 y no pierde el hilo con "Precio por f" tras aceite', async () => {
+    assert.equal(rAnio91.falta_anio_vehiculo, undefined)
+    assert.equal(rAnio91Txt.falta_anio_vehiculo, undefined)
+    const rPrecioF = await responder([
+      { message_type: 1, content: 'Excelente elección: aceite Shell 10W-40 SEMISINTÉTICO (Litro), disponible en tienda 🙌\n\n¿Cuántas unidades necesita consultar o desea nuestra dirección y horario?' },
+      { message_type: 0, content: 'Precio por f' },
+    ], { conversationId: 1003, tienda: 'maracay', marca: 'CM Maracay' }).catch(() => 'ok_llm')
+    assert.ok(!/¿De qué producto o servicio desea consultar/i.test(rPrecioF))
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

@@ -1371,7 +1371,17 @@ export async function ejecutar(nombre, input, ctx) {
     }
     if (input.marca) r = filtrarPorMarca(input.marca)
     let compat, filasCompatBat = []
-    const anioBat = bat && ctx?.clienteDioAnio === false ? undefined : input.anio
+    let anioNorm = Number(input.anio)
+    if (anioNorm >= 0 && anioNorm < 100 && Number.isFinite(anioNorm) && input.anio !== '' && input.anio != null) {
+      anioNorm = anioNorm >= 50 ? 1900 + anioNorm : 2000 + anioNorm
+    } else if (!anioNorm && bat && ctx?.clienteDioAnio) {
+      const txtA = [ctx?.ultimoTextoCliente, ...(Array.isArray(ctx?.mensajesCliente) ? ctx.mensajesCliente.slice(-3) : [])].filter(Boolean).join(' ')
+      const m4 = txtA.match(/\b(19[6-9]\d|20[0-2]\d)\b/)
+      const m2 = !m4 && txtA.match(/\b([6-9]\d|0\d|1\d|2[0-6])\b/)
+      if (m4) anioNorm = Number(m4[1])
+      else if (m2) { const v2 = Number(m2[1]); anioNorm = v2 >= 50 ? 1900 + v2 : 2000 + v2 }
+    }
+    const anioBat = bat && ctx?.clienteDioAnio === false ? undefined : (anioNorm || input.anio)
     if (bat && (input.vehiculo_marca || input.vehiculo_modelo)) {                     // el grupo sale SOLO de la tabla de compatibilidad, nunca de la memoria del modelo
       const rawMod = String(input.vehiculo_modelo || '')
       const pidioBase = /\b(NORMAL|SENCILL[OA]|BASIC[OA]|ESTANDAR|STANDARD|TRADICIONAL|CLASIC[OA])\b/i.test(rawMod)

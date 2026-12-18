@@ -528,7 +528,12 @@ function analizarConsultaBateria(mensajes) {
     }
   }
   const textosUser = mensajes.slice(inicio).filter(m => m.message_type === 0).map(m => String(m.content || ''))
-  return { dioAnio: textosUser.some(t => /\b(19[6-9]\d|20[0-2]\d)\b/.test(t)) }
+  const preguntoAnio = mensajes.slice(inicio).some(m => m.message_type === 1 && /de qu[eé] a[ñn]o es tu veh[ií]culo|a[ñn]o de su veh[ií]culo/i.test(m.content || ''))
+  const tieneAnio = t => /\b(19[6-9]\d|20[0-2]\d)\b/.test(t) ||
+    /\b(?:a[ñn]o|del?)\s+(?:[6-9]\d|0\d|1\d|2[0-6])\b/i.test(t) ||
+    (preguntoAnio && /^\s*(?:del?\s+|a[ñn]o\s+)?(?:[6-9]\d|0\d|1\d|2[0-6])\s*[.!?]*\s*$/i.test(t)) ||
+    /\b(?:uno|aveo|optra|corolla|spark|fiesta|corsa|hilux|fortuner|yaris|accent|elantra|tucson|explorer|lancer|signo|orinoco|centauro|arauca|turpial|camry|civic|accord|sentra|tiida|rio|cerato|sportage|vitara|swift|blazer|tahoe|silverado|f-?150|f-?350)\s+(?:[6-9]\d|0\d|1\d|2[0-6])\b/i.test(t)
+  return { dioAnio: textosUser.some(tieneAnio) }
 }
 
 function dioCantidadCauchosReal(texto, cantPrevMatch) {
@@ -943,7 +948,8 @@ async function conversar(payload, ctx, acum) {
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const tAmb = ultimoCliente.content || '', nAmb = norm(tAmb)
     const tieneRubroOItem = /\b(cauch\w*|llant\w*|neumatic\w*|bateri\w*|aceit\w*|lubricant\w*|filtr\w*|biciclet\w*|bicis?|scooter\w*|monopatin\w*|patineta\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|tren\s+delantero|bornes?|buji\w*|tuerc\w*|esparrag\w*|rin\s*\d|grupo\s*\w+|\d{3,4}\s*amp|\d{1,2}w\d{2}|litros?|galon|paila|sintetic\w*|mineral\w*|cashea|tarjeta\w*|ubicacion|direccion|horario|envio\w*|delivery|garantia\w*|cupon\w*|divisas?|dolares?|bolivares?|bs|iva|factura)\b/.test(nAmb) || PALABRAS_ELECCION_O_SERVICIO.test(nAmb)
-    const esAmbiguoSinRubro = !tieneRubroOItem && /\b(lista\s+de\s+precios?|ese\s+modelo|disponible|promoci[oó]n\w*|informaci[oó]n|cat[aá]logo|precios?)\b/.test(nAmb) && !mensajes.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢|🚲|🛴)/u.test(m.content || ''))
+    const yaEnConsulta = mensajes.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢|🚲|🛴)|Excelente elecci[oó]n|disponible en tienda|cat=|caucho|bater[ií]a|aceite|bicicleta|filtro|alineaci[oó]n|montura|balanceo|rotaci[oó]n|revisi[oó]n/iu.test(m.content || ''))
+    const esAmbiguoSinRubro = !tieneRubroOItem && !yaEnConsulta && /\b(lista\s+de\s+precios?|ese\s+modelo|disponible|promoci[oó]n\w*|informaci[oó]n|cat[aá]logo|precios?)\b/.test(nAmb)
     if (esAmbiguoSinRubro) {
       const esPrimero = !mensajes.some(m => m.message_type === 1)
       const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
