@@ -991,7 +991,7 @@ try {
     assert.match(rAudio, /no tenemos disposición de escuchar audios/i)
     assert.match(rFoto, /no podemos revisar fotos ni archivos/i)
     assert.match(rCita, /Atendemos por orden de llegada, debe llegar al menos 20 min antes de nuestra hora de cierre/)
-    assert.match(rCashea, /Cashea disponible[\s\S]*40%.*tres cuotas/i)
+    assert.match(rCashea, /Cashea disponible[\s\S]*40%[\s\S]*3 cuotas/i)
     assert.match(rTasaBs, /para pagos en bolívares, calculados a la tasa oficial del dólar BCV/i)
     assert.ok(!/son de referencia en d[oó]lares/i.test(rTasaBs))
     assert.match(rCupMc, /EN MASTER CAUCHOS[\s\S]*CAMBIO DE ACEITE GRATIS/)
