@@ -1106,28 +1106,39 @@ export async function ejecutar(nombre, input, ctx) {
     }
     const svsDisp = disp.map(tipoServicioCau)
     const garSuf = mixtoGar ? '' : `${fmtGarantia(garsDisp[0] ?? 5)} de garantía`
-    let incluyeCaucho
-    if (disp.length && svsDisp.every(s => s.tipo === 'sin')) {
-      const cmUnico = unico(svsDisp.filter(s => s.cm), 'cm')
-      const notaSin = cmUnico
-        ? `(No incluye servicios de instalación; costo de montura: ${cmUnico} por caucho).`
-        : '(No incluye servicios de instalación).'
-      incluyeCaucho = garSuf ? `✅ INCLUYE:  ${garSuf}.\n${notaSin}` : notaSin
-    } else if (disp.length && svsDisp.every(s => s.tipo === 'custom') && new Set(svsDisp.map(s => s.txt)).size === 1) {
-      const baseSv = svsDisp[0].txt
-      incluyeCaucho = garSuf ? `✅ INCLUYE:  ${baseSv} + ${garSuf}.` : `✅ INCLUYE:  ${baseSv}.`
-    } else {
+    const pctCauMont = pctGeneralBs('cauchos', esMaster ? 'master' : tienda)
+    const fmtCm = (raw, enDivisa) => {
+      const m = String(raw || '').match(/^\s*\$?\s*(\d+(?:[.,]\d+)?)\s*(?:\$|USD)?\s*$/i)
+      if (!m) return raw
+      const n = Number(m[1].replace(',', '.'))
+      const val = enDivisa ? n : (pctCauMont > 0 ? calcUsdBs(n, pctCauMont) : n)
+      return `${val}${enDivisa && esMaster ? '$' : ''}`
+    }
+    const armarIncluye = (enDivisa) => {
+      if (disp.length && svsDisp.every(s => s.tipo === 'sin')) {
+        const cmUnico = unico(svsDisp.filter(s => s.cm), 'cm')
+        const notaSin = cmUnico
+          ? `(No incluye servicios de instalación; costo de montura: ${fmtCm(cmUnico, enDivisa)} por caucho).`
+          : '(No incluye servicios de instalación).'
+        return garSuf ? `✅ INCLUYE:  ${garSuf}.\n${notaSin}` : notaSin
+      }
+      if (disp.length && svsDisp.every(s => s.tipo === 'custom') && new Set(svsDisp.map(s => s.txt)).size === 1) {
+        const baseSv = svsDisp[0].txt
+        return garSuf ? `✅ INCLUYE:  ${baseSv} + ${garSuf}.` : `✅ INCLUYE:  ${baseSv}.`
+      }
       const lineaBase = garSuf
         ? `✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + ${garSuf}.`
         : '✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración.'
       const tieneSin = svsDisp.some(s => s.tipo === 'sin')
       const soloParaLlevar = tieneSin && disp.filter((_, i) => svsDisp[i].tipo === 'sin').every(x => /para llevar/i.test(x.marca || ''))
-      incluyeCaucho = tieneSin
+      return tieneSin
         ? `${lineaBase}\n${soloParaLlevar ? '(La opción «Para llevar» no incluye servicios de instalación).' : '(Las opciones marcadas sin servicios no incluyen instalación).'}`
         : lineaBase
     }
-    const conFactura = pideFacturaFiscal(ctx), pieFis = pieFiscal(conFactura)
+    const incluyeCauchoBs = armarIncluye(false), incluyeCauchoDiv = armarIncluye(true)
     const modoCau = modoCotizacionPedido(ctx?.ultimoTextoCliente, { esCauchoConCantidad: Boolean(cantCauchos), monedaPreferida: ctx?.monedaPreferidaCliente }) || 'ambos'
+    const incluyeCaucho = modoCau === 'divisas' ? incluyeCauchoDiv : incluyeCauchoBs
+    const conFactura = pideFacturaFiscal(ctx), pieFis = pieFiscal(conFactura)
     if ((input.marca || input.codigo) && cantCauchos && disp.length >= 1 && disp.every(x => x.cantidad_impar_no_permitida) && ctx) {
       const tasaHoy = await tasaPara(t.moneda_bs)
       const medTxt = (disp[0].medida || '').replace(/R/i, '/')
@@ -1263,8 +1274,8 @@ export async function ejecutar(nombre, input, ctx) {
         return `${avisoFaltaPed}🛞 ${medSlash}${etiqSet}${sub}\n\n${linL(baseDisp)}`
       }
       listas = {
-        mensaje_lista_bs: `${armarCuerpoCau(false)}\n\n${incluye}\n\n${pieListaBs(t, esMaster)}`,
-        mensaje_lista_divisas: `${armarCuerpoCau(true)}\n\n${incluye}\n\n${pieUsd}`,
+        mensaje_lista_bs: `${armarCuerpoCau(false)}\n\n${incluyeCauchoBs}\n\n${pieListaBs(t, esMaster)}`,
+        mensaje_lista_divisas: `${armarCuerpoCau(true)}\n\n${incluyeCauchoDiv}\n\n${pieUsd}`,
         mensaje_oferta_divisas: ofertaDivisasDe(baseDisp, null, esMaster, 'cauchos'),
       }
       if (Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.clave === `cauchos:${med}`)) {
