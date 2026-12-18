@@ -612,7 +612,7 @@ async function conversar(payload, ctx, acum) {
     const pregQueVerif = turnoBotPrevio.some(m => /¿Qué desea verificar exactamente\?|revisar fotos ni archivos/i.test(m.content || ''))
     const hablaDePago = /\b(un\s+pago|pago\s*movil|pagomovil|binance|zelle|transferencia\w*|usdt|deposito\w*|voucher|comprobante\s+de\s+pago|pago)\b/.test(nVer)
     const pideVerif = /\b(verific\w*|confirm\w*|chequ\w*|revis\w*|validar?)\b/.test(nVer)
-    const otroRubroVerif = /\b(cupon\w*|aceit\w*|filtr\w*|cauch\w*|llant\w*|bateri\w*|biciclet\w*|bicis?|scooter\w*|monopatin\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*)\b/.test(nVer)
+    const otroRubroVerif = /\b(cupon\w*|aceit\w*|filtr\w*|cauch\w*|llant\w*|bateri\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|monopatin\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*)\b/.test(nVer)
     if (!otroRubroVerif && ((pideVerif && hablaDePago) || (pregQueVerif && (hablaDePago || /^(por favor|xf|ayuda|si|eso)$/i.test(nVer))))) {
       return 'No verificamos pagos por esta vía, debe acercarse a caja para que le verifiquen 🙌'
     }
@@ -838,7 +838,7 @@ async function conversar(payload, ctx, acum) {
     const pideDirTrasPreg = (veniaDeRefMaster || turnoBotPrevio.some(m => /desea nuestra direcci[oó]n y horario/i.test(m.content || ''))) &&
       /^(si|si por favor|por favor|claro|dale|ok|okay|si gracias|direccion|ubicacion|horario|si direccion|si ubicacion|si la direccion|si pasame la direccion|si enviame la direccion|si enviamela|si pasamela|si porfa)$/.test(tDir)
     const pideDirDirecta = /\b(ubicacion|direccion|mapa|donde\s+(?:estan|quedan|queda\s+la\s+tienda)|como\s+llego)\b/.test(tDir) &&
-      !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|scooter\w*|monopatin\w*|patineta\w*|precio|cuanto|cuesta|vale|cotiz\w*|alineacion|montura|balanceo|garantia|caracas)\b/.test(tDir) &&
+      !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|monopatin\w*|patineta\w*|precio|cuanto|cuesta|vale|cotiz\w*|alineacion|montura|balanceo|garantia|caracas)\b/.test(tDir) &&
       !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')
     if (veniaDeRefMaster && (pideDirTrasPreg || pideDirDirecta)) {
       return 'Nuestra tienda aliada Master Cauchos está ubicada en:\n\nLa Pirelli de Parque Aragua. Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay Edo. Aragua.\n🕒 Lunes a Sábado: 8:00 am - 5:30 pm\n📲 WhatsApp: https://wa.me/584144885724\n📍 https://maps.app.goo.gl/R27ovfXRWT6QmL5W7'
@@ -969,7 +969,7 @@ async function conversar(payload, ctx, acum) {
   // Respuesta cordial cuando el cliente escribe algo sin especificar el producto/servicio (ej. respuesta a estado de WhatsApp: "Envíame la lista de precio porfa", "Tienes ese modelo disponible?")
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const tAmb = ultimoCliente.content || '', nAmb = norm(tAmb)
-    const tieneRubroOItem = /\b(cauch\w*|llant\w*|neumatic\w*|bateri\w*|aceit\w*|lubricant\w*|filtr\w*|biciclet\w*|bicis?|scooter\w*|monopatin\w*|patineta\w*|alinea\w*|alienaci[oó]n|balance\w*|montur\w*|rotaci\w*|revisi\w*|tren\s+delantero|bornes?|buji\w*|tuerc\w*|esparrag\w*|rin\s*\d|grupo\s*\w+|\d{3,4}\s*amp|\d{1,2}w\d{2}|litros?|galon|paila|sintetic\w*|mineral\w*|cashea|tarjeta\w*|ubicacion|direccion|horario|envio\w*|delivery|garantia\w*|cupon\w*|divisas?|dolares?|bolivares?|bs|iva|factura)\b/.test(nAmb) || PALABRAS_ELECCION_O_SERVICIO.test(nAmb)
+    const tieneRubroOItem = /\b(cauch\w*|llant\w*|neumatic\w*|bateri\w*|aceit\w*|lubricant\w*|filtr\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|monopatin\w*|patineta\w*|alinea\w*|alienaci[oó]n|balance\w*|montur\w*|rotaci\w*|revisi\w*|tren\s+delantero|bornes?|buji\w*|tuerc\w*|esparrag\w*|rin\s*\d|grupo\s*\w+|\d{3,4}\s*amp|\d{1,2}w\d{2}|litros?|galon|paila|sintetic\w*|mineral\w*|cashea|tarjeta\w*|ubicacion|direccion|horario|envio\w*|delivery|garantia\w*|cupon\w*|divisas?|dolares?|bolivares?|bs|iva|factura)\b/.test(nAmb) || PALABRAS_ELECCION_O_SERVICIO.test(nAmb)
     const yaEnConsulta = mensajes.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢|🚲|🛴)|Excelente elecci[oó]n|disponible en tienda|cat=|caucho|bater[ií]a|aceite|bicicleta|filtro|alineaci[oó]n|montura|balanceo|rotaci[oó]n|revisi[oó]n/iu.test(m.content || ''))
     const esAmbiguoSinRubro = !tieneRubroOItem && !yaEnConsulta && /\b(lista\s+de\s+precios?|ese\s+modelo|disponible|promoci[oó]n\w*|informaci[oó]n|cat[aá]logo|precios?)\b/.test(nAmb)
     if (esAmbiguoSinRubro) {

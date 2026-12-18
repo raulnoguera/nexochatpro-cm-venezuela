@@ -1911,7 +1911,7 @@ export async function ejecutar(nombre, input, ctx) {
     if (!tienda) return FALTA_TIENDA
     const STOP_OTROS = new Set(['O', 'Y', 'E', 'U', 'DE', 'DEL', 'LA', 'EL', 'LOS', 'LAS', 'PARA', 'CON', 'POR', 'UN', 'UNA', 'PRECIO', 'MODELOS', 'MODELO'])
     const SINONIMOS_OTROS = [
-      ['SCOOTER', 'MONOPATIN', 'PATINETA'],
+      ['SCOOTER', 'SCOTER', 'ESCOTER', 'ESCUTER', 'SCCOTER', 'MONOPATIN', 'PATINETA'],
     ]
     const normSinTilde = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
     const palabras = String(input.texto ?? '').split(/\s+/).map(p => normSinTilde(p).replace(/[^A-Z0-9]/g, '')).filter(p => p && !STOP_OTROS.has(p))
