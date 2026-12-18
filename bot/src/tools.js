@@ -51,6 +51,39 @@ export function sugerirMedidasCercanas(medidaTexto, tienda, max = 5) {
     .map(x => x.med)
   return { rin, medidas }
 }
+// Detecta medidas métricas de 3 partes con error de tipeo (ej. "2005/55 R 16", "1750/70/13", "205/555/16") y busca la medida exacta más probable en inventario
+export function sugerirMedidaMalEscrita(texto, tienda) {
+  const m = String(texto || '').toUpperCase().replace(/,/g, '.').match(/\b(\d{2,4})\s*[\/\-R\s]+\s*(\d{1,3})\s*[\/\-R\s]*(?:RIN\b|R)?\s*(\d{1,3}(?:[.,]5)?)\b/)
+  if (!m || !tienda) return null
+  const [, aRaw, bRaw, cRaw] = m
+  const dist1 = (s, t) => {
+    if (s === t) return 0
+    if (Math.abs(s.length - t.length) > 1) return 99
+    let i = 0, j = 0, dif = 0
+    while (i < s.length && j < t.length) {
+      if (s[i] === t[j]) { i++; j++; continue }
+      if (++dif > 1) return 99
+      if (s.length > t.length) i++; else if (t.length > s.length) j++; else { i++; j++ }
+    }
+    return dif + (s.length - i) + (t.length - j)
+  }
+  const cands = []
+  const vistos = new Set()
+  for (const x of inventario()) {
+    if (!enCiudad(x, tienda) || disponibilidad(x.stock, tienda).estado === 'agotado') continue
+    const pm = String(x.medida || '').toUpperCase().match(/^(\d{3})\/(\d{2})R(\d{2}(?:\.5)?)$/)
+    if (!pm) continue
+    const [, ax, bx, cx] = pm
+    if (vistos.has(x.medida)) continue
+    vistos.add(x.medida)
+    const da = dist1(aRaw, ax), db = dist1(bRaw, bx), dc = dist1(cRaw, cx)
+    if (da + db + dc <= 1) cands.push({ medida: x.medida.replace(/R/i, '/'), score: da + db + dc })
+    else if (bx === bRaw && cx === cRaw) cands.push({ medida: x.medida.replace(/R/i, '/'), score: 2 + Math.abs(Number(aRaw) - Number(ax)) / 100 })
+  }
+  cands.sort((p, q) => p.score - q.score)
+  if (!cands.length) return null
+  return { escrita: `${aRaw}/${bRaw}/${cRaw}`, sugerenciaPrincipal: cands[0].medida, opciones: cands.slice(0, 4).map(c => c.medida) }
+}
 const TIENDA = { type: 'string', enum: ['maracay', 'caracas'], description: 'Ciudad donde el cliente comprará. Si no la sabes, pregúntala antes.' }
 
 export const definiciones = [
@@ -840,7 +873,7 @@ function modoCotizacionPedido(textoCliente, { esCauchoConCantidad = false, moned
   if (pideAmbos) return 'ambos'
   if (pideBs && !pideDiv) return 'bs'
   if (pideDiv && !pideBs) return 'divisas'
-  if (pidePrecio || esCauchoConCantidad) return monedaPreferida || 'ambos'
+  if (pidePrecio || esCauchoConCantidad) return monedaPreferida || 'bs'
   return null
 }
 
@@ -1225,7 +1258,9 @@ export async function ejecutar(nombre, input, ctx) {
         mensaje_oferta_divisas: ofertaDivisasDe(baseDisp, null, esMaster, 'cauchos'),
       }
       if (Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.clave === `cauchos:${med}`)) {
-        const basePregunta = 'Puede revisar las opciones en el enlace enviado arriba e indicarnos qué marca le interesa y cuántas unidades necesita 🙌'
+        const basePregunta = cantPedidaSinMarca > 0
+          ? 'Puede revisar las opciones disponibles en esa cantidad en el enlace enviado arriba e indicarnos qué marca le interesa 🙌'
+          : 'Puede revisar las opciones en el enlace enviado arriba e indicarnos qué marca le interesa y cuántas unidades necesita 🙌'
         const preguntaUnidades = enPar.length
           ? (enPar.length === disp.length
               ? `${basePregunta}\n(Esta medida disponible se vende en cantidades pares: 2, 4, 6…).`

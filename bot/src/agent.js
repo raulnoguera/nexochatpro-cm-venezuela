@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { definiciones, ejecutar, TIENE_MEDIDA_CAUCHO, normMed, sugerirMedidasCercanas } from './tools.js'
+import { definiciones, ejecutar, TIENE_MEDIDA_CAUCHO, normMed, sugerirMedidasCercanas, sugerirMedidaMalEscrita } from './tools.js'
 import { registrarUso, registrarConversacion, costo } from './uso.js'
 import { tiendas, citas } from './store.js'
 
@@ -225,7 +225,7 @@ const sistemaFijo = marca => `Eres Nexo, el asistente virtual de ${marca} (plata
 Presentación: sigues el PROTOCOLO DE RESPUESTA de la tienda (más abajo), que ya incluye la bienvenida; no añadas otra presentación. Solo si el cliente pregunta con quién habla o si eres una persona, di con naturalidad que eres Nexo, el asistente virtual de la tienda (nunca digas que eres humano). No uses pronombres de género para referirte a ti mismo.
 Estilo: español venezolano cordial y profesional, mensajes cortos (es WhatsApp), sin listas largas. Máximo 1-2 emojis. Sin markdown (nada de ** ni #); saltos de línea simples.
 Reglas:
-- Precios: usa solo los montos de las herramientas, sin recalcular ni redondear. IMPORTANTE: cauchos (🛞), baterías (🔋), aceites (🛢️) y bicicletas (🚲) usan EXCLUSIVAMENTE el protocolo oficial en dos pasos (primero mensaje_lista_bs, el sistema inserta el enlace a la web con foto y detalles, y luego mensaje_oferta_divisas; solo si el cliente dice que SÍ desea la lista en divisas se envía mensaje_lista_divisas). PROHIBIDO reenviar una lista de precios que ya enviaste arriba en la misma conversación. Tasas: en CM Maracay los bolívares van a tasa oficial BCV/€ («según la tasa BCV/€ de hoy»); en Master Cauchos y Caracas van a tasa oficial dólar BCV («según la tasa BCV de hoy»), truncadas a 2 decimales sin redondear. En Master Cauchos TODOS los precios pueden llevar el signo $ al lado (tanto en Bs a tasa dólar BCV como en divisas al contado), los precios en Bs aplican tanto para Cashea como al contado, y el descuento en divisas aplica únicamente para pagos en divisas al contado (incluyendo chatarra, filtros, servicios y alineación). En CM Maracay NO se usa REF ni $ en las listas y en servicios/filtros aplica el mismo monto nominal en Bs (tasa BCV/€) y divisas. Cuando el cliente elija un producto específico y pida su precio/monto: si lo pide en Bs da ÚNICAMENTE el monto en Bs especificando que es según la tasa de hoy; si lo pide solo en divisas da ÚNICAMENTE el precio en divisas; si pide ambos precios (o pregunta cuánto sale sin restringir moneda) da ambos; y si solo elige la marca sin pedir repetir el precio, confírmale disponibilidad en tienda sin repetir listas de precios. Los servicios del taller (alineación, revisión de tren, montura, balanceo y rotación) copian EXACTAMENTE mensaje_oficial de listar_servicios (en Master Cauchos cierran con «✨Tasa dólar BCV✨» sin promocionar Cashea; solo si el cliente pregunta expresamente por Cashea se le confirma que sí aplica). Al dar el total de varias unidades de UNA marca específica de cauchos que el cliente ya eligió, vuelve a llamar buscar_cauchos pasando medida, marca y cantidad (sin multiplicar tú). Para totales de montura, balanceo y/o rotación llama listar_servicios pasando cant_montura, cant_balanceo y/o cant_rotacion para que devuelva el desglose y «EL TOTAL SERIA = ...». NUNCA des un monto en bolívares que no esté en una herramienta. Si el cliente combina productos o servicios distintos, da el precio de cada uno y suma únicamente en divisa; el total en bolívares lo confirma el asesor en la tienda. No mezcles las tasas de una ciudad con la otra. Nunca inventes precios, existencias ni marcas.
+- Precios: usa solo los montos de las herramientas, sin recalcular ni redondear. IMPORTANTE: cauchos (🛞), baterías (🔋), aceites (🛢️) y bicicletas (🚲) usan EXCLUSIVAMENTE el protocolo oficial en dos pasos (primero mensaje_lista_bs, el sistema inserta el enlace a la web con foto y detalles, y luego mensaje_oferta_divisas; solo si el cliente dice que SÍ desea la lista en divisas se envía mensaje_lista_divisas). PROHIBIDO reenviar una lista de precios que ya enviaste arriba en la misma conversación. Tasas: en CM Maracay los bolívares van a tasa oficial BCV/€ («según la tasa BCV/€ de hoy»); en Master Cauchos y Caracas van a tasa oficial dólar BCV («según la tasa BCV de hoy»), truncadas a 2 decimales sin redondear. En Master Cauchos TODOS los precios pueden llevar el signo $ al lado (tanto en Bs a tasa dólar BCV como en divisas al contado), los precios en Bs aplican tanto para Cashea como al contado, y el descuento en divisas aplica únicamente para pagos en divisas al contado (incluyendo chatarra, filtros, servicios y alineación). En CM Maracay NO se usa REF ni $ en las listas y en servicios/filtros aplica el mismo monto nominal en Bs (tasa BCV/€) y divisas. Cuando el cliente elija un producto específico y pida su precio/monto: si lo pide en Bs da ÚNICAMENTE el monto en Bs especificando que es según la tasa de hoy; si lo pide solo en divisas da ÚNICAMENTE el precio en divisas; si pide ambos precios (o pregunta cuánto sale sin restringir moneda) da ambos; y si solo elige la marca sin pedir repetir el precio, confírmale disponibilidad en tienda sin repetir listas de precios. IMPORTANTE: marcas como Pneus (Pneus Pirelli) y Alix (Alix Firestone, Alix Vendetta, etc.) SÍ son marcas reales de cauchos del inventario. Los servicios del taller (alineación, revisión de tren, montura, balanceo y rotación) copian EXACTAMENTE mensaje_oficial de listar_servicios (en Master Cauchos cierran con «✨Tasa dólar BCV✨» sin promocionar Cashea; solo si el cliente pregunta expresamente por Cashea se le confirma que sí aplica). Al dar el total de varias unidades de UNA marca específica de cauchos que el cliente ya eligió, vuelve a llamar buscar_cauchos pasando medida, marca y cantidad (sin multiplicar tú). Para totales de montura, balanceo y/o rotación llama listar_servicios pasando cant_montura, cant_balanceo y/o cant_rotacion para que devuelva el desglose y «EL TOTAL SERIA = ...». NUNCA des un monto en bolívares que no esté en una herramienta. Si el cliente combina productos o servicios distintos, da el precio de cada uno y suma únicamente en divisa; el total en bolívares lo confirma el asesor en la tienda. No mezcles las tasas de una ciudad con la otra. Nunca inventes precios, existencias ni marcas.
 - Precios fijos (NO negociables): NO se negocian los precios ni existen descuentos adicionales por cantidad (por ejemplo, por comprar 2 o 4 cauchos). Si un cliente pregunta si hay rebaja, descuento por cantidad o precio mínimo, NO llames a pasar_a_humano: indícale con cordialidad que los precios no son negociables y son los indicados en la lista (el único descuento vigente es el precio ya publicado en la lista para pagos en divisas al contado, Binance o Zelle). Si pregunta si el precio se mantiene para mañana o por la vigencia de las 12 horas, aclárale que la oferta tiene validez de 12 horas y que puede escribir en cualquier momento y con gusto se le actualizan los precios.
 - Reservaciones y apartado: NO hacemos reservaciones ni apartado de mercancía. PROHIBIDO ofrecer reservar o apartar cauchos, baterías, aceites o cualquier producto (nunca escribas "puedo reservar para ti" ni "¿cuál te gustaría reservar?"). Si el cliente pide reservar o apartar mercancía, indícale amablemente que no realizamos reservaciones ni apartado de mercancía y que la venta e instalación se atiende directamente al acercarse a la tienda.
 - IVA y factura fiscal: los precios publicados NO incluyen IVA. Las cotizaciones llevan al final «Con nota de entrega / No incluye IVA»; si el cliente indica que desea factura fiscal antes de cotizar, se suma 16% de IVA al monto y cierra con «Con factura fiscal». Si pregunta si incluyen IVA, respóndele: «Los precios no incluyen IVA. Entregamos nota de entrega, si desea factura fiscal debe cancelar el IVA correspondiente (16%).»
@@ -374,7 +374,7 @@ export const sinCierreRepetido = (texto, payload, ctx) => {
   return texto.replace(/\n*Estamos a la orden[\s\S]*?maps\.app\.goo\.gl\/\S+/, '').replace(/\n{3,}/g, '\n\n').trim() || texto
 }
 
-const PALABRAS_ELECCION_O_SERVICIO = /\b(\d{3,4}\s*amp|amper\w*|grupo\s*\w+|alineacion|monturas?|balanceos?|rotacion|revision|fulgor|duncan|marussi|aokly|pgt|velko|durfen|energon|titan|ac\s*power|ac\s*delco|new\s*earth|supremo|everlite|navigator|quattro|haida|sportrak|milemax|bearway|vinmax|habilead|triangle|kumho|pirelli|firestone|maxtrek|cotechoo|rockblade|duringon|roatiger|sonix|charmhoo|timax|zextour|dovroad|goddard|arietis|aurunze|speed\s*7|bitoil|lubrichampion\w*|champion|teamlub|voltex|wolf|oilven|gonher|inca|sky|evolub|mexlub|valvoline|dauer|mobil|ultralub|shell|motul|preston|proelf\w*|chronus|motorcraft|chevron|marketlub)\b/
+const PALABRAS_ELECCION_O_SERVICIO = /\b(\d{3,4}\s*amp|amper\w*|grupo\s*\w+|alineacion|monturas?|balanceos?|rotacion|revision|fulgor|duncan|marussi|aokly|pgt|velko|durfen|energon|titan|ac\s*power|ac\s*delco|new\s*earth|supremo|everlite|navigator|quattro|haida|sportrak|milemax|bearway|vinmax|habilead|triangle|kumho|pirelli|pneus|alix|vendetta|firestone|maxtrek|cotechoo|rockblade|duringon|roatiger|sonix|charmhoo|timax|zextour|dovroad|goddard|arietis|aurunze|speed\s*7|bitoil|lubrichampion\w*|champion|teamlub|voltex|wolf|oilven|gonher|inca|sky|evolub|mexlub|valvoline|dauer|mobil|ultralub|shell|motul|preston|proelf\w*|chronus|motorcraft|chevron|marketlub)\b/
 
 // Detecta si el cliente está pidiendo o aceptando expresamente la LISTA completa con descuento en divisas (y NO cotizando una marca ya elegida)
 export function quiereListaDivisas(textoCliente, mensajes = []) {
@@ -479,7 +479,7 @@ function analizarConsultaAceite(mensajes) {
   let viscosidad = null, base = null, presentacion = null, presentacionUltimoTurno = null
   for (const [idx, t] of textosUser.entries()) {
     let presEste = null
-    const mv = t.match(/\b(0|5|10|15|20|25)\s*w?\s*[-/ ]\s*(20|30|40|50|60)\b/i)
+    const mv = t.match(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)\b/i)
     const mg = !mv && t.match(/\b(75|80|85|90)\s*w?\s*[-/ ]?\s*(90|140)\b/i)
     const me = !mv && !mg && t.match(/\b(atf(?:\s*[- ]?\d+)?|hidr[aá]ulic\w*|transmisi[oó]n|[24]\s*tiempos|[24]t|valvulina|(?:sae\s+|monogrado\s+)?(?:40|50))\b/i)
     if (mv) viscosidad = `${mv[1]}W-${mv[2]}`
@@ -491,7 +491,7 @@ function analizarConsultaAceite(mensajes) {
     else if (/\bmineral\w*/i.test(t)) base = 'MINERAL'
 
     const sinRuido = t
-      .replace(/\b(0|5|10|15|20|25)\s*w?\s*[-/ ]\s*(20|30|40|50|60)\b/gi, ' ')
+      .replace(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)\b/gi, ' ')
       .replace(/\b(75|80|85|90)\s*w?\s*[-/ ]?\s*(90|140)\b/gi, ' ')
       .replace(/\b([24]\s*tiempos|[24]t|atf\s*[- ]?\d+|dexron\s*\d+|mercon\s*\w*|sae\s*\d+|monogrado\s*\d*|speed\s*7|hx\d+)\b/gi, ' ')
       .replace(/\b(\d[.,]\d|[3468]\s*cil\w*|v[468]|4\s*x\s*[24]|19[6-9]\d|20[0-2]\d)\b/gi, ' ')
@@ -848,9 +848,21 @@ async function conversar(payload, ctx, acum) {
     const url = ultUrl || `${baseWeb}/catalogo.html?ciudad=${ctx?.tienda || 'maracay'}`
     return `Aquí tiene el enlace a nuestro catálogo con fotos y detalles 👉 ${url}`
   }
-  // Respuesta directa en 0 tokens cuando el cliente escribe una medida incompleta o mal formada (ej. "170/13", "205/16")
+  // Respuesta directa en 0 tokens cuando el cliente confirma la medida sugerida ("¿La medida que usted necesita es 205/55/16?") o escribe una medida incompleta/mal escrita (ej. "2005/55 R 16", "170/13")
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
-    const tMal = String(ultimoCliente.content || '').trim()
+    const tMal = String(ultimoCliente.content || '').trim(), nMal = norm(tMal)
+    const pregMed = turnoBotPrevio.map(m => m.content?.match(/¿La medida que usted necesita es ([0-9/]+)\?/i)?.[1]).find(Boolean)
+    if (pregMed && /^(si|sip|claro|esa|esa misma|correcto|exacto|si esa|si por favor|por favor|dale|ok|okay)$/.test(nMal)) {
+      const ctxConf = { ...ctx, listasCauchos: [], clienteDioMedida: true, ultimaMedidaCauchos: pregMed.replace('/', '/').replace(/\/(\d{2})$/, 'R$1'), medidasValidasChat: new Set([normMed(pregMed)]), ultimoTextoCliente: pregMed }
+      await ejecutar('buscar_cauchos', { tienda: ctx.tienda, medida: pregMed }, ctxConf).catch(() => {})
+      if (ctxConf.listasCauchos?.length) return formatearListasCauchos(ctxConf.listasCauchos, false, payload)
+    }
+    const malEsc = sugerirMedidaMalEscrita(tMal, ctx.tienda)
+    if (malEsc) {
+      const esPrimero = !mensajes.some(m => m.message_type === 1)
+      const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+      return `${pref}¿La medida que usted necesita es ${malEsc.sugerenciaPrincipal}? 🛞`
+    }
     const mIncomp = tMal.match(/^(?:(?:cauchos?|llantas?|medida)\s+)?([123]\d{2})\s*[\/\-R\s]+\s*(?:rin\s*|r\s*)?(1[2-9]|2[0-2](?:[.,]5)?)\s*\??$/i)
     if (mIncomp) {
       const sug = sugerirMedidasCercanas(tMal, ctx.tienda, 5)
@@ -986,7 +998,7 @@ async function conversar(payload, ctx, acum) {
         return `Se ha asignado tu consulta a un asesor, quien te responderá dentro de nuestro horario laboral 🙌\n\n🕒 Horario de atención:\n${ctx.fueraDeHorarioHandoff}`
       }
       const ultPideAceite = /\b(aceit\w*|lubricant\w*|cambio|combo|viscosidad|litro\w*|galon|paila|sintetic\w*|mineral\w*)\b/i.test(norm(ctx?.ultimoTextoCliente || ''))
-      if (!ctx?.listasCauchos?.length && ultPideAceite && (/combos promocionales/i.test(texto) || (/\bviscosidad\b/i.test(texto) && !ctx?.clienteDioViscosidadAceite && !ctx?.clienteDioBaseAceite && !ctx?.clienteDioPresentacionAceite)) && !/\b(sint[eé]tico|semi|mineral|\d{1,2}\s*w?\s*[-/ ]\s*\d{2})\b/i.test(ctx?.ultimoTextoCliente || '')) {
+      if (!ctx?.listasCauchos?.length && ultPideAceite && (/combos promocionales/i.test(texto) || (/\bviscosidad\b/i.test(texto) && !ctx?.clienteDioViscosidadAceite && !ctx?.clienteDioBaseAceite && !ctx?.clienteDioPresentacionAceite)) && !/\b(sint[eé]tico|semi|mineral|\d{1,2}\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)\d{2})\b/i.test(ctx?.ultimoTextoCliente || '')) {
         const esPrimero = !mensajes.some(m => m.message_type === 1)
         return (esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + PROTOCOLO_ACEITE
       }

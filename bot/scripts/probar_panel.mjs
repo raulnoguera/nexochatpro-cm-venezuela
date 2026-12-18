@@ -1210,5 +1210,30 @@ try {
     assert.match(rBatNoArrastra.mensaje_lista_bs, /800 AMP[\s\S]*850 AMP[\s\S]*900 AMP/)
   })
 
+  await api('POST', '/cauchos/items', { marca: 'Habilead', medida: '205/55R16', usd: 49, cm: 4, mc: 2 })
+  const rMalEsc = await responder([
+    { message_type: 0, content: 'Hola precios cauchos' },
+    { message_type: 1, content: '¿Qué medida exacta de cauchos necesita? 🛞' },
+    { message_type: 0, content: '2005/55 R 16' },
+  ], { conversationId: 998, tienda: 'maracay', marca: 'CM Maracay' })
+  const rConfMalEsc = await responder([
+    { message_type: 1, content: rMalEsc },
+    { message_type: 0, content: 'Si' },
+  ], { conversationId: 998, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('medida mal escrita (2005/55 R 16): pregunta si necesita 205/55/16 y al confirmar "Si" envía la lista', () => {
+    assert.equal(rMalEsc, '¿La medida que usted necesita es 205/55/16? 🛞')
+    assert.match(rConfMalEsc, /^🛞 205\/55\/16[\s\S]*-Habilead = /)
+  })
+
+  const ctxAc15w40 = { conversationId: 999, tienda: 'maracay', listasCauchos: [], clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: '15w40 semi sintético 4 litros' }
+  const rAc15w40 = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '15W-40 SEMISINTETICO', presentacion: '4 Litros' }, ctxAc15w40)
+  const ctxUnitBs = { conversationId: 1000, tienda: 'maracay', ultimaMedidaCauchos: '235/75R15', ultimoTextoCliente: 'La unidad de Compasal a como' }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75R15', marca: 'Compasal' }, ctxUnitBs)
+  ok('aceite 15w40 y cotización solo Bs por defecto: reconoce 15w40 pegado y no muestra divisas si no las pidieron', () => {
+    assert.match(rAc15w40.mensaje_lista_bs, /15W-40 SEMISINTETICO/)
+    assert.match(ctxUnitBs.mensajeTotalCauchos, /Monto en Bs = /)
+    assert.ok(!/oferta en divisas|oferta para pagos en divisas/i.test(ctxUnitBs.mensajeTotalCauchos))
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
