@@ -818,14 +818,26 @@ async function conversar(payload, ctx, acum) {
     }
     if ((pideDirTrasPreg || pideDirDirecta) && sedeDe(ctx).cierre) return sedeDe(ctx).cierre
   }
+  // Solicitud de datos para concretar pago a distancia (Binance, Zelle, Pago Móvil, transferencia): pasar a asesor humano inmediato
+  const rafagaCliente = mensajes.slice(mensajes.map(m => m.message_type).lastIndexOf(1) + 1).filter(m => m.message_type === 0).map(m => m.content || '').join('\n')
+  const nRaf = norm(rafagaCliente)
+  const pideDatosPago = /\b(correo|datos?|cuenta|id|numero|telefono|wallet|billetera)\b[\s\S]{0,45}\b(binance|zelle|pago\s*movil|transferencia|pagar|cancelar|abonar)\b/.test(nRaf) ||
+    /\b(binance|zelle|pago\s*movil|transferencia)\b[\s\S]{0,45}\b(correo|datos?|cuenta|numero|pas\w*|envi\w*|pagar|cancelar|concretar)\b/.test(nRaf)
+  if (ctx?.tienda && pideDatosPago && !TIENE_MEDIDA_CAUCHO.test(rafagaCliente)) {
+    await ejecutar('pasar_a_humano', { motivo: 'Cliente solicita datos para concretar pago a distancia' }, ctx).catch(() => {})
+    if (ctx?.fueraDeHorarioHandoff) {
+      return `Se ha asignado tu consulta a un asesor, quien te responderá dentro de nuestro horario laboral 🙌\n\n🕒 Horario de atención:\n${ctx.fueraDeHorarioHandoff}`
+    }
+    return 'Con gusto, te comunico de inmediato con un asesor para facilitarte los datos de pago y concretar tu compra 🙌'
+  }
   // Si ya se envió la dirección y el cliente confirma que pasará por la tienda (0 tokens): frase de reafirmación, sin repetir dirección ni horario
   if (ctx?.tienda && ultimoCliente) {
     const mapaDir = (sedeDe(ctx).cierre || '').match(/maps\.app\.goo\.gl\/\S+/)?.[0]
     const yaEnvioDir = mapaDir && mensajes.some(m => m.message_type === 1 && m.content?.includes(mapaDir))
-    const tVis = norm(ultimoCliente.content || '')
+    const tVis = nRaf || norm(ultimoCliente.content || '')
     const confirmaVisita = /\b(paso|pasare|pasaria|pasamos|pasaremos|ire|iria|voy|vamos|llego|llegare|llegaria|nos vemos|me doy una vuelta|estare (?:por )?alla|alla nos vemos|voy para alla|en la tarde|manana|hoy mismo)\b/.test(tVis)
-    const esPregunta = /\?|\b(precio|cuanto|cuesta|hay|tienen|tiene|cual|cuales|como|donde|que\s+hora|horario|direccion)\b/.test(tVis)
-    if (yaEnvioDir && confirmaVisita && !esPregunta && tVis.length <= 120 && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content)) {
+    const esPregunta = /\?/.test(rafagaCliente) || /\b(precio|cuanto|cuesta|hay|tienen|tiene|cual|cuales|como|donde|que\s+hora|horario|direccion|correo|binance|zelle|pago)\b/.test(tVis)
+    if (yaEnvioDir && confirmaVisita && !esPregunta && tVis.length <= 140 && !TIENE_MEDIDA_CAUCHO.test(rafagaCliente)) {
       return mensajes.length % 2 === 0 ? 'Excelente, le esperamos ✨' : 'Perfecto, estamos atentos ✨'
     }
   }

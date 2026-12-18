@@ -1185,5 +1185,24 @@ try {
     assert.match(rCantGrande.mensaje_lista_bs, /^Por los momentos en 235\/75\/15 ninguna marca cuenta con las 30 unidades disponibles[\s\S]*solo queda \d+ disponible|quedan \d+ disponibles/)
   })
 
+  const ctxPagoDist = { conversationId: 995, tienda: 'maracay', marca: 'CM Maracay' }
+  const rPagoDist = await responder([
+    { message_type: 1, content: rDirCm },
+    { message_type: 0, content: 'Me puede pasar el correo para cancelar por binance?' },
+    { message_type: 0, content: 'Soy de San Juan' },
+    { message_type: 0, content: 'Iría mañana a retirarlo' },
+  ], ctxPagoDist)
+  ok('pago a distancia en ráfaga: pide correo Binance aunque el último mensaje diga que irá mañana -> pasa a asesor humano', () => {
+    assert.equal(ctxPagoDist.handoff, true)
+    assert.match(rPagoDist, /asesor.*datos de pago/i)
+  })
+
+  const ctx35x18 = { conversationId: 996, tienda: 'maracay', ultimoTextoCliente: '35x12.50R18' }
+  const r35x18 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '35x12.50R18' }, ctx35x18)
+  ok('medida americana rin 18+ (35x12.50R18): se reconoce como medida válida e informa falta de disponibilidad', () => {
+    assert.equal(r35x18.sin_medida, undefined)
+    assert.match(ctx35x18.mensajeTotalCauchos, /no contamos con disponibilidad en la medida 35X12\.50\/18/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
