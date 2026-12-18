@@ -43,6 +43,8 @@ export const addLabels = async (conv, labels) => {
   return api('POST', `/conversations/${conv}/labels`, { labels: [...new Set([...payload, ...labels])] })
 }
 export const contacto = async id => (await api('GET', `/contacts/${id}`)).payload
+export const buscarContacto = async q => (await api('GET', `/contacts/search?q=${encodeURIComponent(q)}`)).payload
+export const conversacionesContacto = async id => (await api('GET', `/contacts/${id}/conversations`)).payload
 export const updateContact = (id, data) => api('PUT', `/contacts/${id}`, data)
 export const history = async conv => (await api('GET', `/conversations/${conv}/messages`)).payload
 export const abiertas = async () =>

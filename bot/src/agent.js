@@ -586,6 +586,14 @@ async function conversar(payload, ctx, acum) {
         PALABRAS_ELECCION_O_SERVICIO.test(norm(txtAdj))
       )
       if (!tieneDatoConcreto) {
+        const nAdj = norm(txtAdj)
+        const pideVerifPago = /\b(pago\w*|binance|zelle|pago\s*movil|pagomovil|transferencia\w*|usdt|deposito\w*|voucher|referencia)\b/.test(nAdj)
+        if (pideVerifPago) {
+          return 'No verificamos pagos por esta vía, debe acercarse a caja para que le verifiquen 🙌'
+        }
+        if (/\b(verific\w*|comprob\w*)\b/.test(nAdj) && !/\b(cupon\w*|aceit\w*|filtr\w*|cauch\w*|bateri\w*|biciclet\w*)\b/.test(nAdj)) {
+          return 'En este momento no podemos revisar fotos ni archivos por este medio 🙌 ¿Qué desea verificar exactamente?'
+        }
         return 'En este momento no podemos revisar fotos ni archivos por este medio; para poder atenderle, por favor indíquenos su solicitud por escrito 🙌'
       }
     }
@@ -598,6 +606,20 @@ async function conversar(payload, ctx, acum) {
   const idxPrevC = previosAntesUlt.map(m => m.message_type).lastIndexOf(0)
   const turnoBotPrevio = previosAntesUlt.slice(idxPrevC + 1).filter(m => m.message_type === 1)
   const cantPrevMatch = clientesPrevios.length >= 2 ? String(clientesPrevios.at(-2).content || '').trim().match(SOLO_CANTIDAD_CAUCHOS) : null
+  // Verificación de pagos / comprobantes (0 tokens): si dice solo "para verificar" preguntamos qué desea verificar; si dice pago/binance/zelle/pago móvil -> remitir a caja
+  if (ultimoCliente) {
+    const tVer = String(ultimoCliente.content || '').trim(), nVer = norm(tVer)
+    const pregQueVerif = turnoBotPrevio.some(m => /¿Qué desea verificar exactamente\?|revisar fotos ni archivos/i.test(m.content || ''))
+    const hablaDePago = /\b(un\s+pago|pago\s*movil|pagomovil|binance|zelle|transferencia\w*|usdt|deposito\w*|voucher|comprobante\s+de\s+pago|pago)\b/.test(nVer)
+    const pideVerif = /\b(verific\w*|confirm\w*|chequ\w*|revis\w*|validar?)\b/.test(nVer)
+    const otroRubroVerif = /\b(cupon\w*|aceit\w*|filtr\w*|cauch\w*|llant\w*|bateri\w*|biciclet\w*|bicis?|scooter\w*|monopatin\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*)\b/.test(nVer)
+    if (!otroRubroVerif && ((pideVerif && hablaDePago) || (pregQueVerif && (hablaDePago || /^(por favor|xf|ayuda|si|eso)$/i.test(nVer))))) {
+      return 'No verificamos pagos por esta vía, debe acercarse a caja para que le verifiquen 🙌'
+    }
+    if (!otroRubroVerif && pideVerif && !hablaDePago && tVer.length <= 60) {
+      return '¿Qué desea verificar exactamente? 🙌'
+    }
+  }
   if (ctx) {
     ctx.adjunto = null
     ctx.adjuntoDespues = null
@@ -868,7 +890,7 @@ async function conversar(payload, ctx, acum) {
       const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
       return `${pref}¿La medida que usted necesita es ${malEsc.sugerenciaPrincipal}? 🛞`
     }
-    const mIncomp = tMal.match(/^(?:(?:cauchos?|llantas?|medida)\s+)?([123]\d{2})\s*[\/\-R\s]+\s*(?:rin\s*|r\s*)?(1[2-9]|2[0-2](?:[.,]5)?)\s*\??$/i)
+    const mIncomp = tMal.match(/^(?:(?:cauchos?|llantas?|medida)\s+)?([123]\d{2})\s*[\/\-R\s]+\s*(?:rings?\s*|r\s*)?(1[2-9]|2[0-2](?:[.,]5)?)\s*\??$/i)
     if (mIncomp) {
       const sug = sugerirMedidasCercanas(tMal, ctx.tienda, 5)
       const esPrimero = !mensajes.some(m => m.message_type === 1)
@@ -882,7 +904,7 @@ async function conversar(payload, ctx, acum) {
   // En Master Cauchos (donde también venden bicicletas por rin), si solo dicen "Precio rin 16" sin aclarar si es bicicleta o caucho, preguntar primero (0 tokens)
   if (ctx?.tienda === 'maracay' && /master/i.test(ctx?.marca || '') && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const tRin = ultimoCliente.content || '', nRin = norm(tRin)
-    const mRinSuelto = tRin.match(/\brin\s*(12|14|16|18|20|22|24|26|29)\b/i)
+    const mRinSuelto = tRin.match(/\b(?:rings?|rin)\s*(12|14|16|18|20|22|24|26|29)\b/i)
     const aclaraRubro = /\b(cauch\w*|llant\w*|neumatic\w*|vehicul\w*|carro\w*|camion\w*|camionet\w*|biciclet\w*|bicis?|montur\w*|balance\w*|rotaci\w*)\b/.test(nRin)
     const histRubro = turnoBotPrevio.some(m => /🚲|bicicleta|caucho para veh[ií]culo|medida exacta de cauchos/i.test(m.content || ''))
     if (mRinSuelto && !aclaraRubro && !histRubro) {
@@ -895,13 +917,13 @@ async function conversar(payload, ctx, acum) {
   if (ctx?.tienda && ultimoCliente) {
     const tCau = ultimoCliente.content || '', nCau = norm(tCau)
     const yaPidioMedida = turnoBotPrevio.some(m => /medida exacta de cauchos|Ind[ií]queme la medida/i.test(m.content || ''))
-    const soloRin = /\brin\s*1[2-9]\b|\brin\s*2[0-2](?:[.,]5)?\b/i.test(tCau)
-    const noSabeMedida = /\b(no\s+(?:se|conozco|tengo|recuerdo)|donde\s+(?:veo|sale|aparece)|cual\s+medida)\b/.test(nCau) && (yaPidioMedida || /\b(cauch\w*|llant\w*|rin\s*\d)\b/.test(nCau))
+    const soloRin = /\b(?:rings?|rin)\s*1[2-9]\b|\b(?:rings?|rin)\s*2[0-2](?:[.,]5)?\b/i.test(tCau)
+    const noSabeMedida = /\b(no\s+(?:se|conozco|tengo|recuerdo)|donde\s+(?:veo|sale|aparece)|cual\s+medida)\b/.test(nCau) && (yaPidioMedida || /\b(cauch\w*|llant\w*|rings?\s*\d|rin\s*\d)\b/.test(nCau))
     const pideCauSinMedida = !TIENE_MEDIDA_CAUCHO.test(tCau) &&
       !PALABRAS_ELECCION_O_SERVICIO.test(nCau) &&
       !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|iva|factur\w*|fiscal|descuent\w*|rebaj\w*|negoci\w*|apart\w*|reserv\w*|citas?|agend\w*|horari\w*|direcci\w*|ubicaci\w*|divisas?|dolares?|zelle|binance|bolivares?|bs|cashea|bornes?|buji\w*|tuerc\w*|esparrag\w*|garanti\w*|reclam\w*|compre|dano|falla|oferta|vigencia|mantener|manana)\b/.test(nCau) &&
       !/\b([1-9]\d?\s*(?:cauchos?|unidades?|llantas?)|solo\s+un\w*|un[oa]\s+sol[oa]|un\s+par|dos\s+cauchos|cuatro\s+cauchos)\b/.test(nCau) &&
-      (noSabeMedida || /\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(nCau) || (/^\s*(?:es\s+|de\s+|para\s+)?rin\s*\d{2}\b/i.test(tCau) && yaPidioMedida))
+      (noSabeMedida || /\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(nCau) || (/^\s*(?:es\s+|de\s+|para\s+)?(?:rings?|rin)\s*\d{2}\b/i.test(tCau) && yaPidioMedida))
     if (pideCauSinMedida) {
       const esPrimero = !mensajes.some(m => m.message_type === 1)
       const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''

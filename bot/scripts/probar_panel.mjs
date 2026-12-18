@@ -1263,5 +1263,31 @@ try {
     assert.match(rBatSoloMarcaAmp.mensaje_oficial, /marca, modelo y año de su vehículo, o el grupo/i)
   })
 
+  const rSoloRing = await responder([{ message_type: 0, content: 'Bns tardes.en cuánto tiene el caucho ring 13 perfil bajo??' }], { conversationId: 1007, tienda: 'maracay', marca: 'Master Cauchos' })
+  ok('caucho "ring 13", "165.70 ring 13", "165 /70 ring 13", "Perfil bajo.ring 13... 165/70" y "175/70A/13"', () => {
+    assert.equal(TIENE_MEDIDA_CAUCHO.test('165.70 ring 13'), true)
+    assert.equal(TIENE_MEDIDA_CAUCHO.test('165 /70 ring 13'), true)
+    assert.equal(TIENE_MEDIDA_CAUCHO.test('Perfil bajo.ring 13... 165/70'), true)
+    assert.equal(TIENE_MEDIDA_CAUCHO.test('175/70A/13'), true)
+    assert.equal(normMed('165.70 ring 13'), '16570R13')
+    assert.equal(normMed('165 /70 ring 13'), '16570R13')
+    assert.equal(normMed('175/70A/13'), '17570R13')
+    assert.ok(normMed('Perfil bajo.ring 13... 165/70').includes('16570R13'))
+    assert.match(rSoloRing, /lateral del caucho|175\/70\/13/i)
+  })
+
+  const rFotoVerif = await responder([{ message_type: 0, content: 'Para verificar', attachments: [{ file_type: 'image' }] }], { conversationId: 1008, tienda: 'maracay', marca: 'CM Maracay' })
+  const rVerifPorFavor = await responder([
+    { message_type: 0, content: 'Para verificar', attachments: [{ file_type: 'image' }] },
+    { message_type: 1, content: rFotoVerif },
+    { message_type: 0, content: 'Por favor' },
+  ], { conversationId: 1009, tienda: 'maracay', marca: 'CM Maracay' })
+  const rVerifZelle = await responder([{ message_type: 0, content: 'Quiero verificar un zelle' }], { conversationId: 1010, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('verificación de pago (foto "Para verificar" -> pregunta qué desea verificar -> "binance"/"por favor" -> remitir a caja)', () => {
+    assert.match(rFotoVerif, /¿Qué desea verificar exactamente\?/)
+    assert.match(rVerifPorFavor, /No verificamos pagos por esta vía, debe acercarse a caja/i)
+    assert.match(rVerifZelle, /No verificamos pagos por esta vía, debe acercarse a caja/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

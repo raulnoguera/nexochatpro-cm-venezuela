@@ -27,10 +27,43 @@ const SOLO_PRUEBA = new Set((process.env.BOT_PRUEBA_INBOX_IDS || '').split(',').
 // Contactos de prueba (ids de Chatwoot, BOT_PRUEBA_CONTACT_IDS="6"): en las bandejas en prueba Nexo siempre les responde, aunque la conversación sea nueva y no tenga etiqueta.
 const CONTACTOS_PRUEBA = new Set((process.env.BOT_PRUEBA_CONTACT_IDS || '').split(',').map(x => x.trim()).filter(Boolean).map(Number))
 const CLAVE_PRUEBA_MSG = (process.env.META_CLAVE_PRUEBA || '#prueba').toLowerCase()
+const ALERTAS_TELEFONOS = (process.env.ALERTAS_WHATSAPP_TELEFONOS || '+584127577485,+584141902877').split(',').map(x => x.trim()).filter(Boolean)
+const alertasEnviadas = new Map()
 const fallos = new Map()
+
+async function alertarErrorEnvio(c, ult) {
+  const err = ult.content_attributes?.external_error || 'Error de envío en WhatsApp'
+  const clave = `${c.inbox_id}:${err}`
+  const ahora = Date.now()
+  if (ahora - (alertasEnviadas.get(clave) || 0) < 30 * 60 * 1000) return
+  alertasEnviadas.set(clave, ahora)
+  const info = await contextoDeBandeja(c.inbox_id).catch(() => ({ canal: `Inbox ${c.inbox_id}` }))
+  const sanas = bandejas.lista.filter(b => b.id !== c.inbox_id && b.channel_type === 'Channel::Whatsapp')
+  const preferidas = sanas.filter(b => !SOLO_PRUEBA.has(b.id))
+  const idsSanas = new Set((preferidas.length ? preferidas : sanas).map(b => b.id))
+  const textoAlerta = `🚨 *ALERTA ERROR DE ENVÍO*\nCanal: ${info.canal || `Inbox ${c.inbox_id}`}\nConversación: #${c.id}\nError: ${err}`
+  console.error('🚨 ALERTA ENVÍO:', clave, `conv=${c.id}`)
+  for (const tel of ALERTAS_TELEFONOS) {
+    try {
+      const lista = await cw.buscarContacto(tel.replace(/\D/g, ''))
+      const cont = (lista || []).find(x => (x.phone_number || '').includes(tel.replace(/\D/g, '').slice(-10))) || lista?.[0]
+      if (!cont) continue
+      const convs = await cw.conversacionesContacto(cont.id)
+      const dest = (convs || []).filter(x => idsSanas.has(x.inbox_id)).sort((a, b) => (b.last_activity_at || 0) - (a.last_activity_at || 0))[0]
+      if (dest) await cw.sendMessage(dest.id, textoAlerta)
+    } catch (e) {
+      console.error('No se pudo enviar alerta WhatsApp a', tel, e.message)
+    }
+  }
+}
+
 async function revisar() {
   for (const c of await cw.abiertas()) {
     if (!PERMITIDAS.has(c.inbox_id)) continue
+    const ultMsg = c.last_non_activity_message
+    if (ultMsg?.message_type === 1 && ultMsg?.status === 'failed' && Date.now() / 1000 - (ultMsg.created_at || 0) < 3600) {
+      alertarErrorEnvio(c, ultMsg).catch(e => console.error('Alerta envio:', e.message))
+    }
     if (SOLO_PRUEBA.has(c.inbox_id) && !c.labels?.includes('prueba') && !CONTACTOS_PRUEBA.has(c.meta?.sender?.id)) {
       // Los revisores de Meta y las pruebas pueden activar a Nexo escribiendo la clave (#prueba) en el mensaje: se etiqueta sola.
       const u = c.last_non_activity_message
