@@ -22,7 +22,7 @@ const garantiaAnios = x => {
 }
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 export const normMed = s => String(s || '').toUpperCase().replace(/\bRIN\b/g, 'R').replace(/\b([123]\d5)([3-8][05])(1[2-9]|2[0-2])(?!\d)/g, '$1/$2R$3').replace(/(\d{2,3})\s*[\/\-R\s]+\s*(\d{2,3})\s*[\/\-R\s]+R?\s*(\d{2}(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/(\b1[789]5)\s*[\/\-R\s]+R?\s*(1[45])(?!\d)/g, '$1/$2').replace(/\b([5-9]|1[012])[.,]([05])\s*[\/\-R\s]+R?\s*(1[2-6]|20)(?!\d)/g, '$1$20R$3').replace(/\b((?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+R?\s*(1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/g, '$1R$2').replace(/[^A-Z0-9]/g, '')
-export const TIENE_MEDIDA_CAUCHO = /\b[123]\d5[3-8][05](?:1[2-9]|2[0-2])(?!\d)|\b[123]\d{2}\s*[\/\-R\s]\s*\d{2}\s*[\/\-R\s]*(?:RIN\b|R)?\s*[12]\d(?:[.,]5)?(?!\d)|\b1[789]5\s*(?:[\/\-]\s*1[45]|(?:RIN\b|R)\s*1[45])(?!\d)|\b3[0-9]\s*[xX*\/ ]\s*\d{1,2}[.,]\d{1,2}\s*[\/\-R\s]*(?:RIN\b|R)?\s*(?:1[4-9]|2[0-2])(?!\d)|\b(?:(?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+(?:RIN\b|R)?\s*(?:1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/i
+export const TIENE_MEDIDA_CAUCHO = /\b[123]\d5[3-8][05](?:1[2-9]|2[0-2])(?!\d)|\b[123]\d{2}\s*[\/\-R\s]\s*\d{2}\s*[\/\-R\s]*(?:RIN\b|R)?\s*[12]\d(?:[.,]5)?(?!\d)|\b1[789]5\s*(?:[\/\-]\s*1[45]|(?:RIN\b|R)\s*1[45])(?!\d)|\b3[0-9]\s*[xX*\/ ]\s*\d{1,2}(?:[.,]\d{1,2})?\s*[\/\-R\s]*(?:RIN\b|R)?\s*(?:1[4-9]|2[0-2])(?!\d)|\b(?:(?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+(?:RIN\b|R)?\s*(?:1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/i
 
 // Sugiere medidas disponibles más cercanas en el mismo rin cuando el cliente escribe una medida mal o agotada (ej. 170/13 o 170/65/13)
 export function sugerirMedidasCercanas(medidaTexto, tienda, max = 5) {
@@ -1262,11 +1262,7 @@ export async function ejecutar(nombre, input, ctx) {
     if (!tienda) return FALTA_TIENDA
     const bat = nombre === 'buscar_baterias'
     if (bat && !ctx?.ultimoContextoBat && (input.vehiculo_marca || input.vehiculo_modelo)) {
-      const txtU = norm(ctx?.ultimoTextoCliente || '')
-      if (txtU) {
-        if (input.amperaje && !new RegExp(`\\b${input.amperaje}\\b`).test(txtU)) input = { ...input, amperaje: undefined }
-        if (input.marca && !txtU.includes(norm(input.marca))) input = { ...input, marca: undefined }
-      }
+      input = { ...input, amperaje: undefined, marca: undefined }
     }
     if (bat && !input.amperaje && ctx?.ultimoTextoCliente) {
       const mAmp = String(ctx.ultimoTextoCliente).match(/\b(\d{3,4})\s*amp\w*\b/i)
