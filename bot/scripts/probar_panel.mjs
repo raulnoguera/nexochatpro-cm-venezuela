@@ -1161,8 +1161,8 @@ try {
   const rAmbiguoEstado = await responder([{ message_type: 0, content: 'Buwn dia tienes ese modelo disponible?' }], { conversationId: 990, tienda: 'maracay', marca: 'Master Cauchos' })
   const rAmbiguoLista = await responder([{ message_type: 0, content: 'Envíame la lista de precio porfa' }], { conversationId: 991, tienda: 'maracay', marca: 'Master Cauchos' })
   ok('Cashea nivel y respuestas ambiguas de estado: nunca responde con combos de aceite', () => {
-    assert.match(rNivel6Promo, /inicial del 40% y tres cuotas[\s\S]*no tenemos promociones especiales por nivel/i)
-    assert.match(rNivel6Inic, /inicial del 40% y tres cuotas/i)
+    assert.match(rNivel6Promo, /Niveles 3 al 6: desde 40%[\s\S]*3 cuotas[\s\S]*no tenemos promociones especiales por nivel/i)
+    assert.match(rNivel6Inic, /Nivel 1: desde 60%[\s\S]*Niveles 3 al 6: desde 40%[\s\S]*3 cuotas/i)
     assert.match(rAmbiguoEstado, /¿De qué producto o servicio desea consultar disponibilidad y precios\?/i)
     assert.match(rAmbiguoLista, /¿De qué producto o servicio desea consultar disponibilidad y precios\?/i)
     assert.ok(!/combos promocionales|viscosidad/i.test(rNivel6Promo + rAmbiguoEstado + rAmbiguoLista))
