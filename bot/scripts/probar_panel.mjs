@@ -1048,6 +1048,7 @@ try {
     assert.equal(rFueraDom.fuera_de_horario_laboral, true)
     assert.equal(rEnHora.fuera_de_horario_laboral, undefined)
     assert.equal(normMed('750/16'), normMed('7.50R16'))
+    assert.equal(normMed('7.5/16'), normMed('7.50R16'))
     assert.equal(normMed('7.50/16'), normMed('7.50R16'))
     assert.equal(normMed('750R16'), normMed('7.50R16'))
     assert.equal(normMed('825/16'), normMed('8.25R16'))

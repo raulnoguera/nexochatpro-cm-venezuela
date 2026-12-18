@@ -21,7 +21,7 @@ const garantiaAnios = x => {
   return n > 0 ? n : null
 }
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '')
-export const normMed = s => String(s || '').toUpperCase().replace(/\bRIN\b/g, 'R').replace(/\b([123]\d5)([3-8][05])(1[2-9]|2[0-2])(?!\d)/g, '$1/$2R$3').replace(/(\d{2,3})\s*[\/\-R\s]+\s*(\d{2,3})\s*[\/\-R\s]+R?\s*(\d{2}(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/(\b1[789]5)\s*[\/\-R\s]+R?\s*(1[45])(?!\d)/g, '$1/$2').replace(/\b((?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+R?\s*(1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/g, '$1R$2').replace(/[^A-Z0-9]/g, '')
+export const normMed = s => String(s || '').toUpperCase().replace(/\bRIN\b/g, 'R').replace(/\b([123]\d5)([3-8][05])(1[2-9]|2[0-2])(?!\d)/g, '$1/$2R$3').replace(/(\d{2,3})\s*[\/\-R\s]+\s*(\d{2,3})\s*[\/\-R\s]+R?\s*(\d{2}(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/(\b1[789]5)\s*[\/\-R\s]+R?\s*(1[45])(?!\d)/g, '$1/$2').replace(/\b([5-9]|1[012])[.,]([05])\s*[\/\-R\s]+R?\s*(1[2-6]|20)(?!\d)/g, '$1$20R$3').replace(/\b((?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+R?\s*(1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/g, '$1R$2').replace(/[^A-Z0-9]/g, '')
 export const TIENE_MEDIDA_CAUCHO = /\b[123]\d5[3-8][05](?:1[2-9]|2[0-2])(?!\d)|\b[123]\d{2}\s*[\/\-R\s]\s*\d{2}\s*[\/\-R\s]*(?:RIN\b|R)?\s*[12]\d(?:[.,]5)?(?!\d)|\b1[789]5\s*(?:[\/\-]\s*1[45]|(?:RIN\b|R)\s*1[45])(?!\d)|\b3[0-7]\s*[xX*\/ ]\s*\d{1,2}[.,]\d{1,2}\s*[\/\-R\s]*(?:RIN\b|R)?\s*1[567](?!\d)|\b(?:(?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+(?:RIN\b|R)?\s*(?:1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/i
 
 // Sugiere medidas disponibles más cercanas en el mismo rin cuando el cliente escribe una medida mal o agotada (ej. 170/13 o 170/65/13)
@@ -1178,17 +1178,34 @@ export async function ejecutar(nombre, input, ctx) {
     }
     let listas = {}
     if (!cantCauchos && !input.marca && !input.codigo && med && disp.length) {
-      const tit = `🛞 ${med.replace(/R/i, '/')}`
-      const titBs = esMaster ? `${tit}\n${SUB_MASTER_BS}` : tit
+      const medSlash = med.replace(/R/i, '/')
       const sufD = esMaster ? '$' : ''
       const incluye = incluyeCaucho
-      const ordBs = [...disp].sort((a, b) => (a.pagando_en_bolivares_equivale_usd ?? a.pagando_en_dolares_usd) - (b.pagando_en_bolivares_equivale_usd ?? b.pagando_en_dolares_usd))
-      const ordUsd = [...disp].sort((a, b) => a.pagando_en_dolares_usd - b.pagando_en_dolares_usd)
       const pieUsd = 'Oferta válida por 12 horas.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.'
+      const esConSet = x => /\bCON\s+SET\b/i.test(x.presentacion || '')
+      const esSinSet = x => /\bSIN\s+SET\b/i.test(x.presentacion || '')
+      const txtSet = String(ctx?.ultimoTextoCliente || '')
+      const pideConSet = /\bcon\s+set\b/i.test(txtSet) && !/\bsin\s+set\b/i.test(txtSet)
+      const pideSinSet = /\bsin\s+set\b/i.test(txtSet) && !/\bcon\s+set\b/i.test(txtSet)
+      const conSet = disp.filter(esConSet), sinSet = disp.filter(esSinSet)
+      const tieneSet = conSet.length > 0 || sinSet.length > 0
+      const baseDisp = pideConSet && conSet.length ? conSet : pideSinSet && sinSet.length ? sinSet : disp
+      const subMaster = esMaster ? `\n${SUB_MASTER_BS}` : ''
+      const armarCuerpoCau = (enDivisa) => {
+        const fnP = x => (enDivisa ? x.pagando_en_dolares_usd : (x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd))
+        const sortL = arr => [...arr].sort((a, b) => fnP(a) - fnP(b) || a.pagando_en_dolares_usd - b.pagando_en_dolares_usd)
+        const linL = arr => sortL(arr).map(x => `-${nom(x)} = ${fnP(x)}${sufD}`).join('\n')
+        const sub = enDivisa ? '' : subMaster
+        if (tieneSet && !pideConSet && !pideSinSet && conSet.length && sinSet.length) {
+          return `🛞 ${medSlash} SIN SET${sub}\n\n${linL(sinSet)}\n\n🛞 ${medSlash} CON SET (Tripa y protector)\n\n${linL(conSet)}`
+        }
+        const etiqSet = baseDisp.every(esConSet) ? ' CON SET (Tripa y protector)' : baseDisp.every(esSinSet) ? ' SIN SET' : ''
+        return `🛞 ${medSlash}${etiqSet}${sub}\n\n${linL(baseDisp)}`
+      }
       listas = {
-        mensaje_lista_bs: `${titBs}\n\n${ordBs.map(x => `-${nom(x)} = ${x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd}${sufD}`).join('\n')}\n\n${incluye}\n\n${pieListaBs(t, esMaster)}`,
-        mensaje_lista_divisas: `${tit}\n\n${ordUsd.map(x => `-${nom(x)} = ${x.pagando_en_dolares_usd}${sufD}`).join('\n')}\n\n${incluye}\n\n${pieUsd}`,
-        mensaje_oferta_divisas: ofertaDivisasDe(disp, null, esMaster, 'cauchos'),
+        mensaje_lista_bs: `${armarCuerpoCau(false)}\n\n${incluye}\n\n${pieListaBs(t, esMaster)}`,
+        mensaje_lista_divisas: `${armarCuerpoCau(true)}\n\n${incluye}\n\n${pieUsd}`,
+        mensaje_oferta_divisas: ofertaDivisasDe(baseDisp, null, esMaster, 'cauchos'),
       }
       if (Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.clave === `cauchos:${med}`)) {
         const basePregunta = 'Puede revisar las opciones en el enlace enviado arriba e indicarnos qué marca le interesa y cuántas unidades necesita 🙌'
