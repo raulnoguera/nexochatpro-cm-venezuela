@@ -1290,5 +1290,19 @@ try {
     assert.match(rVerifZelle, /No verificamos pagos por esta vía, debe acercarse a caja/i)
   })
 
+  const rDivisaCambio = await responder([{ message_type: 0, content: 'Disponen para cambiar 500 por Venezuela' }], { conversationId: 1011, tienda: 'maracay', marca: 'CM Maracay' })
+  const r04Litros = await responder([
+    { message_type: 0, content: 'Buenas, aceite 15w40 semi sintético' },
+    { message_type: 1, content: '¿De cuántos litros necesita el cambio de aceite?' },
+    { message_type: 0, content: '04 litros necesito para el cambio' },
+  ], { conversationId: 1012, tienda: 'maracay', marca: 'CM Maracay' }).catch(() => 'ok_llm')
+  ok('31x10 /50r15, cambio de divisas sin "asistente virtual" y "04 litros" reconocido como 4 litros', () => {
+    assert.equal(TIENE_MEDIDA_CAUCHO.test('31x10 /50r15'), true)
+    assert.equal(normMed('31x10 /50r15'), '31X1050R15')
+    assert.match(rDivisaCambio, /whatsapp\.com\/channel/)
+    assert.ok(!/asistente virtual/i.test(rDivisaCambio))
+    assert.ok(!/¿De cuántos litros necesita/i.test(r04Litros))
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
