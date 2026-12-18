@@ -1829,16 +1829,26 @@ export async function ejecutar(nombre, input, ctx) {
   if (nombre === 'buscar_otros') {
     if (!tienda) return FALTA_TIENDA
     const STOP_OTROS = new Set(['O', 'Y', 'E', 'U', 'DE', 'DEL', 'LA', 'EL', 'LOS', 'LAS', 'PARA', 'CON', 'POR', 'UN', 'UNA'])
+    const SINONIMOS_OTROS = [
+      ['SCOOTER', 'MONOPATIN', 'PATINETA'],
+    ]
     const palabras = String(input.texto ?? '').split(/\s+/).map(norm).filter(p => p && !STOP_OTROS.has(p))
     const raiz = p => p.replace(/ES$/, '').replace(/S$/, '')
-    let r = otros().filter(x => enCiudad(x, tienda) && palabras.every(p => norm(`${x.marca} ${x.descripcion}`).includes(raiz(p))))
+    const coincidePalabra = (txtItem, p) => {
+      const rz = raiz(p)
+      const grupo = SINONIMOS_OTROS.find(g => g.some(s => rz === s || rz.startsWith(s) || s.startsWith(rz)))
+      if (grupo) return grupo.some(s => txtItem.includes(s))
+      return txtItem.includes(rz)
+    }
+    let r = otros().filter(x => enCiudad(x, tienda) && palabras.every(p => coincidePalabra(norm(`${x.marca} ${x.descripcion}`), p)))
     if (!r.length && palabras.length > 1) {
-      r = otros().filter(x => enCiudad(x, tienda) && palabras.some(p => raiz(p).length >= 3 && norm(`${x.marca} ${x.descripcion}`).includes(raiz(p))))
+      r = otros().filter(x => enCiudad(x, tienda) && palabras.some(p => raiz(p).length >= 3 && coincidePalabra(norm(`${x.marca} ${x.descripcion}`), p)))
     }
     const orden = { disponible: 0, pocas_unidades: 0, por_confirmar: 1, agotado: 2 }
     const todos = r.map(x => ({ x, d: disponibilidad(x.stock, tienda) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, tienda) - sinPrecio(b.x, tienda) || usdDe(a.x, tienda) - usdDe(b.x, tienda))
     const limiteOtros = Math.max(MAX_RESULTADOS, 10)
     const esMasterOt = esMasterCtx(tienda, ctx)
+    const soloEnMaster = tienda === 'maracay' && !esMasterOt && todos.length > 0 && todos.every(o => (o.x.stock?.tienda_1 ?? 0) <= 0 && (o.x.stock?.tienda_2 ?? 0) > 0)
     const resultados = []
     for (const { x, d } of todos.slice(0, limiteOtros)) resultados.push({ articulo: x.marca, descripcion: x.descripcion, ...(await precioONada(x, tienda, esMasterOt, 'otros')), disponibilidad: d })
     conTotales(resultados, input.cantidad)
@@ -1847,11 +1857,16 @@ export async function ejecutar(nombre, input, ctx) {
     const dispOt = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
     let mensajeOtros = null
     if (dispOt.length && !input.cantidad) {
-      const linOt = dispOt.map(x => `-${x.articulo}${x.descripcion ? ` ${x.descripcion}` : ''} = ${x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd} (en divisas: ${x.pagando_en_dolares_usd})`).join('\n')
-      mensajeOtros = `Artículos disponibles ✅\n\n${linOt}\n\n${pieListaBs(t)}`
-      if (ctx) ctx.mensajeOtros = [...(ctx.mensajeOtros || []), ...dispOt.map(x => `-${x.articulo}${x.descripcion ? ` ${x.descripcion}` : ''} = ${x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd} (en divisas: ${x.pagando_en_dolares_usd})`)]
+      const sufD = esMasterOt ? '$' : '', sufCont = esMasterOt ? ' al contado' : ''
+      const subM = esMasterOt ? `\n${SUB_MASTER_BS}` : ''
+      const linOt = dispOt.map(x => `-${x.articulo}${x.descripcion ? ` ${x.descripcion}` : ''} = ${x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd}${sufD} (en divisas${sufCont}: ${x.pagando_en_dolares_usd}${sufD})`).join('\n')
+      const msgSedeOt = soloEnMaster
+        ? `\n---\nEste artículo solo está disponible en nuestra tienda aliada Master Cauchos.\n\n📍 Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay (La Pirelli de Parque Aragua)\n🕒 Lunes a Sábado: 8:00 am - 5:30 pm\n📲 WhatsApp Master Cauchos: https://wa.me/584144885724`
+        : ''
+      mensajeOtros = `Artículos disponibles ✅${subM}\n\n${linOt}\n\n${pieListaBs(t, esMasterOt)}${msgSedeOt}`
+      if (ctx) ctx.mensajeOtros = [...(ctx.mensajeOtros || []), ...dispOt.map(x => `-${x.articulo}${x.descripcion ? ` ${x.descripcion}` : ''} = ${x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd}${sufD} (en divisas${sufCont}: ${x.pagando_en_dolares_usd}${sufD})`)]
     }
-    return { tienda: nombreTienda(tienda), etiqueta_tasa: t.etiqueta_tasa, ...agrupaTasa(resultados), ...(mensajeOtros && { mensaje_oficial: mensajeOtros }), total_coincidencias: r.length, resultados, nota: !r.length ? 'Sin coincidencias en inventario' : r.length > limiteOtros ? `Se muestran ${limiteOtros} de ${r.length}; pide más detalle para afinar` : undefined }
+    return { tienda: nombreTienda(tienda), ...(soloEnMaster && { aviso_sede: 'Este artículo solo está disponible en nuestra tienda aliada Master Cauchos (+58 414-4885724).' }), etiqueta_tasa: t.etiqueta_tasa, ...agrupaTasa(resultados), ...(mensajeOtros && { mensaje_oficial: mensajeOtros }), total_coincidencias: r.length, resultados, nota: !r.length ? 'Sin coincidencias en inventario' : r.length > limiteOtros ? `Se muestran ${limiteOtros} de ${r.length}; pide más detalle para afinar` : undefined }
   }
   if (nombre === 'listar_servicios') {
     if (!tienda) return FALTA_TIENDA

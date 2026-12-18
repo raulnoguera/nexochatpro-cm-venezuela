@@ -1112,5 +1112,16 @@ try {
     assert.match(rCauNuevo.j.espec, /^Ancho: 19,5 cm\nAlto: 63,5 cm\nDiámetro: 38,1 cm \(Rin 15\)\nGarantía: 5 Años/)
   })
 
+  const rRinMaster = await responder([{ message_type: 0, content: 'Precio rin 16' }], { conversationId: 982, tienda: 'maracay', marca: 'Master Cauchos' })
+  await api('POST', '/otros/items', { marca: 'Monopatín Eléctrico', descripcion: '350W Plegable', usd: 250, cm: 0, mc: 3 })
+  const rScooterMc = await ejecutar('buscar_otros', { tienda: 'maracay', texto: 'scooter electrico' }, { conversationId: 983, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rScooterCm = await ejecutar('buscar_otros', { tienda: 'maracay', texto: 'patineta' }, { conversationId: 984, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('Master rin ambiguo y scooters: pregunta si busca bicicleta o caucho en rin suelto, y asocia monopatín/scooter/patineta', () => {
+    assert.match(rRinMaster, /^Gracias por comunicarte con MASTER CAUCHOS 🏁\n\n¿Está interesado en bicicleta rin 16 o en caucho para vehículo\? 🙌$/)
+    assert.equal(rScooterMc.resultados.length, 1)
+    assert.match(rScooterMc.mensaje_oficial, /✨Cashea y tasa dólar BCV✨[\s\S]*Monopatín Eléctrico.*\$/)
+    assert.match(rScooterCm.aviso_sede, /Master Cauchos/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
