@@ -17,7 +17,7 @@ fs.copyFileSync(path.join(aqui, '../data/emojis_baterias.json'), path.join(tmp, 
 process.chdir(tmp)
 process.env.LISTA_CLAVE = 'clave-de-prueba'
 const { montarLista, aCatalogo, leerExcel } = await import(pathToFileURL(path.join(aqui, '../src/lista.js')).href)
-const { ejecutar, normMed } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
+const { ejecutar, normMed, TIENE_MEDIDA_CAUCHO } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
 const { conEnlace, formatearListasCauchos, quiereListaDivisas, responder } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
 const app = express(); app.use(express.json()); montarLista(app)
 const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`
