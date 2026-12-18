@@ -447,6 +447,18 @@ try {
     assert.match(resBiciCM.aviso_sede, /Master Cauchos.*4885724/)
     assert.equal(resBiciMC.aviso_sede, undefined)
   })
+  const resBiciSinRin = await ejecutar('buscar_bicicletas', { tienda: 'maracay', rin: 29 }, { conversationId: 0, marca: 'Master Cauchos' })
+  const respTarjeta = await responder([{ message_type: 0, content: 'Tarjeta de crédito' }], { conversationId: 931, tienda: 'maracay', marca: 'CM Venezuela' })
+  ok('tarjetas de crédito: sí se aceptan (nacionales e internacionales por punto de venta) y no se confunde con financiamiento', () => {
+    assert.match(respTarjeta, /^Sí, aceptamos tarjetas de crédito nacionales e internacionales a través de nuestro punto de venta en la tienda ✨\n\nNo contamos con financiamiento directo\.$/)
+    assert.ok(!/Cashea|No aceptamos/i.test(respTarjeta))
+  })
+  ok('bicicletas: si no hay el rin pedido, informa los rines disponibles y pregunta si le interesa otro rin', () => {
+    assert.equal(resBiciSinRin.rin_sin_disponibilidad, 29)
+    assert.ok(resBiciSinRin.rines_disponibles.includes(24))
+    assert.match(resBiciSinRin.mensaje_oficial, /^Por los momentos no tenemos disponibilidad de bicicletas rin 29 🚲\n\nTenemos disponibles en rin .*24.*¿Le interesaría algún otro rin\? 🙌$/)
+    assert.equal(resBiciMC.rin_sin_disponibilidad, undefined)
+  })
   // 13) Existencias negativas entre tiendas: CM = -1 y MC = +1 suma 0 (no disponible en Maracay); CM = -1 y MC = +4 suma 3 (impar)
   await api('PATCH', '/cauchos/items/CM-CP1', { cm: -1, mc: 1 })
   const bNeto0 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65R14', marca: 'Vinmax' }, { conversationId: 0 })

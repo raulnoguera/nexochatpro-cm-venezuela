@@ -1786,8 +1786,23 @@ export async function ejecutar(nombre, input, ctx) {
         })
       }
     }
+    let sinRinOtros = {}
+    if (input.rin && !dispBici.length) {
+      const rinesDisp = [...new Set(bicicletas().filter(x => enCiudad(x, 'maracay') && (x.stock?.tienda_2 ?? 0) > 0 && usdDe(x, 'maracay') > 0).map(x => x.rin).filter(Boolean))].sort((a, b) => a - b)
+      if (rinesDisp.length) {
+        const listaRines = rinesDisp.length > 1 ? `${rinesDisp.slice(0, -1).join(', ')} y ${rinesDisp.at(-1)}` : String(rinesDisp[0])
+        const mensaje_oficial = `Por los momentos no tenemos disponibilidad de bicicletas rin ${input.rin} 🚲\n\nTenemos disponibles en rin ${listaRines}. ¿Le interesaría algún otro rin? 🙌`
+        sinRinOtros = {
+          rin_sin_disponibilidad: Number(input.rin),
+          rines_disponibles: rinesDisp,
+          mensaje_oficial,
+          instruccion: `No hay bicicletas rin ${input.rin}. Responde con mensaje_oficial (no inventes precios) y pregunta si le interesa otro rin. Si además preguntó por Cashea, confirma las condiciones (solo presencial en tienda) después de ese mensaje.`,
+        }
+      }
+    }
     return {
       tienda: 'Master Cauchos (Maracay)',
+      ...sinRinOtros,
       sede_exclusiva: 'Master Cauchos · Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay · WhatsApp +58 414-4885724',
       ...(!esMaster && { aviso_sede: 'Este artículo solo está disponible en nuestra tienda aliada Master Cauchos (Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay · Lunes a Sábado 8:00 am - 5:30 pm · WhatsApp +58 414-4885724).' }),
       etiqueta_tasa: t.etiqueta_tasa,
