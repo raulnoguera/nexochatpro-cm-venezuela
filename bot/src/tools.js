@@ -1290,6 +1290,10 @@ export async function ejecutar(nombre, input, ctx) {
       }
     }
     if (!bat && !input.tipo && !input.marca && !input.presentacion) {
+      const txtUltAc = norm(ctx?.ultimoTextoCliente || '')
+      if (txtUltAc && !/\b(aceit\w*|lubricant\w*|cambio|combo|viscosidad|litro\w*|galon|paila|sintetic\w*|mineral\w*)\b/i.test(txtUltAc)) {
+        return { error: 'rubro_no_es_aceite', instruccion: 'El cliente NO pidió aceite. PROHIBIDO usar el protocolo de aceite o hablar de combos de aceite. Pregúntale amablemente qué producto o servicio desea consultar (cauchos, baterías, aceites, bicicletas o servicios).' }
+      }
       const mensaje_oficial = 'Tenemos combos promocionales para cambio de aceite de 4, 5, 6, 7 y 8 litros + Filtro 🔥\n\n¿Qué viscosidad necesita?\n¿Sintético, Semi sintético o mineral?\n\n¿De cuantos litros necesita el cambio de aceite?'
       return {
         falta_tipo_aceite: true,
@@ -1828,25 +1832,38 @@ export async function ejecutar(nombre, input, ctx) {
   }
   if (nombre === 'buscar_otros') {
     if (!tienda) return FALTA_TIENDA
-    const STOP_OTROS = new Set(['O', 'Y', 'E', 'U', 'DE', 'DEL', 'LA', 'EL', 'LOS', 'LAS', 'PARA', 'CON', 'POR', 'UN', 'UNA'])
+    const STOP_OTROS = new Set(['O', 'Y', 'E', 'U', 'DE', 'DEL', 'LA', 'EL', 'LOS', 'LAS', 'PARA', 'CON', 'POR', 'UN', 'UNA', 'PRECIO', 'MODELOS', 'MODELO'])
     const SINONIMOS_OTROS = [
       ['SCOOTER', 'MONOPATIN', 'PATINETA'],
     ]
-    const palabras = String(input.texto ?? '').split(/\s+/).map(norm).filter(p => p && !STOP_OTROS.has(p))
+    const normSinTilde = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+    const palabras = String(input.texto ?? '').split(/\s+/).map(p => normSinTilde(p).replace(/[^A-Z0-9]/g, '')).filter(p => p && !STOP_OTROS.has(p))
     const raiz = p => p.replace(/ES$/, '').replace(/S$/, '')
+    const esSimilar = (a, b) => {
+      if (a === b || a.startsWith(b) || b.startsWith(a)) return true
+      if (Math.abs(a.length - b.length) > 2 || a.length < 5 || b.length < 5) return false
+      let dif = 0, i = 0, j = 0
+      while (i < a.length && j < b.length) {
+        if (a[i] === b[j]) { i++; j++; continue }
+        if (++dif > 2) return false
+        if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++ }
+      }
+      return dif + (a.length - i) + (b.length - j) <= 2
+    }
     const coincidePalabra = (txtItem, p) => {
       const rz = raiz(p)
-      const grupo = SINONIMOS_OTROS.find(g => g.some(s => rz === s || rz.startsWith(s) || s.startsWith(rz)))
+      const grupo = SINONIMOS_OTROS.find(g => g.some(s => esSimilar(rz, s)))
       if (grupo) return grupo.some(s => txtItem.includes(s))
       return txtItem.includes(rz)
     }
-    let r = otros().filter(x => enCiudad(x, tienda) && palabras.every(p => coincidePalabra(norm(`${x.marca} ${x.descripcion}`), p)))
+    const txtItemOtros = x => normSinTilde(`${x.marca} ${x.descripcion}`)
+    let r = otros().filter(x => enCiudad(x, tienda) && palabras.every(p => coincidePalabra(txtItemOtros(x), p)))
     if (!r.length && palabras.length > 1) {
-      r = otros().filter(x => enCiudad(x, tienda) && palabras.some(p => raiz(p).length >= 3 && coincidePalabra(norm(`${x.marca} ${x.descripcion}`), p)))
+      r = otros().filter(x => enCiudad(x, tienda) && palabras.some(p => raiz(p).length >= 3 && coincidePalabra(txtItemOtros(x), p)))
     }
     const orden = { disponible: 0, pocas_unidades: 0, por_confirmar: 1, agotado: 2 }
     const todos = r.map(x => ({ x, d: disponibilidad(x.stock, tienda) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, tienda) - sinPrecio(b.x, tienda) || usdDe(a.x, tienda) - usdDe(b.x, tienda))
-    const limiteOtros = Math.max(MAX_RESULTADOS, 10)
+    const limiteOtros = Math.max(MAX_RESULTADOS, 30)
     const esMasterOt = esMasterCtx(tienda, ctx)
     const soloEnMaster = tienda === 'maracay' && !esMasterOt && todos.length > 0 && todos.every(o => (o.x.stock?.tienda_1 ?? 0) <= 0 && (o.x.stock?.tienda_2 ?? 0) > 0)
     const resultados = []
@@ -1855,18 +1872,53 @@ export async function ejecutar(nombre, input, ctx) {
     if (!soloEnMaster && resultados.some(x => x.pagando_en_dolares_usd)) ctx.enlace = enlaceWeb('otros', {}, tienda)
     const t = tiendaEfectiva((await import('./store.js')).tiendas()[tienda], esMasterOt)
     const dispOt = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
-    let mensajeOtros = null
+    let mensajeOtros = null, listasOtros = {}
     if (soloEnMaster) {
       mensajeOtros = 'Este artículo solo está disponible en nuestra tienda aliada Master Cauchos.\n\nPuede comunicarse con ellos por WhatsApp para consultar disponibilidad y precios ✨\n\n📲 WhatsApp Master Cauchos: https://wa.me/584144885724\n📍 Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay (La Pirelli de Parque Aragua)\n🕒 Lunes a Sábado: 8:00 am - 5:30 pm'
       if (ctx) ctx.mensajeTotalCauchos = mensajeOtros
     } else if (dispOt.length && !input.cantidad) {
       const sufD = esMasterOt ? '$' : '', sufCont = esMasterOt ? ' al contado' : ''
       const subM = esMasterOt ? `\n${SUB_MASTER_BS}` : ''
-      const linOt = dispOt.map(x => `-${x.articulo}${x.descripcion ? ` ${x.descripcion}` : ''} = ${x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd}${sufD} (en divisas${sufCont}: ${x.pagando_en_dolares_usd}${sufD})`).join('\n')
-      mensajeOtros = `Artículos disponibles ✅${subM}\n\n${linOt}\n\n${pieListaBs(t, esMasterOt)}`
-      if (ctx) ctx.mensajeOtros = [...(ctx.mensajeOtros || []), ...dispOt.map(x => `-${x.articulo}${x.descripcion ? ` ${x.descripcion}` : ''} = ${x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd}${sufD} (en divisas${sufCont}: ${x.pagando_en_dolares_usd}${sufD})`)]
+      const limpiarColor = s => String(s || '').replace(/\s*-\s*(GRIS|NEGRO|NEGRA|ROSADO|ROSADA|BLANCO|BLANCA|AZUL|ROJO|ROJA|VERDE|AMARILLO|AMARILLA|NARANJA|MORADO|MORADA|PLATEADO|DORADO)\b/gi, '').replace(/\s+/g, ' ').trim()
+      const esScooter = dispOt.some(x => /\b(monopatin|scooter|patineta)\b/i.test(normSinTilde(`${x.articulo} ${x.descripcion || ''}`)))
+      const nombreItem = x => {
+        const base = `${x.articulo}${x.descripcion ? ` ${x.descripcion}` : ''}`.trim()
+        return esScooter ? limpiarColor(base) : base
+      }
+      const dedupOt = []
+      const vistosOt = new Set()
+      for (const x of dispOt) {
+        const nomOt = nombreItem(x)
+        const pBs = x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd
+        const k = `${norm(nomOt)}|${pBs}|${x.pagando_en_dolares_usd}`
+        if (!vistosOt.has(k)) { vistosOt.add(k); dedupOt.push({ x, nomOt, pBs, pUsd: x.pagando_en_dolares_usd }) }
+      }
+      const ordBs = [...dedupOt].sort((a, b) => a.pBs - b.pBs || a.pUsd - b.pUsd)
+      const ordUsd = [...dedupOt].sort((a, b) => a.pUsd - b.pUsd || a.pBs - b.pBs)
+      const titOt = esScooter ? '🛴 MONOPATINES ELÉCTRICOS / SCOOTERS DISPONIBLES' : 'Artículos disponibles ✅'
+      const pieUsd = `Oferta válida por 12 horas.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS${esMasterOt ? ' AL CONTADO' : ''}, BINANCE Y ZELLE.`
+      listasOtros = {
+        mensaje_lista_bs: `${titOt}${subM}\n\n${ordBs.map(o => `-${o.nomOt} = ${o.pBs}${sufD}`).join('\n')}\n\n${pieListaBs(t, esMasterOt)}`,
+        mensaje_lista_divisas: `${titOt}\n\n${ordUsd.map(o => `-${o.nomOt} = ${o.pUsd}${sufD}`).join('\n')}\n\n${pieUsd}`,
+        mensaje_oferta_divisas: ofertaDivisasDe(dispOt, tienda, esMasterOt, 'otros'),
+      }
+      mensajeOtros = listasOtros.mensaje_lista_bs
+      if (Array.isArray(ctx?.listasCauchos)) {
+        const claveOt = `otros:${norm(input.texto || 'general')}`
+        if (!ctx.listasCauchos.some(l => l.clave === claveOt)) {
+          ctx.listasCauchos.push({
+            clave: claveOt,
+            categoria: 'otros',
+            enlace: ctx.enlace || null,
+            bs: listasOtros.mensaje_lista_bs,
+            divisas: listasOtros.mensaje_lista_divisas,
+            oferta: listasOtros.mensaje_oferta_divisas,
+            preguntaUnidades: 'Puede revisar los modelos y colores disponibles en el enlace enviado arriba e indicarnos cuál le interesa 🙌',
+          })
+        }
+      }
     }
-    return { tienda: nombreTienda(tienda), ...(soloEnMaster && { aviso_sede: 'Este artículo solo está disponible en nuestra tienda aliada Master Cauchos (https://wa.me/584144885724).' }), etiqueta_tasa: t.etiqueta_tasa, ...agrupaTasa(resultados), ...(mensajeOtros && { mensaje_oficial: mensajeOtros }), total_coincidencias: r.length, resultados, nota: !r.length ? 'Sin coincidencias en inventario' : r.length > limiteOtros ? `Se muestran ${limiteOtros} de ${r.length}; pide más detalle para afinar` : undefined }
+    return { tienda: nombreTienda(tienda), ...(soloEnMaster && { aviso_sede: 'Este artículo solo está disponible en nuestra tienda aliada Master Cauchos (https://wa.me/584144885724).' }), etiqueta_tasa: t.etiqueta_tasa, ...agrupaTasa(resultados), ...listasOtros, ...(mensajeOtros && !listasOtros.mensaje_lista_bs && { mensaje_oficial: mensajeOtros }), total_coincidencias: r.length, resultados, nota: !r.length ? 'Sin coincidencias en inventario' : r.length > limiteOtros ? `Se muestran ${limiteOtros} de ${r.length}; pide más detalle para afinar` : undefined }
   }
   if (nombre === 'listar_servicios') {
     if (!tienda) return FALTA_TIENDA

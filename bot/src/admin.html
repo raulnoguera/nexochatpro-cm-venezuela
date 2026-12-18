@@ -738,10 +738,15 @@ function calcularDimsDesdeMedida(med) {
   }
   const m3 = s.match(/(\d+(?:[.,]\d+)?)\s*[/ Rr-]+\s*(\d{2}(?:[.,]\d)?)/)
   if (m3) {
-    const anchoIn = Number(m3[1].replace(',', '.')), rin = Number(m3[2].replace(',', '.'))
+    const val = Number(m3[1].replace(',', '.')), rin = Number(m3[2].replace(',', '.'))
     const f = n => (Math.round(n * 10) / 10).toFixed(1).replace('.', ',')
-    const diam = rin * 2.54, alto = (2 * anchoIn * 2.54) + diam
-    return { ancho: `${f(anchoIn * 2.54)} cm`, alto: `${f(alto)} cm`, diametro: `${f(diam)} cm (Rin ${rin})` }
+    const diam = rin * 2.54
+    if (val >= 100) {
+      const ancho = val / 10, alto = (2 * (val * 0.80 / 10)) + diam
+      return { ancho: `${f(ancho)} cm`, alto: `${f(alto)} cm`, diametro: `${f(diam)} cm (Rin ${rin})` }
+    }
+    const alto = (2 * val * 2.54) + diam
+    return { ancho: `${f(val * 2.54)} cm`, alto: `${f(alto)} cm`, diametro: `${f(diam)} cm (Rin ${rin})` }
   }
   return null
 }
@@ -934,11 +939,18 @@ function armarEspecCaucho() {
   for (const l of $('#cespec').value.split('\n').map(x => x.trim()).filter(Boolean)) lins.push(l)
   return lins.join('\n')
 }
-$('#medida').addEventListener('change', () => {
-  const m = MEDIDAS_CAUCHO.find(x => claveMedPanel(x.medida) === claveMedPanel($('#medida').value))
-  if (m) { if (m.ancho) $('#cd_ancho').value = m.ancho; if (m.alto) $('#cd_alto').value = m.alto; if (m.diametro) $('#cd_diametro').value = m.diametro }
-})
+function aplicarDimsDeArchivo(med) {
+  const m = MEDIDAS_CAUCHO.find(x => claveMedPanel(x.medida) === claveMedPanel(med))
+  if (!m) return false
+  if (m.ancho) $('#cd_ancho').value = m.ancho
+  if (m.alto) $('#cd_alto').value = m.alto
+  if (m.diametro) $('#cd_diametro').value = m.diametro
+  return true
+}
+$('#medida').addEventListener('input', () => aplicarDimsDeArchivo($('#medida').value))
+$('#medida').addEventListener('change', () => aplicarDimsDeArchivo($('#medida').value))
 $('#btn-calc-dim').onclick = () => {
+  if (aplicarDimsDeArchivo($('#medida').value)) { toast('Dimensiones tomadas del archivo de medidas'); return }
   const d = calcularDimsDesdeMedida($('#medida').value)
   if (!d) { toast('Escribe una medida válida primero (ej. 205/55R16)'); return }
   $('#cd_ancho').value = d.ancho; $('#cd_alto').value = d.alto; $('#cd_diametro').value = d.diametro

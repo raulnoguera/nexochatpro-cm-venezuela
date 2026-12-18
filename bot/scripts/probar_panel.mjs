@@ -1113,13 +1113,17 @@ try {
   })
 
   const rRinMaster = await responder([{ message_type: 0, content: 'Precio rin 16' }], { conversationId: 982, tienda: 'maracay', marca: 'Master Cauchos' })
-  await api('POST', '/otros/items', { marca: 'Monopatín Eléctrico', descripcion: '350W Plegable', usd: 250, cm: 0, mc: 3 })
-  const rScooterMc = await ejecutar('buscar_otros', { tienda: 'maracay', texto: 'scooter electrico' }, { conversationId: 983, tienda: 'maracay', marca: 'Master Cauchos' })
+  await api('POST', '/otros/items', { marca: 'Monopatín Eléctrico', descripcion: 'Modelo S35 - GRIS (PEQUEÑO)', usd: 150, cm: 0, mc: 3 })
+  await api('POST', '/otros/items', { marca: 'Monopatín Eléctrico', descripcion: 'Modelo S35 - NEGRO (PEQUEÑO)', usd: 150, cm: 0, mc: 2 })
+  const rScooterMc = await ejecutar('buscar_otros', { tienda: 'maracay', texto: 'monopstones electrixos' }, { conversationId: 983, tienda: 'maracay', marca: 'Master Cauchos', listasCauchos: [] })
   const rScooterCm = await ejecutar('buscar_otros', { tienda: 'maracay', texto: 'patineta' }, { conversationId: 984, tienda: 'maracay', marca: 'CM Maracay' })
-  ok('Master rin ambiguo y scooters: pregunta si busca bicicleta o caucho en rin suelto, y asocia monopatín/scooter/patineta', () => {
+  ok('Master rin ambiguo y scooters: pregunta si busca bicicleta o caucho en rin suelto, y asocia monopatín/scooter/patineta en 2 pasos', () => {
     assert.match(rRinMaster, /^Gracias por comunicarte con MASTER CAUCHOS 🏁\n\n¿Está interesado en bicicleta rin 16 o en caucho para vehículo\? 🙌$/)
-    assert.equal(rScooterMc.resultados.length, 1)
-    assert.match(rScooterMc.mensaje_oficial, /✨Cashea y tasa dólar BCV✨[\s\S]*Monopatín Eléctrico.*\$/)
+    assert.equal(rScooterMc.resultados.length, 2)
+    assert.match(rScooterMc.mensaje_lista_bs, /🛴 MONOPATINES ELÉCTRICOS \/ SCOOTERS DISPONIBLES\n✨Cashea y tasa dólar BCV✨[\s\S]*Modelo S35 \(PEQUEÑO\) = 195\$/)
+    assert.equal((rScooterMc.mensaje_lista_bs.match(/Modelo S35/g) || []).length, 1)
+    assert.match(rScooterMc.mensaje_oferta_divisas, /divisas al contado/i)
+    assert.match(rScooterMc.mensaje_lista_divisas, /Modelo S35 \(PEQUEÑO\) = 150\$/)
     assert.match(rScooterCm.aviso_sede, /Master Cauchos.*wa\.me\/584144885724/)
     assert.match(rScooterCm.mensaje_oficial, /^Este artículo solo está disponible en nuestra tienda aliada Master Cauchos\.[\s\S]*https:\/\/wa\.me\/584144885724/)
     assert.ok(!/250|Artículos disponibles/.test(rScooterCm.mensaje_oficial))
@@ -1149,6 +1153,18 @@ try {
   ok('Cashea titular y vigencia 12h: exige titular con cédula laminada y aclara que puede escribir en cualquier momento para actualizar precios', () => {
     assert.match(rCasheaTitular, /obligatoriamente el titular de la cuenta.*c[eé]dula.*laminada/i)
     assert.match(rVigencia, /validez de 12 horas[\s\S]*escribirnos en cualquier momento y con gusto le actualizamos los precios/i)
+  })
+
+  const rNivel6Promo = await responder([{ message_type: 0, content: 'Nivel 6 que promocion tienen' }], { conversationId: 988, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rNivel6Inic = await responder([{ message_type: 0, content: 'Nivel 6 cuanto paga de inicial' }], { conversationId: 989, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rAmbiguoEstado = await responder([{ message_type: 0, content: 'Buwn dia tienes ese modelo disponible?' }], { conversationId: 990, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rAmbiguoLista = await responder([{ message_type: 0, content: 'Envíame la lista de precio porfa' }], { conversationId: 991, tienda: 'maracay', marca: 'Master Cauchos' })
+  ok('Cashea nivel y respuestas ambiguas de estado: nunca responde con combos de aceite', () => {
+    assert.match(rNivel6Promo, /inicial del 40% y tres cuotas[\s\S]*no tenemos promociones especiales por nivel/i)
+    assert.match(rNivel6Inic, /inicial del 40% y tres cuotas/i)
+    assert.match(rAmbiguoEstado, /¿De qué producto o servicio desea consultar disponibilidad y precios\?/i)
+    assert.match(rAmbiguoLista, /¿De qué producto o servicio desea consultar disponibilidad y precios\?/i)
+    assert.ok(!/combos promocionales|viscosidad/i.test(rNivel6Promo + rAmbiguoEstado + rAmbiguoLista))
   })
 
   console.log(`\n${n} comprobaciones correctas`)

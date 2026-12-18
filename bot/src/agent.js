@@ -763,6 +763,14 @@ async function conversar(payload, ctx, acum) {
   if (ultimoCliente && /\btarjetas?\b/i.test(ultimoCliente.content) && !/\b(cashea|financiam\w*|cuotas?|krece|chollo|lysto)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
     return 'Sí, aceptamos tarjetas de crédito nacionales e internacionales a través de nuestro punto de venta en la tienda ✨\n\nNo contamos con financiamiento directo.'
   }
+  // Cashea por niveles (ej. "Nivel 6 que promocion tienen", "Nivel 6 cuanto paga de inicial") (0 tokens)
+  if (ctx?.tienda === 'maracay' && ultimoCliente && /\bnivel\s*[1-9]\b/i.test(norm(ultimoCliente.content || '')) && /\b(cashea|inicial|cuotas?|promoci[oó]n\w*|paga|porcentaje)\b/i.test(norm(ultimoCliente.content || ''))) {
+    const esMaster = /master/i.test(ctx?.marca || '')
+    if (esMaster) {
+      return 'Con Cashea manejamos una inicial del 40% y tres cuotas consecutivas del 20% cada una (sujeto a las condiciones de su nivel en la app de Cashea directamente en tienda) ✨\n\nPor los momentos no tenemos promociones especiales por nivel; los precios publicados aplican tanto para Cashea como al contado. ¿Qué producto desea cotizar? 🙌'
+    }
+    return 'No contamos con Cashea ni algún otro método de financiación en esta sede, sin embargo en nuestra tienda aliada Master Cauchos sí hay disponible Cashea.\n\nPuede comunicarse con ellos y con gusto le cotizan ✨\n\nhttps://wa.me/584144885724'
+  }
   // Cashea / financiamiento en Maracay (0 tokens): Master Cauchos SÍ tiene Cashea (40% inicial + 3 cuotas de 20%); CM Maracay refiere a Master Cauchos
   if (ctx?.tienda === 'maracay' && ultimoCliente && /\b(cashea|financiam\w*|cuotas?|cr[eé]dito|krece|chollo|lysto|pagar por partes|titular)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
     const esMaster = /master/i.test(ctx?.marca || '')
@@ -902,6 +910,17 @@ async function conversar(payload, ctx, acum) {
         : '¡Perfecto! 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál opción le interesa.'
     }
   }
+  // Respuesta cordial cuando el cliente escribe algo sin especificar el producto/servicio (ej. respuesta a estado de WhatsApp: "Envíame la lista de precio porfa", "Tienes ese modelo disponible?")
+  if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
+    const tAmb = ultimoCliente.content || '', nAmb = norm(tAmb)
+    const tieneRubroOItem = /\b(cauch\w*|llant\w*|neumatic\w*|bateri\w*|aceit\w*|lubricant\w*|filtr\w*|biciclet\w*|bicis?|scooter\w*|monopatin\w*|patineta\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|tren\s+delantero|bornes?|buji\w*|tuerc\w*|esparrag\w*|rin\s*\d|grupo\s*\w+|\d{3,4}\s*amp|\d{1,2}w\d{2}|litros?|galon|paila|sintetic\w*|mineral\w*|cashea|tarjeta\w*|ubicacion|direccion|horario|envio\w*|delivery|garantia\w*|cupon\w*|divisas?|dolares?|bolivares?|bs|iva|factura)\b/.test(nAmb) || PALABRAS_ELECCION_O_SERVICIO.test(nAmb)
+    const esAmbiguoSinRubro = !tieneRubroOItem && /\b(lista\s+de\s+precios?|ese\s+modelo|disponible|promoci[oó]n\w*|informaci[oó]n|cat[aá]logo|precios?)\b/.test(nAmb) && !mensajes.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢|🚲|🛴)/u.test(m.content || ''))
+    if (esAmbiguoSinRubro) {
+      const esPrimero = !mensajes.some(m => m.message_type === 1)
+      const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+      return `${pref}¡Con gusto! 🙌 ¿De qué producto o servicio desea consultar disponibilidad y precios? (Cauchos, baterías, combos de aceite, bicicletas o servicios de taller)`
+    }
+  }
   const contents = aMensajes(payload)
   for (let i = 0; i < 6; i++) {
     const parts = await llm(ctx?.marca || process.env.BUSINESS_NAME, contexto(ctx), contents, acum)
@@ -949,7 +968,8 @@ async function conversar(payload, ctx, acum) {
       if (ctx?.handoff && ctx?.fueraDeHorarioHandoff) {
         return `Se ha asignado tu consulta a un asesor, quien te responderá dentro de nuestro horario laboral 🙌\n\n🕒 Horario de atención:\n${ctx.fueraDeHorarioHandoff}`
       }
-      if (!ctx?.listasCauchos?.length && (/combos promocionales/i.test(texto) || (/\bviscosidad\b/i.test(texto) && !ctx?.clienteDioViscosidadAceite && !ctx?.clienteDioBaseAceite && !ctx?.clienteDioPresentacionAceite)) && !/\b(sint[eé]tico|semi|mineral|\d{1,2}\s*w?\s*[-/ ]\s*\d{2})\b/i.test(ctx?.ultimoTextoCliente || '')) {
+      const ultPideAceite = /\b(aceit\w*|lubricant\w*|cambio|combo|viscosidad|litro\w*|galon|paila|sintetic\w*|mineral\w*)\b/i.test(norm(ctx?.ultimoTextoCliente || ''))
+      if (!ctx?.listasCauchos?.length && ultPideAceite && (/combos promocionales/i.test(texto) || (/\bviscosidad\b/i.test(texto) && !ctx?.clienteDioViscosidadAceite && !ctx?.clienteDioBaseAceite && !ctx?.clienteDioPresentacionAceite)) && !/\b(sint[eé]tico|semi|mineral|\d{1,2}\s*w?\s*[-/ ]\s*\d{2})\b/i.test(ctx?.ultimoTextoCliente || '')) {
         const esPrimero = !mensajes.some(m => m.message_type === 1)
         return (esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + PROTOCOLO_ACEITE
       }
