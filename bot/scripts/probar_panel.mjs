@@ -1089,5 +1089,15 @@ try {
     assert.equal(normMed('11/22.5'), normMed('11R22.5'))
   })
 
+  const ctxReaf = { conversationId: 981, tienda: 'maracay', marca: 'Master Cauchos' }
+  const rReaf = await responder([
+    { message_type: 1, content: rDirMc },
+    { message_type: 0, content: 'Ah okay muchas gracias Bueno tal vez pueda pasar en la tarde' },
+  ], ctxReaf)
+  ok('reafirmación: si ya se envió la dirección y el cliente dice que pasará, no repite dirección ni horario', () => {
+    assert.match(rReaf, /^(Excelente, le esperamos ✨|Perfecto, estamos atentos ✨)$/)
+    assert.ok(!ctxReaf.adjuntoDespues)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
