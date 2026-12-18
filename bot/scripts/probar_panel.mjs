@@ -1296,9 +1296,17 @@ try {
     { message_type: 1, content: '¿De cuántos litros necesita el cambio de aceite?' },
     { message_type: 0, content: '04 litros necesito para el cambio' },
   ], { conversationId: 1012, tienda: 'maracay', marca: 'CM Maracay' }).catch(() => 'ok_llm')
-  ok('31x10 /50r15, cambio de divisas sin "asistente virtual" y "04 litros" reconocido como 4 litros', () => {
+  const rSolo13 = await responder([
+    { message_type: 0, content: 'Un cauchito.13 para matiz que prwcio' },
+    { message_type: 1, content: '¿Qué medida exacta de cauchos necesita? 🛞' },
+    { message_type: 0, content: '13' },
+  ], { conversationId: 1013, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('31x10 /50r15, cambio de divisas sin "asistente virtual", "04 litros" y "13 175 65" / "13" tras pedir medida', () => {
     assert.equal(TIENE_MEDIDA_CAUCHO.test('31x10 /50r15'), true)
     assert.equal(normMed('31x10 /50r15'), '31X1050R15')
+    assert.equal(TIENE_MEDIDA_CAUCHO.test('13 175 65'), true)
+    assert.equal(normMed('13 175 65'), '17565R13')
+    assert.match(rSolo13, /lateral del caucho|175\/70\/13/i)
     assert.match(rDivisaCambio, /whatsapp\.com\/channel/)
     assert.ok(!/asistente virtual/i.test(rDivisaCambio))
     assert.ok(!/¿De cuántos litros necesita/i.test(r04Litros))
