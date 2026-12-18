@@ -1023,7 +1023,7 @@ function validar(cat, b, previo = {}) {
     if (!(campo in b)) continue
     const c = String(b[campo] ?? '').trim()
     if (c.length > 30) throw new Error(`El código ${nombre} es muy largo (máximo 30 caracteres).`)
-    if (c && cat !== 'aceites' && leer(cat).some(x => x.sku !== previo.sku && norm(x[campo] || '') === norm(c))) throw new Error(`El código ${nombre} «${c}» ya lo tiene otro producto de esta lista.`)
+    if (c && cat !== 'aceites' && leer(cat).some(x => x.sku !== previo.sku && String(x[campo] || '').trim().toUpperCase() === c.toUpperCase())) throw new Error(`El código ${nombre} «${c}» ya lo tiene otro producto de esta lista.`)
     if (c) item[campo] = c; else delete item[campo]
   }
   return item
