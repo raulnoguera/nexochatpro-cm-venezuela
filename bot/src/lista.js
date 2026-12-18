@@ -965,7 +965,9 @@ function validarPct(v, etiqueta) {
 }
 function validar(cat, b, previo = {}) {
   if (CATS[cat].validar) return CATS[cat].validar(b, previo)
-  const marca = String(b.marca ?? '').trim(), usd = b.usd === '' || b.usd == null ? NaN : Number(b.usd)
+  const marca = String(b.marca ?? '').trim()
+  const esSoloCcs = b.solo === 'caracas' || previo.solo === 'caracas'
+  const usd = b.usd === '' || b.usd == null ? (esSoloCcs ? 0 : NaN) : Number(b.usd)
   if (!marca || marca.length > 60) throw new Error('Escribe la marca (máximo 60 letras).')
   const propios = CATS[cat].campos(b)
   if (!(usd >= 0)) throw new Error('Escribe el precio en dólares (0 si el precio se consulta).')
@@ -985,6 +987,7 @@ function validar(cat, b, previo = {}) {
   if (b.cc !== '' && b.cc != null) stock.caracas = entero(b.cc)               // vacío = todavía sin dato de Caracas
   if (cat === 'bicicletas') { stock.tienda_1 = 0; delete stock.caracas }      // bicicletas: exclusivas de Master Cauchos
   const item = { ...previo, marca, ...propios, usd, usd_bs, stock }
+  if (esSoloCcs && !(usd > 0)) item.solo = 'caracas'; else delete item.solo
   if (pctBs != null && !bsFijo) item.pct_bs = pctBs; else delete item.pct_bs
   if (bsFijo) item.bs_fijo = true; else delete item.bs_fijo
   const pctBsMc = 'pct_bs_mc' in b ? validarPct(b.pct_bs_mc, 'El porcentaje de aumento en Bs (Master)') : (previo.pct_bs_mc ?? null)

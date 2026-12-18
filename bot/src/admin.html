@@ -510,7 +510,9 @@ const num = v => (v === '' || v == null ? '' : v)
 function fila(i, c) {
   const esCcs = CIUDAD === 'caracas'
   const etiq = i.etiqueta ? ` <span class="tag">${esc(i.etiqueta)}</span>` : '', det = c.detalle(i)
-  const vi = valeryInfo(i), codTip = [i.codigo_cm && `CM: ${i.codigo_cm}`, i.codigo_mc && `MC: ${i.codigo_mc}`, i.codigo_ccs && `CCS: ${i.codigo_ccs}`].filter(Boolean).join(' · ')
+  const vi = valeryInfo(i), codTip = esCcs
+    ? (i.codigo_ccs ? `CCS: ${i.codigo_ccs}` : '')
+    : [i.codigo_cm && `CM: ${i.codigo_cm}`, i.codigo_mc && `MC: ${i.codigo_mc}`].filter(Boolean).join(' · ')
   const tagVal = `<span class="tag ${vi.cls}" title="${esc(codTip || 'Sin código asignado')}">${esc(vi.txt)}</span>`
   const tagBs = esCcs
     ? (i.bs_fijo_c ? '<span class="tag a" title="Precio en Bs CCS fijado manualmente">Bs CCS fijo</span>' : (i.pct_bs_c !== '' && i.pct_bs_c != null ? `<span class="tag a">% CCS: ${esc(i.pct_bs_c)}%</span>` : ''))
@@ -531,7 +533,7 @@ function fila(i, c) {
 // Vista «tabla tipo Excel»: las mismas columnas que el archivo, con el precio y las existencias editables en la celda
 let VISTA = 'tarjetas'; try { VISTA = localStorage.getItem('vista_lista') === 'tabla' ? 'tabla' : 'tarjetas' } catch (_) {}
 const TAM = () => (VISTA === 'tabla' ? 100 : PAG)
-const codigoDeFila = i => i.codigo_cm || i.codigo_mc || i.codigo_ccs || ''
+const codigoDeFila = i => (CIUDAD === 'caracas' ? i.codigo_ccs : (i.codigo_cm || i.codigo_mc)) || ''
 const COLS_PRECIO = [{ t: 'Precio $', f: 'usd', step: '0.01', v: i => i.usd }, { t: '% Bs CM', f: 'pct_bs', step: '0.5', v: i => i.pct_bs, ph: () => `${pctGenActual(CAT, 'maracay')}%` }, { t: 'Bs CM', f: 'usd_bs', step: '0.01', v: i => i.usd_bs }, { t: '% Bs Master', f: 'pct_bs_mc', step: '0.5', v: i => i.pct_bs_mc, ph: () => `${pctGenActual(CAT, 'master')}%` }, { t: 'Bs Master', f: 'usd_bs_mc', step: '0.01', v: i => i.usd_bs_mc }, { t: 'CM', f: 'cm', step: '1', v: i => i.cm }, { t: 'MC', f: 'mc', step: '1', v: i => i.mc },
   { t: 'Precio Caracas $', f: 'usd_c', step: '0.01', v: i => i.usd_c, ph: '—' }, { t: '% Bs Ccs', f: 'pct_bs_c', step: '0.5', v: i => i.pct_bs_c, ph: () => `${pctGenActual(CAT, 'caracas')}%` }, { t: 'Bs Caracas', f: 'usd_bs_c', step: '0.01', v: i => i.usd_bs_c, ph: '—' }, { t: 'CCS', f: 'cc', step: '1', v: i => i.cc, ph: '—' }]
 const COL_VALERY = { t: 'Valery', v: i => valeryInfo(i).txt }
@@ -548,7 +550,7 @@ const COLS = {
 }
 const celdaTabla = (c, i) => {
   const ph = typeof c.ph === 'function' ? c.ph(i) : (c.ph || '')
-  return c.f ? `<td class="ed num${c.f === 'usd' && !(Number(i.usd) > 0) ? ' falta' : ''}"><input data-f="${c.f}" type="number"${['cm', 'mc', 'cc'].includes(c.f) ? '' : ' min="0"'} step="${c.step}" inputmode="decimal" value="${esc(num(c.v(i)))}" placeholder="${esc(ph)}" aria-label="${c.t} de ${esc(i.marca)}"></td>` : `<td class="${c.n ? 'num' : ''}" title="${esc(c.v(i) ?? '')}">${esc(c.v(i) ?? '')}</td>`
+  return c.f ? `<td class="ed num${(c.f === 'usd' || c.f === 'usd_c') && !(Number(c.v(i)) > 0) ? ' falta' : ''}"><input data-f="${c.f}" type="number"${['cm', 'mc', 'cc'].includes(c.f) ? '' : ' min="0"'} step="${c.step}" inputmode="decimal" value="${esc(num(c.v(i)))}" placeholder="${esc(ph)}" aria-label="${c.t} de ${esc(i.marca)}"></td>` : `<td class="${c.n ? 'num' : ''}" title="${esc(c.v(i) ?? '')}">${esc(c.v(i) ?? '')}</td>`
 }
 const filaTabla = (i, cols, n) => `<tr data-sku="${i.sku}" data-n="${n}"${!esTablaEspecial() && total(i) <= 0 ? ' class="ago"' : ''}><td class="rn">${n}</td>${cols.map(c => celdaTabla(c, i)).join('')}<td class="ac"><button class="sec" data-e="${i.sku}">Editar</button><button class="del" data-d="${i.sku}">Eliminar</button></td></tr>`
 // columnas que el usuario quiere ver (se recuerdan por categoría) y orden por columna (se toca el título)
@@ -780,11 +782,15 @@ function abrir(i) {
   $('#dt').textContent = (i ? 'Editar ' : 'Nuevo ') + (CAT === 'servicios_vehiculos' ? 'servicio' : esTablaEspecial() ? 'vehículo' : 'producto') + (i ? ' · ' + i.marca : '')
   $$('.c').forEach(x => x.classList.toggle('on', x.classList.contains('c-' + CAT)))
   $$('.p').forEach(x => x.classList.toggle('off', esTablaEspecial()))
-  $('#usd').required = !esTablaEspecial()                                  // las tablas sin stock no usan #usd: un campo oculto y obligatorio bloquearía el guardado sin avisar
-  for (const k of camposDe()) $('#' + idc(k)).value = i ? (i[k] ?? (k === 'cant_minima' ? 'UNIDAD' : '')) : (k === 'cm' || k === 'mc' ? 0 : k === 'cant_minima' ? 'UNIDAD' : '')
+  const esCcs = !esTablaEspecial() && CIUDAD === 'caracas'
+  $('#usd').required = !esTablaEspecial() && !esCcs                        // las tablas sin stock y Caracas no usan #usd: un campo oculto y obligatorio bloquearía el guardado sin avisar
+  $('#usd_c').required = esCcs
+  for (const k of camposDe()) $('#' + idc(k)).value = i ? (i[k] ?? (k === 'cant_minima' ? 'UNIDAD' : '')) : (k === 'cant_minima' ? 'UNIDAD' : esCcs ? (k === 'cc' ? 0 : '') : (k === 'cm' || k === 'mc' ? 0 : ''))
   $('#marca').closest('label').querySelector('.l').textContent = CAT === 'otros' ? 'Artículo (bujías, bornes, tuercas…)' : CAT === 'servicios_vehiculos' ? 'Servicio (ej. BALANCEO, MONTURA, ROTACION)' : CAT === 'alineacion' ? 'Marca del vehículo' : 'Marca'
   const bici = CAT === 'bicicletas'; $('#marca').closest('label').hidden = bici; $('#marca').required = !bici; if (bici && !$('#marca').value) $('#marca').value = 'Bicicleta'   // las bicicletas no llevan marca y solo están en Master Cauchos
-  for (const id of ['#cm', '#cc', '#usd_c', '#pct_bs_c', '#usd_bs_c', '#codigo_cm', '#codigo_ccs']) $(id).closest('label').hidden = bici
+  for (const id of ['#codigo_cm', '#pct_bs', '#usd_bs', '#cm']) $(id).closest('label').hidden = esCcs || bici
+  for (const id of ['#codigo_mc', '#usd', '#pct_bs_mc', '#usd_bs_mc', '#mc']) $(id).closest('label').hidden = esCcs
+  for (const id of ['#codigo_ccs', '#usd_c', '#pct_bs_c', '#usd_bs_c', '#cc']) $(id).closest('label').hidden = !esCcs || bici
   $('#pct_bs').placeholder = `General CM (${pctGenActual(CAT, 'maracay')}%)`
   $('#pct_bs_mc').placeholder = `General Master (${pctGenActual(CAT, 'master')}%)`
   $('#pct_bs_c').placeholder = `General CCS (${pctGenActual(CAT, 'caracas')}%)`
@@ -838,6 +844,7 @@ $('#frm').onsubmit = async e => {
   e.preventDefault(); $('#guardar').disabled = true; $('#emsg').textContent = ''
   try {
     const body = Object.fromEntries(camposDe().map(k => [k, $('#' + idc(k)).value]))
+    if (!edit && !esTablaEspecial() && CIUDAD === 'caracas') body.solo = 'caracas'
     const sku = edit ? (await api('PUT', `/${CAT}/item?sku=${encodeURIComponent(edit.sku)}`, body)).sku : (await api('POST', `/${CAT}/items`, body)).sku
     const f = esCompat() ? null : $('#foto').files[0]
     if (f) { const b = await reducir(f); await api('POST', `/${CAT}/item/imagen?sku=${encodeURIComponent(sku)}&marca=${$('#cmarca').checked && !$('#lmarca').hidden ? 1 : 0}`, b, 'image/jpeg') }
