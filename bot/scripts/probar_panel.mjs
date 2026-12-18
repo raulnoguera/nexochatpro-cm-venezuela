@@ -1249,5 +1249,13 @@ try {
     assert.ok(!/¿De qué producto o servicio desea consultar/i.test(rPrecioF))
   })
 
+  await api('POST', '/alineacion/items', { marca: 'FIAT', modelo: 'UNO', delantera: 15, ambas: 0, laina: 0 })
+  const rAliFire = await ejecutar('listar_servicios', { tienda: 'maracay', tipo_consulta: 'alineacion', vehiculo_marca: 'Fiat', vehiculo_modelo: 'uno fire' }, { conversationId: 1004, tienda: 'maracay' })
+  const rAliHist = await ejecutar('listar_servicios', { tienda: 'maracay', tipo_consulta: 'alineacion' }, { conversationId: 1005, tienda: 'maracay', mensajesCliente: ['buenas tardes alienación para un Fiat uno fire que precio?', 'servicio de alineación'] })
+  ok('alineación con versión extra y typo ("alienación para un Fiat uno fire"): encuentra FIAT UNO incluso desde el historial', () => {
+    assert.match(rAliFire.mensaje_oficial, /FIAT UNO = 15/)
+    assert.match(rAliHist.mensaje_oficial, /FIAT UNO = 15/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

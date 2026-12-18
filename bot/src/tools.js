@@ -378,6 +378,10 @@ function buscarFilaAlineacion(filas, vMarca, vModelo) {
     const toksM = qMod.split(' ').filter(Boolean)
     cands = prep.filter(x => toksM.every(t => x.full.split(' ').includes(t)))
   }
+  if (!cands.length) {
+    const qToks = qFull.split(' ').filter(Boolean)
+    cands = prep.filter(x => x.modBase && (!qMar || x.marBase === qMar) && x.full.split(' ').every(w => qToks.includes(w)))
+  }
   if (!cands.length) return { estado: 'no_encontrado' }
   if (cands.length === 1) return { estado: 'ok', fila: cands[0].f }
   // Si todas las variantes comparten los mismos montos/estado (ej. HILUX / HILUX 4 CIL / HILUX 6 CIL), elegimos la más corta
@@ -470,7 +474,13 @@ async function ejecutarServicios(input, tienda, ctx) {
 
   // 2) ALINEACIÓN COMPUTARIZADA 3D
   if (modo === 'alineacion') {
-    const res = buscarFilaAlineacion(tablasAli, input.vehiculo_marca, input.vehiculo_modelo)
+    let vMar = input.vehiculo_marca, vMod = input.vehiculo_modelo
+    if (!vMar && !vMod && Array.isArray(ctx?.mensajesCliente)) {
+      const histT = canonVeh(ctx.mensajesCliente.slice(-4).join(' ')).split(' ').filter(Boolean)
+      const hit = tablasAli.find(f => f.modelo && `${canonVeh(f.marca)} ${canonVeh(f.modelo)}`.trim().split(' ').every(w => histT.includes(w)))
+      if (hit) { vMar = hit.marca; vMod = hit.modelo }
+    }
+    const res = buscarFilaAlineacion(tablasAli, vMar, vMod)
     if (res.estado === 'sin_vehiculo') {
       const mensaje_oficial = 'Si contamos con alineación computarizada 3D 🔥\n\n¿Para qué vehículo la necesita?'
       ctx.mensajeServicioOficial = mensaje_oficial
