@@ -21,8 +21,8 @@ const garantiaAnios = x => {
   return n > 0 ? n : null
 }
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '')
-export const normMed = s => String(s || '').toUpperCase().replace(/\bRIN\b/g, 'R').replace(/\b([123]\d5)([3-8][05])(1[2-9]|2[0-2])(?!\d)/g, '$1/$2R$3').replace(/(\d{2,3})\s*[\/\-R\s]+\s*(\d{2,3})\s*[\/\-R\s]+R?\s*(\d{2}(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/(\b1[789]5)\s*[\/\-R\s]+R?\s*(1[45])(?!\d)/g, '$1/$2').replace(/[^A-Z0-9]/g, '')
-export const TIENE_MEDIDA_CAUCHO = /\b[123]\d5[3-8][05](?:1[2-9]|2[0-2])(?!\d)|\b[123]\d{2}\s*[\/\-R\s]\s*\d{2}\s*[\/\-R\s]*(?:RIN\b|R)?\s*[12]\d(?:[.,]5)?(?!\d)|\b1[789]5\s*(?:[\/\-]\s*1[45]|(?:RIN\b|R)\s*1[45])(?!\d)|\b3[0-7]\s*[xX*\/ ]\s*\d{1,2}[.,]\d{1,2}\s*[\/\-R\s]*(?:RIN\b|R)?\s*1[567](?!\d)|\b(?:[789][.,]\d{1,2}|700|750|825)\s*[\/\-R\s]+(?:RIN\b|R)?\s*(?:1[567]|20)(?:[.,]5)?(?!\d)/i
+export const normMed = s => String(s || '').toUpperCase().replace(/\bRIN\b/g, 'R').replace(/\b([123]\d5)([3-8][05])(1[2-9]|2[0-2])(?!\d)/g, '$1/$2R$3').replace(/(\d{2,3})\s*[\/\-R\s]+\s*(\d{2,3})\s*[\/\-R\s]+R?\s*(\d{2}(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/(\b1[789]5)\s*[\/\-R\s]+R?\s*(1[45])(?!\d)/g, '$1/$2').replace(/\b((?:[6789]|1[012])[.,]\d{1,2}|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+R?\s*(1[567](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/g, '$1R$2').replace(/[^A-Z0-9]/g, '')
+export const TIENE_MEDIDA_CAUCHO = /\b[123]\d5[3-8][05](?:1[2-9]|2[0-2])(?!\d)|\b[123]\d{2}\s*[\/\-R\s]\s*\d{2}\s*[\/\-R\s]*(?:RIN\b|R)?\s*[12]\d(?:[.,]5)?(?!\d)|\b1[789]5\s*(?:[\/\-]\s*1[45]|(?:RIN\b|R)\s*1[45])(?!\d)|\b3[0-7]\s*[xX*\/ ]\s*\d{1,2}[.,]\d{1,2}\s*[\/\-R\s]*(?:RIN\b|R)?\s*1[567](?!\d)|\b(?:(?:[6789]|1[012])[.,]\d{1,2}|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+(?:RIN\b|R)?\s*(?:1[567](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/i
 
 // Sugiere medidas disponibles más cercanas en el mismo rin cuando el cliente escribe una medida mal o agotada (ej. 170/13 o 170/65/13)
 export function sugerirMedidasCercanas(medidaTexto, tienda, max = 5) {

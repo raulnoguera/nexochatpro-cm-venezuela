@@ -17,7 +17,7 @@ fs.copyFileSync(path.join(aqui, '../data/emojis_baterias.json'), path.join(tmp, 
 process.chdir(tmp)
 process.env.LISTA_CLAVE = 'clave-de-prueba'
 const { montarLista, aCatalogo, leerExcel } = await import(pathToFileURL(path.join(aqui, '../src/lista.js')).href)
-const { ejecutar } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
+const { ejecutar, normMed } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
 const { conEnlace, formatearListasCauchos, quiereListaDivisas, responder } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
 const app = express(); app.use(express.json()); montarLista(app)
 const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`
@@ -1047,6 +1047,10 @@ try {
     assert.match(rFueraNoche.mensaje_oficial, /horario laboral[\s\S]*Horario de atención/i)
     assert.equal(rFueraDom.fuera_de_horario_laboral, true)
     assert.equal(rEnHora.fuera_de_horario_laboral, undefined)
+    assert.equal(normMed('750/16'), normMed('7.50R16'))
+    assert.equal(normMed('7.50/16'), normMed('7.50R16'))
+    assert.equal(normMed('9.5/17.5'), normMed('9.5R17.5'))
+    assert.equal(normMed('11/22.5'), normMed('11R22.5'))
   })
 
   console.log(`\n${n} comprobaciones correctas`)
