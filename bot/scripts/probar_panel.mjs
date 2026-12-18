@@ -1120,7 +1120,35 @@ try {
     assert.match(rRinMaster, /^Gracias por comunicarte con MASTER CAUCHOS 🏁\n\n¿Está interesado en bicicleta rin 16 o en caucho para vehículo\? 🙌$/)
     assert.equal(rScooterMc.resultados.length, 1)
     assert.match(rScooterMc.mensaje_oficial, /✨Cashea y tasa dólar BCV✨[\s\S]*Monopatín Eléctrico.*\$/)
-    assert.match(rScooterCm.aviso_sede, /Master Cauchos/)
+    assert.match(rScooterCm.aviso_sede, /Master Cauchos.*wa\.me\/584144885724/)
+    assert.match(rScooterCm.mensaje_oficial, /^Este artículo solo está disponible en nuestra tienda aliada Master Cauchos\.[\s\S]*https:\/\/wa\.me\/584144885724/)
+    assert.ok(!/250|Artículos disponibles/.test(rScooterCm.mensaje_oficial))
+  })
+
+  const ctxUbiTrasDiv = { conversationId: 985, tienda: 'maracay', marca: 'Master Cauchos' }
+  const rUbiTrasDiv = await responder([
+    { message_type: 0, content: 'Bicicletas rin 20' },
+    { message_type: 1, content: '🚲 BICICLETAS DISPONIBLES\n\n-Rin 20 Modelo 265 = 143$' },
+    { message_type: 1, content: '¿Desea que le envíe la lista del precio de descuento para con pagos en divisas al contado?' },
+    { message_type: 0, content: 'Pásame la ubicación por favor' },
+  ], ctxUbiTrasDiv)
+  ok('ubicación: pedir "Pásame la ubicación por favor" tras oferta de divisas envía la dirección/foto y no la lista en divisas', () => {
+    assert.equal(quiereListaDivisas('Pásame la ubicación por favor', [
+      { message_type: 1, content: '¿Desea que le envíe la lista del precio de descuento para con pagos en divisas al contado?' },
+      { message_type: 0, content: 'Pásame la ubicación por favor' },
+    ]), false)
+    assert.match(rUbiTrasDiv, /Parque Aragua/i)
+    assert.match(ctxUbiTrasDiv.adjuntoDespues, /master-ubicacion\.jpg$/)
+  })
+
+  const rCasheaTitular = await responder([{ message_type: 0, content: 'Ok ok tiene que estar el titular o puedo con la cédula y el Cashea abierto en mi tlf ?' }], { conversationId: 986, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rVigencia = await responder([
+    { message_type: 1, content: '¿Qué medida exacta de cauchos necesita? 🛞' },
+    { message_type: 0, content: 'Le comentaba que hoy se me complica pasar por allá podría es pasar mañana con seguridad, pero veo que la oferta es por hoy, si yo paso el día de mañana no se puede mantener el precio?' },
+  ], { conversationId: 987, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('Cashea titular y vigencia 12h: exige titular con cédula laminada y aclara que puede escribir en cualquier momento para actualizar precios', () => {
+    assert.match(rCasheaTitular, /obligatoriamente el titular de la cuenta.*c[eé]dula.*laminada/i)
+    assert.match(rVigencia, /validez de 12 horas[\s\S]*escribirnos en cualquier momento y con gusto le actualizamos los precios/i)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

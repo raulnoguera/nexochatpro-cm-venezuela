@@ -1852,21 +1852,21 @@ export async function ejecutar(nombre, input, ctx) {
     const resultados = []
     for (const { x, d } of todos.slice(0, limiteOtros)) resultados.push({ articulo: x.marca, descripcion: x.descripcion, ...(await precioONada(x, tienda, esMasterOt, 'otros')), disponibilidad: d })
     conTotales(resultados, input.cantidad)
-    if (resultados.some(x => x.pagando_en_dolares_usd)) ctx.enlace = enlaceWeb('otros', {}, tienda)
+    if (!soloEnMaster && resultados.some(x => x.pagando_en_dolares_usd)) ctx.enlace = enlaceWeb('otros', {}, tienda)
     const t = tiendaEfectiva((await import('./store.js')).tiendas()[tienda], esMasterOt)
     const dispOt = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
     let mensajeOtros = null
-    if (dispOt.length && !input.cantidad) {
+    if (soloEnMaster) {
+      mensajeOtros = 'Este artículo solo está disponible en nuestra tienda aliada Master Cauchos.\n\nPuede comunicarse con ellos por WhatsApp para consultar disponibilidad y precios ✨\n\n📲 WhatsApp Master Cauchos: https://wa.me/584144885724\n📍 Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay (La Pirelli de Parque Aragua)\n🕒 Lunes a Sábado: 8:00 am - 5:30 pm'
+      if (ctx) ctx.mensajeTotalCauchos = mensajeOtros
+    } else if (dispOt.length && !input.cantidad) {
       const sufD = esMasterOt ? '$' : '', sufCont = esMasterOt ? ' al contado' : ''
       const subM = esMasterOt ? `\n${SUB_MASTER_BS}` : ''
       const linOt = dispOt.map(x => `-${x.articulo}${x.descripcion ? ` ${x.descripcion}` : ''} = ${x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd}${sufD} (en divisas${sufCont}: ${x.pagando_en_dolares_usd}${sufD})`).join('\n')
-      const msgSedeOt = soloEnMaster
-        ? `\n---\nEste artículo solo está disponible en nuestra tienda aliada Master Cauchos.\n\n📍 Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay (La Pirelli de Parque Aragua)\n🕒 Lunes a Sábado: 8:00 am - 5:30 pm\n📲 WhatsApp Master Cauchos: https://wa.me/584144885724`
-        : ''
-      mensajeOtros = `Artículos disponibles ✅${subM}\n\n${linOt}\n\n${pieListaBs(t, esMasterOt)}${msgSedeOt}`
+      mensajeOtros = `Artículos disponibles ✅${subM}\n\n${linOt}\n\n${pieListaBs(t, esMasterOt)}`
       if (ctx) ctx.mensajeOtros = [...(ctx.mensajeOtros || []), ...dispOt.map(x => `-${x.articulo}${x.descripcion ? ` ${x.descripcion}` : ''} = ${x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd}${sufD} (en divisas${sufCont}: ${x.pagando_en_dolares_usd}${sufD})`)]
     }
-    return { tienda: nombreTienda(tienda), ...(soloEnMaster && { aviso_sede: 'Este artículo solo está disponible en nuestra tienda aliada Master Cauchos (+58 414-4885724).' }), etiqueta_tasa: t.etiqueta_tasa, ...agrupaTasa(resultados), ...(mensajeOtros && { mensaje_oficial: mensajeOtros }), total_coincidencias: r.length, resultados, nota: !r.length ? 'Sin coincidencias en inventario' : r.length > limiteOtros ? `Se muestran ${limiteOtros} de ${r.length}; pide más detalle para afinar` : undefined }
+    return { tienda: nombreTienda(tienda), ...(soloEnMaster && { aviso_sede: 'Este artículo solo está disponible en nuestra tienda aliada Master Cauchos (https://wa.me/584144885724).' }), etiqueta_tasa: t.etiqueta_tasa, ...agrupaTasa(resultados), ...(mensajeOtros && { mensaje_oficial: mensajeOtros }), total_coincidencias: r.length, resultados, nota: !r.length ? 'Sin coincidencias en inventario' : r.length > limiteOtros ? `Se muestran ${limiteOtros} de ${r.length}; pide más detalle para afinar` : undefined }
   }
   if (nombre === 'listar_servicios') {
     if (!tienda) return FALTA_TIENDA
