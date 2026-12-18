@@ -697,7 +697,7 @@ function codigoCortoBateria(x) {
   if (/BORNE|TORNILLO/i.test(nom)) return g === '30HCT' ? g : `${g} (${nom})`
   return nom.startsWith(g) ? nom : `${g}${nom}`
 }
-function armarListasBaterias(items, tienda, t, tituloEncabezado, esMaster = false) {
+function armarListasBaterias(items, tienda, t, tituloEncabezado, esMaster = false, notaFinal = '') {
   const precioBs = x => usdBsDe(x, tienda, esMaster, 'baterias') || usdDe(x, tienda)
   const precioUsd = x => usdDe(x, tienda)
   // Deduplicar posibles filas con igual marca, código corto, amperaje y precio
@@ -754,6 +754,7 @@ function armarListasBaterias(items, tienda, t, tituloEncabezado, esMaster = fals
     enDivisa ? (chatUsd > 0 ? `Sin Chatarra + ${chatUsd}${sufD}` : '') : (chatBs > 0 ? `Sin chatarra + ${chatBs}${sufD}` : ''),
     bloqueGarantias,
     enDivisa ? pieUsd : pieListaBs(t, esMaster),
+    notaFinal,
   ].filter(Boolean).join('\n\n')
 
   return {
@@ -1454,7 +1455,10 @@ export async function ejecutar(nombre, input, ctx) {
         : gTxt
           ? (/^PARA\s+/i.test(gTxt) ? `BATERIAS ${gTxt} NUEVAS` : `BATERIAS GRUPO ${gTxt} NUEVAS`)
           : 'BATERIAS NUEVAS'
-      listas = armarListasBaterias(dispItems, tienda, t, tituloBat, esMaster)
+      const notaModeloBat = !filasCompatBat.length && Boolean(input.grupo)
+        ? 'En tienda nuestros vendedores calificados pueden indicarle si este modelo le aplica a su vehículo, o puede indicarme marca, modelo y año para indicarle 🙌'
+        : ''
+      listas = armarListasBaterias(dispItems, tienda, t, tituloBat, esMaster, notaModeloBat)
       const clave = `baterias:${tituloBat}`
       if (Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.clave === clave)) {
         ctx.listasCauchos.push({

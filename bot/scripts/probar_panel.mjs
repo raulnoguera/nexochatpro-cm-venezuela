@@ -719,6 +719,12 @@ try {
     assert.ok(!/\bBs\b|tasa/.test(ctxCotDiv.mensajeTotalCauchos))
     assert.match(ctxCotSinPrecio.mensajeTotalCauchos, /^Excelente elección: batería 💪Fulgor 86 \(850 AMP\)/)
     assert.ok(!/75|\bBs\b/.test(ctxCotSinPrecio.mensajeTotalCauchos))
+    assert.ok(!/vendedores calificados/i.test(batAveo.mensaje_lista_bs))
+  })
+  const batPorGrupo = await ejecutar('buscar_baterias', { tienda: 'maracay', grupo: '42' }, { conversationId: 916, tienda: 'maracay', listasCauchos: [] })
+  ok('baterías: consulta directa por modelo/grupo incluye nota de verificación en tienda o marca/modelo/año al final de la lista', () => {
+    assert.match(batPorGrupo.mensaje_lista_bs, /En tienda nuestros vendedores calificados pueden indicarle si este modelo le aplica a su vehículo, o puede indicarme marca, modelo y año para indicarle 🙌$/)
+    assert.match(batPorGrupo.mensaje_lista_divisas, /En tienda nuestros vendedores calificados pueden indicarle si este modelo le aplica a su vehículo, o puede indicarme marca, modelo y año para indicarle 🙌$/)
   })
 
   const libroAc10 = new ExcelJS.Workbook(), wsAc10 = libroAc10.addWorksheet('INVENTARIO DE ACEITES')
