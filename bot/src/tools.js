@@ -1261,6 +1261,13 @@ export async function ejecutar(nombre, input, ctx) {
   if (nombre === 'buscar_baterias' || nombre === 'buscar_aceites') {
     if (!tienda) return FALTA_TIENDA
     const bat = nombre === 'buscar_baterias'
+    if (bat && !ctx?.ultimoContextoBat && (input.vehiculo_marca || input.vehiculo_modelo)) {
+      const txtU = norm(ctx?.ultimoTextoCliente || '')
+      if (txtU) {
+        if (input.amperaje && !new RegExp(`\\b${input.amperaje}\\b`).test(txtU)) input = { ...input, amperaje: undefined }
+        if (input.marca && !txtU.includes(norm(input.marca))) input = { ...input, marca: undefined }
+      }
+    }
     if (bat && !input.amperaje && ctx?.ultimoTextoCliente) {
       const mAmp = String(ctx.ultimoTextoCliente).match(/\b(\d{3,4})\s*amp\w*\b/i)
       if (mAmp) input = { ...input, amperaje: Number(mAmp[1]) }

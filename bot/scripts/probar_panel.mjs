@@ -1204,5 +1204,11 @@ try {
     assert.match(ctx35x18.mensajeTotalCauchos, /no contamos con disponibilidad en la medida 35X12\.50\/18/i)
   })
 
+  const ctxBatNoArrastra = { conversationId: 997, tienda: 'maracay', listasCauchos: [], ultimoTextoCliente: 'Chevrolet Aveo 2007' }
+  const rBatNoArrastra = await ejecutar('buscar_baterias', { tienda: 'maracay', vehiculo_marca: 'Chevrolet', vehiculo_modelo: 'Aveo', anio: 2007, marca: 'Duncan', amperaje: 800 }, ctxBatNoArrastra)
+  ok('baterías por vehículo: no arrastra marca/amperaje de un mensaje previo cuando el cliente da su vehículo', () => {
+    assert.match(rBatNoArrastra.mensaje_lista_bs, /800 AMP[\s\S]*850 AMP[\s\S]*900 AMP/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
