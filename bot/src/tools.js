@@ -1143,7 +1143,10 @@ export async function ejecutar(nombre, input, ctx) {
       }
       if (ctx) {
         ctx.enlace = null
-        ctx.mensajeTotalCauchos = `${avisoDisp}\n---\n🛞 ${(u.medida || '').replace(/R/i, '/')} (${qDisp} ${qDisp === 1 ? 'unidad' : 'unidades'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\n${bloqueAlternativas}`
+        const soloPreguntaDisp = Boolean(ctx?.ultimoTextoCliente && /\b(tienen|tiene|hay|quedan|queda|disponib\w*)\b/i.test(ctx.ultimoTextoCliente) && !/\b(preci\w*|cuant\w*|cuesta|vale|cotiz\w*|quiero|necesito|dame|llevo|me llevo|comprar|pagar|divisas?|bolivares?|bs)\b/i.test(ctx.ultimoTextoCliente))
+        ctx.mensajeTotalCauchos = soloPreguntaDisp
+          ? `${avisoDisp}\n---\n${bloqueAlternativas}`
+          : `${avisoDisp}\n---\n🛞 ${(u.medida || '').replace(/R/i, '/')} (${qDisp} ${qDisp === 1 ? 'unidad' : 'unidades'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\n${bloqueAlternativas}`
       }
     } else if ((input.marca || input.codigo) && cantCauchos && disp.length > 1 && disp.length <= 4 && disp.every(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida) && ctx) {
       const q = Math.floor(Number(cantCauchos))

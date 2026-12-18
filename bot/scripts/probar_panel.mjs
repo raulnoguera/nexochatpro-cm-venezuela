@@ -1167,5 +1167,12 @@ try {
     assert.ok(!/combos promocionales|viscosidad/i.test(rNivel6Promo + rAmbiguoEstado + rAmbiguoLista))
   })
 
+  const ctxStockSoloDisp = { conversationId: 992, tienda: 'maracay', ultimaMedidaCauchos: '235/75R15', ultimoTextoCliente: 'De Compasal tienen 4? Ya que la página dice que solo hay menos', monedaPreferidaCliente: 'divisas' }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75R15', marca: 'Compasal', cantidad: 4 }, ctxStockSoloDisp)
+  ok('cauchos stock insuficiente: si solo preguntó disponibilidad sin pedir precio, no envía cotización de la marca consultada', () => {
+    assert.match(ctxStockSoloDisp.mensajeTotalCauchos, /^Por los momentos solo queda 1 disponible\.\n---\nAquí tienes la lista/)
+    assert.ok(!/MARCA: Compasal/i.test(ctxStockSoloDisp.mensajeTotalCauchos))
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
