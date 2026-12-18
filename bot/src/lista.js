@@ -737,7 +737,7 @@ const escribir = (nombre, datos) => { const f = path.join(dir, nombre); fs.write
 export const aCatalogo = todo => {
   const salida = { actualizado: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Caracas' }) }
   const aj = leerAjustes()
-  for (const [cat, c] of Object.entries(CATS)) if (!c.noWeb) salida[cat] = (todo[cat] ?? leer(cat)).filter(visible).map(i => c.web(i, aj)).sort(c.orden)
+  for (const [cat, c] of Object.entries(CATS)) if (!c.noWeb) salida[cat] = (todo[cat] ?? leer(cat)).map(i => c.web(i, aj)).sort(c.orden)
   salida.items = salida.cauchos                                            // compatibilidad con la primera versión de la web
   salida.ajustes = aj
   salida.carrusel = carruselParaWeb()                                         // categorías con carrusel personalizado; las demás se arman solas
