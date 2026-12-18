@@ -178,7 +178,7 @@ details summary{cursor:pointer;font-weight:700}
 
 <!-- ===== LISTA DE PRODUCTOS ===== -->
 <section class="vista" id="v-lista">
-  <div class="cab"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div><h1 id="l-tit">Cauchos</h1><p class="sub" id="l-sub"></p></div><div class="vsel" id="csel" role="group" aria-label="Ciudad del inventario"><button type="button" data-ciudad="maracay" aria-pressed="true">Maracay</button><button type="button" data-ciudad="caracas" aria-pressed="false">Caracas</button></div><div id="pct-panel" style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:8px;flex-wrap:wrap"><div class="pctbox" id="pct-box" title="Porcentaje de aumento general en Bs (no toca artículos con % propio ni con Bs fijado manualmente)"><label for="pct-gen"><span id="pct-lbl">% Bs CM:</span><input id="pct-gen" type="number" min="0" max="200" step="0.5" inputmode="decimal" aria-label="Porcentaje general de aumento en Bs">%</label><button type="button" class="sec" id="pct-guardar">Aplicar</button></div><div class="pctbox" id="pct-mc-box" title="Porcentaje de aumento general en Bs para Master Cauchos (tasa $ BCV; no toca artículos con % propio ni Bs fijo)"><label for="pct-mc-gen">% Bs Master:<input id="pct-mc-gen" type="number" min="0" max="200" step="0.5" inputmode="decimal" aria-label="Porcentaje general de aumento en Bs Master Cauchos">%</label><button type="button" class="sec" id="pct-mc-guardar">Aplicar</button></div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><div class="pctbox" id="desc-box" title="Porcentaje de descuento en divisas que anuncia Nexo (vacío = automático según precios)"><label for="desc-gen"><span id="desc-lbl">% Desc. CM:</span><input id="desc-gen" type="number" min="0" max="99" step="0.5" inputmode="decimal" placeholder="Auto" aria-label="Porcentaje de descuento en divisas">%</label><button type="button" class="sec" id="desc-guardar">Guardar</button></div><div class="pctbox" id="desc-mc-box" title="Porcentaje de descuento en divisas que anuncia Nexo en Master Cauchos (vacío = automático)"><label for="desc-mc-gen">% Desc. Master:<input id="desc-mc-gen" type="number" min="0" max="99" step="0.5" inputmode="decimal" placeholder="Auto" aria-label="Porcentaje de descuento en divisas Master Cauchos">%</label><button type="button" class="sec" id="desc-mc-guardar">Guardar</button></div></div></div></div><div class="acciones"><button type="button" class="sec" id="btn-chatarra-grupos" hidden>🔋 Chatarra por grupo</button><details class="colmenu" id="colmenu" hidden><summary>Columnas</summary><div class="colbox" id="colbox"></div></details><div class="vsel" role="group" aria-label="Estilo de vista de la lista"><button type="button" data-vista="tarjetas" aria-pressed="true">Tarjetas</button><button type="button" data-vista="tabla" aria-pressed="false">Tabla tipo Excel</button></div><button id="nuevo">＋ Nuevo producto</button></div></div>
+  <div class="cab"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div><h1 id="l-tit">Cauchos</h1><p class="sub" id="l-sub"></p></div><div class="vsel" id="csel" role="group" aria-label="Ciudad del inventario"><button type="button" data-ciudad="maracay" aria-pressed="true">Maracay</button><button type="button" data-ciudad="caracas" aria-pressed="false">Caracas</button></div><div id="pct-panel" style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:8px;flex-wrap:wrap"><div class="pctbox" id="pct-box" title="Porcentaje de aumento general en Bs (no toca artículos con % propio ni con Bs fijado manualmente)"><label for="pct-gen"><span id="pct-lbl">% Bs CM:</span><input id="pct-gen" type="number" min="0" max="200" step="0.5" inputmode="decimal" aria-label="Porcentaje general de aumento en Bs">%</label><button type="button" class="sec" id="pct-guardar">Aplicar</button></div><div class="pctbox" id="pct-mc-box" title="Porcentaje de aumento general en Bs para Master Cauchos (tasa $ BCV; no toca artículos con % propio ni Bs fijo)"><label for="pct-mc-gen">% Bs Master:<input id="pct-mc-gen" type="number" min="0" max="200" step="0.5" inputmode="decimal" aria-label="Porcentaje general de aumento en Bs Master Cauchos">%</label><button type="button" class="sec" id="pct-mc-guardar">Aplicar</button></div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><div class="pctbox" id="desc-box" title="Porcentaje de descuento en divisas que anuncia Nexo (vacío = automático según precios)"><label for="desc-gen"><span id="desc-lbl">% Desc. CM:</span><input id="desc-gen" type="number" min="0" max="99" step="0.5" inputmode="decimal" placeholder="Auto" aria-label="Porcentaje de descuento en divisas">%</label><button type="button" class="sec" id="desc-guardar">Guardar</button></div><div class="pctbox" id="desc-mc-box" title="Porcentaje de descuento en divisas que anuncia Nexo en Master Cauchos (vacío = automático)"><label for="desc-mc-gen">% Desc. Master:<input id="desc-mc-gen" type="number" min="0" max="99" step="0.5" inputmode="decimal" placeholder="Auto" aria-label="Porcentaje de descuento en divisas Master Cauchos">%</label><button type="button" class="sec" id="desc-mc-guardar">Guardar</button></div></div></div></div><div class="acciones"><button type="button" class="sec" id="btn-medidas-cauchos" hidden>📏 Medidas de cauchos</button><button type="button" class="sec" id="btn-chatarra-grupos" hidden>🔋 Chatarra por grupo</button><details class="colmenu" id="colmenu" hidden><summary>Columnas</summary><div class="colbox" id="colbox"></div></details><div class="vsel" role="group" aria-label="Estilo de vista de la lista"><button type="button" data-vista="tarjetas" aria-pressed="true">Tarjetas</button><button type="button" data-vista="tabla" aria-pressed="false">Tabla tipo Excel</button></div><button id="nuevo">＋ Nuevo producto</button></div></div>
   <div class="card">
     <div class="barra-h">
       <input id="q" placeholder="Buscar por marca, medida, grupo o tipo" aria-label="Buscar">
@@ -266,13 +266,26 @@ details summary{cursor:pointer;font-weight:700}
   <div class="db"><div class="f">
     <div class="sec-t">Producto</div>
     <label><span class="l">Marca</span><input id="marca" list="marcas" required maxlength="60" autocomplete="off"></label>
-    <label class="c c-cauchos"><span class="l">Medida</span><input id="medida" maxlength="30" placeholder="265/60R18" autocomplete="off"></label>
+    <label class="c c-cauchos"><span class="l">Medida</span><input id="medida" list="dl-medidas" maxlength="30" placeholder="265/60R18" autocomplete="off"></label>
     <label class="c c-cauchos"><span class="l">Modelo (opcional)</span><input id="cmodelo" maxlength="40" placeholder="SP726" autocomplete="off"></label>
     <label class="c c-cauchos"><span class="l">Tipo (opcional)</span><input id="ctipo" maxlength="30" list="tiposcaucho" placeholder="HT, AT, MT…" autocomplete="off"></label>
     <label class="c c-cauchos"><span class="l">Lonas (opcional)</span><input id="clonas" type="number" min="0" max="40" step="1" inputmode="numeric" placeholder="16"></label>
     <label class="c c-cauchos"><span class="l">Cantidad mínima de venta</span><select id="ccant_minima"><option value="UNIDAD">Unidad (1 en adelante)</option><option value="PAR">Par (2, 4, 6… salvo stock impar)</option></select></label>
-    <label class="c c-cauchos w"><span class="l">Servicios solo de este caucho (opcional, uno por línea; con «-» delante se quita uno general, ej. «-Balanceo»)</span><textarea id="cservicios" rows="3" placeholder="Alineación gratis"></textarea></label>
-    <label class="c c-cauchos w"><span class="l">Especificaciones (opcional, una por línea: «Nombre: valor»)</span><textarea id="cespec" rows="4" placeholder="Índice de carga: 91&#10;Índice de velocidad: H"></textarea></label>
+    <div class="c c-cauchos w"><span class="l">Servicios incluidos en este caucho (uno por línea; «-» quita uno general)</span><div style="display:flex;gap:8px;align-items:flex-start"><textarea id="cservicios" rows="2" style="flex:1" placeholder="Montura, Balanceo, Válvula, Calibración"></textarea><button type="button" class="sec" id="btn-srv-tpl" style="min-height:36px;white-space:nowrap">Usar plantilla</button></div></div>
+    <div class="sec-t c c-cauchos">Dimensiones (del archivo de medidas)</div>
+    <label class="c c-cauchos"><span class="l">Ancho (cm)</span><input id="cd_ancho" maxlength="25" placeholder="20,5 cm" autocomplete="off"></label>
+    <label class="c c-cauchos"><span class="l">Alto (cm)</span><input id="cd_alto" maxlength="25" placeholder="63,2 cm" autocomplete="off"></label>
+    <label class="c c-cauchos"><span class="l">Diámetro</span><div style="display:flex;gap:6px"><input id="cd_diametro" maxlength="35" placeholder="40,6 cm (Rin 16)" autocomplete="off" style="flex:1"><button type="button" class="sec" id="btn-calc-dim" title="Calcular Ancho, Alto y Diámetro desde la medida" style="min-height:36px;padding:0 10px">⚡</button></div></label>
+    <div class="sec-t c c-cauchos">Plantilla de características (escribe el número y se agrega su nomenclatura)</div>
+    <label class="c c-cauchos"><span class="l">Garantía (Años)</span><input id="ce_garantia" maxlength="25" placeholder="5" autocomplete="off"></label>
+    <label class="c c-cauchos"><span class="l">Construcción</span><input id="ce_construccion" maxlength="30" placeholder="Radial" autocomplete="off"></label>
+    <label class="c c-cauchos"><span class="l">Índice de carga (kg)</span><input id="ce_carga" maxlength="25" placeholder="615" autocomplete="off"></label>
+    <label class="c c-cauchos"><span class="l">Índice de carga dual (kg)</span><input id="ce_carga_dual" maxlength="25" placeholder="2725" autocomplete="off"></label>
+    <label class="c c-cauchos"><span class="l">Código de velocidad (km/h)</span><input id="ce_velocidad" maxlength="25" placeholder="210" autocomplete="off"></label>
+    <label class="c c-cauchos"><span class="l">Presión máxima (psi)</span><input id="ce_presion" maxlength="25" placeholder="44" autocomplete="off"></label>
+    <label class="c c-cauchos"><span class="l">TL/TT</span><select id="ce_tltt"><option value="">Sin dato</option><option value="Tubeless">Tubeless (TL)</option><option value="Tube Type">Tube Type (TT)</option></select></label>
+    <label class="c c-cauchos"><span class="l">Costo de montura (opcional)</span><input id="ce_montura" maxlength="20" placeholder="5" autocomplete="off"></label>
+    <label class="c c-cauchos w"><span class="l">Otras características fuera de la plantilla (opcional, una por línea: «Nombre: valor»)</span><textarea id="cespec" rows="2" placeholder="Tracción: A&#10;Temperatura: A"></textarea></label>
     <label class="c c-baterias c-otros"><span class="l">Descripción</span><input id="descripcion" maxlength="80" placeholder="1000 AMP / 24R" autocomplete="off"></label>
     <label class="c c-baterias"><span class="l">Grupo</span><input id="grupo" maxlength="40" list="grupos" placeholder="GRUPO 24" autocomplete="off"></label>
     <label class="c c-baterias"><span class="l">Amperaje (opcional)</span><input id="amp" type="number" min="0" step="1" inputmode="numeric"></label>
@@ -354,7 +367,32 @@ details summary{cursor:pointer;font-weight:700}
   </div>
   <div class="df"><p id="ch-msg" class="err" style="margin:0;flex:1"></p><span style="display:flex;gap:8px"><button type="button" class="sec" id="ch-cancel">Cancelar</button><button id="ch-guardar">Guardar cambios</button></span></div>
 </form></dialog>
-<datalist id="marcas"></datalist><datalist id="dl-bmarcas"></datalist><datalist id="dl-marcas"></datalist><datalist id="grupos"></datalist><datalist id="tipos"></datalist><datalist id="presentaciones"></datalist><datalist id="tiposcaucho"><option value="HT"><option value="AT"><option value="MT"><option value="RT"><option value="Direccional"><option value="Mixto"></datalist>
+<dialog id="dlg-medidas" style="max-width:780px"><form id="f-medidas" method="dialog">
+  <div class="dh"><h2>Archivo de medidas de cauchos</h2><button type="button" class="sec" id="md-cerrar" style="min-height:32px;padding:0 10px">✕</button></div>
+  <div class="db">
+    <p class="muted" style="margin:0 0 10px">Agrega o edita las dimensiones de cada medida. Al guardar una medida aquí, se rellena automáticamente al crear cauchos y también actualiza los cauchos existentes de esa medida.</p>
+    <div class="f" style="margin-bottom:10px;padding:10px;border:1px solid var(--b);border-radius:10px;background:var(--bg2,#16181d)">
+      <label><span class="l">Medida</span><input id="md-medida" placeholder="205/55R16" maxlength="30" autocomplete="off"></label>
+      <label><span class="l">Ancho (cm)</span><input id="md-ancho" placeholder="20,5" maxlength="25" autocomplete="off"></label>
+      <label><span class="l">Alto (cm)</span><input id="md-alto" placeholder="63,2" maxlength="25" autocomplete="off"></label>
+      <label><span class="l">Diámetro</span><input id="md-diametro" placeholder="40,6 cm (Rin 16)" maxlength="35" autocomplete="off"></label>
+      <div class="w" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="sec" id="md-calc">⚡ Calcular desde medida</button>
+        <button type="submit" id="md-guardar">Guardar medida</button>
+        <span id="md-msg" class="err" style="margin-left:6px"></span>
+      </div>
+    </div>
+    <input id="md-q" placeholder="Buscar medida (ej. 175/70, R16, 7.50…)" autocomplete="off" style="margin-bottom:10px;width:100%">
+    <div style="max-height:42vh;overflow:auto;border:1px solid var(--b);border-radius:10px">
+      <table class="xl" style="width:100%;margin:0">
+        <thead><tr><th style="text-align:left">Medida</th><th>Ancho</th><th>Alto</th><th>Diámetro</th><th></th></tr></thead>
+        <tbody id="md-filas"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="df"><span></span><button type="button" class="sec" id="md-listo">Cerrar</button></div>
+</form></dialog>
+<datalist id="marcas"></datalist><datalist id="dl-bmarcas"></datalist><datalist id="dl-marcas"></datalist><datalist id="dl-medidas"></datalist><datalist id="grupos"></datalist><datalist id="tipos"></datalist><datalist id="presentaciones"></datalist><datalist id="tiposcaucho"><option value="HT"><option value="AT"><option value="MT"><option value="RT"><option value="Direccional"><option value="Mixto"></datalist>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -603,6 +641,8 @@ $$('.vsel button[data-vista]').forEach(b => b.onclick = () => { VISTA = b.datase
 function pintar() {
   pintarCiudad(); pintarVista(); pintarColumnas()
   $('#btn-chatarra-grupos').hidden = CAT !== 'baterias'
+  $('#btn-medidas-cauchos').hidden = CAT !== 'cauchos'
+  if (CAT === 'cauchos') cargarMedidasCauchos()
   if (CAT !== 'compatibilidad') {
     const sedePct = esTablaEspecial() ? 'maracay' : CIUDAD
     $('#pct-lbl').textContent = sedePct === 'caracas' ? '% Bs CCS:' : '% Bs CM:'
@@ -679,6 +719,81 @@ $('#desc-gen').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); g
 $('#desc-mc-guardar').onclick = () => guardarDescGeneral('master')
 $('#desc-mc-gen').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); guardarDescGeneral('master') } }
 let CH_GRUPOS = []
+let MEDIDAS_CAUCHO = []
+const claveMedPanel = m => String(m ?? '').toUpperCase().replace(/R/g, '/').replace(/[^0-9./]/g, '')
+function calcularDimsDesdeMedida(med) {
+  const s = String(med || '').trim().toUpperCase()
+  const m1 = s.match(/(\d{3})\s*[/ -]\s*(\d{2})\s*[/ Rr-]*\s*(\d{2}(?:[.,]\d)?)/)
+  if (m1) {
+    const wMm = Number(m1[1]), perfil = Number(m1[2]), rin = Number(m1[3].replace(',', '.'))
+    const ancho = (wMm / 10), diam = (rin * 2.54), alto = (2 * (wMm * (perfil / 100) / 10)) + diam
+    const f = n => (Math.round(n * 10) / 10).toFixed(1).replace('.', ',')
+    return { ancho: `${f(ancho)} cm`, alto: `${f(alto)} cm`, diametro: `${f(diam)} cm (Rin ${rin})` }
+  }
+  const m2 = s.match(/(\d{2}(?:[.,]\d)?)\s*[Xx]\s*(\d+(?:[.,]\d+)?)\s*[/ Rr-]*\s*(\d{2}(?:[.,]\d)?)/)
+  if (m2) {
+    const altoIn = Number(m2[1].replace(',', '.')), anchoIn = Number(m2[2].replace(',', '.')), rin = Number(m2[3].replace(',', '.'))
+    const f = n => (Math.round(n * 10) / 10).toFixed(1).replace('.', ',')
+    return { ancho: `${f(anchoIn * 2.54)} cm`, alto: `${f(altoIn * 2.54)} cm`, diametro: `${f(rin * 2.54)} cm (Rin ${rin})` }
+  }
+  const m3 = s.match(/(\d+(?:[.,]\d+)?)\s*[/ Rr-]+\s*(\d{2}(?:[.,]\d)?)/)
+  if (m3) {
+    const anchoIn = Number(m3[1].replace(',', '.')), rin = Number(m3[2].replace(',', '.'))
+    const f = n => (Math.round(n * 10) / 10).toFixed(1).replace('.', ',')
+    const diam = rin * 2.54, alto = (2 * anchoIn * 2.54) + diam
+    return { ancho: `${f(anchoIn * 2.54)} cm`, alto: `${f(alto)} cm`, diametro: `${f(diam)} cm (Rin ${rin})` }
+  }
+  return null
+}
+async function cargarMedidasCauchos() {
+  try {
+    const r = await api('GET', '/cauchos/medidas')
+    MEDIDAS_CAUCHO = r.medidas || []
+    $('#dl-medidas').innerHTML = MEDIDAS_CAUCHO.map(m => `<option value="${esc(m.medida)}">`).join('')
+  } catch (_) {}
+}
+function pintarMedidasTabla() {
+  const q = norm($('#md-q').value)
+  const lista = MEDIDAS_CAUCHO.filter(m => !q || norm(m.medida).includes(q))
+  $('#md-filas').innerHTML = lista.map(m => `<tr>
+    <td><b>${esc(m.medida)}</b></td>
+    <td>${esc(m.ancho || '—')}</td>
+    <td>${esc(m.alto || '—')}</td>
+    <td>${esc(m.diametro || '—')}</td>
+    <td style="white-space:nowrap"><button type="button" class="sec" data-md-edit="${esc(m.medida)}" style="min-height:30px;padding:0 8px">Editar</button> <button type="button" class="del" data-md-del="${esc(m.medida)}" style="min-height:30px;padding:0 8px">✕</button></td>
+  </tr>`).join('') || '<tr><td colspan="5" class="muted" style="text-align:center;padding:14px">No hay medidas con ese filtro.</td></tr>'
+}
+$('#btn-medidas-cauchos').onclick = async () => {
+  $('#md-msg').textContent = ''; $('#md-q').value = ''; $('#md-medida').value = ''; $('#md-ancho').value = ''; $('#md-alto').value = ''; $('#md-diametro').value = ''
+  await cargarMedidasCauchos(); pintarMedidasTabla(); $('#dlg-medidas').showModal()
+}
+$('#md-cerrar').onclick = $('#md-listo').onclick = () => $('#dlg-medidas').close()
+$('#md-q').oninput = pintarMedidasTabla
+$('#md-calc').onclick = () => {
+  const d = calcularDimsDesdeMedida($('#md-medida').value)
+  if (!d) { $('#md-msg').textContent = 'No pude calcular desde esa medida (ej. 205/55R16 o 31x10.5R15).'; return }
+  $('#md-msg').textContent = ''; $('#md-ancho').value = d.ancho; $('#md-alto').value = d.alto; $('#md-diametro').value = d.diametro
+}
+$('#md-filas').onclick = async e => {
+  const ed = e.target.closest('[data-md-edit]'), del = e.target.closest('[data-md-del]')
+  if (ed) {
+    const m = MEDIDAS_CAUCHO.find(x => x.medida === ed.dataset.mdEdit); if (!m) return
+    $('#md-medida').value = m.medida; $('#md-ancho').value = m.ancho || ''; $('#md-alto').value = m.alto || ''; $('#md-diametro').value = m.diametro || ''; $('#md-msg').textContent = ''
+  } else if (del) {
+    if (!confirm(`¿Quitar la medida ${del.dataset.mdDel} del archivo de medidas?`)) return
+    try { const r = await api('DELETE', `/cauchos/medidas?medida=${encodeURIComponent(del.dataset.mdDel)}`); MEDIDAS_CAUCHO = r.medidas || []; pintarMedidasTabla(); $('#dl-medidas').innerHTML = MEDIDAS_CAUCHO.map(m => `<option value="${esc(m.medida)}">`).join('') } catch (er) { $('#md-msg').textContent = er.message }
+  }
+}
+$('#f-medidas').onsubmit = async e => {
+  e.preventDefault(); $('#md-msg').textContent = ''; $('#md-guardar').disabled = true
+  try {
+    const r = await api('PUT', '/cauchos/medidas', { medida: $('#md-medida').value, ancho: $('#md-ancho').value, alto: $('#md-alto').value, diametro: $('#md-diametro').value, aplicar_existentes: true })
+    MEDIDAS_CAUCHO = r.medidas || []; pintarMedidasTabla(); $('#dl-medidas').innerHTML = MEDIDAS_CAUCHO.map(m => `<option value="${esc(m.medida)}">`).join('')
+    toast(`Medida guardada${r.actualizados ? ` (${r.actualizados} cauchos actualizados)` : ''}`)
+    if (r.actualizados) await cargar()
+  } catch (er) { $('#md-msg').textContent = er.message }
+  $('#md-guardar').disabled = false
+}
 function pintarChatarraGrupos() {
   const q = ($('#ch-q').value || '').trim().toUpperCase()
   const lista = q ? CH_GRUPOS.filter(g => g.grupo.includes(q)) : CH_GRUPOS
@@ -777,6 +892,61 @@ const CAUCHO_ID = ['modelo', 'tipo', 'lonas', 'cant_minima', 'servicios', 'espec
 const BATERIA_ID = ['servicios', 'espec', 'polaridad', 'chatarra_usd', 'chatarra_bs', 'chatarra_bs_mc']      // en baterías también llevan otro id
 const FILTRO_ID = ['modelo', 'equivalencia', 'tipo']
 const idc = k => (esCompat() && k !== 'marca' ? 'v' + k : CAT === 'servicios_vehiculos' && k !== 'marca' ? 'sv_' + k : CAT === 'alineacion' && k !== 'marca' ? 'al_' + k : CAT === 'cauchos' && CAUCHO_ID.includes(k) ? 'c' + k : CAT === 'baterias' && BATERIA_ID.includes(k) ? 'b' + k : CAT === 'filtros' && FILTRO_ID.includes(k) ? 'f' + k : k)
+const CAU_TPL_KEYS = new Set(['Ancho', 'Alto', 'Diámetro', 'Costo de montura', 'Garantía', 'Construcción', 'Índice de carga', 'Índice de carga dual', 'Código de velocidad', 'Presión máxima', 'TL/TT'])
+const fmtNumUnit = (v, u) => { const s = String(v ?? '').trim(); return !s ? '' : /^\d+(?:[.,]\d+)?$/.test(s) ? `${s.replace('.', ',')} ${u}` : s }
+const fmtGarTpl = v => { const s = String(v ?? '').trim(); if (!s) return ''; if (/^\d+$/.test(s)) return `${s} ${Number(s) === 1 ? 'Año' : 'Años'}`; return s }
+const fmtDimTpl = (v, med) => { const s = String(v ?? '').trim(); if (!s) return ''; if (/^\d+(?:[.,]\d+)?$/.test(s)) { const m = String(med || '').match(/R\s*(\d+(?:[.,]\d)?)$/i) || String(med || '').match(/[/ -](\d{2}(?:[.,]\d)?)$/); return `${s.replace('.', ',')} cm${m ? ` (Rin ${m[1].replace(',', '.')})` : ''}` } return s }
+function cargarPlantillaCaucho(especTxt, esNuevo, med) {
+  const mapa = {}, extras = []
+  for (const l of String(especTxt || '').split('\n').map(x => x.trim()).filter(Boolean)) {
+    const p = l.indexOf(':'); if (p < 0) { extras.push(l); continue }
+    const k = l.slice(0, p).trim(), v = l.slice(p + 1).trim()
+    if (CAU_TPL_KEYS.has(k)) mapa[k] = v; else extras.push(l)
+  }
+  const mMed = MEDIDAS_CAUCHO.find(x => claveMedPanel(x.medida) === claveMedPanel(med))
+  $('#cd_ancho').value = mapa.Ancho || mMed?.ancho || ''
+  $('#cd_alto').value = mapa.Alto || mMed?.alto || ''
+  $('#cd_diametro').value = mapa['Diámetro'] || mMed?.diametro || ''
+  $('#ce_montura').value = mapa['Costo de montura'] || ''
+  $('#ce_garantia').value = mapa['Garantía'] || ''
+  $('#ce_construccion').value = mapa['Construcción'] || (esNuevo ? 'Radial' : '')
+  $('#ce_carga').value = mapa['Índice de carga'] || ''
+  $('#ce_carga_dual').value = mapa['Índice de carga dual'] || ''
+  $('#ce_velocidad').value = mapa['Código de velocidad'] || ''
+  $('#ce_presion').value = mapa['Presión máxima'] || ''
+  $('#ce_tltt').value = mapa['TL/TT'] || ''
+  $('#cespec').value = extras.join('\n')
+}
+function armarEspecCaucho() {
+  const med = $('#medida').value, lins = []
+  const add = (k, v) => { if (v) lins.push(`${k}: ${v}`) }
+  add('Ancho', fmtNumUnit($('#cd_ancho').value, 'cm'))
+  add('Alto', fmtNumUnit($('#cd_alto').value, 'cm'))
+  add('Diámetro', fmtDimTpl($('#cd_diametro').value, med))
+  add('Costo de montura', $('#ce_montura').value.trim())
+  add('Garantía', fmtGarTpl($('#ce_garantia').value))
+  add('Construcción', $('#ce_construccion').value.trim())
+  add('Índice de carga', fmtNumUnit($('#ce_carga').value, 'kg'))
+  add('Índice de carga dual', fmtNumUnit($('#ce_carga_dual').value, 'kg'))
+  add('Código de velocidad', fmtNumUnit($('#ce_velocidad').value, 'km/h'))
+  add('Presión máxima', fmtNumUnit($('#ce_presion').value, 'psi'))
+  add('TL/TT', $('#ce_tltt').value.trim())
+  for (const l of $('#cespec').value.split('\n').map(x => x.trim()).filter(Boolean)) lins.push(l)
+  return lins.join('\n')
+}
+$('#medida').addEventListener('change', () => {
+  const m = MEDIDAS_CAUCHO.find(x => claveMedPanel(x.medida) === claveMedPanel($('#medida').value))
+  if (m) { if (m.ancho) $('#cd_ancho').value = m.ancho; if (m.alto) $('#cd_alto').value = m.alto; if (m.diametro) $('#cd_diametro').value = m.diametro }
+})
+$('#btn-calc-dim').onclick = () => {
+  const d = calcularDimsDesdeMedida($('#medida').value)
+  if (!d) { toast('Escribe una medida válida primero (ej. 205/55R16)'); return }
+  $('#cd_ancho').value = d.ancho; $('#cd_alto').value = d.alto; $('#cd_diametro').value = d.diametro
+}
+$('#btn-srv-tpl').onclick = () => { $('#cservicios').value = 'Montura\nBalanceo\nVálvula\nCalibración' }
+for (const [id, fn] of [['#cd_ancho', v => fmtNumUnit(v, 'cm')], ['#cd_alto', v => fmtNumUnit(v, 'cm')], ['#cd_diametro', v => fmtDimTpl(v, $('#medida').value)], ['#ce_garantia', fmtGarTpl], ['#ce_carga', v => fmtNumUnit(v, 'kg')], ['#ce_carga_dual', v => fmtNumUnit(v, 'kg')], ['#ce_velocidad', v => fmtNumUnit(v, 'km/h')], ['#ce_presion', v => fmtNumUnit(v, 'psi')]]) {
+  $(id).addEventListener('blur', () => { const n = fn($(id).value); if (n) $(id).value = n })
+}
 function abrir(i) {
   edit = i; quitar = false; $('#emsg').textContent = ''; $('#foto').value = ''; $('#cmarca').checked = false
   $('#dt').textContent = (i ? 'Editar ' : 'Nuevo ') + (CAT === 'servicios_vehiculos' ? 'servicio' : esTablaEspecial() ? 'vehículo' : 'producto') + (i ? ' · ' + i.marca : '')
@@ -795,7 +965,7 @@ function abrir(i) {
   $('#pct_bs_mc').placeholder = `General Master (${pctGenActual(CAT, 'master')}%)`
   $('#pct_bs_c').placeholder = `General CCS (${pctGenActual(CAT, 'caracas')}%)`
   $('#pv').src = i?.imagen ? IMG + i.imagen : 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#ddd"/></svg>')
-  $('#qfoto').hidden = !i?.imagen; actualizarMarca(); if (esCompat()) cargarMarcas()
+  $('#qfoto').hidden = !i?.imagen; actualizarMarca(); if (esCompat()) cargarMarcas(); if (CAT === 'cauchos') cargarPlantillaCaucho($('#cespec').value, !i, $('#medida').value)
   $('#dlg').showModal()
 }
 // Vehículos → batería: una fila por marca de batería con su grupo (se guarda como líneas «Marca: grupo» en #vgrupos)
@@ -844,6 +1014,7 @@ $('#frm').onsubmit = async e => {
   e.preventDefault(); $('#guardar').disabled = true; $('#emsg').textContent = ''
   try {
     const body = Object.fromEntries(camposDe().map(k => [k, $('#' + idc(k)).value]))
+    if (CAT === 'cauchos') body.espec = armarEspecCaucho()
     if (!edit && !esTablaEspecial() && CIUDAD === 'caracas') body.solo = 'caracas'
     const sku = edit ? (await api('PUT', `/${CAT}/item?sku=${encodeURIComponent(edit.sku)}`, body)).sku : (await api('POST', `/${CAT}/items`, body)).sku
     const f = esCompat() ? null : $('#foto').files[0]

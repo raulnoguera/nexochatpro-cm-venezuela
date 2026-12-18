@@ -1099,5 +1099,18 @@ try {
     assert.ok(!ctxReaf.adjuntoDespues)
   })
 
+  const rPutMed = await api('PUT', '/cauchos/medidas', { medida: '195/65R15', ancho: '19.5', alto: '63.5', diametro: '38.1', aplicar_existentes: true })
+  const rGetMed = await api('GET', '/cauchos/medidas')
+  const rCauNuevo = await api('POST', '/cauchos/items', { marca: 'Zextour', medida: '195/65R15', usd: 45, cm: 2, mc: 2, espec: 'Garantía: 5 Años\nConstrucción: Radial' })
+  ok('archivo de medidas: guarda nomenclatura automática (cm, Rin) y hereda dimensiones al crear cauchos', () => {
+    assert.equal(rPutMed.s, 200)
+    assert.equal(rPutMed.j.ok, true)
+    const m195 = rGetMed.j.medidas.find(x => x.medida === '195/65R15')
+    assert.equal(m195.ancho, '19,5 cm')
+    assert.equal(m195.alto, '63,5 cm')
+    assert.equal(m195.diametro, '38,1 cm (Rin 15)')
+    assert.match(rCauNuevo.j.espec, /^Ancho: 19,5 cm\nAlto: 63,5 cm\nDiámetro: 38,1 cm \(Rin 15\)\nGarantía: 5 Años/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

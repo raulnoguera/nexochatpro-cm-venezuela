@@ -129,6 +129,79 @@ export const conDimensiones = (items, dims) => items.map(i => {
   const d = dims.get(claveMedida(i.medida))
   return d ? { ...i, espec: [...d, ...(i.espec || []).filter(e => !NOMBRES_DIMENSION.has(e.k))] } : i
 })
+const fmtDimCm = v => {
+  const s = String(v ?? '').trim()
+  if (!s) return ''
+  if (/^\d+(?:[.,]\d+)?$/.test(s)) return `${s.replace('.', ',')} cm`
+  return s
+}
+const fmtDiametro = (v, medida = '') => {
+  const s = String(v ?? '').trim()
+  if (!s) return ''
+  if (/^\d+(?:[.,]\d+)?$/.test(s)) {
+    const [, rin] = medidaYRin(medida)
+    return `${s.replace('.', ',')} cm${rin ? ` (Rin ${rin})` : ''}`
+  }
+  return s
+}
+function leerMedidas() {
+  let arch = null
+  try { arch = JSON.parse(fs.readFileSync(path.join(dir, 'dimensiones.json'), 'utf8')) } catch {}
+  if (Array.isArray(arch) && arch.length) return arch
+  const mapa = new Map()
+  for (const it of leer('cauchos')) {
+    const med = String(it.medida || '').trim(), cl = claveMedida(med)
+    if (!cl || mapa.has(cl)) continue
+    const e = Object.fromEntries((it.espec || []).map(x => [x.k, x.v]))
+    if (e.Ancho || e.Alto || e['Diámetro']) {
+      mapa.set(cl, { medida: med, ancho: e.Ancho || '', alto: e.Alto || '', diametro: e['Diámetro'] || '' })
+    }
+  }
+  const lista = [...mapa.values()].sort((a, b) => (medidaYRin(a.medida)[1] || 99) - (medidaYRin(b.medida)[1] || 99) || a.medida.localeCompare(b.medida, 'es', { numeric: true }))
+  if (lista.length) escribir('dimensiones.json', lista)
+  return lista
+}
+function guardarMedidas(lista) {
+  const ord = [...lista].sort((a, b) => (medidaYRin(a.medida)[1] || 99) - (medidaYRin(b.medida)[1] || 99) || a.medida.localeCompare(b.medida, 'es', { numeric: true }))
+  escribir('dimensiones.json', ord)
+  return ord
+}
+function fusionarDimensionesMap(dims, itemsRef = []) {
+  if (!dims || !dims.size) return
+  const actuales = leerMedidas(), mapa = new Map(actuales.map(m => [claveMedida(m.medida), m]))
+  const medReal = new Map(itemsRef.filter(x => x.medida).map(x => [claveMedida(x.medida), x.medida]))
+  for (const [cl, esp] of dims.entries()) {
+    const e = Object.fromEntries(esp.map(x => [x.k, x.v]))
+    const prev = mapa.get(cl)
+    mapa.set(cl, {
+      medida: prev?.medida || medReal.get(cl) || cl,
+      ancho: e.Ancho || prev?.ancho || '',
+      alto: e.Alto || prev?.alto || '',
+      diametro: e['Diámetro'] || prev?.diametro || '',
+    })
+  }
+  guardarMedidas([...mapa.values()])
+}
+function sincronizarMedidasCaucho(item) {
+  if (!item?.medida) return item
+  const cl = claveMedida(item.medida), medidas = leerMedidas(), idx = medidas.findIndex(m => claveMedida(m.medida) === cl)
+  const espec = [...(item.espec || [])]
+  const ancho = espec.find(e => e.k === 'Ancho')?.v || ''
+  const alto = espec.find(e => e.k === 'Alto')?.v || ''
+  const diametro = espec.find(e => e.k === 'Diámetro')?.v || ''
+  if (!ancho && !alto && !diametro && idx >= 0) {
+    const m = medidas[idx], dims = []
+    if (m.ancho) dims.push({ k: 'Ancho', v: m.ancho })
+    if (m.alto) dims.push({ k: 'Alto', v: m.alto })
+    if (m.diametro) dims.push({ k: 'Diámetro', v: m.diametro })
+    if (dims.length) item.espec = [...dims, ...espec.filter(e => !NOMBRES_DIMENSION.has(e.k))]
+  } else if (ancho || alto || diametro) {
+    const reg = { medida: item.medida, ancho: ancho || medidas[idx]?.ancho || '', alto: alto || medidas[idx]?.alto || '', diametro: diametro || medidas[idx]?.diametro || '' }
+    if (idx >= 0) medidas[idx] = reg; else medidas.push(reg)
+    guardarMedidas(medidas)
+  }
+  return item
+}
 const normalizarCantMinima = v => (/^PAR(ES)?\b/i.test(txt(v)) ? 'PAR' : 'UNIDAD')
 // Regla de venta en par: si CANT MINIMA = PAR, se vende solo en cantidades pares (2, 4, 6…), EXCEPTO cuando el inventario
 // total disponible en esa ciudad es impar (1, 3, 5…), caso especial en que sí se habilita vender cantidad impar.
@@ -1084,6 +1157,7 @@ export async function cargarDimensiones(buffer) {
   const dims = leerDimensiones(wb)
   if (!dims.size) throw new Error('No se encontró la hoja DIMENSIONES DE CAUCHOS con las columnas MEDIDA, ANCHO, ALTO y DIAMETRO.')
   const items = leer('cauchos'), nuevos = conDimensiones(items, dims)
+  fusionarDimensionesMap(dims, items)
   respaldar('cauchos'); guardar('cauchos', nuevos)
   return { cauchos: items.length, con_dimensiones: nuevos.filter((i, n) => i !== items[n]).length }
 }
@@ -1432,11 +1506,55 @@ export function montarLista(app) {
       res.json({ ok: true, grupos_actualizados: gruposTocados.size, baterias_actualizadas: actualizadas })
     } catch (e) { res.status(400).json({ error: e.message }) }
   })
+  cat.get('/medidas', (req, res) => {
+    if (req.params.cat !== 'cauchos') return res.status(404).json({ error: 'Solo disponible para cauchos.' })
+    res.json({ medidas: leerMedidas() })
+  })
+  cat.put('/medidas', express.json(), (req, res) => {
+    try {
+      if (req.params.cat !== 'cauchos') return res.status(404).json({ error: 'Solo disponible para cauchos.' })
+      const rawMed = String(req.body?.medida ?? '').trim()
+      if (!rawMed) throw new Error('Escribe la medida del caucho (ej. 205/55R16).')
+      const [medida] = medidaYRin(rawMed)
+      const ancho = fmtDimCm(req.body?.ancho)
+      const alto = fmtDimCm(req.body?.alto)
+      const diametro = fmtDiametro(req.body?.diametro, medida)
+      if (!ancho && !alto && !diametro) throw new Error('Escribe al menos Ancho, Alto o Diámetro.')
+      const cl = claveMedida(medida), medidas = leerMedidas(), idx = medidas.findIndex(m => claveMedida(m.medida) === cl)
+      const reg = { medida, ancho, alto, diametro }
+      if (idx >= 0) medidas[idx] = reg; else medidas.push(reg)
+      const guardadas = guardarMedidas(medidas)
+      let actualizados = 0
+      if (req.body?.aplicar_existentes !== false) {
+        const dims = []
+        if (ancho) dims.push({ k: 'Ancho', v: ancho })
+        if (alto) dims.push({ k: 'Alto', v: alto })
+        if (diametro) dims.push({ k: 'Diámetro', v: diametro })
+        const cauchos = leer('cauchos').map(it => {
+          if (claveMedida(it.medida) !== cl) return it
+          actualizados++
+          return { ...it, espec: [...dims, ...(it.espec || []).filter(e => !NOMBRES_DIMENSION.has(e.k))] }
+        })
+        if (actualizados) { respaldar('cauchos'); guardar('cauchos', cauchos) }
+      }
+      res.json({ ok: true, medida: reg, medidas: guardadas, actualizados })
+    } catch (e) { res.status(400).json({ error: e.message }) }
+  })
+  cat.delete('/medidas', (req, res) => {
+    try {
+      if (req.params.cat !== 'cauchos') return res.status(404).json({ error: 'Solo disponible para cauchos.' })
+      const cl = claveMedida(req.query.medida)
+      if (!cl) throw new Error('Indica la medida a eliminar.')
+      const medidas = leerMedidas().filter(m => claveMedida(m.medida) !== cl)
+      res.json({ ok: true, medidas: guardarMedidas(medidas) })
+    } catch (e) { res.status(400).json({ error: e.message }) }
+  })
   cat.get('/items', (req, res) => res.json(leer(req.params.cat).map(i => vista(req.params.cat, i))))
   cat.post('/items', (req, res) => {
     try {
       const c = req.params.cat, items = leer(c)
       const item = validar(c, req.body); item.sku = 'MAN-' + crypto.randomBytes(4).toString('hex').toUpperCase()
+      if (c === 'cauchos') sincronizarMedidasCaucho(item)
       respaldar(c); guardar(c, [...items, item]); res.json(vista(c, item))
     } catch (e) { res.status(400).json({ error: e.message }) }
   })
@@ -1445,7 +1563,9 @@ export function montarLista(app) {
       const sku = req.params.sku ?? req.query.sku
       const c = req.params.cat, items = leer(c), i = items.findIndex(x => x.sku === sku)
       if (i < 0) return res.status(404).json({ error: 'Ese producto ya no existe.' })
-      items[i] = { ...validar(c, req.body, items[i]), modificado_panel: new Date().toISOString() }; guardar(c, items); res.json(vista(c, items[i]))      // marca de edición a mano: la próxima carga de Excel avisa antes de pisarlo
+      const editado = { ...validar(c, req.body, items[i]), modificado_panel: new Date().toISOString() }
+      if (c === 'cauchos') sincronizarMedidasCaucho(editado)
+      items[i] = editado; guardar(c, items); res.json(vista(c, items[i]))      // marca de edición a mano: la próxima carga de Excel avisa antes de pisarlo
     } catch (e) { res.status(400).json({ error: e.message }) }
   }
   const patchItem = (req, res) => {                                     // edición rápida desde la lista: precio y existencias, sin tocar el resto
