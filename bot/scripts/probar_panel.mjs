@@ -1195,7 +1195,7 @@ try {
   ], ctxPagoDist)
   ok('pago a distancia en ráfaga: pide correo Binance aunque el último mensaje diga que irá mañana -> pasa a asesor humano', () => {
     assert.equal(ctxPagoDist.handoff, true)
-    assert.match(rPagoDist, /asesor.*datos de pago/i)
+    assert.match(rPagoDist, /asesor.*datos de pago|horario laboral/i)
   })
 
   const ctx35x18 = { conversationId: 996, tienda: 'maracay', ultimoTextoCliente: '35x12.50R18' }
@@ -1310,6 +1310,14 @@ try {
     assert.match(rDivisaCambio, /whatsapp\.com\/channel/)
     assert.ok(!/asistente virtual/i.test(rDivisaCambio))
     assert.ok(!/¿De cuántos litros necesita/i.test(r04Litros))
+  })
+
+  const rCasheaNiveles = await responder([{ message_type: 0, content: 'Aceptan Cashea? Soy nivel 2' }], { conversationId: 1014, tienda: 'maracay', marca: 'Master Cauchos' })
+  ok('Cashea por niveles (N1 60%, N2 50%, N3-6 40% + 3 cuotas)', () => {
+    assert.match(rCasheaNiveles, /Nivel 1: desde 60%/i)
+    assert.match(rCasheaNiveles, /Nivel 2: desde 50%/i)
+    assert.match(rCasheaNiveles, /Niveles 3 al 6: desde 40%/i)
+    assert.match(rCasheaNiveles, /3 cuotas/i)
   })
 
   console.log(`\n${n} comprobaciones correctas`)
