@@ -1049,7 +1049,8 @@ export async function ejecutar(nombre, input, ctx) {
     const tipoServicioCau = x => {
       const svTxt = (x.servicios_incluidos || []).join(', ').trim()
       const cm = costoMonturaPorObj.get(x), rObj = rinPorObj.get(x)
-      if (/no incluye servicios/i.test(svTxt) || (!svTxt && (cm || rObj === 17.5 || rObj === 20 || rObj === 22.5))) {
+      const tieneInstalacion = /\b(montur\w*|balance\w*|calibraci[oó]n|v[aá]lvul\w*)\b/i.test(svTxt)
+      if (/no incluye servicios/i.test(svTxt) || (!tieneInstalacion && (cm || rObj === 17.5 || rObj === 20 || rObj === 22.5 || /\b(tripa|protector|no incluye set)\b/i.test(svTxt)))) {
         return { tipo: 'sin', cm: cm || '' }
       }
       if (svTxt && !/balanceo/i.test(svTxt)) return { tipo: 'custom', txt: svTxt.replace(/,\s*/g, ' + ') }
