@@ -127,7 +127,7 @@ async function seguimiento(c, ult) {
     const ficha = (await cw.contacto(c.meta?.sender?.id).catch(() => ({}))).custom_attributes || {}
     const nombre = (c.meta?.sender?.name || '').split(' ')[0]
     const interes = [ficha.cantidad_cauchos && `${ficha.cantidad_cauchos}`, ficha.marca_caucho, ficha.medida_caucho].filter(Boolean).join(' ')
-    await cw.sendMessage(c.id, `Hola${nombre ? ' ' + nombre : ''}, soy Nexo de ${ctx.marca || 'la tienda'}. 🚗 Vi que nos quedamos a medias${interes ? ` con tu cotización (${interes})` : ''}. ¿Seguimos? Si quieres te ayudo a completarla o te envío nuestra ubicación y horario. Si ya no te interesa, no hay problema.`)
+    await cw.sendMessage(c.id, `Hola${nombre ? ' ' + nombre : ''}, te escribimos de ${ctx.marca || 'la tienda'}. 🚗 Vimos que nos quedamos a medias${interes ? ` con tu cotización (${interes})` : ''}. ¿Seguimos? Si quieres te ayudamos a completarla o te enviamos nuestra ubicación y horario. Si ya no te interesa, no hay problema.`)
     await cw.addLabels(c.id, [ASESOR]).catch(() => {})
     const datos = [ficha.vehiculo && `Vehículo: ${ficha.vehiculo}`, ficha.medida_caucho && `Medida: ${ficha.medida_caucho}`, ficha.marca_caucho && `Marca: ${ficha.marca_caucho}`, ficha.cantidad_cauchos && `Cantidad: ${ficha.cantidad_cauchos}`].filter(Boolean).join(' · ')
     await cw.sendMessage(c.id, `🔔 Seguimiento: el cliente dejó la conversación sin terminar hace ${horas < 1 ? Math.round(horas * 60) + ' min' : Math.round(horas) + ' h'}. Nexo ya le escribió. Conviene que un asesor lo llame o le escriba.${datos ? '\n' + datos : ''}`, true).catch(() => {})
