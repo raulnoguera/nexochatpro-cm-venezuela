@@ -1341,12 +1341,15 @@ export async function ejecutar(nombre, input, ctx) {
         ...(ctx?.clienteDioPresentacionAceite === false && { presentacion: undefined, cantidad: undefined }),
       }
     }
-    if (bat && !input.vehiculo_marca && !input.vehiculo_modelo && !input.grupo && !input.marca) {
+    if (bat && !input.vehiculo_marca && !input.vehiculo_modelo && !input.grupo) {
       if (input.anio && ctx?.clienteDioAnio !== false) {
         const mensaje_oficial = `¿Para qué marca y modelo de vehículo del año ${input.anio} necesita la batería? 🔋`
         return { falta_vehiculo_bateria: true, mensaje_oficial, instruccion: `Responde únicamente con: «${mensaje_oficial}»` }
       }
-      const mensaje_oficial = '🔋 Si tenemos baterías disponibles, indiqueme:\n⚡¿Para qué vehículo la necesita?\n⚡ Año de su vehículo'
+      const yaPidioVeh = Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.some(m => /Para qu[eé] veh[ií]culo la necesita/i.test(m))
+      const mensaje_oficial = yaPidioVeh && (input.marca || input.amperaje)
+        ? 'Para confirmarle la batería exacta (ya que hay varios grupos y polaridades), indíqueme por favor la marca, modelo y año de su vehículo, o el grupo/código de su batería actual 🔋'
+        : '🔋 Si tenemos baterías disponibles, indiqueme:\n⚡¿Para qué vehículo la necesita?\n⚡ Año de su vehículo'
       return {
         falta_vehiculo_bateria: true,
         mensaje_oficial,

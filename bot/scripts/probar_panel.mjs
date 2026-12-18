@@ -1257,5 +1257,11 @@ try {
     assert.match(rAliHist.mensaje_oficial, /FIAT UNO = 15/)
   })
 
+  const rBatSoloMarcaAmp = await ejecutar('buscar_baterias', { tienda: 'maracay', marca: 'Duncan', amperaje: 800 }, { conversationId: 1006, tienda: 'maracay', mensajesBot: ['¿Para qué vehículo la necesita?'] })
+  ok('baterías solo marca + amperaje sin vehículo ni grupo: no cotiza a ciegas, pide vehículo/año o grupo', () => {
+    assert.equal(rBatSoloMarcaAmp.falta_vehiculo_bateria, true)
+    assert.match(rBatSoloMarcaAmp.mensaje_oficial, /marca, modelo y año de su vehículo, o el grupo/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
