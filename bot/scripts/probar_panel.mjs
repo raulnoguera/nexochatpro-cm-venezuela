@@ -448,6 +448,17 @@ try {
     assert.equal(resBiciMC.aviso_sede, undefined)
   })
   const resBiciSinRin = await ejecutar('buscar_bicicletas', { tienda: 'maracay', rin: 29 }, { conversationId: 0, marca: 'Master Cauchos' })
+  await api('POST', '/bicicletas/items', { marca: 'Bicicleta', usd: 91, cm: 0, mc: 2, cc: 0, rin: 16, modelo: '631' })
+  await api('POST', '/bicicletas/items', { marca: 'Bicicleta', usd: 202, cm: 0, mc: 2, cc: 0, rin: 26, modelo: '266' })
+  const biNinoPregunta = await ejecutar('buscar_bicicletas', { tienda: 'maracay' }, { conversationId: 0, marca: 'Master Cauchos', ultimoTextoCliente: 'bicicleta para niños', mensajesBot: [] })
+  const biNinoLista = await ejecutar('buscar_bicicletas', { tienda: 'maracay' }, { conversationId: 0, marca: 'Master Cauchos', ultimoTextoCliente: 'no sé el rin, es para niños', mensajesCliente: ['bicicleta para niños'], mensajesBot: ['¿Qué rin desea para la bicicleta? 🚲'] })
+  ok('bicicletas para niños sin rin: pregunta primero el rin y, si no saben, envía solo rin 12 a 20', () => {
+    assert.equal(biNinoPregunta.falta_rin_bicicleta, true)
+    assert.match(biNinoPregunta.mensaje_oficial, /^¿Qué rin desea para la bicicleta\? 🚲/)
+    assert.equal(biNinoPregunta.resultados, undefined)
+    assert.ok(biNinoLista.resultados.length > 0 && biNinoLista.resultados.every(x => x.rin >= 12 && x.rin <= 20))
+    assert.ok(!/Rin 26|Rin 24/.test(biNinoLista.mensaje_lista_bs))
+  })
   const respTarjeta = await responder([{ message_type: 0, content: 'Tarjeta de crédito' }], { conversationId: 931, tienda: 'maracay', marca: 'CM Venezuela' })
   ok('tarjetas de crédito: sí se aceptan (nacionales e internacionales por punto de venta) y no se confunde con financiamiento', () => {
     assert.match(respTarjeta, /^Sí, aceptamos tarjetas de crédito nacionales e internacionales a través de nuestro punto de venta en la tienda ✨\n\nNo contamos con financiamiento directo\.$/)

@@ -1728,6 +1728,19 @@ export async function ejecutar(nombre, input, ctx) {
   if (nombre === 'buscar_bicicletas') {
     // Las bicicletas están disponibles únicamente en la sede Master Cauchos (Maracay, +58 414-4885724)
     let r = bicicletas().filter(x => enCiudad(x, 'maracay'))
+    // Sin rin ni modelo (ej. "bicicleta para niños"): primero se pregunta el rin; si no lo saben, niños = rin 12 a 20 y adolescentes/adultos = rin 22 en adelante
+    if (!input.rin && !input.modelo) {
+      const txtB = [ctx?.ultimoTextoCliente, ...(Array.isArray(ctx?.mensajesCliente) ? ctx.mensajesCliente.slice(-6) : [])].filter(Boolean).join(' ')
+      const yaPregunto = Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.some(m => /¿Qué rin desea/i.test(m))
+      const esAdulto = /\b(adult\w*|adolescent\w*|jov[eé]n\w*|grande|se[ñn]or\w*|se[ñn]ora)\b/i.test(txtB)
+      const esNino = !esAdulto && /\b(ni[ñn]o\w*|ni[ñn]a\w*|peque[ñn]\w*|hij[oa]s?|beb[eé]\w*|infantil\w*|edad|a[ñn]os?)\b/i.test(txtB)
+      if (!yaPregunto && (esNino || esAdulto)) {
+        const mensaje_oficial = '¿Qué rin desea para la bicicleta? 🚲\n\nPara niños pequeños suelen ser rin 12, 14 y 16 (depende de la edad); rin 18 y 20 para niños más grandes. De rin 22 en adelante son para adolescentes y adultos.\n\nSi no sabe el rin, con gusto le envío las opciones disponibles 🙌'
+        return { falta_rin_bicicleta: true, mensaje_oficial, instruccion: 'PROHIBIDO enviar la lista todavía. Responde únicamente con mensaje_oficial para que el cliente indique el rin. Si responde que no sabe el rin, vuelve a llamar buscar_bicicletas sin rin y se le envía la lista según sea para niños (rin 12 a 20) o adolescentes/adultos (rin 22 en adelante).' }
+      }
+      if (esAdulto) r = r.filter(x => Number(x.rin) >= 22)
+      else if (esNino) r = r.filter(x => Number(x.rin) >= 12 && Number(x.rin) <= 20)
+    }
     if (input.rin) r = r.filter(x => x.rin === Number(input.rin))
     if (input.modelo) r = r.filter(x => norm(x.modelo) === norm(input.modelo))
     const dispMaster = st => ((st?.tienda_2 ?? 0) > 0
