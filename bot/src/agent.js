@@ -333,13 +333,13 @@ export async function responder(payload, ctx) {
     const resp = await conversar(payload, ctx, acum)
     if (ctx?.tienda === 'maracay' && typeof resp === 'string' && resp && !ctx.adjunto && !ctx.adjuntoDespues) {
       const esMaster = /master/i.test(ctx.marca || '')
-      const esAvisoBiciAliada = !esMaster && /tienda aliada Master Cauchos/i.test(resp)
-      const tieneDirPropia = esMaster
-        ? /parque\s+aragua|bol[ií]var\s+este\s*#?\s*150/i.test(resp)
-        : /c\.?c\.?\s*global|la\s+barraca|av\.?\s*bol[ií]var/i.test(resp)
+      const esRefMaster = /tienda aliada Master Cauchos|wa\.me\/584144885724|parque\s+aragua|bol[ií]var\s+este\s*#?\s*150/i.test(resp)
+      const tieneDirMaster = /parque\s+aragua|bol[ií]var\s+este\s*#?\s*150/i.test(resp)
+      const tieneDirCm = /c\.?c\.?\s*global|la\s+barraca/i.test(resp)
       const yaEnvioFotoUbi = Array.isArray(payload) && payload.some(m => m.message_type === 1 && Array.isArray(m.attachments) && m.attachments.some(a => /ubicacion/i.test(a?.data_url || a?.file_name || '')))
-      if (tieneDirPropia && !esAvisoBiciAliada && !yaEnvioFotoUbi) {
-        ctx.adjuntoDespues = path.resolve('assets/ubicacion', esMaster ? 'master-ubicacion.jpg' : 'cm-ubicacion.jpg')
+      if (!yaEnvioFotoUbi) {
+        if (tieneDirMaster) ctx.adjuntoDespues = path.resolve('assets/ubicacion', 'master-ubicacion.jpg')
+        else if (!esMaster && tieneDirCm && !esRefMaster) ctx.adjuntoDespues = path.resolve('assets/ubicacion', 'cm-ubicacion.jpg')
       }
     }
     return resp
@@ -806,11 +806,16 @@ async function conversar(payload, ctx, acum) {
   // Confirmación o solicitud directa de dirección / ubicación (0 tokens)
   if (ctx?.tienda && ultimoCliente) {
     const tDir = norm(ultimoCliente.content || '')
-    const pideDirTrasPreg = turnoBotPrevio.some(m => /desea nuestra direcci[oó]n y horario/i.test(m.content || '')) &&
+    const esMasterChat = /master/i.test(ctx?.marca || '')
+    const veniaDeRefMaster = !esMasterChat && ctx.tienda === 'maracay' && turnoBotPrevio.some(m => /Master Cauchos|584144885724/i.test(m.content || ''))
+    const pideDirTrasPreg = (veniaDeRefMaster || turnoBotPrevio.some(m => /desea nuestra direcci[oó]n y horario/i.test(m.content || ''))) &&
       /^(si|si por favor|por favor|claro|dale|ok|okay|si gracias|direccion|ubicacion|horario|si direccion|si ubicacion|si la direccion|si pasame la direccion|si enviame la direccion|si enviamela|si pasamela|si porfa)$/.test(tDir)
     const pideDirDirecta = /\b(ubicacion|direccion|mapa|donde\s+(?:estan|quedan|queda\s+la\s+tienda)|como\s+llego)\b/.test(tDir) &&
       !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|scooter\w*|monopatin\w*|patineta\w*|precio|cuanto|cuesta|vale|cotiz\w*|alineacion|montura|balanceo|garantia|caracas)\b/.test(tDir) &&
       !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')
+    if (veniaDeRefMaster && (pideDirTrasPreg || pideDirDirecta)) {
+      return 'Nuestra tienda aliada Master Cauchos está ubicada en:\n\nLa Pirelli de Parque Aragua. Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay Edo. Aragua.\n🕒 Lunes a Sábado: 8:00 am - 5:30 pm\n📲 WhatsApp: https://wa.me/584144885724\n📍 https://maps.app.goo.gl/R27ovfXRWT6QmL5W7'
+    }
     if ((pideDirTrasPreg || pideDirDirecta) && sedeDe(ctx).cierre) return sedeDe(ctx).cierre
   }
   // Si ya se envió la dirección y el cliente confirma que pasará por la tienda (0 tokens): frase de reafirmación, sin repetir dirección ni horario

@@ -1125,7 +1125,7 @@ try {
     assert.match(rScooterMc.mensaje_oferta_divisas, /divisas al contado/i)
     assert.match(rScooterMc.mensaje_lista_divisas, /Modelo S35 \(PEQUEÑO\) = 150\$/)
     assert.match(rScooterCm.aviso_sede, /Master Cauchos.*wa\.me\/584144885724/)
-    assert.match(rScooterCm.mensaje_oficial, /^Este artículo solo está disponible en nuestra tienda aliada Master Cauchos\.[\s\S]*https:\/\/wa\.me\/584144885724/)
+    assert.match(rScooterCm.mensaje_oficial, /^Este artículo solo está disponible en nuestra tienda aliada Master Cauchos \(donde también contamos con bicicletas disponibles 🚲\)\.[\s\S]*https:\/\/wa\.me\/584144885724/)
     assert.ok(!/250|Artículos disponibles/.test(rScooterCm.mensaje_oficial))
   })
 
@@ -1172,6 +1172,17 @@ try {
   ok('cauchos stock insuficiente: si solo preguntó disponibilidad sin pedir precio, no envía cotización de la marca consultada', () => {
     assert.match(ctxStockSoloDisp.mensajeTotalCauchos, /^Por los momentos solo queda 1 disponible\.\n---\nAquí tienes la lista/)
     assert.ok(!/MARCA: Compasal/i.test(ctxStockSoloDisp.mensajeTotalCauchos))
+  })
+
+  const ctxRefMasterDir = { conversationId: 993, tienda: 'maracay', marca: 'CM Maracay' }
+  const rRefMasterDir = await responder([
+    { message_type: 1, content: 'En nuestra tienda aliada Master Cauchos sí hay disponible Cashea.\n\nhttps://wa.me/584144885724' },
+    { message_type: 0, content: 'Si' },
+  ], ctxRefMasterDir)
+  const ctxCantGrande = { conversationId: 994, tienda: 'maracay', listasCauchos: [], mensajesBot: [], ultimoTextoCliente: '30 unidades de 235/75/15' }
+  const rCantGrande = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75/15', cantidad: 30 }, ctxCantGrande)
+  ok('cauchos cantidad grande sin marca: avisa si ninguna marca alcanza las unidades y muestra lo disponible por marca', () => {
+    assert.match(rCantGrande.mensaje_lista_bs, /^Por los momentos en 235\/75\/15 ninguna marca cuenta con las 30 unidades disponibles[\s\S]*solo queda \d+ disponible|quedan \d+ disponibles/)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

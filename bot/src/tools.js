@@ -970,6 +970,7 @@ export async function ejecutar(nombre, input, ctx) {
       r = agrupaModelos(r, tienda)
     }
     // Si el cliente indicó cantidad pero aún NO eligió marca y YA se le mostró la lista de ESTA medida exacta, nunca reenviar toda la lista multiplicada
+    let cantPedidaSinMarca = 0
     if (input.cantidad && !input.marca && !input.codigo && r.length > 1) {
       const medUnicaPre = unico(r.map(x => ({ m: x.medida })), 'm')
       const titPre = medUnicaPre ? `🛞 ${medUnicaPre.replace(/R/i, '/')}` : ''
@@ -985,7 +986,8 @@ export async function ejecutar(nombre, input, ctx) {
           instruccion: `NO vuelvas a llamar a buscar_cauchos en este turno. Responde al cliente exactamente con: «${mensaje_oficial}»`,
         }
       }
-      if (ctx) ctx.cantidadCauchosPendiente = Math.floor(Number(input.cantidad))
+      cantPedidaSinMarca = Math.floor(Number(input.cantidad))
+      if (ctx) ctx.cantidadCauchosPendiente = cantPedidaSinMarca
       input = { ...input, cantidad: undefined }
     }
     const esMaster = esMasterCtx(tienda, ctx)
@@ -997,15 +999,17 @@ export async function ejecutar(nombre, input, ctx) {
     // En rin 13 y rin 14 se omite el tipo HT (se sobreentiende); solo se muestra si es AT u otro tipo especial
     const tipoLista = x => (x.tipo && !((x.rin === 13 || x.rin === 14) && /^HT$/i.test(x.tipo.trim())) ? x.tipo.trim() : '')
     const marcaLista = x => ((x.rin === 13 || x.rin === 14) ? String(x.marca || '').replace(/\s+HT$/i, '').trim() : x.marca)
-    const modRealPorIdx = new Map(), costoMonturaPorObj = new Map(), rinPorObj = new Map()
+    const modRealPorIdx = new Map(), costoMonturaPorObj = new Map(), rinPorObj = new Map(), stockPorObj = new Map()
     for (const { x, d } of todos.slice(0, MAX_CAUCHOS)) {
       const tip = tipoLista(x)
       const pres = [x.detalle, x.etiqueta].filter(Boolean).join(' ')
-      const obj = { marca: marcaLista(x), ...(garantiaAnios(x) && { garantia_anios: garantiaAnios(x) }), ...(x.modelo && modeloVisible(x, input) && { modelo: x.modelo }), ...(tip && { tipo: tip }), ...(x.lonas && { lonas: x.lonas }), ...(soloEnPar(x, tienda) && { venta_minima: 'solo_en_par' }), _stock_total: x._stock_grupo ?? stockTotalCiudad(x.stock, tienda), _stock_real: !String(x.sku || '').startsWith('FILA-'), ...(serviciosDe(x).length && { servicios_incluidos: serviciosDe(x) }), ...(x.espec?.length && { especificaciones: x.espec.map(e => `${e.k}: ${e.v}`).join('; ') }), medida: x.medida, ...(pres && { presentacion: pres }), ...(x.nota && { nota: x.nota }), ...(await precioONada(x, tienda, esMaster, 'cauchos')), disponibilidad: d }
+      const stockRealItem = x._stock_grupo ?? stockTotalCiudad(x.stock, tienda)
+      const obj = { marca: marcaLista(x), ...(garantiaAnios(x) && { garantia_anios: garantiaAnios(x) }), ...(x.modelo && modeloVisible(x, input) && { modelo: x.modelo }), ...(tip && { tipo: tip }), ...(x.lonas && { lonas: x.lonas }), ...(soloEnPar(x, tienda) && { venta_minima: 'solo_en_par' }), _stock_total: stockRealItem, _stock_real: !String(x.sku || '').startsWith('FILA-'), ...(serviciosDe(x).length && { servicios_incluidos: serviciosDe(x) }), ...(x.espec?.length && { especificaciones: x.espec.map(e => `${e.k}: ${e.v}`).join('; ') }), medida: x.medida, ...(pres && { presentacion: pres }), ...(x.nota && { nota: x.nota }), ...(await precioONada(x, tienda, esMaster, 'cauchos')), disponibilidad: d }
       if (x.modelo) modRealPorIdx.set(obj, x.modelo)
       const cm = (x.espec || []).find(e => e.k === 'Costo de montura')?.v
       if (cm) costoMonturaPorObj.set(obj, String(cm).trim())
       if (x.rin) rinPorObj.set(obj, x.rin)
+      stockPorObj.set(obj, stockRealItem)
       resultados.push(obj)
     }
     const cantTxtCau = (input.marca || input.codigo) ? extraerCantidadCauchosTexto(ctx?.ultimoTextoCliente) : undefined
@@ -1195,18 +1199,25 @@ export async function ejecutar(nombre, input, ctx) {
       const pideSinSet = /\bsin\s+set\b/i.test(txtSet) && !/\bcon\s+set\b/i.test(txtSet)
       const conSet = disp.filter(esConSet), sinSet = disp.filter(esSinSet)
       const tieneSet = conSet.length > 0 || sinSet.length > 0
-      const baseDisp = pideConSet && conSet.length ? conSet : pideSinSet && sinSet.length ? sinSet : disp
+      const baseDispRaw = pideConSet && conSet.length ? conSet : pideSinSet && sinSet.length ? sinSet : disp
+      const alcanzanPed = cantPedidaSinMarca > 1 ? baseDispRaw.filter(x => (stockPorObj.get(x) || 0) >= cantPedidaSinMarca) : baseDispRaw
+      const faltaStockPed = cantPedidaSinMarca > 1 && alcanzanPed.length === 0
+      const baseDisp = cantPedidaSinMarca > 1 && alcanzanPed.length > 0 ? alcanzanPed : baseDispRaw
+      const avisoFaltaPed = faltaStockPed
+        ? `Por los momentos en ${medSlash} ninguna marca cuenta con las ${cantPedidaSinMarca} unidades disponibles; estas son las cantidades disponibles por marca:\n\n`
+        : ''
       const subMaster = esMaster ? `\n${SUB_MASTER_BS}` : ''
       const armarCuerpoCau = (enDivisa) => {
         const fnP = x => (enDivisa ? x.pagando_en_dolares_usd : (x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd))
         const sortL = arr => [...arr].sort((a, b) => fnP(a) - fnP(b) || a.pagando_en_dolares_usd - b.pagando_en_dolares_usd)
-        const linL = arr => sortL(arr).map(x => `-${nom(x)} = ${fnP(x)}${sufD}`).join('\n')
+        const sufDisp = x => { const st = stockPorObj.get(x) || 0; return faltaStockPed && st > 0 ? ` (solo ${st === 1 ? 'queda 1 disponible' : `quedan ${st} disponibles`})` : '' }
+        const linL = arr => sortL(arr).map(x => `-${nom(x)} = ${fnP(x)}${sufD}${sufDisp(x)}`).join('\n')
         const sub = enDivisa ? '' : subMaster
         if (tieneSet && !pideConSet && !pideSinSet && conSet.length && sinSet.length) {
-          return `🛞 ${medSlash} SIN SET${sub}\n\n${linL(sinSet)}\n\n🛞 ${medSlash} CON SET (Tripa y protector)\n\n${linL(conSet)}`
+          return `${avisoFaltaPed}🛞 ${medSlash} SIN SET${sub}\n\n${linL(sinSet)}\n\n🛞 ${medSlash} CON SET (Tripa y protector)\n\n${linL(conSet)}`
         }
         const etiqSet = baseDisp.every(esConSet) ? ' CON SET (Tripa y protector)' : baseDisp.every(esSinSet) ? ' SIN SET' : ''
-        return `🛞 ${medSlash}${etiqSet}${sub}\n\n${linL(baseDisp)}`
+        return `${avisoFaltaPed}🛞 ${medSlash}${etiqSet}${sub}\n\n${linL(baseDisp)}`
       }
       listas = {
         mensaje_lista_bs: `${armarCuerpoCau(false)}\n\n${incluye}\n\n${pieListaBs(t, esMaster)}`,
@@ -1877,7 +1888,7 @@ export async function ejecutar(nombre, input, ctx) {
     const dispOt = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
     let mensajeOtros = null, listasOtros = {}
     if (soloEnMaster) {
-      mensajeOtros = 'Este artículo solo está disponible en nuestra tienda aliada Master Cauchos.\n\nPuede comunicarse con ellos por WhatsApp para consultar disponibilidad y precios ✨\n\n📲 WhatsApp Master Cauchos: https://wa.me/584144885724\n📍 Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay (La Pirelli de Parque Aragua)\n🕒 Lunes a Sábado: 8:00 am - 5:30 pm'
+      mensajeOtros = 'Este artículo solo está disponible en nuestra tienda aliada Master Cauchos (donde también contamos con bicicletas disponibles 🚲).\n\nPuede comunicarse con ellos por WhatsApp para consultar disponibilidad y precios ✨\n\n📲 WhatsApp Master Cauchos: https://wa.me/584144885724\n📍 Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay (La Pirelli de Parque Aragua)\n🕒 Lunes a Sábado: 8:00 am - 5:30 pm'
       if (ctx) ctx.mensajeTotalCauchos = mensajeOtros
     } else if (dispOt.length && !input.cantidad) {
       const sufD = esMasterOt ? '$' : '', sufCont = esMasterOt ? ' al contado' : ''
