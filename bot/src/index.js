@@ -72,7 +72,17 @@ async function revisar() {
         c.labels = [...(c.labels || []), 'prueba']
       } else continue
     }
-    if (procesando.has(c.id) || c.labels?.includes(HUMANO)) continue
+    if (procesando.has(c.id)) continue
+    if (c.labels?.includes(HUMANO)) {
+      if (ultMsg?.message_type === 0 && !ultMsg.private && ultMsg.attachments?.some(a => a?.file_type === 'audio') && intentado.get(c.id) !== ultMsg.id) {
+        intentado.set(c.id, ultMsg.id)
+        cw.history(c.id).then(hist => {
+          const humano = hist.some(m => m.message_type === 1 && !m.private && m.sender?.type === 'user' && !m.content_attributes?.bot)
+          if (!humano) return cw.sendMessage(c.id, 'En este momento no tenemos disposición de escuchar audios; para poder atenderle, por favor indíquenos su solicitud por escrito 🙌')
+        }).catch(() => {})
+      }
+      continue
+    }
     const ult = c.last_non_activity_message
     if (ult && ult.message_type === 1 && !ult.private) { seguimiento(c, ult).catch(e => console.error('Seguimiento', c.id, e.message)); continue }
     if (!ult || ult.message_type !== 0 || ult.private) continue // solo si el último mensaje es del cliente
