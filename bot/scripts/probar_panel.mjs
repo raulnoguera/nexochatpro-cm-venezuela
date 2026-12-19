@@ -518,14 +518,13 @@ try {
     assert.match(b13.mensaje_lista_divisas, /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE\.$/)
     assert.match(b13.mensaje_oferta_divisas, /descuento adicional de 9%✨[\s\S]*pagos en divisas\?$/)
   })
-  ok('conEnlace une cualquier --- accidental entre marcas e inserta el enlace web con foto y detalles como 2do mensaje antes de la oferta en divisas', () => {
+  ok('conEnlace une cualquier --- accidental entre marcas (sin enlace web en cauchos mientras está pausado)', () => {
     const malCortado = b13.mensaje_lista_bs.replace('\n-Sportrak', '\n---\n-Sportrak') + '\n---\n' + b13.mensaje_oferta_divisas
     const salida = conEnlace(malCortado, [], ctx13)
     const burbujas = salida.split(/\n\s*-{3,}\s*\n/)
-    assert.equal(burbujas.length, 3)
+    assert.equal(burbujas.length, 2)
     assert.equal(burbujas[0], b13.mensaje_lista_bs)
-    assert.match(burbujas[1], /^Mira estas opciones con su foto y detalles en nuestra página 👉 https:\/\/cmvenezuela\.com\/catalogo\.html\?/)
-    assert.equal(burbujas[2], b13.mensaje_oferta_divisas)
+    assert.equal(burbujas[1], b13.mensaje_oferta_divisas)
   })
   const ctxSinMed = { conversationId: 0, listasCauchos: [] }
   const sinM1 = await ejecutar('buscar_cauchos', { tienda: 'maracay' }, ctxSinMed)
@@ -551,10 +550,9 @@ try {
     assert.equal(quiereListaDivisas('Perfecto, envíeme la', [...hPrev, { message_type: 0, content: 'Perfecto, envíeme la' }]), true)
     assert.equal(quiereListaDivisas('Fino, mándemela', [...hPrev, { message_type: 0, content: 'Fino, mándemela' }]), true)
     const paso1 = formatearListasCauchos(ctxDet.listasCauchos, false, []).split(/\n\s*-{3,}\s*\n/)
-    assert.equal(paso1.length, 3)
+    assert.equal(paso1.length, 2)
     assert.equal(paso1[0], b13.mensaje_lista_bs)
-    assert.match(paso1[1], /^Mira estas opciones con su foto y detalles en nuestra página 👉 .*medida=165%2F70R13&rin=13$/)
-    assert.equal(paso1[2], b13.mensaje_oferta_divisas)
+    assert.equal(paso1[1], b13.mensaje_oferta_divisas)
     const paso2 = formatearListasCauchos(ctxDet.listasCauchos, true, hPrev).split(/\n\s*-{3,}\s*\n/)
     assert.equal(paso2.length, 2)
     assert.equal(paso2[0], b13.mensaje_lista_divisas)
