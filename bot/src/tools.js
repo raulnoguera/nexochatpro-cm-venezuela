@@ -1187,7 +1187,7 @@ export async function ejecutar(nombre, input, ctx) {
       const totUsd = qDisp > 1 ? totDisp?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
       const tasaHoy = await tasaPara(t.moneda_bs)
       const lineaPrecio = bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t, conFactura })
-      const avisoDisp = qDisp === 1 ? 'Por los momentos solo queda 1 disponible.' : `Por los momentos solo quedan ${qDisp} disponibles.`
+      const avisoDisp = `No contamos con las ${qSol} unidades de ${nom(u)} (${(u.medida || '').replace(/R/i, '/')}); por los momentos solo ${qDisp === 1 ? 'queda 1 unidad disponible' : `quedan ${qDisp} unidades disponibles`} de esa marca.`
       // Armar lista filtrada con los cauchos de la misma medida que SÍ tienen >= qSol unidades disponibles
       const mismaMed = agrupaModelos(inventario().filter(x => enCiudad(x, tienda) && normMed(x.medida) === normMed(u.medida)), tienda)
         .filter(x => usdDe(x, tienda) > 0 && (x._stock_grupo ?? stockTotalCiudad(x.stock, tienda)) >= qSol)
