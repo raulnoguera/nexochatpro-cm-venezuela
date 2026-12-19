@@ -1447,13 +1447,23 @@ export async function ejecutar(nombre, input, ctx) {
         const filtrados = toksMod.filter(tk => !SUBVER.has(tk) || histCli.includes(tk))
         if (filtrados.length) { toksMod = filtrados; qMod = filtrados.join(' ') }
       }
-      let filasSinAnio = compatibilidad().filter(c => {
+      const buscarFilasCompat = tks => compatibilidad().filter(c => {
         if (input.modelo_exacto && input.vehiculo_modelo) return c.modelo === input.vehiculo_modelo && (!qMar || canonCompatBat(c.marca) === qMar)
         const marC = canonCompatBat(c.marca), modC = canonCompatBat(c.modelo), fullC = `${marC} ${modC}`.trim()
         if (qMar && !marC.includes(qMar) && !fullC.split(' ').includes(qMar)) return false
-        if (toksMod.length && !toksMod.every(tk => fullC.split(' ').some(w => w === tk || (tk.length >= 4 && w.startsWith(tk))))) return false
+        if (tks.length && !tks.every(tk => fullC.split(' ').some(w => w === tk || (tk.length >= 4 && w.startsWith(tk))))) return false
         return true
       })
+      let filasSinAnio = buscarFilasCompat(toksMod)
+      if (!filasSinAnio.length && toksMod.length > 1) {
+        const toksSinCil = rawMod.replace(/\b\d[.,]\d\b/g, ' ').replace(/\b(4x[24]|glx|gls|gl|lt|ls|ltz|lx|ex|dx|se|le|xli|gli|automatic[oa]?|sincronic[oa]?|mecanico|manual)\b/gi, ' ')
+        const toksLim = canonCompatBat(toksSinCil).split(' ').filter(Boolean)
+        if (toksLim.length && toksLim.length < toksMod.length) {
+          toksMod = toksLim
+          qMod = toksLim.join(' ')
+          filasSinAnio = buscarFilasCompat(toksMod)
+        }
+      }
       if (toksMod.length && !toksMod.includes('GRAND')) {
         const sinGrand = filasSinAnio.filter(c => !canonCompatBat(c.modelo).split(' ').includes('GRAND'))
         if (sinGrand.length) filasSinAnio = sinGrand

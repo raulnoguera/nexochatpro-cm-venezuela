@@ -1171,7 +1171,7 @@ try {
   const ctxStockSoloDisp = { conversationId: 992, tienda: 'maracay', ultimaMedidaCauchos: '235/75R15', ultimoTextoCliente: 'De Compasal tienen 4? Ya que la página dice que solo hay menos', monedaPreferidaCliente: 'divisas' }
   await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75R15', marca: 'Compasal', cantidad: 4 }, ctxStockSoloDisp)
   ok('cauchos stock insuficiente: si solo preguntó disponibilidad sin pedir precio, no envía cotización de la marca consultada', () => {
-    assert.match(ctxStockSoloDisp.mensajeTotalCauchos, /^Por los momentos solo queda 1 disponible\.\n---\nAquí tienes la lista/)
+    assert.match(ctxStockSoloDisp.mensajeTotalCauchos, /^No contamos con las 4 unidades de Compasal AT \(235\/75\/15\); por los momentos solo queda 1 unidad disponible de esa marca\.\n---\nAquí tienes la lista/)
     assert.ok(!/MARCA: Compasal/i.test(ctxStockSoloDisp.mensajeTotalCauchos))
   })
 
@@ -1344,10 +1344,15 @@ try {
     { message_type: 1, content: 'Mira estas opciones con su foto y detalles en nuestra página 👉 https://cmvenezuela.com/catalogo.html?ciudad=maracay&cat=cauchos&medida=205%2F40R17' },
     { message_type: 0, content: 'Envíame x favor foto del caucho para ver como es la silueta' },
   ], { conversationId: 1018, tienda: 'maracay', marca: 'CM Maracay' })
-  ok('aceite con marca + viscosidad + base sin litros y solicitud de foto/silueta de caucho', () => {
+  await api('POST', '/compatibilidad/items', { marca: 'MITSUBISHI', modelo: 'LANCER', desde: 2006, hasta: 2015, grupo: 'GRUPO 24' })
+  await api('POST', '/compatibilidad/items', { marca: 'MITSUBISHI', modelo: 'LANCER TOURING 2.5', desde: 2008, hasta: 2015, grupo: 'GRUPO 34' })
+  const rLancer20 = await ejecutar('buscar_baterias', { tienda: 'maracay', vehiculo_marca: 'Mitsubishi', vehiculo_modelo: 'Lancer 2.0', anio: 2010 }, { conversationId: 1019, tienda: 'maracay', mensajesBot: ['Para ese vehículo del año 2010 tenemos estas versiones: LANCER, LANCER TOURING 2.5. ¿Cuál versión específica tiene?'] })
+  ok('aceite con marca + viscosidad + base sin litros, solicitud de foto/silueta y Lancer 2.0 -> LANCER', () => {
     assert.equal(rAcMarcaSinLts.falta_especificar_aceite, true)
     assert.match(rAcMarcaSinLts.mensaje_oficial, /De cuántos litros necesita el cambio de aceite/i)
     assert.match(rFotoCaucho, /catalogo\.html\?ciudad=maracay&cat=cauchos&medida=205%2F40R17/)
+    assert.equal(rLancer20.sin_datos_compatibilidad, undefined)
+    assert.match(rLancer20.mensaje_lista_bs, /BATERIAS PARA.*LANCER/i)
   })
 
   console.log(`\n${n} comprobaciones correctas`)
