@@ -1002,8 +1002,8 @@ export async function ejecutar(nombre, input, ctx) {
       input = { ...input, cantidad: undefined }
     }
     if (input.marca) {
-      const toksM = String(input.marca).split(/\s+/).map(norm).filter(Boolean)
-      r = r.filter(x => toksM.every(tk => norm(`${x.marca} ${x.modelo || ''} ${x.tipo || ''} ${x.lonas ? `${x.lonas}lonas ${x.lonas}pr` : ''}`).includes(tk)))
+      const toksM = String(input.marca).split(/\s+/).map(norm).filter(tk => tk && tk !== 'LT')
+      if (toksM.length) r = r.filter(x => toksM.every(tk => norm(`${x.marca} ${x.modelo || ''} ${x.tipo || ''} ${x.lonas ? `${x.lonas}lonas ${x.lonas}pr` : ''}`).includes(tk)))
     }
     if (input.codigo) { const k = String(input.codigo).trim(); r = r.filter(x => x.codigo_cm === k || x.codigo_mc === k || x.codigo_ccs === k) }     // código exacto, sin tolerancia
     else {
