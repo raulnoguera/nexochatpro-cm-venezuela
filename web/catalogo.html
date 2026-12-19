@@ -676,7 +676,7 @@ function filtrar(paraMarcas, sinModelo) {                              // paraMa
     if (CAT === 'cauchos') { if (F.rin && String(p.r) !== F.rin) return false; if (F.medida && p.z !== F.medida) return false; }
     for (const [key, , , get] of defs) if (F[key] && get(p) !== (key === 'tipo' ? F[key].toUpperCase() : F[key])) return false;
     if (CAT === 'baterias' && F.vm && F.vd) { if (!sirveAlVehiculo(p)) return false; }
-    if (!F.todos && nivel(p) === 0 && !(CAT === 'baterias' && F.vm && F.vd)) return false;     // por defecto solo lo que hay en la ciudad elegida; con un vehículo elegido se ven también las baterías agotadas (para comprobar la compatibilidad)
+    if (!F.todos && nivel(p) === 0) return false;                                                // por defecto solo lo que hay en la ciudad elegida (los agotados solo se muestran si el botón está activo)
     const t = norm(c.texto(p));
     return tok.every(x => t.includes(x));
   });

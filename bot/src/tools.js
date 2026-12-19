@@ -1438,7 +1438,8 @@ export async function ejecutar(nombre, input, ctx) {
       }
       let filas = anioBat ? filasSinAnio.filter(c => anioBat >= c.desde && anioBat <= c.hasta) : filasSinAnio
       if (!filas.length) return { tienda: nombreTienda(tienda), sin_datos_compatibilidad: true, instruccion: 'Ese vehículo/año no aparece en la tabla de compatibilidad. No adivines el grupo ni ofrezcas asesor de entrada: pídele amablemente al cliente el grupo o código que aparece en la etiqueta de su batería actual.' }
-      if (pidioBase && qMod) {
+      const yaPreguntoVersion = Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.some(m => /tenemos estas versiones:/i.test(m))
+      if ((pidioBase || yaPreguntoVersion) && qMod) {
         const exactasBase = filas.filter(c => canonCompatBat(c.modelo) === qMod)
         if (exactasBase.length) filas = exactasBase
       }

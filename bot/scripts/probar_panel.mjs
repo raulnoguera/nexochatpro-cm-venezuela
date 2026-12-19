@@ -1320,5 +1320,11 @@ try {
     assert.match(rCasheaNiveles, /3 cuotas/i)
   })
 
+  const rFox = await ejecutar('buscar_baterias', { tienda: 'maracay', vehiculo_marca: 'Volkswagen', vehiculo_modelo: 'FOX', anio: 2008 }, { conversationId: 1015, tienda: 'maracay', mensajesBot: ['Para ese vehículo del año 2008 tenemos estas versiones: CROSS FOX, FOX, SPACE FOX. ¿Cuál versión específica tiene para confirmarle la batería exacta? 🔋'] })
+  ok('baterías FOX tras pregunta de versión: selecciona FOX exacto sin repetir CROSS FOX / SPACE FOX', () => {
+    assert.equal(rFox.falta_version_vehiculo, undefined)
+    assert.match(rFox.mensaje_lista_bs, /BATERIAS PARA.*FOX/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
