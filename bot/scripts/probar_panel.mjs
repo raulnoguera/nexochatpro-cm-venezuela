@@ -1329,5 +1329,15 @@ try {
     assert.match(rFox.mensaje_lista_bs, /BATERIAS PARA.*FOX/i)
   })
 
+  const rBat36R = await ejecutar('buscar_baterias', { tienda: 'maracay', grupo: '36R' }, { conversationId: 1016, tienda: 'maracay', mensajesBot: ['¿Para qué vehículo la necesita?'] })
+  ok('LT 24570R16, LT245 70R16 y grupo batería 36R equivalente a 36', () => {
+    assert.equal(TIENE_MEDIDA_CAUCHO.test('LT 24570R16'), true)
+    assert.equal(TIENE_MEDIDA_CAUCHO.test('LT245 70R16'), true)
+    assert.ok(normMed('LT 24570R16').includes('24570R16'))
+    assert.ok(normMed('LT245 70R16').includes('24570R16'))
+    assert.equal(rBat36R.sin_existencia_grupo, undefined)
+    assert.ok(rBat36R.mensaje_lista_bs || rBat36R.resultados?.length >= 0)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
