@@ -1459,6 +1459,17 @@ export async function ejecutar(nombre, input, ctx) {
         if (sinGrand.length) filasSinAnio = sinGrand
       }
       let filas = anioBat ? filasSinAnio.filter(c => anioBat >= c.desde && anioBat <= c.hasta) : filasSinAnio
+      if (!filas.length && /\bSENSACION\b/i.test(qMod)) {
+        const toksSinSens = toksMod.filter(tk => tk !== 'SENSACION')
+        if (toksSinSens.length) {
+          const fSinSens = compatibilidad().filter(c => {
+            const marC = canonCompatBat(c.marca), modC = canonCompatBat(c.modelo), fullC = `${marC} ${modC}`.trim()
+            if (qMar && !marC.includes(qMar) && !fullC.split(' ').includes(qMar)) return false
+            return toksSinSens.every(tk => fullC.split(' ').some(w => w === tk || (tk.length >= 4 && w.startsWith(tk))))
+          })
+          filas = anioBat ? fSinSens.filter(c => anioBat >= c.desde && anioBat <= c.hasta) : fSinSens
+        }
+      }
       if (!filas.length) return { tienda: nombreTienda(tienda), sin_datos_compatibilidad: true, instruccion: 'Ese vehículo/año no aparece en la tabla de compatibilidad. No adivines el grupo ni ofrezcas asesor de entrada: pídele amablemente al cliente el grupo o código que aparece en la etiqueta de su batería actual.' }
       const yaPreguntoVersion = Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.some(m => /tenemos estas versiones:/i.test(m))
       if ((pidioBase || yaPreguntoVersion) && qMod) {
