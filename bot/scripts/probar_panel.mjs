@@ -1350,9 +1350,20 @@ try {
   ok('aceite con marca + viscosidad + base sin litros, solicitud de foto/silueta y Lancer 2.0 -> LANCER', () => {
     assert.equal(rAcMarcaSinLts.falta_especificar_aceite, true)
     assert.match(rAcMarcaSinLts.mensaje_oficial, /De cuántos litros necesita el cambio de aceite/i)
-    assert.match(rFotoCaucho, /catalogo\.html\?ciudad=maracay&cat=cauchos&medida=205%2F40R17/)
+    assert.match(rFotoCaucho, /no contamos con fotos disponibles de cauchos y aceites|acercarse directamente a nuestra tienda/i)
     assert.equal(rLancer20.sin_datos_compatibilidad, undefined)
     assert.match(rLancer20.mensaje_lista_bs, /BATERIAS PARA.*LANCER/i)
+  })
+
+  const rEstasComprando = await responder([{ message_type: 0, content: 'Estas comprando' }], { conversationId: 1020, tienda: 'maracay', marca: 'CM Maracay' })
+  const rQPrecioDolar = await responder([{ message_type: 0, content: 'Q  precio $' }], { conversationId: 1021, tienda: 'maracay', marca: 'CM Maracay' })
+  const rZellePorBs = await responder([{ message_type: 0, content: 'Cambian zelle por bs?' }], { conversationId: 1022, tienda: 'maracay', marca: 'CM Maracay' })
+  const rUsdtFisico = await responder([{ message_type: 0, content: 'Cambian usdt por divisas en fisico?' }], { conversationId: 1023, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('compra/cambio de divisas: "Estas comprando" y "Q precio $" dan canal, y rechaza Zelle/PayPal por Bs o USDT a físico', () => {
+    assert.match(rEstasComprando, /whatsapp\.com\/channel\/0029VavRFXcFi8xUIHhhvS43/)
+    assert.match(rQPrecioDolar, /whatsapp\.com\/channel\/0029VavRFXcFi8xUIHhhvS43/)
+    assert.match(rZellePorBs, /No realizamos cambios de Zelle ni PayPal[\s\S]*Dólar y Euro\) y USDT por bolívares/i)
+    assert.match(rUsdtFisico, /No realizamos cambios de Zelle ni PayPal[\s\S]*Dólar y Euro\) y USDT por bolívares/i)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

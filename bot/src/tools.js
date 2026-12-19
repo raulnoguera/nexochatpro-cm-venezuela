@@ -1098,7 +1098,7 @@ export async function ejecutar(nombre, input, ctx) {
           : `Mantén las líneas de precios limpias (solo el precio unitario, sin texto extra). Cuando pidas al cliente qué marca le interesa y cuántas unidades necesita, indícale que ${enPar.map(nom).join(', ')} está disponible solo para venta en cantidades pares (2, 4, 6…).`)
       : undefined
     const med = unico(r.map(x => ({ m: x.medida })), 'm'), rin = unico(r.map(x => ({ r: x.rin })), 'r')
-    const enlaceMedida = disp.length && (med || rin) ? enlaceWeb('cauchos', { ...(med && { medida: med }), ...(rin && { rin }) }, tienda) : null
+    const enlaceMedida = process.env.ENLACE_CAUCHOS_ACEITES === 'true' && disp.length && (med || rin) ? enlaceWeb('cauchos', { ...(med && { medida: med }), ...(rin && { rin }) }, tienda) : null
     if (enlaceMedida) ctx.enlace = enlaceMedida
     // Servicios incluidos reales según columna SERVICIOS y Costo de montura (camión/gandola sin montura, solo Montura, o «Para llevar»)
     const tipoServicioCau = x => {
@@ -1587,7 +1587,9 @@ export async function ejecutar(nombre, input, ctx) {
         enlaceCat = enlaceWeb('baterias', { ...(vm && vd ? { vm, vd, ...(anioBat && { va: String(anioBat) }) } : g ? { grupo: g } : {}) }, tienda)
       } else {
         const ti = unico(r.map(x => ({ t: x.tipo })), 't'), pr = unico(r.map(x => ({ p: x.presentacion })), 'p')
-        enlaceCat = enlaceWeb('aceites', { ...(ti && { tipo: ti }), ...(pr && { presentacion: pr }) }, tienda)
+        enlaceCat = process.env.ENLACE_CAUCHOS_ACEITES === 'true'
+          ? enlaceWeb('aceites', { ...(ti && { tipo: ti }), ...(pr && { presentacion: pr }) }, tienda)
+          : null
       }
       ctx.enlace = enlaceCat
     }
