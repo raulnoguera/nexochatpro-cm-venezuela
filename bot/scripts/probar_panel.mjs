@@ -1320,6 +1320,9 @@ try {
     assert.match(rCasheaNiveles, /3 cuotas/i)
   })
 
+  await api('POST', '/compatibilidad/items', { marca: 'VOLKSWAGEN', modelo: 'CROSS FOX', desde: 2005, hasta: 2012, grupo: 'GRUPO 24' })
+  await api('POST', '/compatibilidad/items', { marca: 'VOLKSWAGEN', modelo: 'FOX', desde: 2005, hasta: 2012, grupo: 'GRUPO 24' })
+  await api('POST', '/compatibilidad/items', { marca: 'VOLKSWAGEN', modelo: 'SPACE FOX', desde: 2006, hasta: 2012, grupo: 'GRUPO 24' })
   const rFox = await ejecutar('buscar_baterias', { tienda: 'maracay', vehiculo_marca: 'Volkswagen', vehiculo_modelo: 'FOX', anio: 2008 }, { conversationId: 1015, tienda: 'maracay', mensajesBot: ['Para ese vehículo del año 2008 tenemos estas versiones: CROSS FOX, FOX, SPACE FOX. ¿Cuál versión específica tiene para confirmarle la batería exacta? 🔋'] })
   ok('baterías FOX tras pregunta de versión: selecciona FOX exacto sin repetir CROSS FOX / SPACE FOX', () => {
     assert.equal(rFox.falta_version_vehiculo, undefined)

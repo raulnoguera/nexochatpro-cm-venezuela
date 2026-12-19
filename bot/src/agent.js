@@ -782,7 +782,7 @@ async function conversar(payload, ctx, acum) {
   }
   // Sin envíos nacionales / agencias / delivery (0 tokens)
   if (ultimoCliente && /\b(hacen\s+env[ií]os?|realizan\s+env[ií]os?|env[ií]os?\s+(?:a|al|por|nacionales?|gratis)|env[ií]an\s+(?:a|al|por|mercanc[ií]a)|enviar\s+(?:a|al|por|mercanc[ií]a)|delivery|a\s+domicilio|entrega\s+a\s+domicilio|mrw|zoom|tealca|domesa|encomienda)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
-    const baseEnv = 'No realizamos envíos (ni a Caracas ni al interior del país, tampoco por agencias de encomienda) ni entregas a domicilio o delivery 🙌\n\nTodas las compras y retiros son exclusivamente en nuestra tienda dentro del horario laboral.'
+    const baseEnv = 'No realizamos envíos ni entregas a domicilio o delivery 🙌\n\nTodas las compras y retiros son exclusivamente en nuestra tienda dentro del horario laboral.'
     const prefSedes = /\b(d[oó]nde\s+tienen\s+sedes?|sedes?)\b/i.test(ultimoCliente.content) ? 'Contamos con sedes en Maracay y Caracas.\n\n' : ''
     return /\bcaracas\b/i.test(ultimoCliente.content)
       ? `${prefSedes}${baseEnv}\n\nSi busca disponibilidad en Caracas, puede escribir directamente a nuestra sede allá: https://wa.me/584243188302`
