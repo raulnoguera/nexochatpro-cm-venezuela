@@ -1364,5 +1364,14 @@ try {
     assert.match(rUsdtFisico, /No realizamos cambios de Zelle ni PayPal[\s\S]*Dólar y Euro\) y USDT por bolívares/i)
   })
 
+  const rExpCm = await fetch(base + '/admin/api/exportar-inventario/cm', { headers: { Authorization: auth } })
+  const rExpMal = await fetch(base + '/admin/api/exportar-inventario/otro', { headers: { Authorization: auth } })
+  ok('descarga de inventario por sistema: CM devuelve Excel y sistema desconocido da 404', () => {
+    assert.equal(rExpCm.status, 200)
+    assert.match(rExpCm.headers.get('content-type') || '', /spreadsheetml/)
+    assert.match(rExpCm.headers.get('content-disposition') || '', /inventario-cm-\d{4}-\d{2}-\d{2}\.xlsx/)
+    assert.equal(rExpMal.status, 404)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

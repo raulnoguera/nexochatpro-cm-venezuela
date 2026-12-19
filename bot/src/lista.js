@@ -1166,6 +1166,7 @@ export async function cargarDimensiones(buffer) {
 let revision = null
 const precioTxt = i => (i.usd > 0 ? 'REF ' + i.usd : 'por consultar')
 const existencia = (st, tienda) => (tienda === 'caracas' ? `Caracas ${st?.caracas === SIN_CANTIDAD ? 'hay' : st?.caracas ?? 0}` : `CM ${st?.tienda_1 === SIN_CANTIDAD ? 'hay' : st?.tienda_1 ?? 0} · MC ${st?.tienda_2 === SIN_CANTIDAD ? 'hay' : st?.tienda_2 ?? 0}`)
+const NOMBRE_HOJA_EXPORT = { cauchos: 'Cauchos', baterias: 'Baterías', aceites: 'Aceites', filtros: 'Filtros', bicicletas: 'Bicicletas', otros: 'Otros' }
 const codigoDe = i => i.codigo_cm || i.codigo_mc || i.codigo_ccs || '—'
 const especTxt = i => (i.espec || []).map(x => `${x.k}: ${x.v}`).join(' · ')
 // Columnas de la tabla de revisión de cada categoría
@@ -1293,6 +1294,32 @@ export function montarLista(app) {
   })
 
   // ---- resumen de la pantalla de inicio: cuántos productos hay y qué les falta
+  // Descarga del inventario de un sistema (CM Maracay, Master Cauchos o CM Caracas): solo código, producto y disponibilidad, una hoja por categoría
+  api.get('/exportar-inventario/:sistema', async (req, res) => {
+    try {
+      const SIS = {
+        cm: { nombre: 'CM Maracay', cod: 'codigo_cm', st: 'tienda_1' },
+        master: { nombre: 'Master Cauchos', cod: 'codigo_mc', st: 'tienda_2' },
+        caracas: { nombre: 'CM Caracas', cod: 'codigo_ccs', st: 'caracas' },
+      }[req.params.sistema]
+      if (!SIS) return res.status(404).json({ error: 'Sistema desconocido (cm, master o caracas).' })
+      const wb = new ExcelJS.Workbook()
+      for (const [c, def] of Object.entries(CATS)) {
+        if (def.sinProductos) continue
+        const filas = leer(c).filter(i => i[SIS.cod]).map(i => [String(i[SIS.cod]), def.nombre(i), (i.stock?.[SIS.st] ?? 0) > 0 ? 'Disponible' : 'Agotado'])
+        if (!filas.length) continue
+        const ws = wb.addWorksheet(NOMBRE_HOJA_EXPORT[c] || c)
+        ws.addRow(['Código', 'Producto', 'Disponibilidad']).font = { bold: true }
+        filas.sort((a, b) => a[1].localeCompare(b[1], 'es', { numeric: true })).forEach(f => ws.addRow(f))
+        ws.columns = [{ width: 18 }, { width: 55 }, { width: 16 }]
+      }
+      if (!wb.worksheets.length) return res.status(404).json({ error: `No hay productos con código de ${SIS.nombre}.` })
+      const fecha = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Caracas' })
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      res.setHeader('Content-Disposition', `attachment; filename="inventario-${req.params.sistema}-${fecha}.xlsx"`)
+      res.send(Buffer.from(await wb.xlsx.writeBuffer()))
+    } catch (e) { res.status(500).json({ error: e.message }) }
+  })
   api.get('/resumen', (_req, res) => {
     const categorias = {}
     for (const [c, def] of Object.entries(CATS)) {
