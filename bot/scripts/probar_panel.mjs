@@ -1339,7 +1339,7 @@ try {
     assert.ok(rBat36R.mensaje_lista_bs || rBat36R.resultados?.length >= 0)
   })
 
-  const rAcMarcaSinLts = await ejecutar('buscar_aceites', { tienda: 'maracay', marca: 'Valvoline', tipo: '15W-40 MINERAL' }, { conversationId: 1017, tienda: 'maracay', clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: false, ultimoTextoCliente: 'Valvoline 15-40 mineral' })
+  const rAcMarcaSinLts = await ejecutar('buscar_aceites', { tienda: 'maracay', marca: 'Preston', tipo: '20W-50 MINERAL' }, { conversationId: 1017, tienda: 'maracay', clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: false, ultimoTextoCliente: 'Preston 20-50 mineral' })
   ok('aceite con marca + viscosidad + base sin litros: pregunta litros/presentación (incluyendo litro/galón) en lugar de botar todos los precios', () => {
     assert.equal(rAcMarcaSinLts.falta_especificar_aceite, true)
     assert.match(rAcMarcaSinLts.mensaje_oficial, /De cuántos litros necesita el cambio de aceite/i)
