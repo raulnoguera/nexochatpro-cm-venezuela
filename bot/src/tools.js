@@ -933,7 +933,7 @@ function extraerCantidadCauchosTexto(texto) {
 }
 
 function detectarMarcaEnTexto(textoCliente, candidatos) {
-  const raw = String(textoCliente || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
+  const raw = String(textoCliente || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\bSPORTRACK\b/g, 'SPORTRAK').replace(/\s+/g, ' ').trim()
   if (!raw || /\b(QUE\s+MARCAS|CUALES\s+MARCAS|TODAS\s+LAS\s+MARCAS)\b/.test(raw)) return null
   const palabras = raw.split(' ').filter(Boolean)
   const unicas = [...new Set(candidatos.map(c => String(c || '').replace(/\s*\([^)]*\)/g, '').trim()).filter(Boolean))]
@@ -1002,7 +1002,7 @@ export async function ejecutar(nombre, input, ctx) {
       input = { ...input, cantidad: undefined }
     }
     if (input.marca) {
-      const toksM = String(input.marca).split(/\s+/).map(norm).filter(tk => tk && tk !== 'LT')
+      const toksM = String(input.marca).replace(/\bsportrack\b/gi, 'Sportrak').split(/\s+/).map(norm).filter(tk => tk && tk !== 'LT')
       if (toksM.length) r = r.filter(x => toksM.every(tk => norm(`${x.marca} ${x.modelo || ''} ${x.tipo || ''} ${x.lonas ? `${x.lonas}lonas ${x.lonas}pr` : ''}`).includes(tk)))
     }
     if (input.codigo) { const k = String(input.codigo).trim(); r = r.filter(x => x.codigo_cm === k || x.codigo_mc === k || x.codigo_ccs === k) }     // código exacto, sin tolerancia

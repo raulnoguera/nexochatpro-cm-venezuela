@@ -1017,7 +1017,7 @@ try {
     assert.match(ctxMarcaSinCant.mensajeTotalCauchos, /¿Cuántas unidades necesita/)
     assert.ok(!/1 unidad disponible/.test(ctxMarcaSinCant.mensajeTotalCauchos))
     assert.match(ctxCauOk.mensajeTotalCauchos, /^Sí disponemos la cantidad requerida ✅\n---\n🛞 235\/75\/15 \(2 unidades\)/)
-    assert.match(ctxCauParcial.mensajeTotalCauchos, /^Por los momentos solo queda 1 disponible\.\n---\n🛞 235\/75\/15 \(1 unidad\)/)
+    assert.match(ctxCauParcial.mensajeTotalCauchos, /^No contamos con las 4 unidades de Compasal AT \(235\/75\/15\); por los momentos solo queda 1 unidad disponible de esa marca\.\n---\n🛞 235\/75\/15 \(1 unidad\)/)
     assert.match(ctxCauParcial.mensajeTotalCauchos, /Aquí tienes la lista con los cauchos disponibles en 4 unidades por los momentos:\n---\n🛞 235\/75\/15\n\n-Haida AT\/LT = 86/)
     assert.match(rFilCombo.mensaje_oficial, /Perfecto, sí disponemos del aceite y del filtro/)
     assert.match(rFilCombo.mensaje_oficial, /Si desea marca Millard debe cancelar 2 adicionales\./)
@@ -1340,9 +1340,14 @@ try {
   })
 
   const rAcMarcaSinLts = await ejecutar('buscar_aceites', { tienda: 'maracay', marca: 'Preston', tipo: '20W-50 MINERAL' }, { conversationId: 1017, tienda: 'maracay', clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: false, ultimoTextoCliente: 'Preston 20-50 mineral' })
-  ok('aceite con marca + viscosidad + base sin litros: pregunta litros/presentación (incluyendo litro/galón) en lugar de botar todos los precios', () => {
+  const rFotoCaucho = await responder([
+    { message_type: 1, content: 'Mira estas opciones con su foto y detalles en nuestra página 👉 https://cmvenezuela.com/catalogo.html?ciudad=maracay&cat=cauchos&medida=205%2F40R17' },
+    { message_type: 0, content: 'Envíame x favor foto del caucho para ver como es la silueta' },
+  ], { conversationId: 1018, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceite con marca + viscosidad + base sin litros y solicitud de foto/silueta de caucho', () => {
     assert.equal(rAcMarcaSinLts.falta_especificar_aceite, true)
     assert.match(rAcMarcaSinLts.mensaje_oficial, /De cuántos litros necesita el cambio de aceite/i)
+    assert.match(rFotoCaucho, /catalogo\.html\?ciudad=maracay&cat=cauchos&medida=205%2F40R17/)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

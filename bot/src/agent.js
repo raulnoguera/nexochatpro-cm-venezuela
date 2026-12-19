@@ -877,6 +877,12 @@ async function conversar(payload, ctx, acum) {
     const url = ultUrl || `${baseWeb}/catalogo.html?ciudad=${ctx?.tienda || 'maracay'}`
     return `Aquí tiene el enlace a nuestro catálogo con fotos y detalles 👉 ${url}`
   }
+  if (ultimoCliente && /\b(fotos?|im[aá]gen\w*|silueta\w*|dibujo\w*|labrado\w*)\b/i.test(norm(ultimoCliente.content || '')) && !/\b(verific\w*|comprob\w*|transferencia|binance|zelle|pago)\b/i.test(norm(ultimoCliente.content || ''))) {
+    const ultUrl = [...mensajes].reverse().filter(m => m.message_type === 1).map(m => m.content?.match(/https?:\/\/\S*catalogo\.html\S*/)?.[0]).find(Boolean)
+    const baseWeb = (process.env.WEB_URL || 'https://cmvenezuela.com').replace(/\/$/, '')
+    const url = ultUrl || `${baseWeb}/catalogo.html?ciudad=${ctx?.tienda || 'maracay'}`
+    return `Puede ver las fotos y detalles de los modelos disponibles directamente en nuestro catálogo 👉 ${url}`
+  }
   // Respuesta directa en 0 tokens cuando el cliente confirma la medida sugerida ("¿La medida que usted necesita es 205/55/16?") o escribe una medida incompleta/mal escrita (ej. "2005/55 R 16", "170/13")
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const tMal = String(ultimoCliente.content || '').trim(), nMal = norm(tMal)
