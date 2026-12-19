@@ -1294,7 +1294,7 @@ export function montarLista(app) {
   })
 
   // ---- resumen de la pantalla de inicio: cuántos productos hay y qué les falta
-  // Descarga del inventario de un sistema (CM Maracay, Master Cauchos o CM Caracas): solo código, producto y disponibilidad, una hoja por categoría
+  // Descarga del inventario de un sistema (CM Maracay, Master Cauchos o CM Caracas): código, producto, cantidad y disponibilidad, una hoja por categoría
   api.get('/exportar-inventario/:sistema', async (req, res) => {
     try {
       const SIS = {
@@ -1306,12 +1306,12 @@ export function montarLista(app) {
       const wb = new ExcelJS.Workbook()
       for (const [c, def] of Object.entries(CATS)) {
         if (def.sinProductos) continue
-        const filas = leer(c).filter(i => i[SIS.cod]).map(i => [String(i[SIS.cod]), def.nombre(i), (i.stock?.[SIS.st] ?? 0) > 0 ? 'Disponible' : 'Agotado'])
+        const filas = leer(c).filter(i => i[SIS.cod]).map(i => [String(i[SIS.cod]), def.nombre(i), Number(i.stock?.[SIS.st] ?? 0), (i.stock?.[SIS.st] ?? 0) > 0 ? 'Disponible' : 'Agotado'])
         if (!filas.length) continue
         const ws = wb.addWorksheet(NOMBRE_HOJA_EXPORT[c] || c)
-        ws.addRow(['Código', 'Producto', 'Disponibilidad']).font = { bold: true }
+        ws.addRow(['Código', 'Producto', 'Cantidad', 'Disponibilidad']).font = { bold: true }
         filas.sort((a, b) => a[1].localeCompare(b[1], 'es', { numeric: true })).forEach(f => ws.addRow(f))
-        ws.columns = [{ width: 18 }, { width: 55 }, { width: 16 }]
+        ws.columns = [{ width: 18 }, { width: 55 }, { width: 12 }, { width: 16 }]
       }
       if (!wb.worksheets.length) return res.status(404).json({ error: `No hay productos con código de ${SIS.nombre}.` })
       const fecha = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Caracas' })

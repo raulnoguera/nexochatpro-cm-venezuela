@@ -57,6 +57,18 @@ async function alertarErrorEnvio(c, ult) {
   }
 }
 
+// Un asesor ya intervino: mensaje saliente escrito en Chatwoot (sender user sin marca bot) o desde la app de WhatsApp Business del teléfono
+// (Chatwoot lo guarda como external_echo, sin sender). Los ecos que llegan a menos de 5 s del cliente son saludos automáticos de la app, no un asesor.
+export function atiendeHumano(payload) {
+  let ultCliente = 0
+  for (const m of payload) {
+    if (m.message_type === 0) { ultCliente = m.created_at || 0; continue }
+    if (m.message_type !== 1 || m.private || m.content_attributes?.bot) continue
+    if (m.sender?.type === 'user') return true
+    if (m.content_attributes?.external_echo && (m.created_at || 0) - ultCliente >= 5) return true
+  }
+  return false
+}
 async function revisar() {
   for (const c of await cw.abiertas()) {
     if (!PERMITIDAS.has(c.inbox_id)) continue
@@ -77,7 +89,7 @@ async function revisar() {
       if (ultMsg?.message_type === 0 && !ultMsg.private && ultMsg.attachments?.some(a => a?.file_type === 'audio') && intentado.get(c.id) !== ultMsg.id) {
         intentado.set(c.id, ultMsg.id)
         cw.history(c.id).then(hist => {
-          const humano = hist.some(m => m.message_type === 1 && !m.private && m.sender?.type === 'user' && !m.content_attributes?.bot)
+          const humano = atiendeHumano(hist)
           if (!humano) return cw.sendMessage(c.id, 'En este momento no tenemos disposición de escuchar audios; para poder atenderle, por favor indíquenos su solicitud por escrito 🙌')
         }).catch(() => {})
       }
@@ -130,7 +142,7 @@ async function seguimiento(c, ult) {
   try {
     const payload = await cw.history(c.id)
     const clienteEscribio = payload.filter(m => m.message_type === 0 && m.content).length >= 2     // hubo interés real, no solo un saludo
-    const humano = payload.some(m => m.message_type === 1 && !m.private && m.sender?.type === 'user' && !m.content_attributes?.bot)
+    const humano = atiendeHumano(payload)
     if (!clienteEscribio || humano) { descartado.set(c.id, ult.id); return }                        // sin interés real o ya lo atiende un humano: se revisa de nuevo si hay mensaje nuevo
     await cw.addLabels(c.id, [ENVIADO]).catch(() => {})                                            // marcamos primero: nunca se envía dos veces
     const ctx = await contextoDeBandeja(c.inbox_id)
@@ -164,7 +176,7 @@ async function atender(c) {
   for (let ronda = 0; ronda < 3; ronda++) {
     ctx.ficha = (await cw.contacto(ctx.contactId).catch(() => ({}))).custom_attributes || {}
     const payload = await cw.history(c.id)
-    if (payload.some(m => m.message_type === 1 && !m.private && m.sender?.type === 'user' && !m.content_attributes?.bot)) return // ya lo atiende un humano
+    if (atiendeHumano(payload)) return // ya lo atiende un humano (desde Chatwoot o desde el teléfono)
     const ultCliente = [...payload].reverse().find(m => m.message_type === 0 && !m.private)
     if (!ultCliente) return
     intentado.set(c.id, ultCliente.id)

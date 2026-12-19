@@ -1366,7 +1366,10 @@ try {
 
   const rExpCm = await fetch(base + '/admin/api/exportar-inventario/cm', { headers: { Authorization: auth } })
   const rExpMal = await fetch(base + '/admin/api/exportar-inventario/otro', { headers: { Authorization: auth } })
-  ok('descarga de inventario por sistema: CM devuelve Excel y sistema desconocido da 404', () => {
+  const wbExp = new ExcelJS.Workbook(); await wbExp.xlsx.load(Buffer.from(await rExpCm.clone().arrayBuffer()))
+  ok('descarga de inventario por sistema: CM devuelve Excel con cantidad y sistema desconocido da 404', () => {
+    assert.deepEqual(wbExp.worksheets[0].getRow(1).values.slice(1), ['Código', 'Producto', 'Cantidad', 'Disponibilidad'])
+    assert.equal(typeof wbExp.worksheets[0].getRow(2).getCell(3).value, 'number')
     assert.equal(rExpCm.status, 200)
     assert.match(rExpCm.headers.get('content-type') || '', /spreadsheetml/)
     assert.match(rExpCm.headers.get('content-disposition') || '', /inventario-cm-\d{4}-\d{2}-\d{2}\.xlsx/)
