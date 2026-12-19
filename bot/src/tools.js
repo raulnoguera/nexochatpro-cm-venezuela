@@ -1599,7 +1599,7 @@ export async function ejecutar(nombre, input, ctx) {
           preguntaUnidades: 'Puede revisar su foto y detalles en el enlace enviado arriba. ¿Cuál opción le interesa? 🙌',
         })
       }
-    } else if (!bat && !cantEfectiva && !input.marca && dispItems.length) {
+    } else if (!bat && !cantEfectiva && (!input.marca || ctx?.clienteDioPresentacionAceite === false || ctx?.clienteDioViscosidadAceite === false) && dispItems.length) {
       const tiposDisp = [...new Set(dispItems.map(x => x.tipo).filter(Boolean))]
       const presDisp = [...new Set(dispItems.map(x => x.presentacion).filter(Boolean))]
       const faltaVisc = ctx?.clienteDioViscosidadAceite === false
@@ -1617,6 +1617,8 @@ export async function ejecutar(nombre, input, ctx) {
         }))]
         const basesTxt = basesSet.length > 1 ? `${basesSet.slice(0, -1).join(', ')} o ${basesSet.at(-1)}` : (basesSet[0] || 'mineral, semi sintético o sintético')
         let mensaje_oficial
+        const tieneGalonOLitro = presDisp.some(p => /gal[oó]n|1\s*litro/i.test(p)) || dispItems.some(x => /\bgal[oó]n\b/i.test(`${x.marca} ${x.linea || ''}`))
+        const sufGalon = tieneGalonOLitro ? ' (también disponible por litro o galón)' : ''
         if (faltaVisc && presDisp.length > 1) {
           mensaje_oficial = ctx?.clienteDioBaseAceite
             ? `¿Qué viscosidad necesita (por ejemplo 20W-50 o 15W-40) y de cuántos litros necesita el cambio de aceite?`
@@ -1627,13 +1629,13 @@ export async function ejecutar(nombre, input, ctx) {
             : '¿Qué viscosidad necesita (por ejemplo 20W-50, 15W-40 o 5W-30) y si lo busca mineral, semi sintético o sintético?'
         } else if (tiposDisp.length > 1 && presDisp.length > 1) {
           mensaje_oficial = combosDisp.length
-            ? `¿Lo necesita ${basesTxt}, y de cuántos litros necesita el cambio de aceite? (tenemos combos de ${rangoCombos} litros + filtro 🔥)`
+            ? `¿Lo necesita ${basesTxt}, y de cuántos litros necesita el cambio de aceite? (tenemos combos de ${rangoCombos} litros + filtro 🔥${sufGalon})`
             : `¿Lo necesita ${basesTxt} y en qué presentación (${presDisp.join(', ')})?`
         } else if (tiposDisp.length > 1) {
           mensaje_oficial = basesSet.length > 1 ? `¿Lo necesita ${basesTxt}?` : `¿Cuál tipo necesita: ${tiposDisp.join(' o ')}?`
         } else {
           mensaje_oficial = combosDisp.length
-            ? `¿De cuántos litros necesita el cambio de aceite? Tenemos combos promocionales de ${rangoCombos} litros + filtro 🔥`
+            ? `¿De cuántos litros necesita el cambio de aceite? Tenemos combos promocionales de ${rangoCombos} litros + filtro 🔥${sufGalon}`
             : `¿En qué presentación lo necesita? (${presDisp.join(', ')})`
         }
         return {
