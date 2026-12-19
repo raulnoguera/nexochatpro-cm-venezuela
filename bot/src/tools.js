@@ -1170,9 +1170,11 @@ export async function ejecutar(nombre, input, ctx) {
       const totUsd = q > 1 ? u.totales?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
       const tasaHoy = await tasaPara(t.moneda_bs)
       const lineaPrecio = bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t, conFactura })
+      const refUnit = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
+      const linUnit = q > 1 && modoCau !== 'divisas' ? `Precio unitario = ${refUnit}${esMaster ? '$' : ''} (${t.moneda_bs === 'EUR' ? 'tasa BCV/€' : 'tasa BCV'})\n` : ''
       if (ctx) {
         ctx.enlace = null
-        ctx.mensajeTotalCauchos = `Sí disponemos la cantidad requerida ✅\n---\n🛞 ${(u.medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad' : 'unidades'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\nPuede acercarse directamente a nuestra tienda para su compra e instalación 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
+        ctx.mensajeTotalCauchos = `Sí disponemos la cantidad requerida ✅\n---\n🛞 ${(u.medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad' : 'unidades'})\n\nMARCA: ${nom(u)}\n\n${linUnit}${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\nPuede acercarse directamente a nuestra tienda para su compra e instalación 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
       }
     } else if ((input.marca || input.codigo) && cantCauchos && disp.length === 1 && disp[0].stock_insuficiente_para_cantidad) {
       const u = disp[0], info = u.stock_insuficiente_para_cantidad, qSol = info.cantidad_solicitada, qDisp = info.disponibles
@@ -1225,8 +1227,10 @@ export async function ejecutar(nombre, input, ctx) {
         }
         const totBs = q > 1 ? (u.totales?.pagando_en_bolivares_equivale_usd ?? u.totales?.pagando_en_dolares_usd) : (u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd)
         const totUsd = q > 1 ? u.totales?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
+        const refUnit = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
         const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t, enLinea: true, conFactura })
-        return todosConfirmados ? `-${nom(u)}: ${lp}` : `-${nom(u)} (${q} ${q === 1 ? 'unidad' : 'unidades'}): ${lp}`
+        const prefUnit = q > 1 && modoCau !== 'divisas' ? `Unitario = ${refUnit}${esMaster ? '$' : ''} · ` : ''
+        return todosConfirmados ? `-${nom(u)}: ${prefUnit}${lp}` : `-${nom(u)} (${q} ${q === 1 ? 'unidad' : 'unidades'}): ${prefUnit}${lp}`
       }).join('\n')
       ctx.enlace = null
       const encab = todosConfirmados
