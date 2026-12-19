@@ -668,9 +668,10 @@ async function conversar(payload, ctx, acum) {
     }
     const infoAc = analizarConsultaAceite(mensajes)
     const infoBat = analizarConsultaBateria(mensajes)
-    ctx.clienteDioViscosidadAceite = infoAc.dioViscosidad
-    ctx.clienteDioBaseAceite = infoAc.dioBase
-    ctx.clienteDioPresentacionAceite = infoAc.dioPresentacion
+    const yaMostroListaAceite = quiereListaDivisas(ultimoCliente?.content, mensajes) && mensajes.some(m => m.message_type === 1 && /🛢️/.test(m.content || ''))
+    ctx.clienteDioViscosidadAceite = infoAc.dioViscosidad || yaMostroListaAceite
+    ctx.clienteDioBaseAceite = infoAc.dioBase || yaMostroListaAceite
+    ctx.clienteDioPresentacionAceite = infoAc.dioPresentacion || yaMostroListaAceite
     ctx.aceiteParcial = infoAc.parcial
     ctx.cantidadCauchosPendiente = cantPrevMatch ? Number(cantPrevMatch[1]) : undefined
     ctx.clienteDioCantidadCauchos = dioCantidadCauchosReal(ultimoCliente?.content, cantPrevMatch)
