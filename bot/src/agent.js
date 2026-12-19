@@ -927,7 +927,10 @@ async function conversar(payload, ctx, acum) {
     const yaPidioMedida = turnoBotPrevio.some(m => /medida exacta de cauchos|Ind[ií]queme la medida/i.test(m.content || ''))
     const soloRin = /\b(?:rings?|rin)\s*1[2-9]\b|\b(?:rings?|rin)\s*2[0-2](?:[.,]5)?\b|\bcauch\w*[.\s]+(?:1[2-9]|2[0-2])\b|^\s*(?:1[2-9]|2[0-2])\s*$/i.test(tCau)
     const noSabeMedida = /\b(no\s+(?:se|conozco|tengo|recuerdo)|donde\s+(?:veo|sale|aparece)|cual\s+medida)\b/.test(nCau) && (yaPidioMedida || /\b(cauch\w*|llant\w*|rings?\s*\d|rin\s*\d)\b/.test(nCau))
+    const yaTieneMedidaActiva = mensajes.some(m => m.message_type === 1 && /🛞\s*\d/.test(m.content || ''))
+    const pideOtraMedida = /\b(otr[oa]\s+(?:medida|veh[ií]culo|carro|camioneta)|tambi[eé]n\s+(?:busco|necesito|para))\b/.test(nCau)
     const pideCauSinMedida = !TIENE_MEDIDA_CAUCHO.test(tCau) &&
+      (!yaTieneMedidaActiva || pideOtraMedida) &&
       !PALABRAS_ELECCION_O_SERVICIO.test(nCau) &&
       !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|iva|factur\w*|fiscal|descuent\w*|rebaj\w*|negoci\w*|apart\w*|reserv\w*|citas?|agend\w*|horari\w*|direcci\w*|ubicaci\w*|divisas?|dolares?|zelle|binance|bolivares?|bs|cashea|bornes?|buji\w*|tuerc\w*|esparrag\w*|garanti\w*|reclam\w*|compre|dano|falla|oferta|vigencia|mantener|manana)\b/.test(nCau) &&
       !/\b([1-9]\d?\s*(?:cauchos?|unidades?|llantas?)|solo\s+un\w*|un[oa]\s+sol[oa]|un\s+par|dos\s+cauchos|cuatro\s+cauchos)\b/.test(nCau) &&
