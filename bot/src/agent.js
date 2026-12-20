@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { definiciones, ejecutar, TIENE_MEDIDA_CAUCHO, normMed, sugerirMedidasCercanas, sugerirMedidaMalEscrita } from './tools.js'
+import { definiciones, ejecutar, TIENE_MEDIDA_CAUCHO, normMed, expandirMedidasCompartidas, sugerirMedidasCercanas, sugerirMedidaMalEscrita } from './tools.js'
 import { registrarUso, registrarConversacion, costo } from './uso.js'
 import { tiendas, citas } from './store.js'
 
@@ -705,7 +705,7 @@ async function conversar(payload, ctx, acum) {
     for (const m of mensajes) {
       if (!m.content) continue
       if (m.message_type === 0) {
-        for (const mm of String(m.content).matchAll(new RegExp(TIENE_MEDIDA_CAUCHO.source, 'gi'))) {
+        for (const mm of expandirMedidasCompartidas(m.content).matchAll(new RegExp(TIENE_MEDIDA_CAUCHO.source, 'gi'))) {
           ctx.medidasValidasChat.add(normMed(mm[0]))
         }
       } else if (m.message_type === 1) {
@@ -1134,10 +1134,25 @@ async function conversar(payload, ctx, acum) {
         return (esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + PROTOCOLO_ACEITE
       }
       if (ctx?.listasCauchos?.length) {
+        const medsTurnoExp = [...new Set([...expandirMedidasCompartidas(ctx?.ultimoTextoCliente || '').matchAll(new RegExp(TIENE_MEDIDA_CAUCHO.source, 'gi'))].map(m => m[0]))]
+        const avisosSinMed = []
+        if (medsTurnoExp.length > 1 && medsTurnoExp.length <= 3) {
+          for (const medExtra of medsTurnoExp) {
+            const nEx = normMed(medExtra)
+            const yaTiene = ctx.listasCauchos.some(l => l.categoria === 'cauchos' && normMed(String(l.clave || '').replace(/^cauchos:/, '')) === nEx)
+            if (!yaTiene) {
+              const ctxEx = { ...ctx, listasCauchos: ctx.listasCauchos, mensajeTotalCauchos: null }
+              await ejecutar('buscar_cauchos', { tienda: ctx.tienda, medida: medExtra }, ctxEx).catch(() => {})
+              if (ctxEx.mensajeTotalCauchos && !ctx.listasCauchos.some(l => l.categoria === 'cauchos' && normMed(String(l.clave || '').replace(/^cauchos:/, '')) === nEx)) {
+                avisosSinMed.push(ctxEx.mensajeTotalCauchos)
+              }
+            }
+          }
+        }
         const enDivisas = quiereListaDivisas(ultimoCliente?.content, mensajes) || /OFERTA EXCLUSIVA|BINANCE [YO] ZELLE/i.test(texto) || ctx?.monedaPreferidaCliente === 'divisas'
         let candidatas = ctx.listasCauchos
         if (!enDivisas && candidatas.length > 1) {
-          const tU = ultimoCliente?.content || ''
+          const tU = expandirMedidasCompartidas(ultimoCliente?.content || '')
           const soloCau = TIENE_MEDIDA_CAUCHO.test(tU) && !/\b(aceites?|bater[ií]as?)\b/i.test(tU)
           const soloAc = !TIENE_MEDIDA_CAUCHO.test(tU) && !/\bbater[ií]as?\b/i.test(tU) && (/\baceites?\b|\b(0|5|10|15|20|25)\s*w?\s*[-/ ]\s*(20|30|40|50|60)\b|\b0?[4-8]\s*litros?\b/i.test(tU))
           const soloBat = !TIENE_MEDIDA_CAUCHO.test(tU) && !/\baceites?\b/i.test(tU) && /\bbater[ií]as?\b/i.test(tU)
@@ -1158,6 +1173,7 @@ async function conversar(payload, ctx, acum) {
         if (nuevas.length) {
           if (!enDivisas) guardarUltimasListas(ctx.conversationId, nuevas)
           let outListas = formatearListasCauchos(nuevas, enDivisas, payload)
+          if (avisosSinMed.length) outListas += `\n\n${avisosSinMed.join('\n\n')}`
           const pideTambienAlineacion = /\b(alinea\w*|alienaci[oó]n)\b/i.test(ctx?.ultimoTextoCliente || '') && !/alineaci[oó]n/i.test(outListas)
           if (pideTambienAlineacion) {
             outListas += `\n---\n${ctx?.mensajeTotalCauchos && /alineaci[oó]n/i.test(ctx.mensajeTotalCauchos) ? ctx.mensajeTotalCauchos : 'Con gusto también le cotizamos el servicio de alineación: ¿para qué vehículo y año sería? ✨'}`

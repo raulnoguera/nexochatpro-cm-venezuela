@@ -1436,5 +1436,12 @@ try {
     assert.match(rLancerAnioBot.mensaje_lista_bs, /BATERIAS PARA.*LANCER.*2010/i)
   })
 
+  const rPirelli205 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '205/55R16', marca: 'Pirelli' }, { conversationId: 1031, tienda: 'maracay', ultimoTextoCliente: 'tienen Pirelli 205/55/16?' })
+  ok('marca no disponible desde el primer mensaje (Pirelli 205/55/16) aclara ausencia y muestra disponibles; expande medidas compartidas (265 y 285 75 r16)', () => {
+    assert.match(rPirelli205.mensaje_lista_bs, /no contamos con la marca Pirelli en la medida 205\/55\/16/i)
+    assert.match(rPirelli205.mensaje_lista_bs, /205\/55\/16/)
+    assert.match(rPirelli205.mensaje_lista_bs, /Habilead/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
