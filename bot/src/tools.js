@@ -21,7 +21,7 @@ const garantiaAnios = x => {
   return n > 0 ? n : null
 }
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '')
-export const normMed = s => String(s || '').toUpperCase().replace(/\bLT(?=[123]\d{2})/g, '').replace(/\bRINN?G?S?(?=[\s\d.,:]|$)/g, 'R').replace(/\b(1[2-9]|2[0-2])\s*[\/.\-*,]\s*([3-9]\d)\s*[\/.\-*,]\s*([123]\d[05])\b/g, '$3/$2R$1').replace(/\bR\s*(1[2-9]|2[0-2])\s*[\s\/.\-,*]\s*([3-9]\d)\s*[\s\/.\-,*]\s*([123]\d[05])\b/g, '$3/$2R$1').replace(/\b(?:R\s*)?(1[2-9]|2[0-2](?:[.,]5)?)\s+([123]\d{2})\s*[\/.\-*,\s]\s*([3-9]\d)\b/g, '$2/$3R$1').replace(/\bR\s*(1[2-9]|2[0-2](?:[.,]5)?)\b[\s\S]{0,25}?\b([123]\d{2})\s*[\/.\-*,]\s*(\d{2})\b/g, '$2/$3R$1').replace(/\b(3[0-9])\s*[xX*]\s*(\d{1,2})\s*[xX*\/ ]\s*R?\s*(1[4-9]|2[0-2])(?!\d)/g, '$1X$2R$3').replace(/\b(3[0-9])\s*[xX*\/ ]\s*(\d{1,2})\s*[.,\/]\s*([05])0?\s*[\/\-R\s]*R?\s*(1[4-9]|2[0-2])(?!\d)/g, '$1X$2$30R$4').replace(/\b([5-9]|1[0-2])\s*\/\s*([05])0?\s*\/\s*(1[2-9]|2[02])\b/g, '$1$20R$3').replace(/\b([123]\d5)([3-8][05])R?((?:1[2-9]|2[0-2])(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/\b([123]\d{2})\s*[xX]\s*(\d{2})\s*[xX]\s*R?\s*(\d{2})(?!\d)/g, '$1/$2R$3').replace(/(\d{2,3})\s*[\/.\-R\s,*]+\s*(\d{2,3})[A-Z]?\s*[\/.\-R\s,*]+R?\s*(\d{2}(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/(\b1[789]5)\s*[\/\-R\s]+R?\s*(1[45])(?!\d)/g, '$1/$2').replace(/\b([5-9]|1[012])[.,]([05])\s*[\/\-R\s]+R?\s*(1[2-6]|20)(?!\d)/g, '$1$20R$3').replace(/\b((?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+R?\s*(1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/g, '$1R$2').replace(/[^A-Z0-9]/g, '')
+export const normMed = s => String(s || '').toUpperCase().replace(/\bLT(?=[123]\d{2})/g, '').replace(/\bRINN?G?S?(?=[\s\d.,:]|$)/g, 'R').replace(/\b(1[2-9]|2[0-2])\s*[\/.\-*,]\s*([3-9]\d)\s*[\/.\-*,]\s*([123]\d[05])\b/g, '$3/$2R$1').replace(/\bR\s*(1[2-9]|2[0-2])\s*[\s\/.\-,*]\s*([3-9]\d)\s*[\s\/.\-,*]\s*([123]\d[05])\b/g, '$3/$2R$1').replace(/\b(?:R\s*)?(1[2-9]|2[0-2](?:[.,]5)?)\s+([123]\d{2})\s*[\/.\-*,\s]\s*([3-9]\d)\b/g, '$2/$3R$1').replace(/\bR\s*(1[2-9]|2[0-2](?:[.,]5)?)\b[\s\S]{0,25}?\b([123]\d{2})\s*[\/.\-*,]\s*(\d{2})\b/g, '$2/$3R$1').replace(/\b(3[0-9])\s*[xX*\/]\s*(\d{1,2})\s*[xX*\/ ]\s*R?\s*(1[4-9]|2[0-2])(?!\d)/g, '$1X$2R$3').replace(/\b(3[0-9])\s*[xX*\/ ]\s*(\d{1,2})\s*[.,\/]\s*([05])0?\s*[\/\-R\s]*R?\s*(1[4-9]|2[0-2])(?!\d)/g, '$1X$2$30R$4').replace(/\b([5-9]|1[0-2])\s*\/\s*([05])0?\s*\/\s*(1[2-9]|2[02])\b/g, '$1$20R$3').replace(/\b([123]\d5)([3-8][05])R?((?:1[2-9]|2[0-2])(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/\b([123]\d{2})\s*[\/.\-*]\s*([3-9]\d)(1[2-9]|2[0-2](?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/\b([123]\d{2})\s*[xX]\s*(\d{2})\s*[xX]\s*R?\s*(\d{2})(?!\d)/g, '$1/$2R$3').replace(/(\d{2,3})\s*[\/.\-R\s,*]+\s*(\d{2,3})[A-Z]?\s*[\/.\-R\s,*]+R?\s*(\d{2}(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/(\b1[789]5)\s*[\/\-R\s]+R?\s*(1[45])(?!\d)/g, '$1/$2').replace(/\b([5-9]|1[012])[.,]([05])\s*[\/\-R\s]+R?\s*(1[2-6]|20)(?!\d)/g, '$1$20R$3').replace(/\b((?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+R?\s*(1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/g, '$1R$2').replace(/[^A-Z0-9]/g, '')
 export const TIENE_MEDIDA_CAUCHO = /\b(?:LT)?[123]\d5[3-8][05]R?(?:1[2-9]|2[0-2])(?:[.,]5)?(?!\d)|\b(?:LT)?[123]\d{2}\s*[\/.\-R\s,*xX]\s*\d{2}[A-Z]?\s*[\/.\-R\s,*xX]*(?:RINN?G?S?\b|R)?\s*[12]\d(?:[.,]5)?(?!\d)|\b(?:RINN?G?S?|R)\s*(?:1[2-9]|2[0-2](?:[.,]5)?)\b[\s\S]{0,25}?\b(?:LT)?[123]\d{2}\s*[\/.\-,*]\s*\d{2}\b|\b(?:RINN?G?S?|R)\s*(?:1[2-9]|2[0-2])\s*[\s\/.\-,*]\s*[3-9]\d\s*[\s\/.\-,*]\s*[123]\d[05]\b|\b(?:RINN?G?S?)?\s*(?:1[2-9]|2[0-2])\s+[123]\d{2}\s*[\/.\-*,\s]\s*[3-9]\d\b|\b(?:1[2-9]|2[0-2])\s*[\/.\-*,]\s*[3-9]\d\s*[\/.\-*,]\s*[123]\d[05]\b|\b1[789]5\s*(?:[\/\-]\s*1[45]|(?:RINN?G?S?\b|R)\s*1[45])(?!\d)|\b3[0-9]\s*[xX*\/ ]\s*\d{1,2}(?:\s*[.,\/]\s*\d{1,2})?\s*[\/\-RxX*\s]*(?:RINN?G?S?\b|R)?\s*(?:1[4-9]|2[0-2])(?!\d)|\b(?:[5-9]|1[0-2])\s*\/\s*[05]0?\s*\/\s*(?:1[2-9]|2[02])\b|\b(?:(?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+(?:RINN?G?S?\b|R)?\s*(?:1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/i
 
 // Sugiere medidas disponibles más cercanas en el mismo rin cuando el cliente escribe una medida mal o agotada (ej. 170/13 o 170/65/13)
@@ -972,13 +972,27 @@ export async function ejecutar(nombre, input, ctx) {
       input = { ...input, medida: ctx.ultimaMedidaCauchos }
     }
     const pideOtroVehiculoSinMedida = Boolean(ctx?.ultimoTextoCliente && !TIENE_MEDIDA_CAUCHO.test(ctx.ultimoTextoCliente) && !input.marca && !input.codigo && /\bcauchos?\s+para\b/i.test(ctx.ultimoTextoCliente))
-    const medidaNoEstaEnChat = Boolean(input.medida && ctx?.medidasValidasChat instanceof Set && !ctx.medidasValidasChat.has(normMed(input.medida)))
+    const mInNorm = input.medida ? normMed(input.medida) : ''
+    const coincideFlotacion = Boolean(mInNorm && /^3\dX1050R(1[4-9]|2[0-2])$/.test(mInNorm) && ctx?.medidasValidasChat?.has(mInNorm.replace('1050R', '10R')))
+    let medidaNoEstaEnChat = Boolean(input.medida && ctx?.medidasValidasChat instanceof Set && !ctx.medidasValidasChat.has(mInNorm) && !coincideFlotacion)
+    // Si el cliente SÍ escribió una medida en este turno (ej. 165/8514, 170/65/13, 185/66R14, 31/10/15) y el LLM la alteró o la omitió, usar la medida real del cliente en vez de volver a pedirla
+    if (!input.codigo && ctx?.ultimoTextoCliente && TIENE_MEDIDA_CAUCHO.test(ctx.ultimoTextoCliente) && (!input.medida || !TIENE_MEDIDA_CAUCHO.test(String(input.medida)) || medidaNoEstaEnChat)) {
+      const mCli = String(ctx.ultimoTextoCliente).match(TIENE_MEDIDA_CAUCHO)?.[0]
+      if (mCli) {
+        input = { ...input, medida: mCli.trim() }
+        medidaNoEstaEnChat = false
+      }
+    }
     if (!input.codigo && (!input.medida || !TIENE_MEDIDA_CAUCHO.test(String(input.medida)) || ctx?.clienteDioMedida === false || medidaNoEstaEnChat || pideOtroVehiculoSinMedida)) {
       const diceNoSabe = /\b(no\s+(?:s[eé]|conozco|tengo|recuerdo)\b[\s\S]{0,25}\bmedida|cu[aá]l\s+medida\s+usa|qu[eé]\s+medida\s+lleva)\b/i.test(ctx?.ultimoTextoCliente || '')
+      const pideListaPorNumero = /\b(?:qu[eé]|cu[aá]les)\s+medidas\b|\bmedidas\s+(?:tienes?|tienen|hay|disponibles?)\s+en\b/i.test(ctx?.ultimoTextoCliente || '')
+      const botSugirioMedidas = Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.slice(-2).some(t => /tenemos disponibles:\s*\n\s*[•·-]/i.test(t))
       return {
         sin_medida: true,
-        ...(!diceNoSabe && { falta_medida_caucho: true, mensaje_oficial: '¿Qué medida exacta de cauchos necesita? 🛞' }),
-        instruccion: 'PROHIBIDO buscar o sugerir cauchos sin que el cliente haya dado la medida completa, y PROHIBIDO ofrecer pasar con un asesor. Responde únicamente con el texto limpio del protocolo: «¿Qué medida exacta de cauchos necesita? 🛞» (solo si el cliente responde después que no conoce la medida, indícale brevemente que aparece en el lateral del caucho o en la etiqueta del marco de la puerta del conductor, sin ofrecer asesor).',
+        ...(!diceNoSabe && !pideListaPorNumero && !botSugirioMedidas && { falta_medida_caucho: true, mensaje_oficial: '¿Qué medida exacta de cauchos necesita? 🛞' }),
+        instruccion: botSugirioMedidas
+          ? 'El cliente ya recibió arriba una lista de medidas disponibles sugeridas. Pregúntale brevemente cuál de esas medidas exactas desea consultar (sin volver a preguntar de cero).'
+          : 'PROHIBIDO buscar o sugerir cauchos sin que el cliente haya dado la medida completa, y PROHIBIDO ofrecer pasar con un asesor. Responde únicamente con el texto limpio del protocolo: «¿Qué medida exacta de cauchos necesita? 🛞» (solo si el cliente responde después que no conoce la medida, indícale brevemente que aparece en el lateral del caucho o en la etiqueta del marco de la puerta del conductor, sin ofrecer asesor).',
       }
     }
     let r = inventario().filter(x => enCiudad(x, tienda))

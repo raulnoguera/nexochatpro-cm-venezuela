@@ -106,7 +106,8 @@ async function llmOpenRouter(marca, ctxTexto, contents, acum) {
   let ultimo
   for (const [i, model] of modelos.entries()) {
     if (i && !(esFree && i === 1)) await new Promise(r => setTimeout(r, 1000))
-    const soportaPensar = pensar && /gemini-[23]|gemma-4|deepseek-r1|qwq|\/o[134]|gpt-5/i.test(model)
+    const reintentoVacio = i >= 1 && /respuesta vac[ií]a/i.test(ultimo || '')
+    const soportaPensar = !reintentoVacio && pensar && /gemini-[23]|gemma-4|deepseek-r1|qwq|\/o[134]|gpt-5/i.test(model)
     const cuerpo = {
       model,
       messages: aMensajesOR(model, fijo, ctxTexto, contents),
@@ -336,7 +337,14 @@ const OFERTA_DIVISAS_INICIO = /\n[ \t]*-{3,}[ \t]*\n(?=Si desea cancelar)/g
 export function postProcesar(texto, payload = []) {
   if (typeof texto !== 'string' || !texto) return texto
   let t = texto.replace(OFERTA_DIVISAS_INICIO, '\n\n')
-  const hayEnlace = /catalogo\.html/.test(t) || (Array.isArray(payload) && payload.some(m => m.message_type === 1 && /catalogo\.html/.test(m.content || '')))
+  const enlaceCauchosActivo = process.env.ENLACE_CAUCHOS_ACEITES === 'true'
+  const esTextoCauchoOAc = /🛞|🛢/.test(t) || (!/🔋|🚲|🛴|modelos y colores/.test(t) && /qu[eé]\s+marca\s+le\s+interesa|cu[aá]l\s+marca\s+le\s+interesa|cu[aá]ntas\s+unidades/i.test(t))
+  const hayEnlaceEnHist = Array.isArray(payload) && payload.some(m => {
+    if (m.message_type !== 1 || !/catalogo\.html/.test(m.content || '')) return false
+    if (!enlaceCauchosActivo && /cat=(?:cauchos|aceites)\b/i.test(m.content || '')) return false
+    return true
+  })
+  const hayEnlace = /catalogo\.html/.test(t) || (hayEnlaceEnHist && (enlaceCauchosActivo || !esTextoCauchoOAc))
   if (!hayEnlace && /enlace enviado arriba/i.test(t)) {
     t = t
       .replace(/Por favor revise las opciones en el enlace enviado arriba e ind[ií]quenos/gi, 'Por favor ind\u00edquenos')

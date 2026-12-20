@@ -1410,5 +1410,22 @@ try {
     assert.equal(rGraciasRef, 'Con gusto, estamos a la orden 🙌')
   })
 
+  const rReg1 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '165/85R14' }, { conversationId: 0, ultimoTextoCliente: '165/8514', medidasValidasChat: new Set([normMed('165/8514')]) })
+  const rReg2 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65R14' }, { conversationId: 0, ultimoTextoCliente: '185/66R14', medidasValidasChat: new Set([normMed('185/66R14')]) })
+  const rReg3 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '31x10.50R15' }, { conversationId: 0, ultimoTextoCliente: 'Precio de los caucho 16 | 31/10/15', medidasValidasChat: new Set([normMed('31/10/15')]) })
+  const rReg4 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '35' }, { conversationId: 0, ultimoTextoCliente: 'que medidas tienes en 35', medidasValidasChat: new Set() })
+  const rReg5 = await ejecutar('buscar_cauchos', { tienda: 'maracay', rin: 13 }, { conversationId: 0, ultimoTextoCliente: 'Precio', medidasValidasChat: new Set(), mensajesBot: ['No contamos con disponibilidad en la medida 165/60/13 🛞\n\nSi hubo algún detalle al escribirla o busca una opción similar en Rin 13, tenemos disponibles:\n• 165/65/13\n• 165/70/13'] })
+  ok('regresiones de medidas (165/8514, 185/66R14, 31/10/15, medidas en 35, Precio tras sugerencias) y sin enlace fantasma con historial viejo de cauchos', () => {
+    assert.equal(normMed('165/8514'), '16585R14')
+    assert.equal(normMed('31/10/15'), '31X10R15')
+    assert.equal(rReg1.falta_medida_caucho, undefined)
+    assert.equal(rReg2.falta_medida_caucho, undefined)
+    assert.equal(rReg3.falta_medida_caucho, undefined)
+    assert.equal(rReg4.falta_medida_caucho, undefined)
+    assert.equal(rReg5.falta_medida_caucho, undefined)
+    assert.ok(!/enlace enviado arriba/.test(postProcesar('🛞 185/65/14\n-Vinmax = 40\n---\nPuede revisar las opciones en el enlace enviado arriba e indicarnos qué marca le interesa y cuántas unidades necesita 🙌', [{ message_type: 1, content: 'https://cmvenezuela.com/catalogo.html?ciudad=maracay&cat=cauchos&medida=185%2F65%2F14' }])))
+    assert.ok(/enlace enviado arriba/.test(postProcesar('Puede revisar los modelos y colores disponibles en el enlace enviado arriba e indicarnos cuál le interesa 🙌', [{ message_type: 1, content: 'https://cmvenezuela.com/catalogo.html?ciudad=maracay&cat=bicicletas&rin=20' }])))
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
