@@ -347,10 +347,38 @@ export function postProcesar(texto, payload = []) {
   return t
 }
 
+const DIV_CAMBIO_RE = /\b(comprando\s+(?:divisas?|d[o\u00f3]lares?|euros?|efectivo|verdes)|compran\s+(?:divisas?|d[o\u00f3]lares?|euros?|efectivo|verdes|[$])|compra\s+de\s+divisas?|a\s+c[o\u00f3]mo\s+(?:est[a\u00e1][ns]?\s+)?(?:comprando|cambiando|el\s+\$)|a\s+cu[a\u00e1]nto\s+(?:est[a\u00e1][ns]?\s+)?(?:comprando|cambiando)|(?:est[a\u00e1][ns]?|siguen|sigue|andan)\s+(?:comprando|compando|cambiando)|cambio\s+de\s+divisas?|cambiar\s+(?:\d+|divisas?|d[o\u00f3]lares?|euros?|usdt|efectivo|verdes|bol[i\u00ed]vares?)|disponen\s+para\s+cambiar|vendo\s+(?:\d+|divisas?|d[o\u00f3]lares?|usdt))/i
+
+// Completa la respuesta con lo que el cliente pidi\u00f3 y el modelo omiti\u00f3 (0 tokens):
+// 1) Cashea (aunque lo escriban mal) junto a una consulta de producto: primero el precio y luego lo de Cashea (en CM remite a Master).
+// 2) Ubicaci\u00f3n/direcci\u00f3n pedida junto a otra consulta: se agrega el cierre oficial (direcci\u00f3n, horario y mapa) despu\u00e9s de resolver lo dem\u00e1s.
+const CASHEA_RE = /\b(?:cashea|cachea|caschea|cahsea|cashe|kashea|casheo|cacheas?)\b/i
+const UBICACION_RE = /\b(?:d[o\u00f3]nde\s+(?:est[a\u00e1]n|se\s+(?:encuentran|ubican)|quedan|los\s+ubico|est[a\u00e1]\s+ubicad)|ubicad[oa]s?|ubicaci[o\u00f3]n|direcci[o\u00f3]n|d[o\u00f3]nde\s+queda)\b/i
+const OTRA_CIUDAD = /\b(valencia|barquisimeto|maturin|puerto\s+ordaz|los\s+teques|san\s+felipe|cagua|turmero|la\s+victoria|san\s+juan|el\s+lim[o\u00f3]n)\b/i
+export function completarRespuesta(resp, payload, ctx) {
+  if (typeof resp !== 'string' || !resp || ctx?.tienda !== 'maracay' || !Array.isArray(payload)) return resp
+  const idxB = payload.map(m => m.message_type).lastIndexOf(1)
+  const turno = payload.slice(idxB + 1).filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
+  if (!turno || ctx.handoff) return resp
+  const esMaster = /master/i.test(ctx.marca || '')
+  let out = resp
+  if (CASHEA_RE.test(turno) && !/cashea/i.test(out)) {
+    out += esMaster
+      ? `${SEP}Sobre Cashea: s\u00ed contamos con Cashea \u2728 Nivel 1 desde 60% de inicial, Nivel 2 desde 50% y Niveles 3 al 6 desde 40% (el resto en 3 cuotas). Disponible \u00fanicamente de forma presencial en la tienda y debe comprar el titular de la cuenta con su c\u00e9dula laminada.`
+      : `${SEP}Sobre Cashea: no contamos con Cashea ni otro m\u00e9todo de financiaci\u00f3n en esta sede; en nuestra tienda aliada Master Cauchos s\u00ed hay disponible Cashea, puede comunicarse con ellos para comparar precios \u2728\n\nhttps://wa.me/584144885724`
+  }
+  if (UBICACION_RE.test(turno) && !/parque\s+aragua|c\.?c\.?\s*global|la\s+barraca|maps\.app\.goo\.gl/i.test(out)) {
+    const cierre = sedeDe(ctx).cierre
+    if (cierre) out += `${SEP}${OTRA_CIUDAD.test(turno) ? 'Contamos con sedes en Maracay y Caracas 🙌\n\n' : ''}${cierre}`
+  }
+  return out
+}
+
 export async function responder(payload, ctx) {
   const acum = { llamadas: 0, entrada: 0, cache: 0, salida: 0, pensando: 0, usd: 0 }
   try {
-    const resp = await conversar(payload, ctx, acum)
+    let resp = await conversar(payload, ctx, acum)
+    resp = completarRespuesta(resp, payload, ctx)
     if (ctx?.tienda === 'maracay' && typeof resp === 'string' && resp && !ctx.adjunto && !ctx.adjuntoDespues) {
       const esMaster = /master/i.test(ctx.marca || '')
       const esRefMaster = /tienda aliada Master Cauchos|wa\.me\/584144885724|parque\s+aragua|bol[ií]var\s+este\s*#?\s*150/i.test(resp)
@@ -737,7 +765,9 @@ async function conversar(payload, ctx, acum) {
         ? `🛞 EN MASTER CAUCHOS 🛞\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón:${sp}PARA 1 SERVICIO DE CAMBIO DE ACEITE GRATIS 🔥🔥🔥${sp}🛑 Válido por 60 días 🛑\n❗SOLO MANO DE OBRA❗${sp}¡Síguenos en Instagram!\n@MASTERCAUCHOS\n👉 https://goo.su/aU2Yj`
         : `🛞 C⚡M MARACAY 🏁${sp}Queremos cuidar de tu vehículo. Por eso, te damos un cupón para:${sp}1 SERVICIO DE CAMBIO DE ACEITE GRATIS\n❗SOLO MANO DE OBRA❗${sp}🛑 Válido por 60 días 🛑${sp}¡Síguenos en Instagram!\n@CMMARACAY\n👉 https://goo.su/1KUAK3`
     }
-    const tieneProductoDiv = /\b(cauch\w*|llant\w*|bateri\w*|aceit\w*|biciclet\w*|e?s+c+o+t+e+r\w*|alinea\w*|montur\w*|balance\w*)\b/i.test(txtM)
+    const idxUBd = mensajes.map(x => x.message_type).lastIndexOf(1)
+    const txtTurnoDiv = mensajes.slice(idxUBd + 1).filter(x => x.message_type === 0).map(x => String(x.content || '')).join(' ')
+    const tieneProductoDiv = /\b(cauch\w*|llant\w*|bateri\w*|aceit\w*|biciclet\w*|e?s+c+o+t+e+r\w*|alinea\w*|montur\w*|balance\w*)\b/i.test(txtTurnoDiv)
     const noCambiamosEso = !TIENE_MEDIDA_CAUCHO.test(txtM) && !tieneProductoDiv && (
       /\b(paypal)\b/i.test(txtM) ||
       (/\b(zelle|usdt)\b/i.test(txtM) && /\b(cambi\w*|compr\w*|por\s+(?:bs|bol[ií]vares|efectivo|f[ií]sico|divisas?)|efectivo|f[ií]sico)\b/i.test(txtM) && (/\bzelle\b/i.test(txtM) || /\b(efectivo|f[ií]sico)\b/i.test(txtM)))
@@ -745,8 +775,8 @@ async function conversar(payload, ctx, acum) {
     if (noCambiamosEso) {
       return 'No realizamos cambios de Zelle ni PayPal por bolívares, ni cambiamos Zelle o USDT por divisas en físico 🙌\n\nÚnicamente cambiamos divisas en físico (Dólar y Euro) y USDT por bolívares (Bs).'
     }
-    const esPreguntaCambioDivisa = /\b(comprando\s+(?:divisas?|d[oó]lares?|euros?|efectivo|verdes)|compran\s+(?:divisas?|d[oó]lares?|euros?|efectivo|verdes|[$])|compra\s+de\s+divisas?|a\s+c[oó]mo\s+(?:est[aá][ns]?\s+)?(?:comprando|cambiando|el\s+\$)|a\s+cu[aá]nto\s+(?:est[aá][ns]?\s+)?(?:comprando|cambiando)|est[aá][ns]?\s+(?:comprando|cambiando)|cambio\s+de\s+divisas?|cambiar\s+(?:\d+|divisas?|d[oó]lares?|euros?|usdt|efectivo|verdes|bol[ií]vares?)|disponen\s+para\s+cambiar|q\s+precio\s+\$)\b/i.test(txtM) || /^\s*(?:q(?:ue)?\s+precio\s*(?:el\s*)?\$|a\s+c[oó]mo\s*(?:est[aá]\s*el\s*)?\$|est[aá][ns]?\s+(?:comprando|cambiando)\s*\??)\s*$/i.test(txtM)
-    if (esPreguntaCambioDivisa && !TIENE_MEDIDA_CAUCHO.test(txtM) && !tieneProductoDiv) {
+    const esPreguntaCambioDivisa = DIV_CAMBIO_RE.test(txtTurnoDiv) || /^\s*(?:q(?:ue)?\s+precio\s*(?:el\s*)?\$|a\s+c[o\u00f3]mo\s*(?:est[a\u00e1]\s*el\s*)?\$|est[a\u00e1][ns]?\s+(?:comprando|cambiando)\s*\??)\s*$/i.test(txtM)
+    if (esPreguntaCambioDivisa && !TIENE_MEDIDA_CAUCHO.test(txtTurnoDiv) && !tieneProductoDiv) {
       return esMaster
         ? 'Únete a nuestro canal de difusión y conoce nuestras ofertas, tasa del día y más ✨\n\n👇👇👇👇👇👇👇👇👇👇\nhttps://whatsapp.com/channel/0029VavDr40AO7RBT442ap0z'
         : 'Únete a nuestro canal para conocer la tasa del día y disponibilidad y más ✨\n\n👇👇👇👇👇👇👇👇👇👇\nhttps://whatsapp.com/channel/0029VavRFXcFi8xUIHhhvS43'
@@ -894,6 +924,14 @@ async function conversar(payload, ctx, acum) {
     }
     return 'Con gusto, te comunico de inmediato con un asesor para facilitarte los datos de pago y concretar tu compra 🙌'
   }
+  // Tras remitir al cliente a Master Cauchos (wa.me), un simple «ok/gracias» se despide sin enviar la dirección de esta sede (0 tokens)
+  if (ctx?.tienda === 'maracay' && ultimoCliente) {
+    const ultBotRef = [...mensajes].reverse().find(m => m.message_type === 1)
+    const nAck = norm(ultimoCliente.content || '')
+    if (ultBotRef && /wa\.me\/584144885724/.test(ultBotRef.content || '') && nAck && nAck.split(' ').length <= 7 && /\b(gracias|ok|okey|okay|perfecto|listo|vale|excelente|entendido|ya|dale|fino|chevere|genial)\b/.test(nAck) && !/[?]|precio|cuanto|tien\w+|hay\b/.test(nAck) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
+      return 'Con gusto, estamos a la orden 🙌'
+    }
+  }
   // Si ya se envió la dirección y el cliente confirma que pasará por la tienda (0 tokens): frase de reafirmación, sin repetir dirección ni horario
   if (ctx?.tienda && ultimoCliente) {
     const mapaDir = (sedeDe(ctx).cierre || '').match(/maps\.app\.goo\.gl\/\S+/)?.[0]
@@ -902,6 +940,9 @@ async function conversar(payload, ctx, acum) {
     const confirmaVisita = /\b(paso|pasare|pasaria|pasamos|pasaremos|ire|iria|voy|vamos|llego|llegare|llegaria|nos vemos|me doy una vuelta|estare (?:por )?alla|alla nos vemos|voy para alla|en la tarde|manana|hoy mismo)\b/.test(tVis)
     const esPregunta = /\?/.test(rafagaCliente) || /\b(precio|cuanto|cuesta|hay|tienen|tiene|cual|cuales|como|donde|que\s+hora|horario|direccion|correo|binance|zelle|pago)\b/.test(tVis)
     if (yaEnvioDir && confirmaVisita && !esPregunta && tVis.length <= 140 && !TIENE_MEDIDA_CAUCHO.test(rafagaCliente)) {
+      const hoyTxt = String(ctx.ahoraPrueba || '').slice(0, 10)
+      const dow = hoyTxt ? new Date(`${hoyTxt}T12:00:00-04:00`).getDay() : new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Caracas' })).getDay()
+      if (/\bmanana\b/.test(tVis) && dow === 6) return 'Tenga en cuenta que mañana domingo estamos cerrados 🙌 Le atendemos de lunes a sábado en el horario indicado, le esperamos ✨'
       return mensajes.length % 2 === 0 ? 'Excelente, le esperamos ✨' : 'Perfecto, estamos atentos ✨'
     }
   }
@@ -1081,7 +1122,7 @@ async function conversar(payload, ctx, acum) {
         return (esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + PROTOCOLO_ACEITE
       }
       if (ctx?.listasCauchos?.length) {
-        const enDivisas = quiereListaDivisas(ultimoCliente?.content, mensajes) || /OFERTA EXCLUSIVA|BINANCE [YO] ZELLE/i.test(texto)
+        const enDivisas = quiereListaDivisas(ultimoCliente?.content, mensajes) || /OFERTA EXCLUSIVA|BINANCE [YO] ZELLE/i.test(texto) || ctx?.monedaPreferidaCliente === 'divisas'
         let candidatas = ctx.listasCauchos
         if (!enDivisas && candidatas.length > 1) {
           const tU = ultimoCliente?.content || ''

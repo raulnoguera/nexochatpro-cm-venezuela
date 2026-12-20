@@ -18,7 +18,7 @@ process.chdir(tmp)
 process.env.LISTA_CLAVE = 'clave-de-prueba'
 const { montarLista, aCatalogo, leerExcel } = await import(pathToFileURL(path.join(aqui, '../src/lista.js')).href)
 const { ejecutar, normMed, TIENE_MEDIDA_CAUCHO } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
-const { conEnlace, formatearListasCauchos, quiereListaDivisas, responder, postProcesar } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
+const { conEnlace, formatearListasCauchos, quiereListaDivisas, responder, postProcesar, completarRespuesta } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
 const app = express(); app.use(express.json()); montarLista(app)
 const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`
 const auth = 'Basic ' + Buffer.from('x:clave-de-prueba').toString('base64')
@@ -1392,6 +1392,22 @@ try {
     assert.equal(postProcesar('lista\n---\nSi desea cancelar en divisas…', []), 'lista\n\nSi desea cancelar en divisas…')
     assert.ok(!/garant[ií]a/i.test(rGarBici))
     assert.ok(!/¿Está interesado en bicicleta rin 16 o en caucho/i.test(rRinNino))
+  })
+
+  const ctxCmR = { tienda: 'maracay', marca: 'CM Venezuela' }, ctxMcR = { tienda: 'maracay', marca: 'Master Cauchos' }
+  const cashCm = completarRespuesta('🔋 lista de baterías = 50', [{ message_type: 0, content: 'baterías 800 Duncan, aceptan cachea?' }], ctxCmR)
+  const cashMc = completarRespuesta('🔋 lista de baterías = 50', [{ message_type: 0, content: 'tienen cahsea para baterías?' }], ctxMcR)
+  const ubiCm = completarRespuesta('🛞 205/55/16\n\n-Haida = 50', [{ message_type: 0, content: 'precio 205/55/16 y dónde están ubicados' }], ctxCmR)
+  const rVendo = await responder([{ message_type: 0, content: 'Vendo 100$' }], { conversationId: 1026, tienda: 'maracay', marca: 'CM Venezuela' })
+  const rSiguen = await responder([{ message_type: 0, content: 'Buenos día. siguen comprando??? | ??' }], { conversationId: 1027, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rGraciasRef = await responder([{ message_type: 1, content: 'Solo en Master Cauchos 👉 https://wa.me/584144885724' }, { message_type: 0, content: 'Ok perfecto gracias' }], { conversationId: 1028, tienda: 'maracay', marca: 'CM Venezuela' })
+  ok('Cashea junto a otra consulta (CM remite a Master, Master informa), ubicación pedida junto al precio, compra de divisas y gracias tras remitir a Master', () => {
+    assert.match(cashCm, /lista de baterías = 50[\s\S]*Master Cauchos s\u00ed hay disponible Cashea[\s\S]*wa\.me\/584144885724/)
+    assert.match(cashMc, /Nivel 1 desde 60%[\s\S]*Niveles 3 al 6 desde 40%/)
+    assert.match(ubiCm, /Haida = 50[\s\S]*(Global|Barraca)/i)
+    assert.match(rVendo, /whatsapp\.com\/channel\/0029VavRFXcFi8xUIHhhvS43/)
+    assert.match(rSiguen, /whatsapp\.com\/channel\/0029VavDr40AO7RBT442ap0z/)
+    assert.equal(rGraciasRef, 'Con gusto, estamos a la orden 🙌')
   })
 
   console.log(`\n${n} comprobaciones correctas`)
