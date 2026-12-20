@@ -1427,5 +1427,14 @@ try {
     assert.ok(/enlace enviado arriba/.test(postProcesar('Puede revisar los modelos y colores disponibles en el enlace enviado arriba e indicarnos cuál le interesa 🙌', [{ message_type: 1, content: 'https://cmvenezuela.com/catalogo.html?ciudad=maracay&cat=bicicletas&rin=20' }])))
   })
 
+  const rFoxDirecto = await ejecutar('buscar_baterias', { tienda: 'maracay', vehiculo_marca: 'Volkswagen', vehiculo_modelo: 'Fox', anio: 2008 }, { conversationId: 1029, tienda: 'maracay', mensajesBot: [] })
+  const rLancerAnioBot = await ejecutar('buscar_baterias', { tienda: 'maracay', vehiculo_marca: 'Mitsubishi', vehiculo_modelo: 'Lancer 2.0' }, { conversationId: 1030, tienda: 'maracay', clienteDioAnio: false, mensajesBot: ['Para ese vehículo del año 2010 tenemos estas versiones: LANCER, LANCER TOURING 2.5. ¿Cuál versión específica tiene para confirmarle la batería exacta? 🔋'] })
+  ok('baterías FOX directo (sin preguntar CROSS FOX / SPACE FOX) y Lancer 2.0 heredando el año del turno previo', () => {
+    assert.equal(rFoxDirecto.falta_version_vehiculo, undefined)
+    assert.match(rFoxDirecto.mensaje_lista_bs, /BATERIAS PARA.*FOX/i)
+    assert.equal(rLancerAnioBot.falta_anio_vehiculo, undefined)
+    assert.match(rLancerAnioBot.mensaje_lista_bs, /BATERIAS PARA.*LANCER.*2010/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

@@ -1441,14 +1441,21 @@ export async function ejecutar(nombre, input, ctx) {
     let anioNorm = Number(input.anio)
     if (anioNorm >= 0 && anioNorm < 100 && Number.isFinite(anioNorm) && input.anio !== '' && input.anio != null) {
       anioNorm = anioNorm >= 50 ? 1900 + anioNorm : 2000 + anioNorm
-    } else if (!anioNorm && bat && ctx?.clienteDioAnio) {
-      const txtA = [ctx?.ultimoTextoCliente, ...(Array.isArray(ctx?.mensajesCliente) ? ctx.mensajesCliente.slice(-3) : [])].filter(Boolean).join(' ')
-      const m4 = txtA.match(/\b(19[6-9]\d|20[0-2]\d)\b/)
-      const m2 = !m4 && txtA.match(/\b([6-9]\d|0\d|1\d|2[0-6])\b/)
-      if (m4) anioNorm = Number(m4[1])
-      else if (m2) { const v2 = Number(m2[1]); anioNorm = v2 >= 50 ? 1900 + v2 : 2000 + v2 }
+    } else if (!anioNorm && bat) {
+      if (ctx?.clienteDioAnio) {
+        const txtA = [ctx?.ultimoTextoCliente, ...(Array.isArray(ctx?.mensajesCliente) ? ctx.mensajesCliente.slice(-3) : [])].filter(Boolean).join(' ')
+        const m4 = txtA.match(/\b(19[6-9]\d|20[0-2]\d)\b/)
+        const m2 = !m4 && txtA.match(/\b([6-9]\d|0\d|1\d|2[0-6])\b/)
+        if (m4) anioNorm = Number(m4[1])
+        else if (m2) { const v2 = Number(m2[1]); anioNorm = v2 >= 50 ? 1900 + v2 : 2000 + v2 }
+      }
+      if (!anioNorm && Array.isArray(ctx?.mensajesBot)) {
+        const txtBotAnio = [...ctx.mensajesBot].reverse().find(m => /del a[nñ]o\s+(19\d{2}|20\d{2})/i.test(m)) || ''
+        const mBotAnio = txtBotAnio.match(/del a[nñ]o\s+(19\d{2}|20\d{2})/i)
+        if (mBotAnio) anioNorm = Number(mBotAnio[1])
+      }
     }
-    const anioBat = bat && ctx?.clienteDioAnio === false ? undefined : (anioNorm || input.anio)
+    const anioBat = (bat && ctx?.clienteDioAnio === false && !anioNorm) ? undefined : (anioNorm || input.anio)
     if (bat && (input.vehiculo_marca || input.vehiculo_modelo)) {                     // el grupo sale SOLO de la tabla de compatibilidad, nunca de la memoria del modelo
       const rawMod = String(input.vehiculo_modelo || '')
       const pidioBase = /\b(NORMAL|SENCILL[OA]|BASIC[OA]|ESTANDAR|STANDARD|TRADICIONAL|CLASIC[OA])\b/i.test(rawMod)
@@ -1496,9 +1503,13 @@ export async function ejecutar(nombre, input, ctx) {
       }
       if (!filas.length) return { tienda: nombreTienda(tienda), sin_datos_compatibilidad: true, instruccion: 'Ese vehículo/año no aparece en la tabla de compatibilidad. No adivines el grupo ni ofrezcas asesor de entrada: pídele amablemente al cliente el grupo o código que aparece en la etiqueta de su batería actual.' }
       const yaPreguntoVersion = Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.some(m => /tenemos estas versiones:/i.test(m))
-      if ((pidioBase || yaPreguntoVersion) && qMod) {
+      if (qMod) {
         const exactasBase = filas.filter(c => canonCompatBat(c.modelo) === qMod)
-        if (exactasBase.length) filas = exactasBase
+        const otrasConPrefijo = exactasBase.length && filas.every(c => {
+          const cm = canonCompatBat(c.modelo)
+          return cm === qMod || !cm.startsWith(qMod)
+        })
+        if (exactasBase.length && (pidioBase || yaPreguntoVersion || otrasConPrefijo)) filas = exactasBase
       }
       const firmaGrupos = c => `${c.polaridad || ''}|${JSON.stringify(c.grupos || c.grupo || '')}`
       const modelosUnicos = [...new Set(filas.map(c => c.modelo))]
