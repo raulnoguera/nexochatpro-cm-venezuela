@@ -710,7 +710,10 @@ async function conversar(payload, ctx, acum) {
         }
       } else if (m.message_type === 1) {
         const mh = String(m.content).match(/🛞\s*([0-9][^\n—(]*)/)
-        if (mh?.[1]) ctx.medidasValidasChat.add(normMed(mh[1]))
+        if (mh?.[1]) {
+          ctx.medidasValidasChat.add(normMed(mh[1]))
+          ctx.ultimaMedidaCauchos = mh[1].trim()
+        }
       }
     }
     ctx.mensajesBot = mensajes.filter(x => x.message_type === 1).map(x => String(x.content || ''))
@@ -1125,7 +1128,8 @@ async function conversar(payload, ctx, acum) {
         return `Se ha asignado tu consulta a un asesor, quien te responderá dentro de nuestro horario laboral 🙌\n\n🕒 Horario de atención:\n${ctx.fueraDeHorarioHandoff}`
       }
       const ultPideAceite = /\b(aceit\w*|lubricant\w*|cambio|combo|viscosidad|litro\w*|galon|paila|sintetic\w*|mineral\w*)\b/i.test(norm(ctx?.ultimoTextoCliente || ''))
-      if (!ctx?.listasCauchos?.length && ultPideAceite && (/combos promocionales/i.test(texto) || (/\bviscosidad\b/i.test(texto) && !ctx?.clienteDioViscosidadAceite && !ctx?.clienteDioBaseAceite && !ctx?.clienteDioPresentacionAceite)) && !/\b(sint[eé]tico|semi|mineral|\d{1,2}\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)\d{2})\b/i.test(ctx?.ultimoTextoCliente || '')) {
+      const preguntaDifAceite = /\b(diferencia|entre|galon\s+y|vs)\b/i.test(norm(ctx?.ultimoTextoCliente || ''))
+      if (!ctx?.listasCauchos?.length && ultPideAceite && !preguntaDifAceite && (/combos promocionales/i.test(texto) || (/\bviscosidad\b/i.test(texto) && !ctx?.clienteDioViscosidadAceite && !ctx?.clienteDioBaseAceite && !ctx?.clienteDioPresentacionAceite)) && !/\b(sint[eé]tico|semi|mineral|\d{1,2}\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)\d{2})\b/i.test(ctx?.ultimoTextoCliente || '')) {
         const esPrimero = !mensajes.some(m => m.message_type === 1)
         return (esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + PROTOCOLO_ACEITE
       }
