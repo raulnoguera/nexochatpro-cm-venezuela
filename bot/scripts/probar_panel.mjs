@@ -18,7 +18,7 @@ process.chdir(tmp)
 process.env.LISTA_CLAVE = 'clave-de-prueba'
 const { montarLista, aCatalogo, leerExcel } = await import(pathToFileURL(path.join(aqui, '../src/lista.js')).href)
 const { ejecutar, normMed, TIENE_MEDIDA_CAUCHO } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
-const { conEnlace, formatearListasCauchos, quiereListaDivisas, responder } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
+const { conEnlace, formatearListasCauchos, quiereListaDivisas, responder, postProcesar } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
 const app = express(); app.use(express.json()); montarLista(app)
 const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`
 const auth = 'Basic ' + Buffer.from('x:clave-de-prueba').toString('base64')
@@ -550,9 +550,8 @@ try {
     assert.equal(quiereListaDivisas('Perfecto, envíeme la', [...hPrev, { message_type: 0, content: 'Perfecto, envíeme la' }]), true)
     assert.equal(quiereListaDivisas('Fino, mándemela', [...hPrev, { message_type: 0, content: 'Fino, mándemela' }]), true)
     const paso1 = formatearListasCauchos(ctxDet.listasCauchos, false, []).split(/\n\s*-{3,}\s*\n/)
-    assert.equal(paso1.length, 2)
-    assert.equal(paso1[0], b13.mensaje_lista_bs)
-    assert.equal(paso1[1], b13.mensaje_oferta_divisas)
+    assert.equal(paso1.length, 1)
+    assert.equal(paso1[0], `${b13.mensaje_lista_bs}\n\n${b13.mensaje_oferta_divisas}`)
     const paso2 = formatearListasCauchos(ctxDet.listasCauchos, true, hPrev).split(/\n\s*-{3,}\s*\n/)
     assert.equal(paso2.length, 2)
     assert.equal(paso2[0], b13.mensaje_lista_divisas)
@@ -1374,6 +1373,25 @@ try {
     assert.match(rExpCm.headers.get('content-type') || '', /spreadsheetml/)
     assert.match(rExpCm.headers.get('content-disposition') || '', /inventario-cm-\d{4}-\d{2}-\d{2}\.xlsx/)
     assert.equal(rExpMal.status, 404)
+  })
+
+  const rGarBici = await responder([
+    { message_type: 1, content: 'Para reclamos por garantía de cauchos debe acercarse a la tienda con el comprobante de compra' },
+    { message_type: 0, content: 'Hola, me interesa la bicicleta rin 20 modelo 128. Vi que está en Master Cauchos (Maracay).' },
+  ], { conversationId: 1024, tienda: 'maracay', marca: 'Master Cauchos' }).catch(() => 'ok_llm')
+  const rRinNino = await responder([{ message_type: 0, content: 'Buenas tardes estoy interesado en una Rin 16 niño' }], { conversationId: 1025, tienda: 'maracay', marca: 'Master Cauchos' }).catch(() => 'ok_llm')
+  ok('medidas escritas de otras formas, sin enlace fantasma, garantía no se dispara con "Master Cauchos" y rin de niño no pregunta caucho', () => {
+    for (const [txt, esp] of [['rin13 165 70', '16570R13'], ['195,60,15', '19560R15'], ['14/65/185', '18565R14'], ['165*70*14', '16570R14'], ['Rinn16 TDI 265/75', '26575R16'], ['Caucho 14 175/70', '17570R14'], ['r17 65 245', '24565R17'], ['rin 15 60/ 195', '19560R15'], ['31x10x15', '31X10R15'], ['305x70x17', '30570R17'], ['29580R22.5', '29580R225'], ['11/00/20', '1100R20']]) {
+      const m = txt.match(new RegExp(TIENE_MEDIDA_CAUCHO.source, 'i'))
+      assert.ok(m, `no detecta ${txt}`)
+      assert.equal(normMed(m[0]), esp, txt)
+    }
+    for (const no of ['0414 4885724', 'quiero 4 cauchos', '8:30 a 5:30 horario']) assert.equal(TIENE_MEDIDA_CAUCHO.test(no), false, no)
+    assert.ok(!/enlace enviado arriba/.test(postProcesar('Perfecto 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál marca le interesa', [])))
+    assert.ok(/enlace enviado arriba/.test(postProcesar('Mira el enlace enviado arriba', [{ message_type: 1, content: 'https://cmvenezuela.com/catalogo.html?x=1' }])))
+    assert.equal(postProcesar('lista\n---\nSi desea cancelar en divisas…', []), 'lista\n\nSi desea cancelar en divisas…')
+    assert.ok(!/garant[ií]a/i.test(rGarBici))
+    assert.ok(!/¿Está interesado en bicicleta rin 16 o en caucho/i.test(rRinNino))
   })
 
   console.log(`\n${n} comprobaciones correctas`)

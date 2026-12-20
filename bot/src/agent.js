@@ -328,6 +328,25 @@ function aMensajes(payload) {
   return recientes
 }
 
+
+// Ajustes finales a cualquier respuesta (0 tokens):
+// 1) La lista de precios y la oferta de divisas van en UN solo mensaje (cada burbuja cuenta como mensaje facturable en Meta).
+// 2) Si el enlace a la web está pausado (cauchos y aceites) no se dice «en el enlace enviado arriba» cuando nunca se envió ningún enlace.
+const OFERTA_DIVISAS_INICIO = /\n[ \t]*-{3,}[ \t]*\n(?=Si desea cancelar)/g
+export function postProcesar(texto, payload = []) {
+  if (typeof texto !== 'string' || !texto) return texto
+  let t = texto.replace(OFERTA_DIVISAS_INICIO, '\n\n')
+  const hayEnlace = /catalogo\.html/.test(t) || (Array.isArray(payload) && payload.some(m => m.message_type === 1 && /catalogo\.html/.test(m.content || '')))
+  if (!hayEnlace && /enlace enviado arriba/i.test(t)) {
+    t = t
+      .replace(/Por favor revise las opciones en el enlace enviado arriba e ind[ií]quenos/gi, 'Por favor ind\u00edquenos')
+      .replace(/Puede revisar (?:las opciones(?: disponibles en esa cantidad)?|su foto y detalles|los modelos y colores disponibles) en el enlace enviado arriba e indicarnos/gi, 'Ind\u00edquenos')
+      .replace(/Puede revisar (?:las opciones|su foto y detalles|los modelos y colores disponibles) en el enlace enviado arriba\.\s*/gi, '')
+      .replace(/\s*en el enlace enviado arriba/gi, '')
+  }
+  return t
+}
+
 export async function responder(payload, ctx) {
   const acum = { llamadas: 0, entrada: 0, cache: 0, salida: 0, pensando: 0, usd: 0 }
   try {
@@ -343,7 +362,7 @@ export async function responder(payload, ctx) {
         else if (!esMaster && tieneDirCm && !esRefMaster) ctx.adjuntoDespues = path.resolve('assets/ubicacion', 'cm-ubicacion.jpg')
       }
     }
-    return resp
+    return postProcesar(resp, payload)
   } finally { registrarConversacion(ctx?.conversationId, acum, ctx?.canal) }
 }
 
@@ -359,6 +378,7 @@ export const conEnlace = (texto, payload, ctx) => {
   const linkMsg = TEXTO_ENLACE(url)
   const bloques = limpio.split(/\n\s*-{3,}\s*\n/).map(x => x.trim()).filter(Boolean)
   const idxLista = bloques.findIndex(b => /(\$|REF|=)\s?\d/.test(b))
+  if (idxLista >= 0 && /^Si desea cancelar/.test(bloques[idxLista + 1] || '')) bloques.splice(idxLista, 2, bloques[idxLista] + '\n\n' + bloques[idxLista + 1])
   if (idxLista >= 0 && bloques.length > 1) {
     bloques.splice(idxLista + 1, 0, linkMsg)
     return bloques.join(SEP)
@@ -408,11 +428,11 @@ export function formatearListasCauchos(listas, enDivisas, payload = []) {
       }
       bloques.push(l.preguntaUnidades)
     } else {
-      bloques.push(l.bs)
+      const ultima = l === listas.at(-1)
+      bloques.push(ultima && l.oferta ? `${l.bs}\n\n${l.oferta}` : l.bs)
       if (l.enlace) bloques.push(TEXTO_ENLACE(l.enlace))
     }
   }
-  if (!enDivisas && listas.length) bloques.push(listas.at(-1).oferta)
   return bloques.join(SEP)
 }
 
@@ -450,6 +470,12 @@ async function recuperarListaDivisas(mensajes, ctx) {
     const med = m.content.match(/🛞\s*([0-9][^\n]*)/)?.[1]?.trim()
     if (med) {
       await ejecutar('buscar_cauchos', { tienda: ctx.tienda, medida: med }, ctxRec).catch(() => {})
+      if (ctxRec.listasCauchos.length) return ctxRec.listasCauchos
+    }
+    // Aceites sin enlace web (pausado): se recupera desde el encabezado «🛢️ 20W-50 MINERAL / Incluye: 4 Litros + filtro…»
+    const ac = m.content.match(/🛢️\s*([^\n]+)\n(?:Incluye:\s*(\d)\s*Litros)?/)
+    if (ac) {
+      await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: ac[1].trim(), ...(ac[2] && { presentacion: `${ac[2]} Litros` }) }, ctxRec).catch(() => {})
       if (ctxRec.listasCauchos.length) return ctxRec.listasCauchos
     }
   }
@@ -613,7 +639,7 @@ async function conversar(payload, ctx, acum) {
     const pregQueVerif = turnoBotPrevio.some(m => /¿Qué desea verificar exactamente\?|revisar fotos ni archivos/i.test(m.content || ''))
     const hablaDePago = /\b(un\s+pago|pago\s*movil|pagomovil|binance|zelle|transferencia\w*|usdt|deposito\w*|voucher|comprobante\s+de\s+pago|pago)\b/.test(nVer)
     const pideVerif = /\b(verific\w*|confirm\w*|chequ\w*|revis\w*|validar?)\b/.test(nVer)
-    const otroRubroVerif = /\b(cupon\w*|aceit\w*|filtr\w*|cauch\w*|llant\w*|bateri\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|monopatin\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*)\b/.test(nVer)
+    const otroRubroVerif = /\b(cupon\w*|aceit\w*|filtr\w*|cauch\w*|llant\w*|bateri\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|mono\s*pat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*)\b/.test(nVer)
     if (!otroRubroVerif && ((pideVerif && hablaDePago) || (pregQueVerif && (hablaDePago || /^(por favor|xf|ayuda|si|eso)$/i.test(nVer))))) {
       return 'No verificamos pagos por esta vía, debe acercarse a caja para que le verifiquen 🙌'
     }
@@ -730,7 +756,7 @@ async function conversar(payload, ctx, acum) {
   const idxUltBot = mensajes.map(m => m.message_type).lastIndexOf(1)
   const txtTurnoCliente = mensajes.slice(idxUltBot + 1).filter(m => m.message_type === 0).map(m => String(m.content || '').replace(/#prueba\b/gi, '').trim()).filter(Boolean).join(' ').trim() || String(ultimoCliente?.content || '')
   if (ultimoCliente) {
-    const txtGar = txtTurnoCliente
+    const txtGar = txtTurnoCliente.replace(/master\s+cauchos?/gi, 'master')
     const sinPrecioNiMed = !TIENE_MEDIDA_CAUCHO.test(txtGar) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(txtGar)
     const pidioRubroGar = turnoBotPrevio.some(m => /(?:reclamo de |informaci[oó]n.*)?garant[ií]a[\s\S]{0,120}(?:caucho|bater[ií]a)|(?:caucho|bater[ií]a)[\s\S]{0,120}garant[ií]a/i.test(m.content || ''))
     const pidioMarcaGarBat = turnoBotPrevio.some(m => /qu[eé] marca de bater[ií]a compr[oó]|reclamos por garant[ií]a de bater[ií]a/i.test(m.content || ''))
@@ -849,7 +875,7 @@ async function conversar(payload, ctx, acum) {
     const pideDirTrasPreg = (veniaDeRefMaster || turnoBotPrevio.some(m => /desea nuestra direcci[oó]n y horario/i.test(m.content || ''))) &&
       /^(si|si por favor|por favor|claro|dale|ok|okay|si gracias|direccion|ubicacion|horario|si direccion|si ubicacion|si la direccion|si pasame la direccion|si enviame la direccion|si enviamela|si pasamela|si porfa)$/.test(tDir)
     const pideDirDirecta = /\b(ubicacion|direccion|mapa|donde\s+(?:estan|quedan|queda\s+la\s+tienda)|como\s+llego)\b/.test(tDir) &&
-      !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|monopatin\w*|patineta\w*|precio|cuanto|cuesta|vale|cotiz\w*|alineacion|montura|balanceo|garantia|caracas)\b/.test(tDir) &&
+      !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|mono\s*pat[ií]n\w*|patineta\w*|precio|cuanto|cuesta|vale|cotiz\w*|alineacion|montura|balanceo|garantia|caracas)\b/.test(tDir) &&
       !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')
     if (veniaDeRefMaster && (pideDirTrasPreg || pideDirDirecta)) {
       return 'Nuestra tienda aliada Master Cauchos está ubicada en:\n\nLa Pirelli de Parque Aragua. Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay Edo. Aragua.\n🕒 Lunes a Sábado: 8:00 am - 5:30 pm\n📲 WhatsApp: https://wa.me/584144885724\n📍 https://maps.app.goo.gl/R27ovfXRWT6QmL5W7'
@@ -926,7 +952,7 @@ async function conversar(payload, ctx, acum) {
   if (ctx?.tienda === 'maracay' && /master/i.test(ctx?.marca || '') && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const tRin = ultimoCliente.content || '', nRin = norm(tRin)
     const mRinSuelto = tRin.match(/\b(?:rings?|rin)\s*(12|14|16|18|20|22|24|26|29)\b/i)
-    const aclaraRubro = /\b(cauch\w*|llant\w*|neumatic\w*|vehicul\w*|carro\w*|camion\w*|camionet\w*|biciclet\w*|bicis?|montur\w*|balance\w*|rotaci\w*)\b/.test(nRin)
+    const aclaraRubro = /\b(cauch\w*|llant\w*|neumatic\w*|vehicul\w*|carro\w*|camion\w*|camionet\w*|biciclet\w*|bicis?|nin[oa]s?|infantil\w*|pequen[oa]s?|montur\w*|balance\w*|rotaci\w*)\b/.test(nRin)
     const histRubro = turnoBotPrevio.some(m => /🚲|bicicleta|caucho para veh[ií]culo|medida exacta de cauchos/i.test(m.content || ''))
     if (mRinSuelto && !aclaraRubro && !histRubro) {
       const esPrimero = !mensajes.some(m => m.message_type === 1)
@@ -993,7 +1019,7 @@ async function conversar(payload, ctx, acum) {
   // Respuesta cordial cuando el cliente escribe algo sin especificar el producto/servicio (ej. respuesta a estado de WhatsApp: "Envíame la lista de precio porfa", "Tienes ese modelo disponible?")
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const tAmb = ultimoCliente.content || '', nAmb = norm(tAmb)
-    const tieneRubroOItem = /\b(cauch\w*|llant\w*|neumatic\w*|bateri\w*|aceit\w*|lubricant\w*|filtr\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|monopatin\w*|patineta\w*|alinea\w*|alienaci[oó]n|balance\w*|montur\w*|rotaci\w*|revisi\w*|tren\s+delantero|bornes?|buji\w*|tuerc\w*|esparrag\w*|rin\s*\d|grupo\s*\w+|\d{3,4}\s*amp|\d{1,2}w\d{2}|litros?|galon|paila|sintetic\w*|mineral\w*|cashea|tarjeta\w*|ubicacion|direccion|horario|envio\w*|delivery|garantia\w*|cupon\w*|divisas?|dolares?|bolivares?|bs|iva|factura)\b/.test(nAmb) || PALABRAS_ELECCION_O_SERVICIO.test(nAmb)
+    const tieneRubroOItem = /\b(cauch\w*|llant\w*|neumatic\w*|bateri\w*|aceit\w*|lubricant\w*|filtr\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|mono\s*pat[ií]n\w*|patineta\w*|alinea\w*|alienaci[oó]n|balance\w*|montur\w*|rotaci\w*|revisi\w*|tren\s+delantero|bornes?|buji\w*|tuerc\w*|esparrag\w*|rin\s*\d|grupo\s*\w+|\d{3,4}\s*amp|\d{1,2}w\d{2}|litros?|galon|paila|sintetic\w*|mineral\w*|cashea|tarjeta\w*|ubicacion|direccion|horario|envio\w*|delivery|garantia\w*|cupon\w*|divisas?|dolares?|bolivares?|bs|iva|factura)\b/.test(nAmb) || PALABRAS_ELECCION_O_SERVICIO.test(nAmb)
     const yaEnConsulta = mensajes.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢|🚲|🛴)|Excelente elecci[oó]n|disponible en tienda|cat=|caucho|bater[ií]a|aceite|bicicleta|filtro|alineaci[oó]n|montura|balanceo|rotaci[oó]n|revisi[oó]n/iu.test(m.content || ''))
     const esAmbiguoSinRubro = !tieneRubroOItem && !yaEnConsulta && /\b(lista\s+de\s+precios?|ese\s+modelo|disponible|promoci[oó]n\w*|informaci[oó]n|cat[aá]logo|precios?)\b/.test(nAmb)
     if (esAmbiguoSinRubro) {
