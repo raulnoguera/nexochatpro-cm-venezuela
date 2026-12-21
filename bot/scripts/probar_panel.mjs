@@ -1579,5 +1579,15 @@ try {
     assert.ok(!sugMetrica15.medidas.includes('7.00/15'))
   })
 
+  await api('POST', '/aceites/items', { marca: 'Valvoline', linea: '(galón)', tipo: '20W-50 MINERAL', presentacion: '4 Litros', usd: 28, bs: 30, cm: 4, mc: 2 })
+  await api('POST', '/aceites/items', { marca: 'Valvoline', tipo: '20W-50 MINERAL', presentacion: '4 Litros', usd: 27, bs: 29, cm: 4, mc: 2 })
+  const ctxValvLista = { conversationId: 1042, tienda: 'maracay', marca: 'CM Maracay', ultimoTextoCliente: '4', mensajesBot: ['¿De cuántos litros necesita el cambio de aceite?'], listasCauchos: [] }
+  const rValvLista = await ejecutar('buscar_aceites', { tienda: 'maracay', marca: 'Valvoline', tipo: '20W-50 MINERAL', presentacion: '4 Litros' }, ctxValvLista)
+  ok('aceite por marca específica sin lista previa devuelve lista de precios con sus opciones', () => {
+    assert.match(rValvLista.mensaje_lista_bs, /🛢️ 20W-50 MINERAL/)
+    assert.match(rValvLista.mensaje_lista_bs, /-Valvoline \(galón\) = /)
+    assert.match(rValvLista.mensaje_lista_bs, /-Valvoline = /)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

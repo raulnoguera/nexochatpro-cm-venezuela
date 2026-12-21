@@ -1729,8 +1729,7 @@ export async function ejecutar(nombre, input, ctx) {
         }))]
         const basesTxt = basesSet.length > 1 ? `${basesSet.slice(0, -1).join(', ')} o ${basesSet.at(-1)}` : (basesSet[0] || 'mineral, semi sintético o sintético')
         let mensaje_oficial
-        const tieneGalonOLitro = presDisp.some(p => /gal[oó]n|1\s*litro/i.test(p)) || dispItems.some(x => /\bgal[oó]n\b/i.test(`${x.marca} ${x.linea || ''}`))
-        const sufGalon = tieneGalonOLitro ? ' (también disponible por litro o galón)' : ''
+        const sufGalon = ''
         if (faltaVisc && presDisp.length > 1) {
           mensaje_oficial = ctx?.clienteDioBaseAceite
             ? `¿Qué viscosidad necesita (por ejemplo 20W-50 o 15W-40) y de cuántos litros necesita el cambio de aceite?`
@@ -1848,6 +1847,7 @@ export async function ejecutar(nombre, input, ctx) {
       }
     } else if (!bat && input.marca && dispRes.length > 1 && dispRes.length <= 4 && new Set(dispRes.map(x => `${x.tipo}|${x.presentacion}`)).size === 1) {
       if (ctx) ctx.enlace = null
+      const yaEnvioListaAc = Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.some(m => /🛢️/.test(m))
       if (modoPrecio) {
         const lineasA = dispRes.map(u => {
           const etiqM = u.linea && !normSrv(u.marca).includes(normSrv(u.linea)) ? `${u.marca} ${u.linea}` : u.marca
@@ -1856,6 +1856,20 @@ export async function ejecutar(nombre, input, ctx) {
           return `-${etiqM}: ${lp}`
         }).join('\n')
         if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${dispRes[0].tipo} (${dispRes[0].presentacion})\n\n${lineasA}\n\nOferta válida por 12 horas.`
+      } else if (!yaEnvioListaAc && dispItems.length) {
+        listas = armarListasAceites(dispItems, tienda, t, dispRes[0].tipo, dispRes[0].presentacion, esMaster)
+        const clave = `aceites:${dispRes[0].tipo}|${dispRes[0].presentacion}`
+        if (Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.clave === clave)) {
+          ctx.listasCauchos.push({
+            clave,
+            categoria: 'aceites',
+            enlace: null,
+            bs: listas.mensaje_lista_bs,
+            divisas: listas.mensaje_lista_divisas,
+            oferta: listas.mensaje_oferta_divisas,
+            preguntaUnidades: '¿Cuál opción le interesa? 🙌',
+          })
+        }
       } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'aceites')) {
         const opts = dispRes.map(u => (u.linea && !normSrv(u.marca).includes(normSrv(u.linea)) ? `${u.marca} ${u.linea}` : u.marca)).join(' o ')
         ctx.mensajeTotalCauchos = `De esa marca tenemos disponible ${opts} (${dispRes[0].tipo}) 🙌 ¿Cuál prefiere?`
