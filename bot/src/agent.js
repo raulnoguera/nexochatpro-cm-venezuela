@@ -1109,7 +1109,7 @@ async function conversar(payload, ctx, acum) {
       if (!tipoCaja) {
         return `${pref}¿Para qué tipo de caja lo necesita: automática o sincrónica? 🛢️`
       }
-      const ctxCaja = { ...ctx, listasCauchos: [], clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: tCaja }
+      const ctxCaja = { ...ctx, listasCauchos: [], aceiteParcial: null, clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: tCaja }
       await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: tipoCaja, presentacion: 'Litro' }, ctxCaja).catch(() => {})
       if (!ctxCaja.listasCauchos?.length) {
         await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: tipoCaja }, ctxCaja).catch(() => {})
