@@ -1464,9 +1464,11 @@ try {
     { message_type: 1, content: 'Únete a nuestro canal para conocer la tasa del día y disponibilidad y más ✨\n\nhttps://whatsapp.com/channel/0029VavRFXcFi8xUIHhhvS43' },
     { message_type: 0, content: 'En cuanto está la tasa?' },
   ], { conversationId: 1033, tienda: 'maracay', marca: 'CM Maracay' })
-  ok('compra de divisas con typo ("En cuanto están comparando?") envía el canal oficial; si ya recibió el canal y pregunta la tasa, indica ingresar al link enviado', () => {
+  const rVendenDiv = await responder([{ message_type: 0, content: 'Venden dólares o cambian bolívares a dólares?' }], { conversationId: 1034, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('compra de divisas con typo ("En cuanto están comparando?") envía el canal oficial; si ya recibió el canal y pregunta la tasa, indica ingresar al link enviado; no vende divisas ni cambia Bs a USD', () => {
     assert.match(rComparando, /whatsapp\.com\/channel\/0029VavRFXcFi8xUIHhhvS43/)
     assert.equal(rTasaTrasCanal, 'Debe ingresar al link enviado y allí se indica la tasa del momento y la disponibilidad 🙌')
+    assert.match(rVendenDiv, /únicamente compramos divisas.*no vendemos divisas/i)
   })
 
   console.log(`\n${n} comprobaciones correctas`)
