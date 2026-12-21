@@ -1458,5 +1458,10 @@ try {
     ]), true)
   })
 
+  const rComparando = await responder([{ message_type: 0, content: 'En cuanto están comparando?' }], { conversationId: 1032, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('compra de divisas con typo ("En cuanto están comparando?") envía el canal oficial y nunca niega el servicio', () => {
+    assert.match(rComparando, /whatsapp\.com\/channel\/0029VavRFXcFi8xUIHhhvS43/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
