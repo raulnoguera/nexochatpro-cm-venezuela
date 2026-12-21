@@ -1222,7 +1222,7 @@ async function conversar(payload, ctx, acum) {
           const linBs = tasa?.rate > 0 ? `\nMonto en Bs = ${fmtBs(totalRef * tasa.rate)}` : ''
           return `-${nom} = ${totalRef}${esMaster ? '$' : ''}${linBs}`
         }).join('\n\n')
-        const pieTasa = tasa?.rate > 0 ? `\n\nBs según la ${etqTasa} de hoy` : ''
+        const pieTasa = tasa?.rate > 0 ? `\n\nPrecio en Bs según la ${etqTasa} de hoy` : ''
         return `${cabList}${presList}\n\n${bloques}\n\nCON FILTRO ${mAd[1].toUpperCase()}\n\nOferta válida por 12 horas.${pieTasa}`
       }
     }

@@ -1881,7 +1881,7 @@ export async function ejecutar(nombre, input, ctx) {
           const lp = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, enLinea: true })
           return `-${etiqM}\n${lp}`
         }).join('\n\n')
-        const pieTasaA = modoPrecio === 'bs' && tasaHoy?.rate > 0 ? `\n\nBs según la ${etqTasaA} de hoy` : ''
+        const pieTasaA = modoPrecio === 'bs' && tasaHoy?.rate > 0 ? `\n\nPrecio en Bs según la ${etqTasaA} de hoy` : ''
         if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${dispRes[0].tipo} (${dispRes[0].presentacion})\n\n${lineasA}\n\nOferta válida por 12 horas.${pieTasaA}`
       } else if (!yaEnvioListaAc && dispItems.length) {
         listas = armarListasAceites(dispItems, tienda, t, dispRes[0].tipo, dispRes[0].presentacion, esMaster)
@@ -1974,6 +1974,8 @@ export async function ejecutar(nombre, input, ctx) {
     let mensajeFiltro = null
     if (dispFil.length && !input.cantidad) {
       const etiqVeh = [input.vehiculo_marca, input.vehiculo_modelo, input.anio ? `(${input.anio})` : ''].filter(Boolean).join(' ').toUpperCase() || String(input.referencia || '').toUpperCase()
+      const modsFiltro = [...new Set(dispFil.map(x => String(x.modelo_filtro || x.equivalencia_millard || '').trim()).filter(Boolean))].join(' / ')
+      const etiqVehConFiltro = etiqVeh && modsFiltro && !etiqVeh.includes(modsFiltro) ? `${etiqVeh} - ${modsFiltro}` : (etiqVeh || modsFiltro)
       const variosTipos = Boolean(compatFiltro?.aviso_motor)
       const notaMotor = variosTipos ? '\n\n(Este modelo puede usar más de una referencia según la versión del motor; lo confirmamos al revisar su vehículo).' : ''
       const pMill = dispFil.filter(x => /millard/i.test(x.marca)).map(x => x.pagando_en_dolares_usd)
@@ -1983,13 +1985,13 @@ export async function ejecutar(nombre, input, ctx) {
       if (ctx?.enComboAceite) {
         const marcasUnicas = [...new Set(dispFil.map(x => x.marca))]
         const hayMillard = marcasUnicas.some(m => /millard/i.test(m))
-        const cabCombo = etiqVeh
-          ? `Perfecto, sí disponemos del aceite y del filtro para su ${etiqVeh} en las siguientes marcas ✅`
+        const cabCombo = etiqVehConFiltro
+          ? `Perfecto, sí disponemos del aceite y del filtro para su ${etiqVehConFiltro} en las siguientes marcas ✅`
           : 'Perfecto, sí disponemos del aceite y del filtro en las siguientes marcas ✅'
         const notaMill = hayMillard ? `\n\nSi desea marca Millard debe cancelar ${difMill > 0 ? String(difMill).replace('.', ',') : '2'}${sufDFil} adicionales.` : ''
         mensajeFiltro = `${cabCombo}\n\n${marcasUnicas.map(m => `-${m}`).join('\n')}${notaMotor}${notaMill}`
       } else {
-        const cabF = etiqVeh ? `Sí tenemos filtro de aceite disponible para ${etiqVeh} ✅` : 'Filtros de aceite disponibles ✅'
+        const cabF = etiqVehConFiltro ? `Sí tenemos filtro de aceite disponible para ${etiqVehConFiltro} ✅` : 'Filtros de aceite disponibles ✅'
         const linF = dispFil.map(x => {
           const pBs = x.pagando_en_bolivares_equivale_usd ?? x.pagando_en_dolares_usd
           const pTxt = pBs !== x.pagando_en_dolares_usd ? `${pBs}${sufDFil} (en divisas al contado: ${x.pagando_en_dolares_usd}${sufDFil})` : `${x.pagando_en_dolares_usd}${sufDFil}`
