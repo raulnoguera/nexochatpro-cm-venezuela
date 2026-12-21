@@ -1443,5 +1443,20 @@ try {
     assert.match(rPirelli205.mensaje_lista_bs, /Habilead/i)
   })
 
+  ok('atiendeHumano reinicia si el cliente escribe #prueba tras mensajes humanos previos e ignora alertas de error de envio', async () => {
+    const { atiendeHumano } = await import('../src/index.js')
+    assert.equal(atiendeHumano([
+      { message_type: 1, sender: { type: 'user' }, content: 'Algunas ventanas aparece asi', created_at: 100 },
+      { message_type: 1, sender: { type: 'user' }, content: '🚨 *ALERTA ERROR DE ENVÍO*', created_at: 110 },
+      { message_type: 0, content: '#prueba', created_at: 200 },
+      { message_type: 0, content: 'Buenos días', created_at: 260 },
+    ]), false)
+    assert.equal(atiendeHumano([
+      { message_type: 0, content: '#prueba', created_at: 200 },
+      { message_type: 1, sender: { type: 'user' }, content: 'Hola, te atiende Engel', created_at: 220 },
+      { message_type: 0, content: 'Gracias', created_at: 240 },
+    ]), true)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
