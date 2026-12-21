@@ -1730,7 +1730,7 @@ export async function ejecutar(nombre, input, ctx) {
           const tk = canonTokensTipoAceite(tp)
           return tk.includes('SEMISINTETICO') ? ['semi sintético'] : tk.includes('SINTETICO') ? ['sintético'] : tk.includes('MINERAL') ? ['mineral'] : []
         }))]
-        const basesTxt = basesSet.length > 1 ? `${basesSet.slice(0, -1).join(', ')} o ${basesSet.at(-1)}` : (basesSet[0] || 'mineral, semi sintético o sintético')
+        const basesTxt = basesSet.length > 1 ? `${basesSet.slice(0, -1).join(', ')} o ${basesSet.at(-1)}` : (basesSet[0] || '')
         let mensaje_oficial
         const sufGalon = ''
         if (faltaVisc && presDisp.length > 1) {

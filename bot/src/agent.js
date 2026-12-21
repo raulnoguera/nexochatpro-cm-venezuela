@@ -1101,7 +1101,8 @@ async function conversar(payload, ctx, acum) {
     const esAtf3 = /\b(automatic\w*|hidraulic\w*|atf(?:\s*[-+]?\s*(?:3|iii))?|dexron(?:\s*[-+]?\s*(?:3|iii))?)\b/.test(nCaja)
     const esSinc = /\b(sincronic\w*|manual|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
     const hablaDeCajaODir = /\b(caja|transmisi[oó]n|hidraulic\w*|direcci[oó]n\s+(?:automatic\w*|hidraulic\w*)|atf(?:\s*[-+]?\s*[34]|i{2,3}|iv)?|dexron|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
-    const tieneAceiteCaja = /\b(aceit\w*|lubricant\w*)\b/.test(nCaja) || yaPregCaja || /\b(atf(?:\s*[-+]?\s*[34]|i{2,3}|iv)?|dexron|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
+    const yaHablabaAceite = mensajes.slice(-4).some(m => m.message_type === 1 && /🛢️|aceite|tipo de caja/i.test(m.content || ''))
+    const tieneAceiteCaja = /\b(aceit\w*|lubricant\w*)\b/.test(nCaja) || yaPregCaja || yaHablabaAceite || /\b(atf(?:\s*[-+]?\s*[34]|i{2,3}|iv)?|dexron|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
     if (tieneAceiteCaja && (hablaDeCajaODir || (yaPregCaja && (esAtf4 || esAtf3 || esSinc)))) {
       const esPrimero = !mensajes.some(m => m.message_type === 1)
       const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''

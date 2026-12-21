@@ -1619,10 +1619,15 @@ try {
   ], { conversationId: 1046, tienda: 'maracay', marca: 'CM Maracay' })
   const rCajaSinc = await responder([{ message_type: 0, content: 'Aceite para caja sincrónica' }], { conversationId: 1047, tienda: 'maracay', marca: 'CM Maracay' })
   const rAtf4 = await responder([{ message_type: 0, content: 'Tienen ATF 4?' }], { conversationId: 1048, tienda: 'maracay', marca: 'CM Maracay' })
+  const rCajaSincSeg = await responder([
+    { message_type: 1, content: '🛢️ ATF-3\nPresentación: Litro\n-Inca = 13' },
+    { message_type: 0, content: 'Y de caja sincrónica?' },
+  ], { conversationId: 1049, tienda: 'maracay', marca: 'CM Maracay' })
   ok('aceite de caja pregunta automática/sincrónica; automática/dirección->ATF-3, sincrónica->80W-90 y ATF-4 específico', () => {
     assert.match(rCajaPreg, /automática o sincrónica/)
     assert.match(rCajaAuto, /🛢️ ATF-3/)
     assert.match(rCajaSinc, /🛢️ 80W-90/)
+    assert.match(rCajaSincSeg, /🛢️ 80W-90/)
     assert.match(rAtf4, /🛢️ ATF-4/)
   })
 
