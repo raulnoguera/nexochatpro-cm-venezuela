@@ -1516,5 +1516,21 @@ try {
     assert.match(ctxSpBsSinCant.mensajeTotalCauchos, /Precio en Bs según la tasa dólar BCV de hoy/)
   })
 
+  await api('POST', '/cauchos/items', { marca: 'Sportrak', modelo: 'SP758', medida: '165/65R13', usd: 42, bs: 44, cm: 1, mc: 0 })
+  const ctxSp3 = { conversationId: 1039, tienda: 'maracay', marca: 'CM Maracay', ultimoTextoCliente: 'Hay disponibilidad para 3 Sportrak?', clienteDioCantidadCauchos: true }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '165/65R13', marca: 'Sportrak', cantidad: 3 }, ctxSp3)
+  ok('marca con varios modelos donde uno no alcanza 3 unidades usa igual formato oficial de CM sin signo $, con salto de línea y tasa BCV/€', () => {
+    assert.ok(ctxSp3.mensajeTotalCauchos)
+    assert.ok(!/\$/.test(ctxSp3.mensajeTotalCauchos))
+    assert.match(ctxSp3.mensajeTotalCauchos, /-Sportrak SP716\nPrecio unitario = 37\nTotal monto en Bs = /)
+    assert.match(ctxSp3.mensajeTotalCauchos, /\n\n-Sportrak SP778\nPrecio unitario = 37\nTotal monto en Bs = /)
+    assert.match(ctxSp3.mensajeTotalCauchos, /Precio en Bs según la tasa BCV\/€ de hoy/)
+  })
+
+  ok('toda respuesta con precio incluye automáticamente "Oferta válida por 12 horas."', () => {
+    assert.match(postProcesar('Alineación computarizada 3D 🔥\n\nCHEVROLET AVEO = 12'), /Oferta válida por 12 horas\./)
+    assert.match(postProcesar('Filtro Millard = 8\n---\n¿Desea algo más?'), /Oferta válida por 12 horas\.\n---\n¿Desea algo más\?/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

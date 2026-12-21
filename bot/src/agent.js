@@ -352,6 +352,14 @@ export function postProcesar(texto, payload = []) {
       .replace(/Puede revisar (?:las opciones|su foto y detalles|los modelos y colores disponibles) en el enlace enviado arriba\.\s*/gi, '')
       .replace(/\s*en el enlace enviado arriba/gi, '')
   }
+  const tienePrecioPost = /(\b(?:Precio unitario|Total monto en Bs|Monto en Bs|Monto total|EL TOTAL SERIA)\s*=|=\s*\d|\b\d+(?:[.,]\d+)?\s*(?:Bs\b|\$))/i.test(t)
+  const esMensajeNoCotiz = /cup[oó]n|whatsapp\.com\/channel|Nivel 1 desde 60%|horario de atenci[oó]n/i.test(t) && !/(?:🛞|🔋|🛢|🚲|Alineaci[oó]n|CADA MONTURA|REVISION DE TREN|EL TOTAL SERIA|Monto)/i.test(t)
+  if (tienePrecioPost && !esMensajeNoCotiz && !/oferta\s+v[aá]lida\s+por\s+12\s+horas/i.test(t)) {
+    const idxSep = t.search(/\n[ \t]*-{3,}[ \t]*\n/)
+    t = idxSep >= 0
+      ? `${t.slice(0, idxSep)}\n\nOferta v\u00e1lida por 12 horas.${t.slice(idxSep)}`
+      : `${t.trimEnd()}\n\nOferta v\u00e1lida por 12 horas.`
+  }
   return t
 }
 

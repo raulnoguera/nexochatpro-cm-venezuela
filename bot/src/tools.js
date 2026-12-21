@@ -1246,15 +1246,16 @@ export async function ejecutar(nombre, input, ctx) {
           ? `${avisoDisp}\n---\n${bloqueAlternativas}`
           : `${avisoDisp}\n---\n🛞 ${(u.medida || '').replace(/R/i, '/')} (${qDisp} ${qDisp === 1 ? 'unidad' : 'unidades'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\n${bloqueAlternativas}`
       }
-    } else if ((input.marca || input.codigo) && cantCauchos && disp.length > 1 && disp.length <= 4 && disp.every(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida) && ctx) {
+    } else if ((input.marca || input.codigo) && cantCauchos && disp.some(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida) && disp.filter(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida).length > 1 && ctx) {
+      const dispCant = disp.filter(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida)
       const q = Math.floor(Number(cantCauchos))
       const tasaHoy = await tasaPara(t.moneda_bs)
-      const todosConfirmados = disp.every(x => x.disponibilidad_cantidad === 'confirmada')
+      const todosConfirmados = dispCant.every(x => x.disponibilidad_cantidad === 'confirmada')
       const etqTasa = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : (esMaster ? 'tasa dólar BCV' : 'tasa BCV')
       const soloBsVarios = todosConfirmados && q > 1 && modoCau === 'bs' && tasaHoy?.rate > 0
       const soloDivVarios = todosConfirmados && q > 1 && modoCau === 'divisas'
       const multV = conFactura ? 1.16 : 1
-      const lineasC = disp.map(u => {
+      const lineasC = dispCant.map(u => {
         if (u.cantidad_impar_no_permitida) {
           const op = u.cantidad_impar_no_permitida.opciones_en_par[0]
           const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: op.pagando_en_dolares_usd, refBs: op.pagando_en_bolivares_equivale_usd ?? op.pagando_en_dolares_usd, tasaHoy, t, enLinea: true, conFactura })
@@ -1275,8 +1276,8 @@ export async function ejecutar(nombre, input, ctx) {
       }).join(soloBsVarios || soloDivVarios ? '\n\n' : '\n')
       ctx.enlace = null
       const encab = todosConfirmados
-        ? `Sí disponemos la cantidad requerida ✅\n---\n🛞 ${(disp[0].medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad' : 'unidades'})`
-        : `🛞 ${(disp[0].medida || '').replace(/R/i, '/')} — opciones disponibles en ${nomBase(disp[0])}:`
+        ? `Sí disponemos la cantidad requerida ✅\n---\n🛞 ${(dispCant[0].medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad' : 'unidades'})`
+        : `🛞 ${(dispCant[0].medida || '').replace(/R/i, '/')} — opciones disponibles en ${nomBase(dispCant[0])}:`
       const pieTasaFinal = soloBsVarios ? `\n\nPrecio en Bs según la ${etqTasa} de hoy` : ''
       const pieDivVarios = soloDivVarios ? '\n\nOferta válida para pagos en divisas al contado' : ''
       ctx.mensajeTotalCauchos = `${encab}\n\n${lineasC}${pieDivVarios}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaFinal}\n---\n¿Cuál de estas opciones prefiere? 🙌`
