@@ -1014,9 +1014,9 @@ async function conversar(payload, ctx, acum) {
       const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
       return `${pref}¿La medida que usted necesita es ${malEsc.sugerenciaPrincipal}? 🛞`
     }
-    const mIncomp = tMal.match(/^(?:(?:cauchos?|llantas?|medida)\s+)?([123]\d{2})\s*[\/\-R\s]+\s*(?:rings?\s*|r\s*)?(1[2-9]|2[0-2](?:[.,]5)?)\s*\??$/i)
-    if (mIncomp) {
-      const sug = sugerirMedidasCercanas(tMal, ctx.tienda, 2)
+    const mIncomp = tMal.match(/\b([123]\d{2})\s*[\/\-R\s]+\s*(?:rings?\s*|r\s*)?(1[2-9]|2[0-2](?:[.,]5)?)\b/i)
+    if (mIncomp && !/\b\d{3}\s*[\/\-R\s]+\s*\d{2}\b/.test(tMal.replace(mIncomp[0], ''))) {
+      const sug = sugerirMedidasCercanas(mIncomp[0], ctx.tienda, 2)
       const esPrimero = !mensajes.some(m => m.message_type === 1)
       const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
       if (sug.medidas.length) {

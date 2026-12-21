@@ -1557,5 +1557,12 @@ try {
     assert.equal((ctxParLonas.mensajeTotalCauchos.match(/según la tasa BCV/g) || []).length, 1)
   })
 
+  const rIncompFrase = await responder([{ message_type: 0, content: 'Precio de cauchos 175/13' }], { conversationId: 1041, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('medida incompleta dentro de frase ("Precio de cauchos 175/13") sugiere las 2 medidas más cercanas del rin', () => {
+    assert.match(rIncompFrase, /175\/13 está incompleta/)
+    assert.match(rIncompFrase, /Rin 13/)
+    assert.match(rIncompFrase, /• \d{3}\/\d{2}\/13/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
