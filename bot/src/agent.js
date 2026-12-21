@@ -1125,6 +1125,21 @@ async function conversar(payload, ctx, acum) {
       if (ctxCaja.listasCauchos?.length) return formatearListasCauchos(ctxCaja.listasCauchos, false, payload)
     }
   }
+  // Seguimiento de opciones de marca de aceite ("De esa marca tenemos disponible X (galón) o X (20W-50)..." -> "Precio de los dos") (0 tokens)
+  if (ctx?.tienda && ultimoCliente && turnoBotPrevio.some(m => /De esa marca tenemos disponible/i.test(m.content || '')) && /\b(precio\w*|cu[aá]nto|los\s+dos|ambos|bs|bol[ií]vares|divisas?)\b/i.test(ultimoCliente.content || '')) {
+    const mBotOp = turnoBotPrevio.find(m => /De esa marca tenemos disponible/i.test(m.content || ''))
+    const mMarcaOp = String(mBotOp?.content || '').match(/disponible\s+([A-Za-z0-9ÁÉÍÓÚÑ]+)/i)
+    if (mMarcaOp) {
+      const ctxOp = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null }
+      await ejecutar('buscar_aceites', {
+        tienda: ctx.tienda,
+        marca: mMarcaOp[1],
+        ...(ctx.aceiteParcial?.viscosidad ? { tipo: ctx.aceiteParcial.viscosidad } : {}),
+        ...(ctx.aceiteParcial?.presentacion ? { presentacion: ctx.aceiteParcial.presentacion } : {}),
+      }, ctxOp).catch(() => {})
+      if (ctxOp.mensajeTotalCauchos) return ctxOp.mensajeTotalCauchos
+    }
+  }
   // Respuesta cordial cuando el cliente escribe algo sin especificar el producto/servicio (ej. respuesta a estado de WhatsApp: "Envíame la lista de precio porfa", "Tienes ese modelo disponible?")
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const tAmb = ultimoCliente.content || '', nAmb = norm(tAmb)
