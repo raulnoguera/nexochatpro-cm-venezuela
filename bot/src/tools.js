@@ -1259,10 +1259,7 @@ export async function ejecutar(nombre, input, ctx) {
       }
       if (ctx) {
         ctx.enlace = null
-        const soloPreguntaDisp = Boolean(ctx?.ultimoTextoCliente && /\b(tienen|tiene|hay|quedan|queda|disponib\w*)\b/i.test(ctx.ultimoTextoCliente) && !/\b(preci\w*|cuant\w*|cuesta|vale|cotiz\w*|quiero|necesito|dame|llevo|me llevo|comprar|pagar|divisas?|bolivares?|bs)\b/i.test(ctx.ultimoTextoCliente))
-        ctx.mensajeTotalCauchos = soloPreguntaDisp
-          ? `${avisoDisp}\n---\n${bloqueAlternativas}`
-          : `${avisoDisp}\n---\n🛞 ${fmtMedSlash(u.medida)} (${qDisp} ${qDisp === 1 ? 'unidad' : 'unidades'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\n${bloqueAlternativas}`
+        ctx.mensajeTotalCauchos = bloqueAlternativas ? `${avisoDisp}\n---\n${bloqueAlternativas}` : avisoDisp
       }
     } else if ((input.marca || input.codigo) && cantCauchos && disp.some(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida) && disp.filter(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida).length > 1 && ctx) {
       const dispCant = disp.filter(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida)
