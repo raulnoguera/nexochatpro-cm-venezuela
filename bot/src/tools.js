@@ -1174,18 +1174,35 @@ export async function ejecutar(nombre, input, ctx) {
       const medTxt = (disp[0].medida || '').replace(/R/i, '/')
       const op0 = disp[0].cantidad_impar_no_permitida.opciones_en_par[0]
       const qPar = op0?.cantidad || 2
+      const etqTasaP = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : (esMaster ? 'tasa dólar BCV' : 'tasa BCV')
+      const multP = conFactura ? 1.16 : 1
+      const soloBsP = modoCau === 'bs' && tasaHoy?.rate > 0
+      const soloDivP = modoCau === 'divisas'
+      const pieTasaP = soloBsP ? `\n\nPrecio en Bs según la ${etqTasaP} de hoy` : ''
+      const pieDivP = soloDivP ? '\n\nOferta válida para pagos en divisas al contado' : ''
       ctx.enlace = null
       if (disp.length === 1) {
         const u = disp[0]
-        const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: op0.pagando_en_dolares_usd, refBs: op0.pagando_en_bolivares_equivale_usd ?? op0.pagando_en_dolares_usd, tasaHoy, t, conFactura })
-        ctx.mensajeTotalCauchos = `El caucho ${nom(u)} en medida ${medTxt} está disponible únicamente para venta en cantidades pares (mínimo ${qPar} unidades).\n\nTotal por ${qPar} unidades:\n${lp}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\nPuede acercarse directamente a nuestra tienda para su compra e instalación 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
+        const refUnitP = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
+        const totBsP = op0.pagando_en_bolivares_equivale_usd ?? op0.pagando_en_dolares_usd
+        const lp = soloBsP
+          ? `Precio unitario = ${refUnitP}${esMaster ? '$' : ''}\nTotal monto en Bs = ${fmtBsHoy(totBsP * multP * tasaHoy.rate)}`
+          : soloDivP
+            ? `Precio unitario = ${u.pagando_en_dolares_usd}${esMaster ? '$' : ''}\nMonto total = ${fmtUsdIva(op0.pagando_en_dolares_usd * multP)}${esMaster ? '$' : ''}`
+            : bloquePrecioCotizacion({ modo: modoCau, montoUsd: op0.pagando_en_dolares_usd, refBs: totBsP, tasaHoy, t, conFactura })
+        ctx.mensajeTotalCauchos = `El caucho ${nom(u)} en medida ${medTxt} está disponible únicamente para venta en cantidades pares (mínimo ${qPar} unidades).\n\nTotal por ${qPar} unidades:\n\n${lp}${pieDivP}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaP}\n---\nAtendemos por orden de llegada, puede consultar disponibilidad en cualquier momento por esta vía 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
       } else if (disp.length <= 4) {
         const lineasP = disp.map(u => {
           const op = u.cantidad_impar_no_permitida.opciones_en_par[0]
-          const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: op.pagando_en_dolares_usd, refBs: op.pagando_en_bolivares_equivale_usd ?? op.pagando_en_dolares_usd, tasaHoy, t, enLinea: true, conFactura })
-          return `-${nom(u)} (${op.cantidad} unidades): ${lp}`
-        }).join('\n')
-        ctx.mensajeTotalCauchos = `El caucho ${nomBase(disp[0])} en medida ${medTxt} está disponible únicamente para venta en cantidades pares (mínimo ${qPar} unidades).\n\nTotal por ${qPar} unidades según las lonas:\n${lineasP}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\n¿Cuál de estas opciones prefiere? 🙌`
+          const refUnitP = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
+          const totBsP = op.pagando_en_bolivares_equivale_usd ?? op.pagando_en_dolares_usd
+          if (soloBsP) return `-${nom(u)}\nPrecio unitario = ${refUnitP}${esMaster ? '$' : ''}\nTotal monto en Bs = ${fmtBsHoy(totBsP * multP * tasaHoy.rate)}`
+          if (soloDivP) return `-${nom(u)}\nPrecio unitario = ${u.pagando_en_dolares_usd}${esMaster ? '$' : ''}\nMonto total = ${fmtUsdIva(op.pagando_en_dolares_usd * multP)}${esMaster ? '$' : ''}`
+          const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: op.pagando_en_dolares_usd, refBs: totBsP, tasaHoy, t, enLinea: true, conFactura })
+          return `-${nom(u)}: ${lp}`
+        }).join('\n\n')
+        const tieneLonas = disp.some(u => /lonas/i.test(nom(u)))
+        ctx.mensajeTotalCauchos = `El caucho ${nomBase(disp[0])} en medida ${medTxt} está disponible únicamente para venta en cantidades pares (mínimo ${qPar} unidades).\n\nTotal por ${qPar} unidades${tieneLonas ? ' según las lonas' : ''}:\n\n${lineasP}${pieDivP}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaP}\n---\n¿Cuál de estas opciones prefiere? 🙌`
       }
     } else if ((input.marca || input.codigo) && cantCauchos && disp.length === 1 && disp[0].disponibilidad_cantidad === 'confirmada') {
       const u = disp[0], q = Math.floor(Number(cantCauchos))

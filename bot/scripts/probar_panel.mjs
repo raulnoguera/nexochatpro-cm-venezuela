@@ -880,8 +880,9 @@ try {
     assert.match(cau235.mensaje_lista_bs, /-Haida AT\/LT \(6 Lonas\) = 74\n-Compasal AT = 85\n-Haida AT\/LT \(10 Lonas\) = 86/)
     assert.match(cau235.mensaje_lista_divisas, /-Haida AT\/LT \(6 Lonas\) = 67\n-Compasal AT = 77\n-Haida AT\/LT \(10 Lonas\) = 78/)
     assert.match(ctxParBs.mensajeTotalCauchos, /cantidades pares \(mínimo 2 unidades\)/)
-    assert.match(ctxParBs.mensajeTotalCauchos, /-Haida AT\/LT \(6 Lonas\) \(2 unidades\): Monto en Bs = [\d.]+,\d{2} Bs según la tasa BCV\/€ de hoy/)
-    assert.match(ctxParBs.mensajeTotalCauchos, /-Haida AT\/LT \(10 Lonas\) \(2 unidades\): Monto en Bs = [\d.]+,\d{2} Bs según la tasa BCV\/€ de hoy/)
+    assert.match(ctxParBs.mensajeTotalCauchos, /-Haida AT\/LT \(6 Lonas\)\nPrecio unitario = 74\nTotal monto en Bs = [\d.]+,\d{2}/)
+    assert.match(ctxParBs.mensajeTotalCauchos, /\n\n-Haida AT\/LT \(10 Lonas\)\nPrecio unitario = 86\nTotal monto en Bs = [\d.]+,\d{2}/)
+    assert.match(ctxParBs.mensajeTotalCauchos, /Precio en Bs según la tasa BCV\/€ de hoy/)
     assert.ok(!/reservar|apartar/i.test(ctxParBs.mensajeTotalCauchos))
   })
 
@@ -1542,6 +1543,18 @@ try {
     assert.equal(esNumeroExcluido('+584141234567'), true)
     assert.equal(esNumeroExcluido('0412-9876543'), true)
     assert.equal(esNumeroExcluido('+584241112233'), false)
+  })
+
+  await api('POST', '/cauchos/items', { marca: 'Haida', modelo: 'AT/LT', lonas: 6, medida: '235/75R15', cant_minima: 'PAR', usd: 78, bs: 82, cm: 2, mc: 2 })
+  await api('POST', '/cauchos/items', { marca: 'Haida', modelo: 'AT/LT', lonas: 10, medida: '235/75R15', cant_minima: 'PAR', usd: 90, bs: 95, cm: 2, mc: 2 })
+  const ctxParLonas = { conversationId: 1040, tienda: 'maracay', marca: 'CM Maracay', ultimoTextoCliente: 'Esos haida, quiero 3', clienteDioCantidadCauchos: true }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75R15', marca: 'Haida', cantidad: 3 }, ctxParLonas)
+  ok('venta en pares con varias lonas no repite "(2 unidades)" ni tasa por línea, separa con salto de línea y pone tasa al final', () => {
+    assert.ok(ctxParLonas.mensajeTotalCauchos)
+    assert.ok(!/\(6 Lonas\) \(2 unidades\)/.test(ctxParLonas.mensajeTotalCauchos))
+    assert.match(ctxParLonas.mensajeTotalCauchos, /Precio unitario = /)
+    assert.match(ctxParLonas.mensajeTotalCauchos, /\n\n-Haida/)
+    assert.equal((ctxParLonas.mensajeTotalCauchos.match(/según la tasa BCV/g) || []).length, 1)
   })
 
   console.log(`\n${n} comprobaciones correctas`)
