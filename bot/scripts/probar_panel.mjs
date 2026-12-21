@@ -1459,8 +1459,14 @@ try {
   })
 
   const rComparando = await responder([{ message_type: 0, content: 'En cuanto están comparando?' }], { conversationId: 1032, tienda: 'maracay', marca: 'CM Maracay' })
-  ok('compra de divisas con typo ("En cuanto están comparando?") envía el canal oficial y nunca niega el servicio', () => {
+  const rTasaTrasCanal = await responder([
+    { message_type: 0, content: 'Buenos días, están comprando?' },
+    { message_type: 1, content: 'Únete a nuestro canal para conocer la tasa del día y disponibilidad y más ✨\n\nhttps://whatsapp.com/channel/0029VavRFXcFi8xUIHhhvS43' },
+    { message_type: 0, content: 'En cuanto está la tasa?' },
+  ], { conversationId: 1033, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('compra de divisas con typo ("En cuanto están comparando?") envía el canal oficial; si ya recibió el canal y pregunta la tasa, indica ingresar al link enviado', () => {
     assert.match(rComparando, /whatsapp\.com\/channel\/0029VavRFXcFi8xUIHhhvS43/)
+    assert.equal(rTasaTrasCanal, 'Debe ingresar al link enviado y allí se indica la tasa del momento y la disponibilidad 🙌')
   })
 
   console.log(`\n${n} comprobaciones correctas`)

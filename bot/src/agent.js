@@ -786,6 +786,11 @@ async function conversar(payload, ctx, acum) {
     if (noCambiamosEso) {
       return 'No realizamos cambios de Zelle ni PayPal por bolívares, ni cambiamos Zelle o USDT por divisas en físico 🙌\n\nÚnicamente cambiamos divisas en físico (Dólar y Euro) y USDT por bolívares (Bs).'
     }
+    const yaEnvioCanal = mensajes.some(x => x.message_type === 1 && /whatsapp\.com\/channel\//i.test(x.content || ''))
+    const preguntaTasaDivisa = yaEnvioCanal && !TIENE_MEDIDA_CAUCHO.test(txtTurnoDiv) && !tieneProductoDiv && /\b(tasa|precio|monto|cu[aá]nto|c[o\u00f3]mo|est[a\u00e1]\s+el\s+\$|comprando|comparando|cambiando)\b/i.test(txtTurnoDiv)
+    if (preguntaTasaDivisa) {
+      return 'Debe ingresar al link enviado y allí se indica la tasa del momento y la disponibilidad 🙌'
+    }
     const esPreguntaCambioDivisa = DIV_CAMBIO_RE.test(txtTurnoDiv) || /^\s*(?:q(?:ue)?\s+precio\s*(?:el\s*)?\$|(?:a|en)\s+c[o\u00f3]mo\s*(?:est[a\u00e1]\s*el\s*)?\$|est[a\u00e1][ns]?\s+(?:comprando|compando|comparando|cambiando)\s*\??)\s*$/i.test(txtM)
     if (esPreguntaCambioDivisa && !TIENE_MEDIDA_CAUCHO.test(txtTurnoDiv) && !tieneProductoDiv) {
       return esMaster
