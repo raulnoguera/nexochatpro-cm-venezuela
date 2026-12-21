@@ -1230,7 +1230,7 @@ export function montarLista(app) {
 
   montarAcceso(app)                                                         // /admin/login, /admin/salir
   app.get('/lista', (_req, res) => res.redirect('/admin'))
-  app.get('/admin', autenticar, (_req, res) => res.type('html').send(pagina))
+  app.get('/admin', autenticar, (_req, res) => res.set('Cache-Control', 'no-store').type('html').send(pagina))
   app.get('/admin/uso', autenticar, (_req, res) => res.type('html').send(paginaUso))
   const api = express.Router()
   api.use(autenticar)
@@ -1369,7 +1369,7 @@ export function montarLista(app) {
       }
     }
     let actualizado = null; try { actualizado = JSON.parse(fs.readFileSync(path.join(dir, 'catalogo.json'), 'utf8')).actualizado } catch {}
-    res.json({ categorias, actualizado, ajustes: leerAjustes() })
+    res.set('Cache-Control', 'no-store').json({ categorias, actualizado, ajustes: leerAjustes(), excluidos: leerExcluidos() })
   })
 
   // ---- carga masiva desde el Excel (todas las hojas a la vez)

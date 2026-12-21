@@ -539,6 +539,7 @@ async function cargarInicio() {
   cargarTasas()
   api('GET', '/excluidos?t=' + Date.now()).then(ex => { if ($('#exc-tels')) $('#exc-tels').value = (ex.numeros || []).join('\n') }).catch(() => {})
   const [r, p] = await Promise.all([api('GET', '/resumen'), api('GET', '/uso/presupuesto').catch(() => null)])
+  if ($('#exc-tels') && Array.isArray(r.excluidos)) $('#exc-tels').value = r.excluidos.join('\n')
   for (const c of Object.keys(NOMBRES)) $('#n-' + c).textContent = r.categorias[c].total
   const fecha = r.actualizado ? new Date(r.actualizado + 'T12:00').toLocaleDateString('es-VE', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'
   $('#ini-sub').textContent = `${r.actualizado ? `Catálogo actualizado el ${fecha}. ` : ''}Todo lo que cambias aquí se ve enseguida en la web y en Nexo.`
