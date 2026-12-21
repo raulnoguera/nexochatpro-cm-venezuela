@@ -1308,7 +1308,7 @@ export function montarLista(app) {
       res.json(a)
     } catch (e) { res.status(400).json({ error: e.message }) }
   })
-  api.get('/excluidos', (_req, res) => res.json({ numeros: leerExcluidos() }))
+  api.get('/excluidos', (_req, res) => res.set('Cache-Control', 'no-store').json({ numeros: leerExcluidos() }))
   api.put('/excluidos', express.json(), (req, res) => {
     try {
       const raw = req.body?.numeros
