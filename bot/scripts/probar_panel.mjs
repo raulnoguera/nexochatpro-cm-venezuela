@@ -1642,5 +1642,18 @@ try {
     assert.match(rTasaPostCanal, /Debe ingresar al link enviado/i)
   })
 
+  const rValvolineDos = await responder([
+    { message_type: 0, content: 'Valvoline' },
+    { message_type: 1, content: '¿De cuántos litros necesita el cambio de aceite?' },
+    { message_type: 0, content: '4' },
+    { message_type: 1, content: 'De esa marca tenemos disponible Valvoline (galón) o Valvoline (20W-50 MINERAL) 🙌 ¿Cuál prefiere?' },
+    { message_type: 0, content: 'Precio de los dos' },
+  ], { conversationId: 1052, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceite: tras ofrecer opciones de marca ("Valvoline (galón) o Valvoline (20W-50 MINERAL)"), "Precio de los dos" cotiza sin re-preguntar', () => {
+    assert.doesNotMatch(rValvolineDos, /¿Lo necesita mineral/i)
+    assert.match(rValvolineDos, /Valvoline/i)
+    assert.match(rValvolineDos, /Oferta válida por 12 horas/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

@@ -748,10 +748,16 @@ async function conversar(payload, ctx, acum) {
     const infoAc = analizarConsultaAceite(mensajes)
     const infoBat = analizarConsultaBateria(mensajes)
     const yaMostroListaAceite = quiereListaDivisas(ultimoCliente?.content, mensajes) && mensajes.some(m => m.message_type === 1 && /🛢️/.test(m.content || ''))
-    const yaOfrecioOpcionesMarcaAc = mensajes.slice(-4).some(m => m.message_type === 1 && /De esa marca tenemos disponible/i.test(m.content || ''))
+    const msgOpcionesMarcaAc = [...mensajes].reverse().find(m => m.message_type === 1 && /De esa marca tenemos disponible/i.test(m.content || ''))
+    const yaOfrecioOpcionesMarcaAc = Boolean(msgOpcionesMarcaAc)
+    ctx.yaOfrecioOpcionesMarcaAc = yaOfrecioOpcionesMarcaAc
     ctx.clienteDioViscosidadAceite = infoAc.dioViscosidad || yaMostroListaAceite || yaOfrecioOpcionesMarcaAc
     ctx.clienteDioBaseAceite = infoAc.dioBase || yaMostroListaAceite || yaOfrecioOpcionesMarcaAc
     ctx.clienteDioPresentacionAceite = infoAc.dioPresentacion || yaMostroListaAceite || yaOfrecioOpcionesMarcaAc
+    if (msgOpcionesMarcaAc && !infoAc.parcial?.viscosidad) {
+      const mTipoBot = String(msgOpcionesMarcaAc.content || '').match(/\b(\d{1,2}W-\d{2}(?:\s+(?:FULL[-\s]*)?(?:SEMI\s*SINT[EÉ]TICO|SINT[EÉ]TICO|MINERAL))?)\b/i)
+      if (mTipoBot) infoAc.parcial.viscosidad = mTipoBot[1].toUpperCase()
+    }
     ctx.aceiteParcial = infoAc.parcial
     ctx.cantidadCauchosPendiente = cantPendienteCau ? Number(cantPendienteCau) : undefined
     ctx.clienteDioCantidadCauchos = dioCantidadCauchosReal(ultimoCliente?.content, cantPrevMatch || cantBotPrevMatch)

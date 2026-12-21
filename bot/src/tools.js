@@ -1714,7 +1714,7 @@ export async function ejecutar(nombre, input, ctx) {
           preguntaUnidades: 'Puede revisar su foto y detalles en el enlace enviado arriba. ¿Cuál opción le interesa? 🙌',
         })
       }
-    } else if (!bat && !cantEfectiva && (!input.marca || ctx?.clienteDioPresentacionAceite === false || ctx?.clienteDioViscosidadAceite === false) && dispItems.length) {
+    } else if (!bat && !cantEfectiva && !ctx?.yaOfrecioOpcionesMarcaAc && (!input.marca || ctx?.clienteDioPresentacionAceite === false || ctx?.clienteDioViscosidadAceite === false) && dispItems.length) {
       const tiposDisp = [...new Set(dispItems.map(x => x.tipo).filter(Boolean))]
       const presDisp = [...new Set(dispItems.map(x => x.presentacion).filter(Boolean))]
       const faltaVisc = ctx?.clienteDioViscosidadAceite === false
@@ -1722,7 +1722,7 @@ export async function ejecutar(nombre, input, ctx) {
       const baseSinFull = tp => canonTokensTipoAceite(tp).filter(w => w !== 'FULL').join(' ')
       const soloSintYFull = tiposDisp.length > 1 && new Set(tiposDisp.map(baseSinFull)).size === 1 && tiposDisp.every(tp => canonTokensTipoAceite(tp).includes('SINTETICO'))
       const tiposEfectivos = soloSintYFull ? [tiposDisp.find(tp => !/FULL/i.test(tp)) || tiposDisp[0]] : tiposDisp
-      if (faltaVisc || tiposEfectivos.length > 1 || presDisp.length > 1) {
+      if (!ctx?.yaOfrecioOpcionesMarcaAc && (faltaVisc || tiposEfectivos.length > 1 || presDisp.length > 1)) {
         ctx.enlace = null
         const combosDisp = presDisp.filter(p => /^[4-8]\s*Litros$/i.test(p)).map(p => parseInt(p, 10)).sort((a, b) => a - b)
         const rangoCombos = combosDisp.length > 1 ? `${combosDisp.slice(0, -1).join(', ')} y ${combosDisp.at(-1)}` : String(combosDisp[0] || '')
@@ -1864,7 +1864,7 @@ export async function ejecutar(nombre, input, ctx) {
       } else {
         instruccionSeleccion = `El cliente eligió la marca exacta "${etiqM}" (${u.tipo}, ${u.presentacion}), que SÍ está disponible en tienda: escríbela exactamente como "${etiqM}" (sin alterar ninguna letra y sin repetir su precio) y responde además la otra consulta de su mensaje.`
       }
-    } else if (!bat && input.marca && dispRes.length > 1 && dispRes.length <= 4 && new Set(dispRes.map(x => `${x.tipo}|${x.presentacion}`)).size === 1) {
+    } else if (!bat && input.marca && dispRes.length > 1 && dispRes.length <= 4 && (ctx?.yaOfrecioOpcionesMarcaAc || new Set(dispRes.map(x => `${x.tipo}|${x.presentacion}`)).size === 1)) {
       if (ctx) ctx.enlace = null
       const yaEnvioListaAc = Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.some(m => /🛢️/.test(m))
       if (modoPrecio) {
