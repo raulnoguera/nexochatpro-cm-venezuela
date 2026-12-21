@@ -26,7 +26,7 @@ export const normMed = s => String(s || '').toUpperCase().replace(/\bLT(?=[123]\
 export const TIENE_MEDIDA_CAUCHO = /\b(?:LT)?[123]\d5[3-8][05]R?(?:1[2-9]|2[0-2])(?:[.,]5)?(?!\d)|\b(?:LT)?[123]\d{2}\s*[\/.\-R\s,*xX]\s*\d{2}[A-Z]?\s*[\/.\-R\s,*xX]*(?:RINN?G?S?\b|R)?\s*[12]\d(?:[.,]5)?(?!\d)|\b(?:RINN?G?S?|R)\s*(?:1[2-9]|2[0-2](?:[.,]5)?)\b[\s\S]{0,25}?\b(?:LT)?[123]\d{2}\s*[\/.\-,*]\s*\d{2}\b|\b(?:RINN?G?S?|R)\s*(?:1[2-9]|2[0-2])\s*[\s\/.\-,*]\s*[3-9]\d\s*[\s\/.\-,*]\s*[123]\d[05]\b|\b(?:RINN?G?S?)?\s*(?:1[2-9]|2[0-2])\s+[123]\d{2}\s*[\/.\-*,\s]\s*[3-9]\d\b|\b(?:1[2-9]|2[0-2])\s*[\/.\-*,]\s*[3-9]\d\s*[\/.\-*,]\s*[123]\d[05]\b|\b1[789]5\s*(?:[\/\-]\s*1[45]|(?:RINN?G?S?\b|R)\s*1[45])(?!\d)|\b3[0-9]\s*[xX*\/ ]\s*\d{1,2}(?:\s*[.,\/]\s*\d{1,2})?\s*[\/\-RxX*\s]*(?:RINN?G?S?\b|R)?\s*(?:1[4-9]|2[0-2])(?!\d)|\b(?:[5-9]|1[0-2])\s*\/\s*[05]0?\s*\/\s*(?:1[2-9]|2[02])\b|\b(?:(?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+(?:RINN?G?S?\b|R)?\s*(?:1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/i
 
 // Sugiere medidas disponibles más cercanas en el mismo rin cuando el cliente escribe una medida mal o agotada (ej. 170/13 o 170/65/13)
-export function sugerirMedidasCercanas(medidaTexto, tienda, max = 5) {
+export function sugerirMedidasCercanas(medidaTexto, tienda, max = 2) {
   const s = String(medidaTexto || '').toUpperCase().replace(/,/g, '.')
   let ancho = null, perfil = null, rin = null
   const m3 = s.match(/\b([123]\d{2})\s*[\/\-R\s]+\s*(\d{2})\s*[\/\-R\s]*(?:RIN\b|R)?\s*(\d{2}(?:\.5)?)\b/)
@@ -1363,12 +1363,12 @@ export async function ejecutar(nombre, input, ctx) {
     }
     let sugerencias = null
     if (!disp.length && input.medida && !input.marca && !input.codigo) {
-      const sug = sugerirMedidasCercanas(input.medida, tienda, 5)
+      const sug = sugerirMedidasCercanas(input.medida, tienda, 2)
       const medMostrar = String(input.medida).toUpperCase().replace(/R/i, '/')
       if (sug.medidas.length) {
         sugerencias = sug
         if (ctx && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'cauchos')) {
-          ctx.mensajeTotalCauchos = `No contamos con disponibilidad en la medida ${medMostrar} 🛞\n\nSi hubo algún detalle al escribirla o busca una opción similar en Rin ${sug.rin}, tenemos disponibles:\n${sug.medidas.map(m => `• ${m}`).join('\n')}\n\n¿Desea consultar el precio de alguna de estas medidas o verificar otra?`
+          ctx.mensajeTotalCauchos = `No contamos con disponibilidad en la medida ${medMostrar} 🛞\n\nSi hubo algún detalle al escribirla o busca una opción similar en Rin ${sug.rin}, tenemos disponibles:\n\n${sug.medidas.map(m => `• ${m}`).join('\n\n')}\n\n¿Desea consultar el precio de alguna de estas medidas o verificar otra?`
         }
       } else if (ctx && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'cauchos')) {
         ctx.mensajeTotalCauchos = `Por los momentos no contamos con disponibilidad en la medida ${medMostrar} 🛞\n\n¿Desea consultar alguna otra medida o algún otro producto? 🙌`

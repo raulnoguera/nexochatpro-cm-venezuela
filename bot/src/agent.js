@@ -1002,11 +1002,11 @@ async function conversar(payload, ctx, acum) {
     }
     const mIncomp = tMal.match(/^(?:(?:cauchos?|llantas?|medida)\s+)?([123]\d{2})\s*[\/\-R\s]+\s*(?:rings?\s*|r\s*)?(1[2-9]|2[0-2](?:[.,]5)?)\s*\??$/i)
     if (mIncomp) {
-      const sug = sugerirMedidasCercanas(tMal, ctx.tienda, 5)
+      const sug = sugerirMedidasCercanas(tMal, ctx.tienda, 2)
       const esPrimero = !mensajes.some(m => m.message_type === 1)
       const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
       if (sug.medidas.length) {
-        return `${pref}La medida ${mIncomp[1]}/${mIncomp[2]} está incompleta (la medida completa lleva 3 números, ej. ${sug.medidas[0]}, y aparece en el lateral del caucho) 🛞\n\nEn Rin ${sug.rin} tenemos disponibles medidas cercanas como:\n${sug.medidas.map(m => `• ${m}`).join('\n')}\n\n¿Cuál de estas medidas exactas necesita?`
+        return `${pref}La medida ${mIncomp[1]}/${mIncomp[2]} está incompleta (la medida completa lleva 3 números, ej. ${sug.medidas[0]}, y aparece en el lateral del caucho) 🛞\n\nEn Rin ${sug.rin} tenemos disponibles medidas cercanas como:\n\n${sug.medidas.map(m => `• ${m}`).join('\n\n')}\n\n¿Cuál de estas medidas exactas necesita?`
       }
       return `${pref}La medida ${mIncomp[1]}/${mIncomp[2]} parece incompleta (normalmente lleva 3 números, ej. 185/65/14, y aparece en el lateral del caucho) 🛞\n\n¿Me confirma la medida exacta completa?`
     }

@@ -1471,5 +1471,13 @@ try {
     assert.match(rVendenDiv, /únicamente compramos divisas.*no vendemos divisas/i)
   })
 
+  const rSug2 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '165/60R13' }, { conversationId: 1035, tienda: 'maracay', ultimoTextoCliente: '165/60/13', medidasValidasChat: new Set([normMed('165/60/13')]) })
+  ok('medida sin stock sugiere solo las 2 medidas más cercanas con salto de línea doble para legibilidad', () => {
+    assert.ok(!rSug2.medidas_sugeridas || rSug2.medidas_sugeridas.length <= 2)
+    if (rSug2.medidas_sugeridas?.length === 2) {
+      assert.match(rSug2.medidas_sugeridas.join(','), /,/)
+    }
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

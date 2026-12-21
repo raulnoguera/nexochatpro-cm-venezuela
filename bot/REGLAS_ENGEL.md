@@ -138,7 +138,7 @@ Este documento concentra **todas** las reglas, formatos exactos y correcciones v
 - **Envíos y delivery:** no mencionar Caracas ni el interior del país; basta con indicar que no se realizan envíos ni entregas a domicilio o delivery.
 - **Cauchos — formatos raros, LT, múltiples medidas y marca ausente:**
   - Reconocer formatos no estándar (`rin13 165 70`, `195,60,15`, `14/65/185`, `165*70*14`, `Rinn16 TDI 265/75`, `Caucho 14 175/70`, `r17 65 245`, `rin 15 60/ 195`, `31x10x15`, `31/10/15`, `305x70x17`, `29580R22.5`, `11/00/20`, `165/8514`, `LT`), y enviar la lista completa (sin filtrar solo por `LT`).
-  - Si escriben mal una medida o no existe en stock, sugerir medidas cercanas del mismo rin e indicar que la medida viene en el lateral del caucho.
+  - Si escriben mal una medida o no existe en stock, sugerir **únicamente las 2 medidas disponibles más cercanas** del mismo rin separadas con un salto de línea (`\n\n`) para mayor legibilidad, e indicar que la medida viene en el lateral del caucho.
   - Soportar varias medidas en un mismo mensaje (ej. `"265 y 285 75 r16"`, `"245/60/15 o 255/60/15"`).
   - Si piden una marca que no manejamos en esa medida (ej. Pirelli, Triangle, BF Goodrich) desde el primer mensaje o en cotización, aclarar primero que no contamos con esa marca en esa medida y luego mostrar las disponibles.
 - **Cotización de cauchos por cantidad (Bs y divisas):** mostrar primero el precio unitario y luego el monto total (en Bs `Monto total en Bs = ...` según tasa BCV/€ o BCV de hoy; en divisas `Monto total = ...` con `Oferta válida para pagos en divisas al contado` al final, sin repetirlo por marca). El precio de montura en descripciones de cauchos en Bs aplica el `%` general correspondiente.
