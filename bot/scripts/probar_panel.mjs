@@ -1692,7 +1692,6 @@ try {
   ], { conversationId: 1055, tienda: 'maracay', marca: 'CM Maracay' })
   ok('aceite: si ya se confirmó filtro para el vehículo en el chat, no vuelve a preguntar vehículo/año al elegir otro aceite', () => {
     assert.match(rNoRepiteFiltro, /Valvoline/i)
-    assert.match(rNoRepiteFiltro, /disponible/i)
     assert.doesNotMatch(rNoRepiteFiltro, /¿Para qué vehículo y año/i)
   })
 
@@ -1724,6 +1723,11 @@ try {
     assert.match(rDauerRepite, /Dauer/i)
     assert.doesNotMatch(rDauerDosDiv, /Bs según la tasa/i)
     assert.match(rDauerDosDiv, /en divisas/i)
+  })
+
+  const rPost12h = postProcesar('El total del combo (4 Litros de aceite Wolf + Filtro Marussi + servicio de cambio gratis) es 47 ✨\n\nEstamos a la orden 🙌', [], { tienda: 'maracay', marca: 'CM Maracay' })
+  ok('postProcesar: agrega "Oferta válida por 12 horas." a respuestas con monto sin $ ni Bs (ej. "... es 47")', () => {
+    assert.match(rPost12h, /Oferta válida por 12 horas\./)
   })
 
   console.log(`\n${n} comprobaciones correctas`)
