@@ -263,6 +263,12 @@ details summary{cursor:pointer;font-weight:700}
     <p class="muted">Baja un Excel con el código, el nombre del producto, la cantidad en existencia y si está disponible o agotado en ese sistema (una hoja por categoría), para comparar con el sistema de cada tienda.</p>
     <p><button class="sec" type="button" data-exp="cm">CM Maracay</button> <button class="sec" type="button" data-exp="master">Master Cauchos</button> <button class="sec" type="button" data-exp="caracas">CM Caracas</button></p>
   </div>
+  <div class="card" style="max-width:820px;margin-top:16px">
+    <h2 style="margin-top:0">Números sin respuesta automática (excepciones)</h2>
+    <p class="muted">Los números incluidos aquí no recibirán respuestas automáticas de Nexo; sus mensajes entrarán a Chatwoot para atención manual. Escribe uno por línea o separados por coma.</p>
+    <textarea id="exc-tels" rows="4" style="width:100%;max-width:460px;font-family:monospace" placeholder="Ej. 0414-1234567&#10;+584129876543"></textarea>
+    <p style="margin-top:8px"><button type="button" id="exc-guardar">Guardar excepciones</button> <span id="exc-msg" class="muted" style="margin-left:8px"></span></p>
+  </div>
 </section>
 </main></div>
 
@@ -409,6 +415,16 @@ const api = async (m, p, body, raw) => {
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No se pudo completar la acción.'); return j
 }
 document.addEventListener('click', async e => {
+  if (e.target.id === 'exc-guardar') {
+    const b = e.target, msg = $('#exc-msg')
+    b.disabled = true; msg.className = 'muted'; msg.textContent = 'Guardando…'
+    try {
+      const r = await api('PUT', '/excluidos', { numeros: $('#exc-tels').value })
+      $('#exc-tels').value = (r.numeros || []).join('\n')
+      msg.className = 'ok'; msg.textContent = `Guardado (${r.numeros.length} número${r.numeros.length === 1 ? '' : 's'})`
+    } catch (err) { msg.className = 'err'; msg.textContent = err.message } finally { b.disabled = false }
+    return
+  }
   const b = e.target.closest('[data-exp]'); if (!b) return
   b.disabled = true
   try {
@@ -521,6 +537,7 @@ document.addEventListener('click', e => {
 // ---------- inicio ----------
 async function cargarInicio() {
   cargarTasas()
+  api('GET', '/excluidos').then(ex => { if ($('#exc-tels')) $('#exc-tels').value = (ex.numeros || []).join('\n') }).catch(() => {})
   const [r, p] = await Promise.all([api('GET', '/resumen'), api('GET', '/uso/presupuesto').catch(() => null)])
   for (const c of Object.keys(NOMBRES)) $('#n-' + c).textContent = r.categorias[c].total
   const fecha = r.actualizado ? new Date(r.actualizado + 'T12:00').toLocaleDateString('es-VE', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'

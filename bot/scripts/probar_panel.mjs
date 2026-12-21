@@ -1532,5 +1532,17 @@ try {
     assert.match(postProcesar('Filtro Millard = 8\n---\n¿Desea algo más?'), /Oferta válida por 12 horas\.\n---\n¿Desea algo más\?/)
   })
 
+  const { esNumeroExcluido } = await import('../src/lista.js')
+  const rPutExc = await api('PUT', '/excluidos', { numeros: '0414-1234567\n+584129876543, 04141234567' })
+  const rGetExc = await api('GET', '/excluidos')
+  ok('lista de excepción de números en panel: guarda sin duplicados y normaliza últimos 10 dígitos', () => {
+    assert.equal(rPutExc.s, 200)
+    assert.equal(rGetExc.s, 200)
+    assert.deepEqual(rGetExc.j.numeros, ['0414-1234567', '+584129876543'])
+    assert.equal(esNumeroExcluido('+584141234567'), true)
+    assert.equal(esNumeroExcluido('0412-9876543'), true)
+    assert.equal(esNumeroExcluido('+584241112233'), false)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

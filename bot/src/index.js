@@ -4,7 +4,7 @@ import { responder } from './agent.js'
 import * as cw from './chatwoot.js'
 import { inventario, citas, servicios } from './store.js'
 import { tasaPara } from './tasa.js'
-import { montarLista } from './lista.js'
+import { montarLista, esNumeroExcluido } from './lista.js'
 import { montarMeta } from './meta.js'
 import { equipoDeBandeja, traspasar } from './equipos.js'
 import { motivoDeFreno } from './limites.js'
@@ -81,6 +81,7 @@ export function atiendeHumano(payload) {
 async function revisar() {
   for (const c of await cw.abiertas()) {
     if (!PERMITIDAS.has(c.inbox_id)) continue
+    if (esNumeroExcluido(c.meta?.sender?.phone_number || c.meta?.sender?.identifier)) continue
     const ultMsg = c.last_non_activity_message
     if (ultMsg?.message_type === 1 && ultMsg?.status === 'failed' && Date.now() / 1000 - (ultMsg.created_at || 0) < 3600) {
       alertarErrorEnvio(c, ultMsg).catch(e => console.error('Alerta envio:', e.message))

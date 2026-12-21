@@ -537,6 +537,22 @@ const AJUSTES_BASE = { servicios_compra: [], servicios_reglas: [], combo_detalle
 export const leerAjustes = () => {
   try { return { ...AJUSTES_BASE, ...JSON.parse(fs.readFileSync(path.join(dir, 'ajustes_web.json'), 'utf8')) } } catch { return { ...AJUSTES_BASE } }
 }
+const normTelExcluido = t => {
+  const d = String(t || '').replace(/\D/g, '')
+  return d.length >= 10 ? d.slice(-10) : d
+}
+export const leerExcluidos = () => {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(dir, 'numeros_excluidos.json'), 'utf8'))
+    return Array.isArray(raw?.numeros) ? raw.numeros : []
+  } catch { return [] }
+}
+export const esNumeroExcluido = tel => {
+  const n = normTelExcluido(tel)
+  if (n.length < 7) return false
+  const env = (process.env.BOT_NUMEROS_EXCLUIDOS || '').split(/[\n,;]+/).map(x => x.trim()).filter(Boolean)
+  return [...leerExcluidos(), ...env].some(x => normTelExcluido(x) === n)
+}
 // Servicios por marca o por marca + modelo: [{ marca, modelo?, servicios: [..] }]. Se suman a los generales (servicios_compra).
 const lineas = v => (Array.isArray(v) ? v : String(v ?? '').split('\n')).map(x => String(x).trim()).filter(Boolean)
 function validarReglas(r) {
@@ -1290,6 +1306,24 @@ export function montarLista(app) {
       escribir('ajustes_web.json', a)
       escribir('catalogo.json', aCatalogo({}))
       res.json(a)
+    } catch (e) { res.status(400).json({ error: e.message }) }
+  })
+  api.get('/excluidos', (_req, res) => res.json({ numeros: leerExcluidos() }))
+  api.put('/excluidos', express.json(), (req, res) => {
+    try {
+      const raw = req.body?.numeros
+      const lista = (Array.isArray(raw) ? raw : String(raw ?? '').split(/[\n,;]+/))
+        .map(x => String(x || '').trim())
+        .filter(Boolean)
+        .filter(x => normTelExcluido(x).length >= 7)
+      if (lista.length > 200) throw new Error('Máximo 200 números en la lista de excepción.')
+      const unicos = [], vistos = new Set()
+      for (const n of lista) {
+        const k = normTelExcluido(n)
+        if (!vistos.has(k)) { vistos.add(k); unicos.push(n) }
+      }
+      escribir('numeros_excluidos.json', { numeros: unicos })
+      res.json({ numeros: unicos })
     } catch (e) { res.status(400).json({ error: e.message }) }
   })
 
