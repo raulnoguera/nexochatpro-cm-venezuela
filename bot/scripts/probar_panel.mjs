@@ -1502,5 +1502,10 @@ try {
     assert.equal(ctxSpElige.mensajeTotalCauchos, '¡Sí, tenemos disponible la cantidad que solicita de los Sportrak SP716! ✅\n\nAtendemos por orden de llegada, puede consultar disponibilidad en cualquier momento por esta vía 🙌')
   })
 
+  const rIncluyeAlin = completarRespuesta('Alineación computarizada 3D 🔥\n\nCHEVROLET AVEO = 12', [{ message_type: 0, content: 'Incluye alineación?' }], { tienda: 'maracay', marca: 'CM Maracay' })
+  ok('si preguntan "¿Incluye alineación?", aclara primero que no incluye alineación y luego muestra el detalle de precios', () => {
+    assert.match(rIncluyeAlin, /^La compra de los cauchos no incluye alineación; ese servicio tiene un costo adicional:\n\nAlineación computarizada 3D/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

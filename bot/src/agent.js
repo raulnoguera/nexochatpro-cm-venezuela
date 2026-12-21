@@ -379,6 +379,10 @@ export function completarRespuesta(resp, payload, ctx) {
     const cierre = sedeDe(ctx).cierre
     if (cierre) out += `${SEP}${OTRA_CIUDAD.test(turno) ? 'Contamos con sedes en Maracay y Caracas 🙌\n\n' : ''}${cierre}`
   }
+  if (/\b(?:incluye|trae|lleva|viene\s+con)\s+(?:la\s+)?alineaci[oó]n\b/i.test(turno) && !/no incluye(?: la)? alineaci[oó]n/i.test(out)) {
+    const sepAlin = /Alineaci[oó]n computarizada/i.test(out) ? ':\n\n' : '. '
+    out = `La compra de los cauchos no incluye alineación; ese servicio tiene un costo adicional${sepAlin}${out}`
+  }
   return out
 }
 
@@ -1230,7 +1234,11 @@ async function conversar(payload, ctx, acum) {
         if (/\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(norm(ultimoCliente?.content))) {
           return 'En nuestros servicios de taller aplica exactamente el mismo monto tanto para pagos en bolívares (a tasa oficial BCV/€) como para pagos en divisas 🙌'
         }
-        return ctx.mensajeServicioOficial
+        const pregIncluyeAlin = /\b(?:incluye|trae|lleva|viene\s+con)\s+(?:la\s+)?alineaci[oó]n\b/i.test(ultimoCliente?.content || '')
+        const prefAlin = pregIncluyeAlin && !/no incluye(?: la)? alineaci[oó]n/i.test(ctx.mensajeServicioOficial)
+          ? 'La compra de los cauchos no incluye alineación; ese servicio tiene un costo adicional:\n\n'
+          : ''
+        return `${prefAlin}${ctx.mensajeServicioOficial}`
       }
       let textoFinal = ctx?.enlace ? sinMarkdown(texto).replace(/^.*https?:\/\/\S*catalogo\.html\S*.*$/gm, '') : sinMarkdown(texto)
       textoFinal = textoFinal.replace(/¿(Perfecto|Excelente|Genial|Claro|Listo)!/gi, '¡$1!')
