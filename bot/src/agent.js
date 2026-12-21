@@ -363,7 +363,7 @@ export function postProcesar(texto, payload = []) {
   return t
 }
 
-const DIV_CAMBIO_RE = /\b(comprando\s+(?:divisas?|d[o\u00f3]lares?|euros?|efectivo|verdes)|compran\s+(?:divisas?|d[o\u00f3]lares?|euros?|efectivo|verdes|[$])|compra\s+de\s+divisas?|(?:a|en)\s+c[o\u00f3]mo\s+(?:est[a\u00e1][ns]?\s+)?(?:comprando|compando|comparando|cambiando|el\s+\$)|(?:a|en)\s+cu[a\u00e1]nto\s+(?:est[a\u00e1][ns]?\s+)?(?:comprando|compando|comparando|cambiando)|(?:est[a\u00e1][ns]?|siguen|sigue|andan)\s+(?:comprando|compando|comparando|cambiando)|cambio\s+de\s+divisas?|cambiar\s+(?:\d+\s*(?:d[o\u00f3]lares?|euros?|usdt|verdes|\$)|divisas?|d[o\u00f3]lares?|euros?|usdt|efectivo|verdes)|disponen\s+para\s+cambiar|vendo\s+(?:\d+|divisas?|d[o\u00f3]lares?|usdt))/i
+const DIV_CAMBIO_RE = /\b(comprando\s+(?:divisas?|d[o\u00f3]lares?|euros?|efectivo|verdes)|compran\s+(?:divisas?|d[o\u00f3]lares?|euros?|efectivo|verdes|[$])|cambian\s+(?:divisas?|d[o\u00f3]lares?|euros?|efectivo|verdes|[$])|compra\s+de\s+divisas?|(?:a|en)\s+c[o\u00f3]mo\s+(?:est[a\u00e1][ns]?\s+)?(?:comprando|compando|comparando|cambiando|el\s+\$)|(?:a|en)\s+cu[a\u00e1]nto\s+(?:est[a\u00e1][ns]?\s+)?(?:comprando|compando|comparando|cambiando)|(?:est[a\u00e1][ns]?|siguen|sigue|andan)\s+(?:comprando|compando|comparando|cambiando)|cambio\s+de\s+divisas?|cambiar\s+(?:\d+\s*(?:d[o\u00f3]lares?|euros?|usdt|verdes|\$)|divisas?|d[o\u00f3]lares?|euros?|usdt|efectivo|verdes)|disponen\s+para\s+cambiar|vendo\s+(?:\d+|divisas?|d[o\u00f3]lares?|usdt))/i
 
 // Completa la respuesta con lo que el cliente pidi\u00f3 y el modelo omiti\u00f3 (0 tokens):
 // 1) Cashea (aunque lo escriban mal) junto a una consulta de producto: primero el precio y luego lo de Cashea (en CM remite a Master).
@@ -748,9 +748,10 @@ async function conversar(payload, ctx, acum) {
     const infoAc = analizarConsultaAceite(mensajes)
     const infoBat = analizarConsultaBateria(mensajes)
     const yaMostroListaAceite = quiereListaDivisas(ultimoCliente?.content, mensajes) && mensajes.some(m => m.message_type === 1 && /🛢️/.test(m.content || ''))
-    ctx.clienteDioViscosidadAceite = infoAc.dioViscosidad || yaMostroListaAceite
-    ctx.clienteDioBaseAceite = infoAc.dioBase || yaMostroListaAceite
-    ctx.clienteDioPresentacionAceite = infoAc.dioPresentacion || yaMostroListaAceite
+    const yaOfrecioOpcionesMarcaAc = mensajes.slice(-4).some(m => m.message_type === 1 && /De esa marca tenemos disponible/i.test(m.content || ''))
+    ctx.clienteDioViscosidadAceite = infoAc.dioViscosidad || yaMostroListaAceite || yaOfrecioOpcionesMarcaAc
+    ctx.clienteDioBaseAceite = infoAc.dioBase || yaMostroListaAceite || yaOfrecioOpcionesMarcaAc
+    ctx.clienteDioPresentacionAceite = infoAc.dioPresentacion || yaMostroListaAceite || yaOfrecioOpcionesMarcaAc
     ctx.aceiteParcial = infoAc.parcial
     ctx.cantidadCauchosPendiente = cantPendienteCau ? Number(cantPendienteCau) : undefined
     ctx.clienteDioCantidadCauchos = dioCantidadCauchosReal(ultimoCliente?.content, cantPrevMatch || cantBotPrevMatch)
@@ -1282,7 +1283,7 @@ async function conversar(payload, ctx, acum) {
         textoFinal = textoFinal.replace(/[^\n.?!]*\b(?:puedo reservar|reservar(?:te|le)?(?:\s+\d+)?\s+(?:cauchos?|bater[ií]as?|aceites?|unidades?|para ti)|apartar(?:te|le)?\s+(?:los?|las?|el|la))\b[^\n]*/gi, 'Puede acercarse directamente a nuestra tienda para su compra e instalación 🙌')
       }
       let limpioFinal = sinCierreRepetido(textoFinal.replace(/\n{3,}/g, '\n\n').trim(), payload, ctx)
-      if (!mensajes.some(m => m.message_type === 1) && !/^Gracias por comunicarte/i.test(limpioFinal) && !/^(?:🛞|🔋BATERIAS|🛢|Alineaci[oó]n|CADA MONTURA|REVISION DE TREN|S[ií] tenemos filtro|Estamos a la orden|Art[ií]culos disponibles)/iu.test(limpioFinal)) {
+      if (!mensajes.some(m => m.message_type === 1) && !/^Gracias por comunicarte/i.test(limpioFinal) && !/^(?:🛞|🔋BATERIAS|🛢|Alineaci[oó]n|CADA MONTURA|REVISION DE TREN|S[ií] tenemos filtro|Estamos a la orden|Art[ií]culos disponibles|La compra de los cauchos no incluye alineaci[oó]n)/iu.test(limpioFinal) && !/\b(?:incluye|trae|lleva|viene\s+con)\s+(?:la\s+)?alineaci[oó]n\b/i.test(ultimoCliente?.content || '')) {
         limpioFinal = `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n${limpioFinal}`
       }
       return conEnlace(limpioFinal, payload, ctx)

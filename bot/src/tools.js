@@ -1651,7 +1651,7 @@ export async function ejecutar(nombre, input, ctx) {
       }
       const vendibles = r.filter(x => usdDe(x, tienda) > 0 && disponibilidad(x.stock, tienda).estado === 'disponible')
       if (vendibles.length) r = vendibles
-      if (!input.marca && ctx?.ultimoContextoAceite && ctx?.ultimoTextoCliente) {
+      if (!input.marca && ctx?.ultimoTextoCliente && (ctx?.ultimoContextoAceite || !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'aceites'))) {
         const mAuto = detectarMarcaEnTexto(ctx.ultimoTextoCliente, r.flatMap(x => [x.linea ? `${x.marca} ${x.linea}` : '', x.marca]))
         if (mAuto) {
           input = { ...input, marca: mAuto }

@@ -1631,5 +1631,16 @@ try {
     assert.match(rAtf4, /🛢️ ATF-4/)
   })
 
+  const rCambianDolares = await responder([{ message_type: 0, content: 'Cambian dolares?' }], { conversationId: 1050, tienda: 'maracay', marca: 'CM Maracay' })
+  const rTasaPostCanal = await responder([
+    { message_type: 0, content: 'Cambian dolares?' },
+    { message_type: 1, content: rCambianDolares },
+    { message_type: 0, content: 'En cuanto esta la tasa?' },
+  ], { conversationId: 1051, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('divisas: "Cambian dolares?" envía canal y seguimiento "En cuanto esta la tasa?" remite al link', () => {
+    assert.match(rCambianDolares, /whatsapp\.com\/channel\//)
+    assert.match(rTasaPostCanal, /Debe ingresar al link enviado/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
