@@ -1655,5 +1655,11 @@ try {
     assert.match(rValvolineDos, /Oferta válida por 12 horas/)
   })
 
+  const rFiltroAveo2004 = await ejecutar('buscar_filtros', { tienda: 'maracay', vehiculo_modelo: 'Aveo', anio: 2004 }, { enComboAceite: true })
+  ok('filtros: tolerancia ±1 año con referencia única encuentra Aveo 2004 (ML-3387)', () => {
+    assert.ok(!rFiltroAveo2004.sin_datos_compatibilidad)
+    assert.ok(rFiltroAveo2004.compatibilidad?.referencias_millard?.includes('ML-3387'))
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

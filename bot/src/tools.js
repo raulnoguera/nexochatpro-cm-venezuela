@@ -1903,16 +1903,22 @@ export async function ejecutar(nombre, input, ctx) {
     let compatFiltro = null
     if (input.vehiculo_marca || input.vehiculo_modelo) {
       const toksMod = String(input.vehiculo_modelo || '').split(/\s+/).map(norm).filter(Boolean)
-      const buscarCompat = (toks, conMarca) => compatibilidadFiltros().filter(c => {
+      const buscarCompat = (toks, conMarca, tolAnio = 0) => compatibilidadFiltros().filter(c => {
         if (conMarca && input.vehiculo_marca && !norm(c.marca).includes(norm(input.vehiculo_marca))) return false
         if (toks.length && !toks.every(tk => norm(`${c.marca} ${c.modelo} ${c.motor || ''}`).includes(tk))) return false
-        if (input.anio && !((c.desde || 0) <= input.anio && input.anio <= (c.hasta || 9999))) return false
+        if (input.anio && !(((c.desde || 0) - tolAnio) <= input.anio && input.anio <= ((c.hasta || 9999) + tolAnio))) return false
         return true
       })
       let filas = buscarCompat(toksMod, true)
       // Versiones comerciales (ej. «Optra Limited», «Aveo LT») que el catálogo Millard agrupa bajo el modelo base: se reintenta quitando palabras del final
       for (let k = toksMod.length - 1; !filas.length && k >= 1; k--) filas = buscarCompat(toksMod.slice(0, k), true)
       if (!filas.length && input.vehiculo_marca && toksMod.length) filas = buscarCompat(toksMod.slice(0, 1), false)
+      // Tolerancia segura de ±1 año (ej. Aveo 2004 vs catálogo 2005-2011) solo si todas las coincidencias cercanas comparten la misma referencia
+      if (!filas.length && input.anio) {
+        const filasTol = buscarCompat(toksMod, true, 1)
+        const refsTol = new Set(filasTol.map(c => norm(c.referencia)).filter(Boolean))
+        if (refsTol.size === 1) filas = filasTol
+      }
       if (input.motor && filas.length) {
         const porMotor = filas.filter(c => norm(c.motor).includes(norm(input.motor)))
         if (porMotor.length) filas = porMotor
