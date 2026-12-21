@@ -1564,5 +1564,19 @@ try {
     assert.match(rIncompFrase, /• \d{3}\/\d{2}\/13/)
   })
 
+  const { sugerirMedidasCercanas } = await import('../src/tools.js')
+  await api('POST', '/cauchos/items', { marca: 'Habilead', medida: '185/14 CARGA', usd: 62, cm: 4, mc: 2 })
+  await api('POST', '/cauchos/items', { marca: 'Habilead', medida: '7.00R15', usd: 95, cm: 4, mc: 2 })
+  await api('POST', '/cauchos/items', { marca: 'Habilead', medida: '185/65R15', usd: 48, cm: 4, mc: 2 })
+  await api('POST', '/cauchos/items', { marca: 'Habilead', medida: '195/65R15', usd: 50, cm: 4, mc: 2 })
+  const sugCarga = sugerirMedidasCercanas('175/14', 'maracay', 2)
+  const sugMetrica15 = sugerirMedidasCercanas('175/64/15', 'maracay', 2)
+  ok('sugerirMedidasCercanas conserva "CARGA" intacto (nunca "CA/GA") y prioriza medidas métricas sobre 7.00/15', () => {
+    assert.ok(sugCarga.medidas.includes('185/14 CARGA'))
+    assert.ok(!sugCarga.medidas.some(m => /CA\/GA/i.test(m)))
+    assert.ok(sugMetrica15.medidas.every(m => /^\d{3}\/\d{2}\/15$/.test(m)))
+    assert.ok(!sugMetrica15.medidas.includes('7.00/15'))
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

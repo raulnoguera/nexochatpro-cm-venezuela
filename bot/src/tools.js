@@ -12,6 +12,7 @@ const MAX_CAUCHOS = 14        // el protocolo de la tienda lista TODAS las opcio
 const WEB = (process.env.WEB_URL || 'https://cmvenezuela.com').replace(/\/$/, '')
 // Enlace a la web con esos mismos productos: se agrega después del mensaje con precios (ver agent.js)
 const enlaceWeb = (cat, params, tienda) => `${WEB}/catalogo.html?${new URLSearchParams({ ciudad: tienda, cat, ...params })}`
+const fmtMedSlash = s => String(s || "").replace(/(\d)R(?=\d)/i, "$1/")
 const unico = (rs, campo) => { const v = [...new Set(rs.map(r => r[campo]).filter(Boolean))]; return v.length === 1 ? v[0] : null }
 // Años de garantía de un caucho según la columna GARANTIA del inventario («5», «3 Años»); null si no hay dato o está en meses
 const garantiaAnios = x => {
@@ -43,8 +44,8 @@ export function sugerirMedidasCercanas(medidaTexto, tienda, max = 2) {
     if (!x.medida || unicas.has(x.medida)) continue
     const pm = String(x.medida).match(/^(\d{3})\/(\d{2})/)
     const a = pm ? Number(pm[1]) : null, p = pm ? Number(pm[2]) : null
-    const dist = (ancho && a ? Math.abs(a - ancho) * 2 : 0) + (perfil && p ? Math.abs(p - perfil) : 0)
-    unicas.set(x.medida, { med: x.medida.replace(/R/i, '/'), dist, a: a || 999, p: p || 999 })
+    const dist = (ancho ? (a ? Math.abs(a - ancho) * 2 : 9999) : 0) + (perfil ? (p ? Math.abs(p - perfil) : 500) : 0)
+    unicas.set(x.medida, { med: fmtMedSlash(x.medida), dist, a: a || 999, p: p || 999 })
   }
   const medidas = [...unicas.values()]
     .sort((x, y) => x.dist - y.dist || x.a - y.a || x.p - y.p || x.med.localeCompare(y.med, 'es', { numeric: true }))
@@ -78,8 +79,8 @@ export function sugerirMedidaMalEscrita(texto, tienda) {
     if (vistos.has(x.medida)) continue
     vistos.add(x.medida)
     const da = dist1(aRaw, ax), db = dist1(bRaw, bx), dc = dist1(cRaw, cx)
-    if (da + db + dc <= 1) cands.push({ medida: x.medida.replace(/R/i, '/'), score: da + db + dc })
-    else if (bx === bRaw && cx === cRaw) cands.push({ medida: x.medida.replace(/R/i, '/'), score: 2 + Math.abs(Number(aRaw) - Number(ax)) / 100 })
+    if (da + db + dc <= 1) cands.push({ medida: fmtMedSlash(x.medida), score: da + db + dc })
+    else if (bx === bRaw && cx === cRaw) cands.push({ medida: fmtMedSlash(x.medida), score: 2 + Math.abs(Number(aRaw) - Number(ax)) / 100 })
   }
   cands.sort((p, q) => p.score - q.score)
   if (!cands.length) return null
@@ -1046,7 +1047,7 @@ export async function ejecutar(nombre, input, ctx) {
     let cantPedidaSinMarca = 0
     if (input.cantidad && !input.marca && !input.codigo && r.length > 1) {
       const medUnicaPre = unico(r.map(x => ({ m: x.medida })), 'm')
-      const titPre = medUnicaPre ? `🛞 ${medUnicaPre.replace(/R/i, '/')}` : ''
+      const titPre = medUnicaPre ? `🛞 ${fmtMedSlash(medUnicaPre)}` : ''
       const yaMostroEstaMedida = !Array.isArray(ctx?.mensajesBot) || (Boolean(titPre) && ctx.mensajesBot.some(c => c.includes(titPre)))
       if (yaMostroEstaMedida) {
         const q = Math.floor(Number(input.cantidad))
@@ -1171,7 +1172,7 @@ export async function ejecutar(nombre, input, ctx) {
     const conFactura = pideFacturaFiscal(ctx), pieFis = pieFiscal(conFactura)
     if ((input.marca || input.codigo) && cantCauchos && disp.length >= 1 && disp.every(x => x.cantidad_impar_no_permitida) && ctx) {
       const tasaHoy = await tasaPara(t.moneda_bs)
-      const medTxt = (disp[0].medida || '').replace(/R/i, '/')
+      const medTxt = fmtMedSlash(disp[0].medida)
       const op0 = disp[0].cantidad_impar_no_permitida.opciones_en_par[0]
       const qPar = op0?.cantidad || 2
       const etqTasaP = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : (esMaster ? 'tasa dólar BCV' : 'tasa BCV')
@@ -1222,7 +1223,7 @@ export async function ejecutar(nombre, input, ctx) {
         const yaCotizoEsaOpcion = Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.slice(-4).some(m => m.includes(`-${nom(u)}`) && /Total monto en Bs|Monto total/i.test(m))
         ctx.mensajeTotalCauchos = yaCotizoEsaOpcion
           ? `¡Sí, tenemos disponible la cantidad que solicita de los ${nom(u)}! ✅\n\nAtendemos por orden de llegada, puede consultar disponibilidad en cualquier momento por esta vía 🙌`
-          : `Sí disponemos la cantidad requerida ✅\n---\n🛞 ${(u.medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad' : 'unidades'})\n\n${q > 1 && (modoCau === 'bs' || modoCau === 'divisas') ? '' : `MARCA: ${nom(u)}\n\n`}${bloquePrecio1}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\nAtendemos por orden de llegada, puede consultar disponibilidad en cualquier momento por esta vía 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
+          : `Sí disponemos la cantidad requerida ✅\n---\n🛞 ${fmtMedSlash(u.medida)} (${q} ${q === 1 ? 'unidad' : 'unidades'})\n\n${q > 1 && (modoCau === 'bs' || modoCau === 'divisas') ? '' : `MARCA: ${nom(u)}\n\n`}${bloquePrecio1}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\nAtendemos por orden de llegada, puede consultar disponibilidad en cualquier momento por esta vía 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
       }
     } else if ((input.marca || input.codigo) && cantCauchos && disp.length === 1 && disp[0].stock_insuficiente_para_cantidad) {
       const u = disp[0], info = u.stock_insuficiente_para_cantidad, qSol = info.cantidad_solicitada, qDisp = info.disponibles
@@ -1231,7 +1232,7 @@ export async function ejecutar(nombre, input, ctx) {
       const totUsd = qDisp > 1 ? totDisp?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
       const tasaHoy = await tasaPara(t.moneda_bs)
       const lineaPrecio = bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t, conFactura })
-      const avisoDisp = `No contamos con las ${qSol} unidades de ${nom(u)} (${(u.medida || '').replace(/R/i, '/')}); por los momentos solo ${qDisp === 1 ? 'queda 1 unidad disponible' : `quedan ${qDisp} unidades disponibles`} de esa marca.`
+      const avisoDisp = `No contamos con las ${qSol} unidades de ${nom(u)} (${fmtMedSlash(u.medida)}); por los momentos solo ${qDisp === 1 ? 'queda 1 unidad disponible' : `quedan ${qDisp} unidades disponibles`} de esa marca.`
       // Armar lista filtrada con los cauchos de la misma medida que SÍ tienen >= qSol unidades disponibles
       const mismaMed = agrupaModelos(inventario().filter(x => enCiudad(x, tienda) && normMed(x.medida) === normMed(u.medida)), tienda)
         .filter(x => usdDe(x, tienda) > 0 && (x._stock_grupo ?? stockTotalCiudad(x.stock, tienda)) >= qSol)
@@ -1249,7 +1250,7 @@ export async function ejecutar(nombre, input, ctx) {
           return b
         }
         const sufD = esMaster ? '$' : ''
-        const titAlt = !esDiv && esMaster ? `🛞 ${(u.medida || '').replace(/R/i, '/')}\n${SUB_MASTER_BS}` : `🛞 ${(u.medida || '').replace(/R/i, '/')}`
+        const titAlt = !esDiv && esMaster ? `🛞 ${fmtMedSlash(u.medida)}\n${SUB_MASTER_BS}` : `🛞 ${fmtMedSlash(u.medida)}`
         const pieAlt = esDiv
           ? 'Oferta válida por 12 horas.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.'
           : pieListaBs(t, esMaster)
@@ -1261,7 +1262,7 @@ export async function ejecutar(nombre, input, ctx) {
         const soloPreguntaDisp = Boolean(ctx?.ultimoTextoCliente && /\b(tienen|tiene|hay|quedan|queda|disponib\w*)\b/i.test(ctx.ultimoTextoCliente) && !/\b(preci\w*|cuant\w*|cuesta|vale|cotiz\w*|quiero|necesito|dame|llevo|me llevo|comprar|pagar|divisas?|bolivares?|bs)\b/i.test(ctx.ultimoTextoCliente))
         ctx.mensajeTotalCauchos = soloPreguntaDisp
           ? `${avisoDisp}\n---\n${bloqueAlternativas}`
-          : `${avisoDisp}\n---\n🛞 ${(u.medida || '').replace(/R/i, '/')} (${qDisp} ${qDisp === 1 ? 'unidad' : 'unidades'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\n${bloqueAlternativas}`
+          : `${avisoDisp}\n---\n🛞 ${fmtMedSlash(u.medida)} (${qDisp} ${qDisp === 1 ? 'unidad' : 'unidades'})\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\n${bloqueAlternativas}`
       }
     } else if ((input.marca || input.codigo) && cantCauchos && disp.some(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida) && disp.filter(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida).length > 1 && ctx) {
       const dispCant = disp.filter(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida)
@@ -1293,8 +1294,8 @@ export async function ejecutar(nombre, input, ctx) {
       }).join(soloBsVarios || soloDivVarios ? '\n\n' : '\n')
       ctx.enlace = null
       const encab = todosConfirmados
-        ? `Sí disponemos la cantidad requerida ✅\n---\n🛞 ${(dispCant[0].medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad' : 'unidades'})`
-        : `🛞 ${(dispCant[0].medida || '').replace(/R/i, '/')} — opciones disponibles en ${nomBase(dispCant[0])}:`
+        ? `Sí disponemos la cantidad requerida ✅\n---\n🛞 ${fmtMedSlash(dispCant[0].medida)} (${q} ${q === 1 ? 'unidad' : 'unidades'})`
+        : `🛞 ${fmtMedSlash(dispCant[0].medida)} — opciones disponibles en ${nomBase(dispCant[0])}:`
       const pieTasaFinal = soloBsVarios ? `\n\nPrecio en Bs según la ${etqTasa} de hoy` : ''
       const pieDivVarios = soloDivVarios ? '\n\nOferta válida para pagos en divisas al contado' : ''
       ctx.mensajeTotalCauchos = `${encab}\n\n${lineasC}${pieDivVarios}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaFinal}\n---\n¿Cuál de estas opciones prefiere? 🙌`
@@ -1312,9 +1313,9 @@ export async function ejecutar(nombre, input, ctx) {
           ? `Precio unitario = ${refBs}${esMaster ? '$' : ''}\nMonto en Bs = ${fmtBsHoy(refBs * multU * tasaHoy.rate)}`
           : `${bloquePrecioCotizacion({ modo: modoUnit, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, conFactura })} (por unidad)`
         const pieTasaU = modoUnit === 'bs' && tasaHoy?.rate > 0 ? `\n\nPrecio en Bs según la ${etqTasaU} de hoy` : ''
-        ctx.mensajeTotalCauchos = `🛞 ${(u.medida || '').replace(/R/i, '/')}\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaU}\n---\n¿Cuántas unidades necesita para confirmarle disponibilidad y el monto total? 🙌${notaPar}`
+        ctx.mensajeTotalCauchos = `🛞 ${fmtMedSlash(u.medida)}\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaU}\n---\n¿Cuántas unidades necesita para confirmarle disponibilidad y el monto total? 🙌${notaPar}`
       } else if (ctx.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'cauchos')) {
-        ctx.mensajeTotalCauchos = `Excelente elección: caucho ${nom(u)} (${(u.medida || '').replace(/R/i, '/')}) 🙌\n\n¿Cuántas unidades necesita para confirmarle disponibilidad y su monto total?${notaPar}`
+        ctx.mensajeTotalCauchos = `Excelente elección: caucho ${nom(u)} (${fmtMedSlash(u.medida)}) 🙌\n\n¿Cuántas unidades necesita para confirmarle disponibilidad y su monto total?${notaPar}`
       }
     } else if ((input.marca || input.codigo) && !cantCauchos && disp.length > 1 && disp.length <= 4 && ctx) {
       const modoUnit = modoCotizacionPedido(ctx.ultimoTextoCliente, { monedaPreferida: ctx.monedaPreferidaCliente })
@@ -1334,14 +1335,14 @@ export async function ejecutar(nombre, input, ctx) {
         }).join('\n\n')
         const pieDivU = soloDivU ? '\n\nOferta válida para pagos en divisas al contado' : ''
         const pieTasaU = soloBsU ? `\n\nPrecio en Bs según la ${etqTasaU} de hoy` : ''
-        ctx.mensajeTotalCauchos = `🛞 ${(disp[0].medida || '').replace(/R/i, '/')} (por unidad)\n\n${lineasU}${pieDivU}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaU}\n---\n¿Qué cantidad necesita y cuál de los modelos prefiere? 🙌`
+        ctx.mensajeTotalCauchos = `🛞 ${fmtMedSlash(disp[0].medida)} (por unidad)\n\n${lineasU}${pieDivU}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaU}\n---\n¿Qué cantidad necesita y cuál de los modelos prefiere? 🙌`
       } else if (ctx.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'cauchos')) {
-        ctx.mensajeTotalCauchos = `Excelente elección: tenemos ${disp.length} opciones disponibles en ${nomBase(disp[0])} (${(disp[0].medida || '').replace(/R/i, '/')}):\n\n${disp.map(u => `-${nom(u)}${u.venta_minima === 'solo_en_par' ? ' (venta en pares: 2, 4, 6…)' : ''}`).join('\n')}\n\n¿Cuál modelo le interesa y cuántas unidades necesita? 🙌`
+        ctx.mensajeTotalCauchos = `Excelente elección: tenemos ${disp.length} opciones disponibles en ${nomBase(disp[0])} (${fmtMedSlash(disp[0].medida)}):\n\n${disp.map(u => `-${nom(u)}${u.venta_minima === 'solo_en_par' ? ' (venta en pares: 2, 4, 6…)' : ''}`).join('\n')}\n\n¿Cuál modelo le interesa y cuántas unidades necesita? 🙌`
       }
     }
     let listas = {}
     if (!cantCauchos && !input.marca && !input.codigo && med && disp.length) {
-      const medSlash = med.replace(/R/i, '/')
+      const medSlash = fmtMedSlash(med)
       const sufD = esMaster ? '$' : ''
       const incluye = incluyeCaucho
       const pieUsd = 'Oferta válida por 12 horas.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.'
@@ -1411,7 +1412,7 @@ export async function ejecutar(nombre, input, ctx) {
     let sugerencias = null
     if (!disp.length && input.medida && !input.marca && !input.codigo) {
       const sug = sugerirMedidasCercanas(input.medida, tienda, 2)
-      const medMostrar = String(input.medida).toUpperCase().replace(/R/i, '/')
+      const medMostrar = fmtMedSlash(String(input.medida).toUpperCase())
       if (sug.medidas.length) {
         sugerencias = sug
         if (ctx && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'cauchos')) {
