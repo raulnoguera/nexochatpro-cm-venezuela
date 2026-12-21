@@ -1705,5 +1705,26 @@ try {
     assert.doesNotMatch(rEligeFiltro, /-QUALID/i)
   })
 
+  const rDauerRepite = await responder([
+    { message_type: 0, content: 'Dame precio en divisa' },
+    { message_type: 1, content: '🛢️ 15W-40 MINERAL\nIncluye: 5 Litros + filtro + servicio de cambio gratis\n\n-Dauer (galón) = 50\n-Dauer = 52' },
+    { message_type: 0, content: 'Dauer' },
+    { message_type: 1, content: 'De esa marca tenemos disponible Dauer (galón) o Dauer (15W-40 MINERAL) 🙌 ¿Cuál prefiere?' },
+    { message_type: 0, content: 'Dauer' },
+  ], { conversationId: 1057, tienda: 'maracay', marca: 'CM Maracay' })
+  const rDauerDosDiv = await responder([
+    { message_type: 0, content: 'Dame precio en divisa' },
+    { message_type: 1, content: '🛢️ 15W-40 MINERAL\nIncluye: 5 Litros + filtro + servicio de cambio gratis\n\n-Dauer (galón) = 50\n-Dauer = 52' },
+    { message_type: 0, content: 'Dauer' },
+    { message_type: 1, content: 'De esa marca tenemos disponible Dauer (galón) o Dauer (15W-40 MINERAL) 🙌 ¿Cuál prefiere?' },
+    { message_type: 0, content: 'Dame precio de los dos' },
+  ], { conversationId: 1058, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceite: si repite la marca tras pregunta galón/normal cotiza ambos, y "Dame precio de los dos" respeta divisas previas', () => {
+    assert.doesNotMatch(rDauerRepite, /¿Cuál prefiere\?/)
+    assert.match(rDauerRepite, /Dauer/i)
+    assert.doesNotMatch(rDauerDosDiv, /Bs según la tasa/i)
+    assert.match(rDauerDosDiv, /en divisas/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

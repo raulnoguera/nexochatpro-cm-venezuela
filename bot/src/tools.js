@@ -883,7 +883,7 @@ function modoCotizacionPedido(textoCliente, { esCauchoConCantidad = false, moned
   const n = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
   const pideBs = /\b(bs|bolivar\w*|ves|bcv|tasa|pago\s*movil|punto|transferencia|biopago)\b/.test(n)
   const pideDiv = /\$/.test(raw) || /\b(divis\w*|dolar\w*|usd|efectivo|verdes|zelle|binance|usdt)\b/.test(n)
-  const pideAmbos = (pideBs && pideDiv) || /\b(ambos|los\s+dos|las\s+dos\s+monedas)\b/.test(n)
+  const pideAmbos = (pideBs && pideDiv) || /\b(las\s+dos\s+monedas|en\s+(?:ambas|las\s+dos))\b/.test(n) || (!monedaPreferida && /\b(ambos|los\s+dos)\b/.test(n) && !/\b(?:precio|monto|cu[aá]nto)\s+de\s+los\s+dos\b/.test(n))
   const pidePrecio = /\b(preci\w*|mont\w*|cuant\w*|cotiz\w*|total\w*|saldr\w*|sale|salen|vale|valen|cuesta|cuestan|quedaria\w*|queda|quedan|a\s+como)\b/.test(n)
   if (pideAmbos) return 'ambos'
   if (pideBs && !pideDiv) return 'bs'
@@ -1878,10 +1878,17 @@ export async function ejecutar(nombre, input, ctx) {
           if (modoPrecio === 'bs' && tasaHoy?.rate > 0) {
             return `-${etiqM} = ${refBs}${esMaster ? '$' : ''}\nMonto en Bs = ${fmtBsHoy(refBs * tasaHoy.rate)}`
           }
+          if (modoPrecio === 'divisas') {
+            return `-${etiqM} = ${u.pagando_en_dolares_usd}${esMaster ? '$' : ''}`
+          }
           const lp = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, enLinea: true })
           return `-${etiqM}\n${lp}`
         }).join('\n\n')
-        const pieTasaA = modoPrecio === 'bs' && tasaHoy?.rate > 0 ? `\n\nPrecio en Bs según la ${etqTasaA} de hoy` : ''
+        const pieTasaA = modoPrecio === 'bs' && tasaHoy?.rate > 0
+          ? `\n\nPrecio en Bs según la ${etqTasaA} de hoy`
+          : modoPrecio === 'divisas'
+            ? '\n\nOferta válida para pagos en divisas al contado'
+            : ''
         if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${dispRes[0].tipo} (${dispRes[0].presentacion})\n\n${lineasA}\n\nOferta válida por 12 horas.${pieTasaA}`
       } else if (!yaEnvioListaAc && dispItems.length) {
         listas = armarListasAceites(dispItems, tienda, t, dispRes[0].tipo, dispRes[0].presentacion, esMaster)
