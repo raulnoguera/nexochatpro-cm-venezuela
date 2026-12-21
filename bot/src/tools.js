@@ -1194,8 +1194,9 @@ export async function ejecutar(nombre, input, ctx) {
       const tasaHoy = await tasaPara(t.moneda_bs)
       const refUnit = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
       const etqTasa = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : 'tasa BCV'
-      const bloquePrecio1 = q > 1 && modoCau === 'bs' && tasaHoy > 0
-        ? `-${nom(u)} = ${refUnit}${esMaster ? '$' : ''}\n\nMonto total en Bs = ${fmtBs(totBs * tasaHoy)} Bs\n\nPrecio calculado según la ${etqTasa} de hoy`
+      const mult1 = conFactura ? 1.16 : 1
+      const bloquePrecio1 = q > 1 && modoCau === 'bs' && tasaHoy?.rate > 0
+        ? `-${nom(u)} = ${refUnit}${esMaster ? '$' : ''}\n\nMonto total en Bs = ${fmtBsHoy(totBs * mult1 * tasaHoy.rate)} Bs\n\nPrecio calculado según la ${etqTasa} de hoy`
         : q > 1 && modoCau === 'divisas'
           ? `-${nom(u)} = ${u.pagando_en_dolares_usd}${esMaster ? '$' : ''}\n\nMonto total = ${totUsd}${esMaster ? '$' : ''}\n\nOferta válida para pagos en divisas al contado`
           : `${q > 1 && modoCau !== 'divisas' ? `Precio unitario = ${refUnit}${esMaster ? '$' : ''} (${etqTasa})\n` : ''}${bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t, conFactura })}`
@@ -1247,8 +1248,9 @@ export async function ejecutar(nombre, input, ctx) {
       const tasaHoy = await tasaPara(t.moneda_bs)
       const todosConfirmados = disp.every(x => x.disponibilidad_cantidad === 'confirmada')
       const etqTasa = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : 'tasa BCV'
-      const soloBsVarios = todosConfirmados && q > 1 && modoCau === 'bs' && tasaHoy > 0
+      const soloBsVarios = todosConfirmados && q > 1 && modoCau === 'bs' && tasaHoy?.rate > 0
       const soloDivVarios = todosConfirmados && q > 1 && modoCau === 'divisas'
+      const multV = conFactura ? 1.16 : 1
       const lineasC = disp.map(u => {
         if (u.cantidad_impar_no_permitida) {
           const op = u.cantidad_impar_no_permitida.opciones_en_par[0]
@@ -1259,10 +1261,10 @@ export async function ejecutar(nombre, input, ctx) {
         const totUsd = q > 1 ? u.totales?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
         const refUnit = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
         if (soloBsVarios) {
-          return `-${nom(u)} = ${refUnit}${esMaster ? '$' : ''}\n\nMonto total en Bs = ${fmtBs(totBs * tasaHoy)} Bs`
+          return `-${nom(u)}\nPrecio unitario = ${refUnit}${esMaster ? '$' : ''}\nTotal monto en Bs = ${fmtBsHoy(totBs * multV * tasaHoy.rate)}`
         }
         if (soloDivVarios) {
-          return `-${nom(u)} = ${u.pagando_en_dolares_usd}${esMaster ? '$' : ''}\n\nMonto total = ${totUsd}${esMaster ? '$' : ''}`
+          return `-${nom(u)} = ${u.pagando_en_dolares_usd}${esMaster ? '$' : ''}\n\nMonto total = ${fmtUsdIva(totUsd * multV)}${esMaster ? '$' : ''}`
         }
         const lp = bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t, enLinea: true, conFactura })
         const prefUnit = q > 1 && modoCau !== 'divisas' ? `Unitario = ${refUnit}${esMaster ? '$' : ''} · ` : ''
@@ -1272,12 +1274,9 @@ export async function ejecutar(nombre, input, ctx) {
       const encab = todosConfirmados
         ? `Sí disponemos la cantidad requerida ✅\n---\n🛞 ${(disp[0].medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad' : 'unidades'})`
         : `🛞 ${(disp[0].medida || '').replace(/R/i, '/')} — opciones disponibles en ${nomBase(disp[0])}:`
-      const pieTasaVarios = soloBsVarios
-        ? `\n\nPrecio calculado según la ${etqTasa} de hoy`
-        : soloDivVarios
-          ? '\n\nOferta válida para pagos en divisas al contado'
-          : ''
-      ctx.mensajeTotalCauchos = `${encab}\n\n${lineasC}${pieTasaVarios}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\n¿Cuál de estas opciones prefiere? 🙌`
+      const pieTasaFinal = soloBsVarios ? `\n\nPrecio en Bs según la ${etqTasa} de hoy` : ''
+      const pieDivVarios = soloDivVarios ? '\n\nOferta válida para pagos en divisas al contado' : ''
+      ctx.mensajeTotalCauchos = `${encab}\n\n${lineasC}${pieDivVarios}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaFinal}\n---\n¿Cuál de estas opciones prefiere? 🙌`
     } else if ((input.marca || input.codigo) && !cantCauchos && disp.length === 1 && ctx) {
       const u = disp[0]
       const notaPar = u.venta_minima === 'solo_en_par' ? '\n(Este modelo está disponible para venta en cantidades pares: 2, 4, 6…).' : ''

@@ -1479,5 +1479,16 @@ try {
     }
   })
 
+  await api('POST', '/cauchos/items', { marca: 'Sportrak', modelo: 'SP716', medida: '165/65R13', usd: 35, bs: 37, cm: 4, mc: 2 })
+  await api('POST', '/cauchos/items', { marca: 'Sportrak', modelo: 'SP778', medida: '165/65R13', usd: 35, bs: 37, cm: 4, mc: 2 })
+  const ctxSp2 = { conversationId: 1036, tienda: 'maracay', ultimoTextoCliente: 'Sportrak, quiero 2', clienteDioCantidadCauchos: true }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '165/65R13', marca: 'Sportrak', cantidad: 2 }, ctxSp2)
+  ok('cotización múltiple por cantidad en Bs separa opciones con salto de línea y pone la tasa BCV una sola vez al final', () => {
+    assert.match(ctxSp2.mensajeTotalCauchos, /-Sportrak SP716\nPrecio unitario = 37\nTotal monto en Bs = /)
+    assert.match(ctxSp2.mensajeTotalCauchos, /\n\n-Sportrak SP778\nPrecio unitario = 37\nTotal monto en Bs = /)
+    assert.match(ctxSp2.mensajeTotalCauchos, /No incluye IVA\n\nPrecio en Bs según la tasa BCV\/€ de hoy\n---/)
+    assert.equal((ctxSp2.mensajeTotalCauchos.match(/según la tasa BCV/g) || []).length, 1)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
