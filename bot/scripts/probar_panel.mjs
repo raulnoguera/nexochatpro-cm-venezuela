@@ -1490,5 +1490,17 @@ try {
     assert.equal((ctxSp2.mensajeTotalCauchos.match(/según la tasa BCV/g) || []).length, 1)
   })
 
+  const ctxSpElige = {
+    conversationId: 1037,
+    tienda: 'maracay',
+    ultimoTextoCliente: 'Sportrak SP716',
+    cantidadCauchosPendiente: 2,
+    mensajesBot: [ctxSp2.mensajeTotalCauchos],
+  }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '165/65R13', marca: 'Sportrak SP716' }, ctxSpElige)
+  ok('al elegir una opción ya cotizada ("Sportrak SP716"), confirma disponibilidad de la cantidad y recuerda atención por orden de llegada', () => {
+    assert.equal(ctxSpElige.mensajeTotalCauchos, '¡Sí, tenemos disponible la cantidad que solicita de los Sportrak SP716! ✅\n\nAtendemos por orden de llegada, puede consultar disponibilidad en cualquier momento por esta vía 🙌')
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

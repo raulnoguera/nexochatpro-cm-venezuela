@@ -1202,7 +1202,10 @@ export async function ejecutar(nombre, input, ctx) {
           : `${q > 1 && modoCau !== 'divisas' ? `Precio unitario = ${refUnit}${esMaster ? '$' : ''} (${etqTasa})\n` : ''}${bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t, conFactura })}`
       if (ctx) {
         ctx.enlace = null
-        ctx.mensajeTotalCauchos = `Sí disponemos la cantidad requerida ✅\n---\n🛞 ${(u.medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad' : 'unidades'})\n\n${q > 1 && (modoCau === 'bs' || modoCau === 'divisas') ? '' : `MARCA: ${nom(u)}\n\n`}${bloquePrecio1}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\nPuede acercarse directamente a nuestra tienda para su compra e instalación 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
+        const yaCotizoEsaOpcion = Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.slice(-4).some(m => m.includes(`-${nom(u)}`) && /Total monto en Bs|Monto total/i.test(m))
+        ctx.mensajeTotalCauchos = yaCotizoEsaOpcion
+          ? `¡Sí, tenemos disponible la cantidad que solicita de los ${nom(u)}! ✅\n\nAtendemos por orden de llegada, puede consultar disponibilidad en cualquier momento por esta vía 🙌`
+          : `Sí disponemos la cantidad requerida ✅\n---\n🛞 ${(u.medida || '').replace(/R/i, '/')} (${q} ${q === 1 ? 'unidad' : 'unidades'})\n\n${q > 1 && (modoCau === 'bs' || modoCau === 'divisas') ? '' : `MARCA: ${nom(u)}\n\n`}${bloquePrecio1}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\nAtendemos por orden de llegada, puede consultar disponibilidad en cualquier momento por esta vía 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
       }
     } else if ((input.marca || input.codigo) && cantCauchos && disp.length === 1 && disp[0].stock_insuficiente_para_cantidad) {
       const u = disp[0], info = u.stock_insuficiente_para_cantidad, qSol = info.cantidad_solicitada, qDisp = info.disponibles

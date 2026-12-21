@@ -669,6 +669,8 @@ async function conversar(payload, ctx, acum) {
   const idxPrevC = previosAntesUlt.map(m => m.message_type).lastIndexOf(0)
   const turnoBotPrevio = previosAntesUlt.slice(idxPrevC + 1).filter(m => m.message_type === 1)
   const cantPrevMatch = clientesPrevios.length >= 2 ? String(clientesPrevios.at(-2).content || '').trim().match(SOLO_CANTIDAD_CAUCHOS) : null
+  const cantBotPrevMatch = turnoBotPrevio.map(m => String(m.content || '').match(/🛞\s*[^\n]+\((\d+)\s+unidad/i)).find(Boolean)
+  const cantPendienteCau = cantPrevMatch?.[1] || cantBotPrevMatch?.[1]
   // Verificación de pagos / comprobantes (0 tokens): si dice solo "para verificar" preguntamos qué desea verificar; si dice pago/binance/zelle/pago móvil -> remitir a caja
   if (ultimoCliente) {
     const tVer = String(ultimoCliente.content || '').trim(), nVer = norm(tVer)
@@ -738,8 +740,8 @@ async function conversar(payload, ctx, acum) {
     ctx.clienteDioBaseAceite = infoAc.dioBase || yaMostroListaAceite
     ctx.clienteDioPresentacionAceite = infoAc.dioPresentacion || yaMostroListaAceite
     ctx.aceiteParcial = infoAc.parcial
-    ctx.cantidadCauchosPendiente = cantPrevMatch ? Number(cantPrevMatch[1]) : undefined
-    ctx.clienteDioCantidadCauchos = dioCantidadCauchosReal(ultimoCliente?.content, cantPrevMatch)
+    ctx.cantidadCauchosPendiente = cantPendienteCau ? Number(cantPendienteCau) : undefined
+    ctx.clienteDioCantidadCauchos = dioCantidadCauchosReal(ultimoCliente?.content, cantPrevMatch || cantBotPrevMatch)
     ctx.monedaPreferidaCliente = detectarMonedaPreferida(clientesPrevios)
     ctx.ultimoTextoCliente = ultimoCliente?.content || ''
     ctx.yaMostroAlineacion = mensajes.some(m => m.message_type === 1 && /Alineaci[oó]n computarizada 3D/i.test(m.content || ''))
