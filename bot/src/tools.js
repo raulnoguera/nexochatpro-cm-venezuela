@@ -1193,7 +1193,7 @@ export async function ejecutar(nombre, input, ctx) {
       const totUsd = q > 1 ? u.totales?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
       const tasaHoy = await tasaPara(t.moneda_bs)
       const refUnit = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
-      const etqTasa = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : 'tasa BCV'
+      const etqTasa = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : (esMaster ? 'tasa dólar BCV' : 'tasa BCV')
       const mult1 = conFactura ? 1.16 : 1
       const bloquePrecio1 = q > 1 && modoCau === 'bs' && tasaHoy?.rate > 0
         ? `-${nom(u)} = ${refUnit}${esMaster ? '$' : ''}\n\nMonto total en Bs = ${fmtBsHoy(totBs * mult1 * tasaHoy.rate)} Bs\n\nPrecio calculado según la ${etqTasa} de hoy`
@@ -1250,7 +1250,7 @@ export async function ejecutar(nombre, input, ctx) {
       const q = Math.floor(Number(cantCauchos))
       const tasaHoy = await tasaPara(t.moneda_bs)
       const todosConfirmados = disp.every(x => x.disponibilidad_cantidad === 'confirmada')
-      const etqTasa = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : 'tasa BCV'
+      const etqTasa = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : (esMaster ? 'tasa dólar BCV' : 'tasa BCV')
       const soloBsVarios = todosConfirmados && q > 1 && modoCau === 'bs' && tasaHoy?.rate > 0
       const soloDivVarios = todosConfirmados && q > 1 && modoCau === 'divisas'
       const multV = conFactura ? 1.16 : 1
@@ -1288,10 +1288,37 @@ export async function ejecutar(nombre, input, ctx) {
       if (modoUnit) {
         const tasaHoy = await tasaPara(t.moneda_bs)
         const refBs = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
-        const lineaPrecio = bloquePrecioCotizacion({ modo: modoUnit, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, conFactura })
-        ctx.mensajeTotalCauchos = `🛞 ${(u.medida || '').replace(/R/i, '/')}\n\nMARCA: ${nom(u)}\n\n${lineaPrecio} (por unidad)\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}\n---\n¿Cuántas unidades necesita para confirmarle disponibilidad y el monto total? 🙌${notaPar}`
+        const etqTasaU = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : (esMaster ? 'tasa dólar BCV' : 'tasa BCV')
+        const multU = conFactura ? 1.16 : 1
+        const lineaPrecio = modoUnit === 'bs' && tasaHoy?.rate > 0
+          ? `Precio unitario = ${refBs}${esMaster ? '$' : ''}\nMonto en Bs = ${fmtBsHoy(refBs * multU * tasaHoy.rate)}`
+          : `${bloquePrecioCotizacion({ modo: modoUnit, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, conFactura })} (por unidad)`
+        const pieTasaU = modoUnit === 'bs' && tasaHoy?.rate > 0 ? `\n\nPrecio en Bs según la ${etqTasaU} de hoy` : ''
+        ctx.mensajeTotalCauchos = `🛞 ${(u.medida || '').replace(/R/i, '/')}\n\nMARCA: ${nom(u)}\n\n${lineaPrecio}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaU}\n---\n¿Cuántas unidades necesita para confirmarle disponibilidad y el monto total? 🙌${notaPar}`
       } else if (ctx.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'cauchos')) {
         ctx.mensajeTotalCauchos = `Excelente elección: caucho ${nom(u)} (${(u.medida || '').replace(/R/i, '/')}) 🙌\n\n¿Cuántas unidades necesita para confirmarle disponibilidad y su monto total?${notaPar}`
+      }
+    } else if ((input.marca || input.codigo) && !cantCauchos && disp.length > 1 && disp.length <= 4 && ctx) {
+      const modoUnit = modoCotizacionPedido(ctx.ultimoTextoCliente, { monedaPreferida: ctx.monedaPreferidaCliente })
+      ctx.enlace = null
+      if (modoUnit) {
+        const tasaHoy = await tasaPara(t.moneda_bs)
+        const etqTasaU = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : (esMaster ? 'tasa dólar BCV' : 'tasa BCV')
+        const multU = conFactura ? 1.16 : 1
+        const soloBsU = modoUnit === 'bs' && tasaHoy?.rate > 0
+        const soloDivU = modoUnit === 'divisas'
+        const lineasU = disp.map(u => {
+          const refBs = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
+          const parTxt = u.venta_minima === 'solo_en_par' ? ' (venta en pares: 2, 4, 6…)' : ''
+          if (soloBsU) return `-${nom(u)}${parTxt}\nPrecio unitario = ${refBs}${esMaster ? '$' : ''}\nMonto en Bs = ${fmtBsHoy(refBs * multU * tasaHoy.rate)}`
+          if (soloDivU) return `-${nom(u)}${parTxt} = ${fmtUsdIva(u.pagando_en_dolares_usd * multU)}${esMaster ? '$' : ''}`
+          return `-${nom(u)}${parTxt}: ${bloquePrecioCotizacion({ modo: modoUnit, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, enLinea: true, conFactura })}`
+        }).join('\n\n')
+        const pieDivU = soloDivU ? '\n\nOferta válida para pagos en divisas al contado' : ''
+        const pieTasaU = soloBsU ? `\n\nPrecio en Bs según la ${etqTasaU} de hoy` : ''
+        ctx.mensajeTotalCauchos = `🛞 ${(disp[0].medida || '').replace(/R/i, '/')} (por unidad)\n\n${lineasU}${pieDivU}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaU}\n---\n¿Qué cantidad necesita y cuál de los modelos prefiere? 🙌`
+      } else if (ctx.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'cauchos')) {
+        ctx.mensajeTotalCauchos = `Excelente elección: tenemos ${disp.length} opciones disponibles en ${nomBase(disp[0])} (${(disp[0].medida || '').replace(/R/i, '/')}):\n\n${disp.map(u => `-${nom(u)}${u.venta_minima === 'solo_en_par' ? ' (venta en pares: 2, 4, 6…)' : ''}`).join('\n')}\n\n¿Cuál modelo le interesa y cuántas unidades necesita? 🙌`
       }
     }
     let listas = {}

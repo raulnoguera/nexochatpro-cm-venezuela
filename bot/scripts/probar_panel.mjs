@@ -1507,5 +1507,14 @@ try {
     assert.match(rIncluyeAlin, /^La compra de los cauchos no incluye alineación; ese servicio tiene un costo adicional:\n\nAlineación computarizada 3D/)
   })
 
+  const ctxSpBsSinCant = { conversationId: 1038, tienda: 'maracay', marca: 'Master Cauchos', ultimoTextoCliente: 'No gracias, quiero pagar en Bs, en Sportrak' }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '165/65R13', marca: 'Sportrak' }, ctxSpBsSinCant)
+  ok('marca con varios modelos pidiendo Bs sin cantidad muestra referencia, monto en Bs, Oferta válida por 12 horas y tasa dólar BCV en Master', () => {
+    assert.match(ctxSpBsSinCant.mensajeTotalCauchos, /Precio unitario = \d+\$/)
+    assert.match(ctxSpBsSinCant.mensajeTotalCauchos, /Monto en Bs = /)
+    assert.match(ctxSpBsSinCant.mensajeTotalCauchos, /Oferta válida por 12 horas\./)
+    assert.match(ctxSpBsSinCant.mensajeTotalCauchos, /Precio en Bs según la tasa dólar BCV de hoy/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
