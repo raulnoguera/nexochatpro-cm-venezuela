@@ -1661,5 +1661,25 @@ try {
     assert.ok(rFiltroAveo2004.compatibilidad?.referencias_millard?.includes('ML-3387'))
   })
 
+  const rShellElige = await responder([
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Shell (galón) = 57\n-Shell = 59' },
+    { message_type: 0, content: 'Shell' },
+  ], { conversationId: 1053, tienda: 'maracay', marca: 'CM Maracay' })
+  const rMillardTotalBs = await responder([
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Shell (galón) = 57\n-Shell = 59' },
+    { message_type: 0, content: 'Shell' },
+    { message_type: 1, content: rShellElige },
+    { message_type: 0, content: 'Shell normal' },
+    { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su CHEVROLET AVEO (2004) en las siguientes marcas ✅\n\n-FC\n-MILLARD\n\nSi desea marca Millard debe cancelar 2 adicionales.' },
+    { message_type: 0, content: 'Perfecto, quiero con marca millard\nCuánto es el total en bs' },
+  ], { conversationId: 1054, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('CM Maracay aceite: Shell pregunta galón vs normal, y total con Millard calcula en Bs a tasa BCV/€ sin signo $', () => {
+    assert.match(rShellElige, /Shell \(galón\) o Shell/)
+    assert.doesNotMatch(rMillardTotalBs, /\$/)
+    assert.match(rMillardTotalBs, /61/)
+    assert.match(rMillardTotalBs, /BCV\/€/)
+    assert.match(rMillardTotalBs, /Oferta válida por 12 horas/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
