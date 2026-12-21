@@ -1905,8 +1905,13 @@ export async function ejecutar(nombre, input, ctx) {
           })
         }
       } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'aceites')) {
-        const opts = dispRes.map(u => (u.linea && !normSrv(u.marca).includes(normSrv(u.linea)) ? `${u.marca} ${u.linea}` : u.marca)).join(' o ')
-        ctx.mensajeTotalCauchos = `De esa marca tenemos disponible ${opts} (${dispRes[0].tipo}) 🙌 ¿Cuál prefiere?`
+        const esComboVar = /^[4-8]\s*Litros$/i.test(dispRes[0]?.presentacion || '')
+        if (esComboVar && !ctx?.filtroYaConfirmado) {
+          ctx.mensajeTotalCauchos = `Excelente elección (${dispRes[0].marca.split('(')[0].trim()}) 🙌 Para verificar la disponibilidad del filtro incluido en el combo, ¿me indica por favor la marca, modelo y año de su vehículo?`
+        } else {
+          const opts = dispRes.map(u => (u.linea && !normSrv(u.marca).includes(normSrv(u.linea)) ? `${u.marca} ${u.linea}` : u.marca)).join(' o ')
+          ctx.mensajeTotalCauchos = `De esa marca tenemos disponible ${opts} (${dispRes[0].tipo}) 🙌 ¿Cuál prefiere?`
+        }
       }
     }
 

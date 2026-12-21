@@ -1670,14 +1670,16 @@ try {
     { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Shell (galón) = 57\n-Shell = 59' },
     { message_type: 0, content: 'Shell' },
     { message_type: 1, content: rShellElige },
-    { message_type: 0, content: 'Shell normal' },
+    { message_type: 0, content: 'Aveo 2004' },
     { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su CHEVROLET AVEO (2004) en las siguientes marcas ✅\n\n-FC\n-MILLARD\n\nSi desea marca Millard debe cancelar 2 adicionales.' },
     { message_type: 0, content: 'Perfecto, quiero con marca millard\nCuánto es el total en bs' },
   ], { conversationId: 1054, tienda: 'maracay', marca: 'CM Maracay' })
-  ok('CM Maracay aceite: Shell pregunta galón vs normal, y total con Millard calcula en Bs a tasa BCV/€ sin signo $', () => {
-    assert.match(rShellElige, /Shell \(galón\) o Shell/)
+  ok('CM Maracay aceite: Shell pregunta directo vehículo/año, y total con Millard muestra ambas opciones en Bs a tasa BCV/€ sin signo $', () => {
+    assert.match(rShellElige, /marca, modelo y año de su vehículo/i)
+    assert.doesNotMatch(rShellElige, /¿Cuál prefiere\?/)
     assert.doesNotMatch(rMillardTotalBs, /\$/)
-    assert.match(rMillardTotalBs, /61/)
+    assert.match(rMillardTotalBs, /Shell \(galón\) = 59/)
+    assert.match(rMillardTotalBs, /Shell = 61/)
     assert.match(rMillardTotalBs, /CON FILTRO MILLARD/)
     assert.match(rMillardTotalBs, /BCV\/€/)
     assert.match(rMillardTotalBs, /Oferta válida por 12 horas/)
@@ -1704,13 +1706,6 @@ try {
     assert.doesNotMatch(rEligeFiltro, /-QUALID/i)
   })
 
-  const rDauerRepite = await responder([
-    { message_type: 0, content: 'Dame precio en divisa' },
-    { message_type: 1, content: '🛢️ 15W-40 MINERAL\nIncluye: 5 Litros + filtro + servicio de cambio gratis\n\n-Dauer (galón) = 50\n-Dauer = 52' },
-    { message_type: 0, content: 'Dauer' },
-    { message_type: 1, content: 'De esa marca tenemos disponible Dauer (galón) o Dauer (15W-40 MINERAL) 🙌 ¿Cuál prefiere?' },
-    { message_type: 0, content: 'Dauer' },
-  ], { conversationId: 1057, tienda: 'maracay', marca: 'CM Maracay' })
   const rDauerDosDiv = await responder([
     { message_type: 0, content: 'Dame precio en divisa' },
     { message_type: 1, content: '🛢️ 15W-40 MINERAL\nIncluye: 5 Litros + filtro + servicio de cambio gratis\n\n-Dauer (galón) = 50\n-Dauer = 52' },
@@ -1718,11 +1713,10 @@ try {
     { message_type: 1, content: 'De esa marca tenemos disponible Dauer (galón) o Dauer (15W-40 MINERAL) 🙌 ¿Cuál prefiere?' },
     { message_type: 0, content: 'Dame precio de los dos' },
   ], { conversationId: 1058, tienda: 'maracay', marca: 'CM Maracay' })
-  ok('aceite: si repite la marca tras pregunta galón/normal cotiza ambos, y "Dame precio de los dos" respeta divisas previas', () => {
-    assert.doesNotMatch(rDauerRepite, /¿Cuál prefiere\?/)
-    assert.match(rDauerRepite, /Dauer/i)
+  ok('aceite: "Dame precio de los dos" respeta divisas previas', () => {
     assert.doesNotMatch(rDauerDosDiv, /Bs según la tasa/i)
-    assert.match(rDauerDosDiv, /en divisas/i)
+    assert.match(rDauerDosDiv, /50/)
+    assert.match(rDauerDosDiv, /52/)
   })
 
   const rPost12h = postProcesar('El total del combo (4 Litros de aceite Wolf + Filtro Marussi + servicio de cambio gratis) es 47 ✨\n\nEstamos a la orden 🙌', [], { tienda: 'maracay', marca: 'CM Maracay' })
