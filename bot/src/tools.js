@@ -1868,13 +1868,18 @@ export async function ejecutar(nombre, input, ctx) {
       if (ctx) ctx.enlace = null
       const yaEnvioListaAc = Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.some(m => /🛢️/.test(m))
       if (modoPrecio) {
+        const etqTasaA = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : (esMaster ? 'tasa dólar BCV' : 'tasa BCV')
         const lineasA = dispRes.map(u => {
           const etiqM = u.linea && !normSrv(u.marca).includes(normSrv(u.linea)) ? `${u.marca} ${u.linea}` : u.marca
           const refBs = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
+          if (modoPrecio === 'bs' && tasaHoy?.rate > 0) {
+            return `-${etiqM} = ${refBs}${esMaster ? '$' : ''}\nMonto en Bs = ${fmtBsHoy(refBs * tasaHoy.rate)}`
+          }
           const lp = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, enLinea: true })
-          return `-${etiqM}: ${lp}`
-        }).join('\n')
-        if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${dispRes[0].tipo} (${dispRes[0].presentacion})\n\n${lineasA}\n\nOferta válida por 12 horas.`
+          return `-${etiqM}\n${lp}`
+        }).join('\n\n')
+        const pieTasaA = modoPrecio === 'bs' && tasaHoy?.rate > 0 ? `\n\nBs según la ${etqTasaA} de hoy` : ''
+        if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${dispRes[0].tipo} (${dispRes[0].presentacion})\n\n${lineasA}\n\nOferta válida por 12 horas.${pieTasaA}`
       } else if (!yaEnvioListaAc && dispItems.length) {
         listas = armarListasAceites(dispItems, tienda, t, dispRes[0].tipo, dispRes[0].presentacion, esMaster)
         const clave = `aceites:${dispRes[0].tipo}|${dispRes[0].presentacion}`

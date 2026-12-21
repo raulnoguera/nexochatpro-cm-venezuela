@@ -1173,31 +1173,45 @@ async function conversar(payload, ctx, acum) {
   if (ctx?.tienda && ultimoCliente && /\b(total|cu[aá]nto|bs|bol[ií]vares)\b/i.test(txtTurnoCliente || '')) {
     const msgAdic = [...mensajes].reverse().find(m => m.message_type === 1 && /si desea marca\s+([a-z0-9]+)\s+debe cancelar\s+(\d+)\s+adicional/i.test(m.content || ''))
     const mAd = msgAdic && String(msgAdic.content || '').match(/si desea marca\s+([a-z0-9]+)\s+debe cancelar\s+(\d+)\s+adicional/i)
-    if (mAd && new RegExp(`\\b${mAd[1]}\\b`, 'i').test(txtTurnoCliente)) {
+    const histRecienteCli = mensajes.slice(-6).filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
+    if (mAd && new RegExp(`\\b${mAd[1]}\\b`, 'i').test(`${txtTurnoCliente} ${histRecienteCli}`)) {
       const adic = Number(mAd[2])
       const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || ''))
-      const mRef = ultLista && String(ultLista.content || '').match(/(?:Referencia|=)\s*(\d+(?:[.,]\d+)?)/i)
       const histClienteAc = mensajes.filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
       const hitsLineas = ultLista ? String(ultLista.content || '').split('\n').filter(l => l.startsWith('-')) : []
-      let baseRef = null, marcaAc = null
+      let itemsMatch = []
       for (const l of hitsLineas) {
         const mm = l.match(/^-([^=]+)=\s*(\d+(?:[.,]\d+)?)/)
         if (mm && histClienteAc.toLowerCase().includes(mm[1].trim().split('(')[0].trim().toLowerCase())) {
-          if (/gal[oó]n/i.test(mm[1]) === /gal[oó]n/i.test(histClienteAc)) { marcaAc = mm[1].trim(); baseRef = Number(mm[2].replace(',', '.')); break }
-          if (baseRef === null) { marcaAc = mm[1].trim(); baseRef = Number(mm[2].replace(',', '.')) }
+          itemsMatch.push({ marca: mm[1].trim(), ref: Number(mm[2].replace(',', '.')) })
         }
       }
-      if (baseRef === null && mRef) baseRef = Number(mRef[1].replace(',', '.'))
-      if (baseRef > 0) {
+      if (itemsMatch.length > 1 && /\b(gal[oó]n|normal|litro|botella)\b/i.test(histClienteAc)) {
+        const quiereGalon = /\bgal[oó]n\b/i.test(histClienteAc)
+        const filtrado = itemsMatch.filter(it => /\bgal[oó]n\b/i.test(it.marca) === quiereGalon)
+        if (filtrado.length) itemsMatch = filtrado
+      }
+      if (!itemsMatch.length && ultLista) {
+        const mRef = String(ultLista.content || '').match(/(?:Referencia|=)\s*(\d+(?:[.,]\d+)?)/i)
+        if (mRef) itemsMatch.push({ marca: null, ref: Number(mRef[1].replace(',', '.')) })
+      }
+      if (itemsMatch.length) {
         const t = tiendas()[ctx.tienda]
         const esMaster = /master/i.test(ctx.marca || '')
         const mon = esMaster || t?.moneda_bs !== 'EUR' ? 'USD' : 'EUR'
         const tasa = await tasaPara(mon).catch(() => null)
-        const totalRef = baseRef + adic
         const etqTasa = mon === 'EUR' ? 'tasa BCV/€' : 'tasa dólar BCV'
         const fmtBs = n => (Math.trunc(n * 100) / 100).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-        const lineaBs = tasa?.rate > 0 ? `\nMonto en Bs = ${fmtBs(totalRef * tasa.rate)} Bs según la ${etqTasa} de hoy` : ''
-        return `Total del combo${marcaAc ? ` ${marcaAc}` : ''} con filtro ${mAd[1].toUpperCase()} (+${adic}):\n\nReferencia = ${totalRef}${esMaster ? '$' : ''}${lineaBs}\n\nOferta válida por 12 horas.`
+        const cabList = (ultLista && String(ultLista.content || '').match(/(🛢️[^\n]+)/))?.[1] || '🛢️ Combo de aceite'
+        const presList = !/\(\d+\s*Litros\)/i.test(cabList) && ctx.aceiteParcial?.presentacion ? ` (${ctx.aceiteParcial.presentacion})` : ''
+        const bloques = itemsMatch.map(it => {
+          const totalRef = it.ref + adic
+          const nom = it.marca || 'Combo'
+          const linBs = tasa?.rate > 0 ? `\nMonto en Bs = ${fmtBs(totalRef * tasa.rate)}` : ''
+          return `-${nom} = ${totalRef}${esMaster ? '$' : ''}${linBs}`
+        }).join('\n\n')
+        const pieTasa = tasa?.rate > 0 ? `\n\nBs según la ${etqTasa} de hoy` : ''
+        return `${cabList}${presList}\n\n${bloques}\n\nCON FILTRO ${mAd[1].toUpperCase()}\n\nOferta válida por 12 horas.${pieTasa}`
       }
     }
   }

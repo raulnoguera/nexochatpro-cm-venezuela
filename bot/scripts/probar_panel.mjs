@@ -1677,6 +1677,7 @@ try {
     assert.match(rShellElige, /Shell \(galón\) o Shell/)
     assert.doesNotMatch(rMillardTotalBs, /\$/)
     assert.match(rMillardTotalBs, /61/)
+    assert.match(rMillardTotalBs, /CON FILTRO MILLARD/)
     assert.match(rMillardTotalBs, /BCV\/€/)
     assert.match(rMillardTotalBs, /Oferta válida por 12 horas/)
   })
