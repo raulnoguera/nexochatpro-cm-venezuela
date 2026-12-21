@@ -1830,14 +1830,24 @@ export async function ejecutar(nombre, input, ctx) {
       const u = dispRes[0]
       const etiqM = u.linea && !normSrv(u.marca).includes(normSrv(u.linea)) ? `${u.marca} ${u.linea}` : u.marca
       const esCombo = /^[4-8]\s*Litros$/i.test(u.presentacion)
+      const yaVioListaAc1 = Boolean(ctx?.ultimoContextoAceite) || (Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.some(m => /🛢️/.test(m)))
+      const modoAc1 = modoPrecio || (!yaVioListaAc1 ? (ctx?.monedaPreferidaCliente || 'bs') : null)
       if (ctx) ctx.enlace = null
-      if (modoPrecio) {
+      if (modoAc1) {
         const linInc = esCombo ? `\nIncluye: ${u.presentacion} + filtro + servicio de cambio gratis` : `\nPresentación: ${u.presentacion}`
         const q = Math.max(1, Math.trunc(Number(cantEfectiva) || 1))
         const refBs = q > 1 ? (u.totales?.pagando_en_bolivares_equivale_usd ?? u.totales?.pagando_en_dolares_usd) : (u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd)
         const montoUsd = q > 1 ? u.totales?.pagando_en_dolares_usd : u.pagando_en_dolares_usd
-        const lineaPrecio = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd, refBs, tasaHoy, t, conFactura })
-        if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${u.tipo}\n\nMARCA: ${etiqM}${linInc}\n\n${lineaPrecio}\n\nOferta válida por 12 horas.\n\n${pieFis}`
+        const etqTasaA1 = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : (esMaster ? 'tasa dólar BCV' : 'tasa BCV')
+        const multA1 = conFactura ? 1.16 : 1
+        const lineaPrecio = modoAc1 === 'bs' && tasaHoy?.rate > 0
+          ? `Precio unitario = ${refBs}${esMaster ? '$' : ''}\nMonto en Bs = ${fmtBsHoy(refBs * multA1 * tasaHoy.rate)}`
+          : bloquePrecioCotizacion({ modo: modoAc1, montoUsd, refBs, tasaHoy, t, conFactura })
+        const pieTasaA1 = modoAc1 === 'bs' && tasaHoy?.rate > 0 ? `\n\nPrecio en Bs según la ${etqTasaA1} de hoy` : ''
+        const cierreCombo = esCombo && !yaVioListaAc1
+          ? '\n---\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌'
+          : ''
+        if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${u.tipo}\n\nMARCA: ${etiqM}${linInc}\n\n${lineaPrecio}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaA1}${cierreCombo}`
       } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'aceites')) {
         ctx.mensajeTotalCauchos = esCombo
           ? `Excelente elección: combo ${etiqM} ${u.tipo} (${u.presentacion} + filtro + servicio de cambio gratis), disponible en tienda 🙌\n\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido.`

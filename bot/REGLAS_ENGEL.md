@@ -149,7 +149,7 @@ Este documento concentra **todas** las reglas, formatos exactos y correcciones v
   - Reconocer `Corolla Sensación`, resolver `FOX` directo (sin preguntar `CROSS FOX` / `SPACE FOX` salvo que el cliente los nombre) y heredar el año mencionado en el turno previo al responder una versión (ej. `Lancer 2.0`).
 - **Aceites — `04` litros, marca sin litros, galón vs normal:**
   - Reconocer `04 litros` como `4 Litros`.
-  - Si piden una marca específica (ej. `Valvoline`) sin indicar litros, preguntar de cuántos litros necesita el combo (incluyendo la opción de galón) antes de mandar todos los precios.
+  - Si piden una marca específica (ej. `Valvoline`) sin indicar litros, preguntar de cuántos litros necesita el combo antes de mandar todos los precios; y si la marca ya trae litros o los responde sin haber visto aún la lista de precios (ej. `"Quiero Valvoline, de 4 litros"`), **enviar el precio de una vez** (referencia + Bs + `Oferta válida por 12 horas.` + tasa al final) junto con la pregunta del vehículo y año para confirmar el filtro incluido.
   - Si preguntan la diferencia entre `Valvoline (galón)` y `Valvoline normal`, explicar que es el mismo aceite y solo cambia la presentación del envase.
 - **Bicicletas y garantías:** `"Rin 16 niño"` se atiende directo como bicicleta infantil (no caucho de vehículo), `mono patín` con espacio se asocia a monopatín/scooter, y las menciones de `"Master Cauchos"` ya no disparan por error la regla de garantía.
 - **Intervención humana desde WhatsApp en el teléfono (`external_echo`):** cuando un asesor responde manualmente desde la app de WhatsApp Business (llegando como `external_echo` tras >= 5s del mensaje del cliente), el bot se aparta automáticamente para no responder encima del asesor.

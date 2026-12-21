@@ -1589,5 +1589,15 @@ try {
     assert.match(rValvLista.mensaje_lista_bs, /-Valvoline = /)
   })
 
+  await api('POST', '/aceites/items', { marca: 'Speed7', tipo: '20W-50 MINERAL', presentacion: '4 Litros', usd: 25, bs: 27, cm: 4, mc: 2 })
+  const ctxAcDirecto = { conversationId: 1043, tienda: 'maracay', marca: 'CM Maracay', ultimoTextoCliente: 'Quiero Speed7, de 4 litros', mensajesBot: [], listasCauchos: [] }
+  await ejecutar('buscar_aceites', { tienda: 'maracay', marca: 'Speed7', tipo: '20W-50 MINERAL', presentacion: '4 Litros' }, ctxAcDirecto)
+  ok('combo de aceite pedido directo por marca sin lista previa muestra precio (referencia + Bs + 12h) y pregunta vehículo/año para filtro', () => {
+    assert.match(ctxAcDirecto.mensajeTotalCauchos, /(Precio unitario = 27|Referencia 27)/)
+    assert.match(ctxAcDirecto.mensajeTotalCauchos, /Monto en Bs = /)
+    assert.match(ctxAcDirecto.mensajeTotalCauchos, /Oferta válida por 12 horas\./)
+    assert.match(ctxAcDirecto.mensajeTotalCauchos, /Para qué vehículo y año/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
