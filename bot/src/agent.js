@@ -780,6 +780,7 @@ async function conversar(payload, ctx, acum) {
     }
     const pideFiltroSeparado = /\b(por separado|solo (?:el )?filtro|cu[aá]nto (?:cuesta|vale|sale) (?:el )?filtro|precio del filtro)\b/i.test(ctx.ultimoTextoCliente || '')
     ctx.enComboAceite = enCombo && !pideFiltroSeparado
+    ctx.filtroYaConfirmado = mensajes.some(m => m.message_type === 1 && /disponemos del aceite y del filtro|filtro de aceite disponible|filtros? disponibles? para su/i.test(m.content || ''))
   }
   if (!mensajes.some(m => m.message_type === 1) && mensajes.length && soloSaluda(mensajes.at(-1).content) && mensajes.every(m => m.message_type === 0 && soloSaluda(m.content))) return bienvenida(ctx)
   if (ultimoCliente && esAbusoIA(ultimoCliente.content)) return respuestaSoloTienda(ctx)
@@ -1167,6 +1168,17 @@ async function conversar(payload, ctx, acum) {
           return `De esa marca tenemos disponible ${opts} 🙌 ¿Cuál prefiere?`
         }
       }
+    }
+  }
+  // Selección directa de marca de filtro tras mostrar marcas disponibles en combo ("Si, quiero con filtro Millard") (0 tokens)
+  if (ctx?.tienda && ultimoCliente && turnoBotPrevio.some(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible/i.test(m.content || '')) && !/\b(total|cu[aá]nto|bs|bol[ií]vares|precio)\b/i.test(txtTurnoCliente || '')) {
+    const msgFil = turnoBotPrevio.find(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible/i.test(m.content || ''))
+    const marcasFil = [...String(msgFil?.content || '').matchAll(/^\s*-\s*([A-Z0-9ÁÉÍÓÚÑ .\-]+)$/gm)].map(m => m[1].trim()).filter(Boolean)
+    const elegidaFil = marcasFil.find(m => new RegExp(`\\b${m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(txtTurnoCliente))
+    if (elegidaFil) {
+      const mAd = String(msgFil?.content || '').match(new RegExp(`si desea marca\\s+${elegidaFil}\\s+debe cancelar\\s+(\\d+)\\s+adicional`, 'i'))
+      const notaAd = mAd ? ` (+${mAd[1]} adicionales)` : ''
+      return `¡Perfecto! Queda anotado su combo con filtro ${elegidaFil}${notaAd} 🙌\n\nAtendemos por orden de llegada. ¿Desea consultar el total o nuestra dirección y horario?`
     }
   }
   // Total en Bs cuando el cliente elige filtro adicional (ej. Millard +2) en combo de aceite (0 tokens)

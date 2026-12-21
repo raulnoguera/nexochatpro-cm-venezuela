@@ -1853,13 +1853,16 @@ export async function ejecutar(nombre, input, ctx) {
           ? `Precio unitario = ${refBs}${esMaster ? '$' : ''}\nMonto en Bs = ${fmtBsHoy(refBs * multA1 * tasaHoy.rate)}`
           : bloquePrecioCotizacion({ modo: modoAc1, montoUsd, refBs, tasaHoy, t, conFactura })
         const pieTasaA1 = modoAc1 === 'bs' && tasaHoy?.rate > 0 ? `\n\nPrecio en Bs según la ${etqTasaA1} de hoy` : ''
-        const cierreCombo = esCombo && !yaVioListaAc1
+        const cierreCombo = esCombo && !yaVioListaAc1 && !ctx?.filtroYaConfirmado
           ? '\n---\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌'
           : ''
         if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${u.tipo}\n\nMARCA: ${etiqM}${linInc}\n\n${lineaPrecio}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaA1}${cierreCombo}`
       } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'aceites')) {
+        const segFiltro = ctx?.filtroYaConfirmado
+          ? 'Puede acercarse directamente a nuestra tienda para su compra e instalación, o indicarme si desea consultar algo más.'
+          : '¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido.'
         ctx.mensajeTotalCauchos = esCombo
-          ? `Excelente elección: combo ${etiqM} ${u.tipo} (${u.presentacion} + filtro + servicio de cambio gratis), disponible en tienda 🙌\n\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido.`
+          ? `Excelente elección: combo ${etiqM} ${u.tipo} (${u.presentacion} + filtro + servicio de cambio gratis), disponible en tienda 🙌\n\n${segFiltro}`
           : `Excelente elección: aceite ${etiqM} ${u.tipo} (${u.presentacion}), disponible en tienda 🙌\n\n¿Cuántas unidades necesita consultar o desea nuestra dirección y horario?`
       } else {
         instruccionSeleccion = `El cliente eligió la marca exacta "${etiqM}" (${u.tipo}, ${u.presentacion}), que SÍ está disponible en tienda: escríbela exactamente como "${etiqM}" (sin alterar ninguna letra y sin repetir su precio) y responde además la otra consulta de su mensaje.`

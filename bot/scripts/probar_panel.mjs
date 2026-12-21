@@ -1682,5 +1682,27 @@ try {
     assert.match(rMillardTotalBs, /Oferta válida por 12 horas/)
   })
 
+  const rNoRepiteFiltro = await responder([
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Valvoline (galón) = 30\n-Valvoline = 32' },
+    { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su CHEVROLET AVEO (2004) en las siguientes marcas ✅\n\n-FC\n-MILLARD' },
+    { message_type: 0, content: 'Quiero Valvoline' },
+    { message_type: 1, content: 'De esa marca tenemos disponible Valvoline (galón) o Valvoline (20W-50 MINERAL) 🙌 ¿Cuál prefiere?' },
+    { message_type: 0, content: 'Galon' },
+  ], { conversationId: 1055, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceite: si ya se confirmó filtro para el vehículo en el chat, no vuelve a preguntar vehículo/año al elegir otro aceite', () => {
+    assert.match(rNoRepiteFiltro, /Valvoline/i)
+    assert.match(rNoRepiteFiltro, /disponible/i)
+    assert.doesNotMatch(rNoRepiteFiltro, /¿Para qué vehículo y año/i)
+  })
+
+  const rEligeFiltro = await responder([
+    { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su TOYOTA MERU (2008) en las siguientes marcas ✅\n\n-QUALID\n-WIX\n-XYAISIN\n-MILLARD\n\nSi desea marca Millard debe cancelar 2 adicionales.' },
+    { message_type: 0, content: 'Si, quiero con filtro Millard' },
+  ], { conversationId: 1056, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('filtro combo: al elegir marca ("Si, quiero con filtro Millard"), confirma sin repetir la lista de marcas', () => {
+    assert.match(rEligeFiltro, /MILLARD/i)
+    assert.doesNotMatch(rEligeFiltro, /-QUALID/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
