@@ -1097,11 +1097,11 @@ async function conversar(payload, ctx, acum) {
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const tCaja = ultimoCliente.content || '', nCaja = norm(tCaja)
     const yaPregCaja = turnoBotPrevio.some(m => /tipo de caja.*autom[aá]tica o sincr[oó]nica/i.test(m.content || ''))
-    const esAtf4 = /\batf\s*[-]?\s*(?:4|iv)\b|\bdexron\s*[-]?\s*(?:4|iv)\b/.test(nCaja)
-    const esAtf3 = /\b(automatic\w*|hidraulic\w*|atf\s*[-]?\s*(?:3|iii)|dexron\s*[-]?\s*(?:3|iii)|atf)\b/.test(nCaja)
+    const esAtf4 = /\batf\s*[-+]?\s*(?:4|iv)\b|\bdexron\s*[-+]?\s*(?:4|iv)\b/.test(nCaja)
+    const esAtf3 = /\b(automatic\w*|hidraulic\w*|atf(?:\s*[-+]?\s*(?:3|iii))?|dexron(?:\s*[-+]?\s*(?:3|iii))?)\b/.test(nCaja)
     const esSinc = /\b(sincronic\w*|manual|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
-    const hablaDeCajaODir = /\b(caja|transmisi[oó]n|hidraulic\w*|direcci[oó]n\s+(?:automatic\w*|hidraulic\w*)|atf|dexron|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
-    const tieneAceiteCaja = /\b(aceit\w*|lubricant\w*)\b/.test(nCaja) || yaPregCaja || /\b(atf|dexron|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
+    const hablaDeCajaODir = /\b(caja|transmisi[oó]n|hidraulic\w*|direcci[oó]n\s+(?:automatic\w*|hidraulic\w*)|atf(?:\s*[-+]?\s*[34]|i{2,3}|iv)?|dexron|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
+    const tieneAceiteCaja = /\b(aceit\w*|lubricant\w*)\b/.test(nCaja) || yaPregCaja || /\b(atf(?:\s*[-+]?\s*[34]|i{2,3}|iv)?|dexron|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
     if (tieneAceiteCaja && (hablaDeCajaODir || (yaPregCaja && (esAtf4 || esAtf3 || esSinc)))) {
       const esPrimero = !mensajes.some(m => m.message_type === 1)
       const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
