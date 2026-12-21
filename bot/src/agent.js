@@ -1093,6 +1093,30 @@ async function conversar(payload, ctx, acum) {
         : '¡Perfecto! 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál opción le interesa.'
     }
   }
+  // Aceite para caja (automática -> ATF-3, sincrónica -> 80W-90, ATF-4 específico) y dirección automática/hidráulica -> ATF-3
+  if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
+    const tCaja = ultimoCliente.content || '', nCaja = norm(tCaja)
+    const yaPregCaja = turnoBotPrevio.some(m => /tipo de caja.*autom[aá]tica o sincr[oó]nica/i.test(m.content || ''))
+    const esAtf4 = /\batf\s*[-]?\s*(?:4|iv)\b|\bdexron\s*[-]?\s*(?:4|iv)\b/.test(nCaja)
+    const esAtf3 = /\b(automatic\w*|hidraulic\w*|atf\s*[-]?\s*(?:3|iii)|dexron\s*[-]?\s*(?:3|iii)|atf)\b/.test(nCaja)
+    const esSinc = /\b(sincronic\w*|manual|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
+    const hablaDeCajaODir = /\b(caja|transmisi[oó]n|hidraulic\w*|direcci[oó]n\s+(?:automatic\w*|hidraulic\w*)|atf|dexron|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
+    const tieneAceiteCaja = /\b(aceit\w*|lubricant\w*)\b/.test(nCaja) || yaPregCaja || /\b(atf|dexron|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
+    if (tieneAceiteCaja && (hablaDeCajaODir || (yaPregCaja && (esAtf4 || esAtf3 || esSinc)))) {
+      const esPrimero = !mensajes.some(m => m.message_type === 1)
+      const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+      const tipoCaja = esAtf4 ? 'ATF-4' : esAtf3 ? 'ATF-3' : esSinc ? '80W-90' : null
+      if (!tipoCaja) {
+        return `${pref}¿Para qué tipo de caja lo necesita: automática o sincrónica? 🛢️`
+      }
+      const ctxCaja = { ...ctx, listasCauchos: [], clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: tCaja }
+      await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: tipoCaja, presentacion: 'Litro' }, ctxCaja).catch(() => {})
+      if (!ctxCaja.listasCauchos?.length) {
+        await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: tipoCaja }, ctxCaja).catch(() => {})
+      }
+      if (ctxCaja.listasCauchos?.length) return formatearListasCauchos(ctxCaja.listasCauchos, false, payload)
+    }
+  }
   // Respuesta cordial cuando el cliente escribe algo sin especificar el producto/servicio (ej. respuesta a estado de WhatsApp: "Envíame la lista de precio porfa", "Tienes ese modelo disponible?")
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const tAmb = ultimoCliente.content || '', nAmb = norm(tAmb)
@@ -1152,7 +1176,7 @@ async function conversar(payload, ctx, acum) {
       if (ctx?.handoff && ctx?.fueraDeHorarioHandoff) {
         return `Se ha asignado tu consulta a un asesor, quien te responderá dentro de nuestro horario laboral 🙌\n\n🕒 Horario de atención:\n${ctx.fueraDeHorarioHandoff}`
       }
-      const ultPideAceite = /\b(aceit\w*|lubricant\w*|cambio|combo|viscosidad|litro\w*|galon|paila|sintetic\w*|mineral\w*)\b/i.test(norm(ctx?.ultimoTextoCliente || ''))
+      const ultPideAceite = /\b(aceit\w*|lubricant\w*|cambio|combo|viscosidad|litro\w*|galon|paila|sintetic\w*|mineral\w*)\b/i.test(norm(ctx?.ultimoTextoCliente || '')) && !/\b(caja|transmisi[oó]n|autom[aá]tic\w*|sincr[oó]nic\w*|hidr[aá]ulic\w*|atf|dexron|80\s*w?\s*[-/]?\s*90)\b/i.test(norm(ctx?.ultimoTextoCliente || ''))
       const preguntaDifAceite = /\b(diferencia|entre|galon\s+y|vs)\b/i.test(norm(ctx?.ultimoTextoCliente || ''))
       if (!ctx?.listasCauchos?.length && ultPideAceite && !preguntaDifAceite && (/combos promocionales/i.test(texto) || (/\bviscosidad\b/i.test(texto) && !ctx?.clienteDioViscosidadAceite && !ctx?.clienteDioBaseAceite && !ctx?.clienteDioPresentacionAceite)) && !/\b(sint[eé]tico|semi|mineral|\d{1,2}\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)\d{2})\b/i.test(ctx?.ultimoTextoCliente || '')) {
         const esPrimero = !mensajes.some(m => m.message_type === 1)

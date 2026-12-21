@@ -1608,5 +1608,23 @@ try {
     assert.match(rFullSint.mensaje_lista_bs, /-Castrol = \d+/)
   })
 
+  await api('POST', '/aceites/items', { marca: 'Inca', tipo: 'ATF-3', presentacion: 'Litro', usd: 9, bs: 10, cm: 4, mc: 2 })
+  await api('POST', '/aceites/items', { marca: 'Inca', tipo: '80W-90', presentacion: 'Litro', usd: 10, bs: 11, cm: 4, mc: 2 })
+  await api('POST', '/aceites/items', { marca: 'Valvoline', tipo: 'ATF-4', presentacion: 'Litro', usd: 14, bs: 15, cm: 4, mc: 2 })
+  const rCajaPreg = await responder([{ message_type: 0, content: 'Buenas tardes, precio de aceite para caja' }], { conversationId: 1045, tienda: 'maracay', marca: 'CM Maracay' })
+  const rCajaAuto = await responder([
+    { message_type: 0, content: 'Buenas tardes, precio de aceite para caja' },
+    { message_type: 1, content: rCajaPreg },
+    { message_type: 0, content: 'Automática' },
+  ], { conversationId: 1046, tienda: 'maracay', marca: 'CM Maracay' })
+  const rCajaSinc = await responder([{ message_type: 0, content: 'Aceite para caja sincrónica' }], { conversationId: 1047, tienda: 'maracay', marca: 'CM Maracay' })
+  const rAtf4 = await responder([{ message_type: 0, content: 'Tienen ATF 4?' }], { conversationId: 1048, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceite de caja pregunta automática/sincrónica; automática/dirección->ATF-3, sincrónica->80W-90 y ATF-4 específico', () => {
+    assert.match(rCajaPreg, /automática o sincrónica/)
+    assert.match(rCajaAuto, /🛢️ ATF-3/)
+    assert.match(rCajaSinc, /🛢️ 80W-90/)
+    assert.match(rAtf4, /🛢️ ATF-4/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

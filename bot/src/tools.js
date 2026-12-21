@@ -824,6 +824,8 @@ function canonTokensTipoAceite(s) {
   let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
   u = u.replace(/\bSEMI\s*[-]?\s*SINTETICO\b/g, 'SEMISINTETICO')
   u = u.replace(/\bFULL\s*[-]?\s*SINTETICO\b/g, 'FULL SINTETICO')
+  u = u.replace(/\b(?:ATF\s*[-]?\s*(?:3|III)|DEXRON\s*[-]?\s*(?:3|III))\b/g, 'ATF-3')
+  u = u.replace(/\b(?:ATF\s*[-]?\s*(?:4|IV)|DEXRON\s*[-]?\s*(?:4|IV))\b/g, 'ATF-4')
   u = u.replace(/\b(\d{1,2})W\s*[-/]?\s*(\d{2,3})\b/g, '$1W-$2')
   u = u.replace(/\b(0|5|10|15|20|25)\s*[-/ ]\s*(20|30|40|50|60)\b/g, '$1W-$2')
   u = u.replace(/\b(75|80|85)\s*[-/ ]\s*(80|90|140)\b/g, '$1W-$2')
