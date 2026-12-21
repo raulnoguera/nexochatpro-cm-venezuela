@@ -1981,7 +1981,13 @@ export async function ejecutar(nombre, input, ctx) {
     let mensajeFiltro = null
     if (dispFil.length && !input.cantidad) {
       const etiqVeh = [input.vehiculo_marca, input.vehiculo_modelo, input.anio ? `(${input.anio})` : ''].filter(Boolean).join(' ').toUpperCase() || String(input.referencia || '').toUpperCase()
-      const modsFiltro = [...new Set(dispFil.map(x => String(x.modelo_filtro || x.equivalencia_millard || '').trim()).filter(Boolean))].join(' / ')
+      const modsFiltro = [...new Set(
+        (compatFiltro?.referencias_millard?.length
+          ? compatFiltro.referencias_millard
+          : dispFil.map(x => x.equivalencia_millard || (/^ML/i.test(x.modelo_filtro || '') ? x.modelo_filtro : '')))
+          .map(v => String(v || '').trim())
+          .filter(Boolean)
+      )].join(' / ')
       const etiqVehConFiltro = etiqVeh && modsFiltro && !etiqVeh.includes(modsFiltro) ? `${etiqVeh} - ${modsFiltro}` : (etiqVeh || modsFiltro)
       const variosTipos = Boolean(compatFiltro?.aviso_motor)
       const notaMotor = variosTipos ? '\n\n(Este modelo puede usar más de una referencia según la versión del motor; lo confirmamos al revisar su vehículo).' : ''
