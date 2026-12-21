@@ -823,6 +823,7 @@ function canonCompatBat(s) {
 function canonTokensTipoAceite(s) {
   let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
   u = u.replace(/\bSEMI\s*[-]?\s*SINTETICO\b/g, 'SEMISINTETICO')
+  u = u.replace(/\bFULL\s*[-]?\s*SINTETICO\b/g, 'FULL SINTETICO')
   u = u.replace(/\b(\d{1,2})W\s*[-/]?\s*(\d{2,3})\b/g, '$1W-$2')
   u = u.replace(/\b(0|5|10|15|20|25)\s*[-/ ]\s*(20|30|40|50|60)\b/g, '$1W-$2')
   u = u.replace(/\b(75|80|85)\s*[-/ ]\s*(80|90|140)\b/g, '$1W-$2')
@@ -855,8 +856,8 @@ function armarListasAceites(items, tienda, t, tipo, presentacion, esMaster = fal
     }
     return out
   }
-  const itemsFull = items.filter(x => /FULL\s*SINT/i.test(x.tipo || ''))
-  const itemsNorm = items.filter(x => !/FULL\s*SINT/i.test(x.tipo || ''))
+  const itemsFull = items.filter(x => /FULL\s*[- ]?\s*SINT/i.test(x.tipo || ''))
+  const itemsNorm = items.filter(x => !/FULL\s*[- ]?\s*SINT/i.test(x.tipo || ''))
   const cuerpo = (fnPrecio, enDivisa) => {
     const subMaster = !enDivisa && esMaster ? `\n${SUB_MASTER_BS}` : ''
     if (itemsFull.length && itemsNorm.length) {
@@ -1763,6 +1764,12 @@ export async function ejecutar(nombre, input, ctx) {
       if (tipoUnico && presUnica) {
         listas = armarListasAceites(dispItems, tienda, t, tipoUnico, presUnica, esMaster)
         const clave = `aceites:${tipoUnico}|${presUnica}`
+        const marcasUnicasAc = new Set(dispItems.map(x => normSrv(`${x.marca} ${x.linea || ''}`))).size
+        const pregAc = marcasUnicasAc === 1
+          ? (/^[4-8]\s*Litros$/i.test(presUnica)
+              ? '¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌'
+              : '¿Cuántas unidades necesita? 🙌')
+          : 'Puede revisar su foto y detalles en el enlace enviado arriba. ¿Cuál marca le interesa? 🙌'
         if (Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.clave === clave)) {
           ctx.listasCauchos.push({
             clave,
@@ -1771,7 +1778,7 @@ export async function ejecutar(nombre, input, ctx) {
             bs: listas.mensaje_lista_bs,
             divisas: listas.mensaje_lista_divisas,
             oferta: listas.mensaje_oferta_divisas,
-            preguntaUnidades: 'Puede revisar su foto y detalles en el enlace enviado arriba. ¿Cuál marca le interesa? 🙌',
+            preguntaUnidades: pregAc,
           })
         }
       }

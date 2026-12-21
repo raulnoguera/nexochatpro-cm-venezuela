@@ -1599,5 +1599,14 @@ try {
     assert.match(ctxAcDirecto.mensajeTotalCauchos, /Para qué vehículo y año/)
   })
 
+  await api('POST', '/aceites/items', { marca: 'Inca', tipo: '10W-30 SINTÉTICO', presentacion: '5 Litros', usd: 52, bs: 60, cm: 4, mc: 2 })
+  await api('POST', '/aceites/items', { marca: 'Castrol', tipo: '10W-30 FULL-SINTETICO', presentacion: '5 Litros', usd: 58, bs: 66, cm: 4, mc: 2 })
+  const ctxFullSint = { conversationId: 1044, tienda: 'maracay', marca: 'CM Maracay', listasCauchos: [] }
+  const rFullSint = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '10W-30 SINTÉTICO', presentacion: '5 Litros' }, ctxFullSint)
+  ok('aceite SINTÉTICO incluye también FULL-SINTETICO en la misma lista', () => {
+    assert.match(rFullSint.mensaje_lista_bs, /-Inca = \d+/)
+    assert.match(rFullSint.mensaje_lista_bs, /-Castrol = \d+/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
