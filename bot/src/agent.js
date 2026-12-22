@@ -1144,13 +1144,13 @@ async function conversar(payload, ctx, acum) {
       const marcasLista = [...String(ultListaCombo.content).matchAll(/^\s*-?\s*([^\n=]{2,45}?)\s*=\s*\d/gm)].map(m => m[1].trim()).filter(m => norm(m).length >= 2)
       const marcaElegida = marcasLista.find(m => nEl.includes(norm(m)))
       const dioVehiculo = /\b(19\d{2}|20[0-2]\d|aveo|optra|corolla|fiesta|spark|corsa|chevrolet|toyota|ford|hyundai|kia|nissan|honda|mitsubishi|mazda|jeep|renault|peugeot|volkswagen|chery|orinoco|arauca|turpial|centauro|silverado|fortuner|hilux|yaris|accent|elantra|tucson|explorer|ecosport|focus|fusion|civic|accord|lancer|signo|crv|rav4|prado|4runner|camry|sentra|tiida|versa|rio|picanto|cerato|sportage|sorento|grand\s+vitara|vitara|swift|celerio|baleno|alto|d-?max|luv|blazer|tahoe|trailblazer|cruze|sonic|cobalt|malibu|impala|cavalier|sunfire|monte\s+carlo|neon|caliber|journey|cherokee|compass|wrangler|ram|f-?150|f-?250|f-?350|super\s+duty|triton|fx4|ka|laser|festiva|bronco|ranger|expedition|escape|edge)\b/i.test(tEl)
-      const otraCosa = /\b(cauch\w*|bateri\w*|biciclet\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|horari\w*|direcci\w*|ubicaci\w*|divisas?|si\b|no\b)\b/.test(nEl)
+      const otraCosa = /\b(cauch\w*|bateri\w*|biciclet\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|horari\w*|direcci\w*|ubicaci\w*|si\b|no\b)\b/.test(nEl)
       if (marcaElegida && !dioVehiculo && !otraCosa) {
         const baseElegida = norm(marcaElegida).split(/[\s(]+/)[0]
         const presLista = ctx.aceiteParcial?.presentacion || (String(ultListaCombo.content).match(/\b([4-8]\s*Litros)\b/i) || [])[1]
         const tipoCabUlt = (String(ultListaCombo.content).match(/🛢️\s*([^\n(]+)/) || [])[1]?.trim()
         const tipoLista = tipoCabUlt || [ctx.aceiteParcial?.viscosidad, ctx.aceiteParcial?.base].filter(Boolean).join(' ')
-        const enDivCombo = ctx.monedaPreferidaCliente === 'divisas' || /OFERTA EXCLUSIVA|divisas al contado/i.test(ultListaCombo.content || '')
+        const enDivCombo = (/\bdivisas?\b/i.test(tEl) || ctx.monedaPreferidaCliente === 'divisas' || /OFERTA EXCLUSIVA|divisas al contado/i.test(ultListaCombo.content || '')) && !/\b(bs|bol[ií]vares)\b/i.test(tEl)
         const ctxM = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, yaOfrecioOpcionesMarcaAc: true, clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: `${tEl} ${enDivCombo ? 'precio en divisas' : 'precio en bs'}`.trim() }
         await ejecutar('buscar_aceites', {
           tienda: ctx.tienda,
@@ -1264,10 +1264,19 @@ async function conversar(payload, ctx, acum) {
   }
   // Selección directa de marca de filtro tras mostrar marcas disponibles en combo ("Si, quiero con filtro Millard") (0 tokens)
   const calcTotalComboAceite = async (marcaFiltro = null, adic = 0) => {
-    const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && !/CON FILTRO\s+|Con factura fiscal/i.test(m.content || ''))
+    const pideBsAhora = /\b(bs|bol[ií]vares)\b/i.test(txtTurnoCliente || '')
+    const ultLista = [...mensajes].reverse().find(m =>
+      m.message_type === 1 &&
+      /🛢️/.test(m.content || '') &&
+      !/CON FILTRO\s+|Con factura fiscal/i.test(m.content || '') &&
+      (!pideBsAhora || !/OFERTA EXCLUSIVA|divisas al contado/i.test(m.content || ''))
+    )
     if (!ultLista) return null
-    const histClienteAc = mensajes.filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
-    const confBotAc = mensajes
+    const idxUltLista = mensajes.lastIndexOf(ultLista)
+    const msgsDesdeLista = idxUltLista >= 0 ? mensajes.slice(idxUltLista + 1) : mensajes
+    const histClienteDesde = msgsDesdeLista.filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
+    const histClienteAc = histClienteDesde.trim() ? histClienteDesde : mensajes.filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
+    const confBotAc = msgsDesdeLista
       .filter(m => m.message_type === 1 && !/🛢️/.test(m.content || '') && /excelente elecci[oó]n|tenemos disponible/i.test(m.content || ''))
       .map(m => String(m.content || ''))
       .join(' ')

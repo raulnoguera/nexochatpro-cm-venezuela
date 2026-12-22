@@ -1894,5 +1894,24 @@ try {
     assert.doesNotMatch(rMarcaTrasDivisas, /Monto en Bs/i)
   })
 
+  const rCambioAceiteYMoneda = await responder([
+    { message_type: 0, content: 'Necesito aceite 20w50 mineral 4 litros' },
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Wolf = 55' },
+    { message_type: 0, content: 'Me interesa el Wolf' },
+    { message_type: 1, content: 'Excelente elección (Wolf) 🙌' },
+    { message_type: 0, content: 'Mejor cambiemos a 15w40 semisintetico 4 litros' },
+    { message_type: 1, content: '🛢️ 15W-40 SEMISINTÉTICO\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Valvoline (galón) = 55\n-Valvoline = 57\n-Wolf = 59' },
+    { message_type: 0, content: 'Si enviame la lista en divisas' },
+    { message_type: 1, content: '🛢️ 15W-40 SEMISINTÉTICO\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Valvoline (galón) = 47\n-Valvoline = 49\n-Wolf = 51\n\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.' },
+    { message_type: 0, content: 'Quiero el Valvoline en divisas' },
+    { message_type: 1, content: '🛢️ 15W-40 SEMISINTÉTICO (4 Litros)\n\n-Valvoline (galón) = 47\n\n-Valvoline = 49\n\nOferta válida por 12 horas.\n\nOferta válida para pagos en divisas al contado' },
+    { message_type: 0, content: 'Mejor quiero cancelar en bolivares, cuanto seria en Bs?' },
+  ], { conversationId: 1076, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceite: cambiar de aceite y luego de divisas a Bs usa precio Bs real (55/57, nunca 47/49) y no arrastra marca vieja (Wolf)', () => {
+    assert.match(rCambioAceiteYMoneda, /-Valvoline \(galón\) = 55\b/)
+    assert.match(rCambioAceiteYMoneda, /-Valvoline = 57\b/)
+    assert.doesNotMatch(rCambioAceiteYMoneda, /= 47\b|= 49\b|Wolf/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
