@@ -1255,8 +1255,8 @@ async function conversar(payload, ctx, acum) {
     const pieTasa = tasa?.rate > 0 ? `\n\nPrecio en Bs según la ${etqTasa} de hoy` : ''
     return `${cabList}${presList}\n\n${bloques}${linFiltro}\n\nOferta válida por 12 horas.${pieTasa}`
   }
-  if (ctx?.tienda && ultimoCliente && turnoBotPrevio.some(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible/i.test(m.content || ''))) {
-    const msgFil = turnoBotPrevio.find(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible/i.test(m.content || ''))
+  if (ctx?.tienda && ultimoCliente && turnoBotPrevio.some(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible|marcas de filtro disponibles para su modelo/i.test(m.content || ''))) {
+    const msgFil = turnoBotPrevio.find(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible|marcas de filtro disponibles para su modelo/i.test(m.content || ''))
     const marcasFil = [...String(msgFil?.content || '').matchAll(/^\s*-\s*([A-Z0-9ÁÉÍÓÚÑ .\-]+)$/gm)].map(m => m[1].trim()).filter(Boolean)
     const marcasConocidasFil = ['MILLARD', 'WIX', 'FC', 'MARUSSI', 'VEGA', 'QUALID', 'XYAISIN', 'KEYSTONE', 'A1']
     const pedidaAusente = marcasConocidasFil.find(mk => new RegExp(`\\b${mk}\\b`, 'i').test(txtTurnoCliente) && !marcasFil.some(mf => norm(mf) === norm(mk)))
@@ -1272,6 +1272,17 @@ async function conversar(payload, ctx, acum) {
       }
       return `¡Perfecto! Queda anotado su combo con filtro ${elegidaFil} (incluido en el combo sin costo adicional) 🙌\n\nAtendemos por orden de llegada. ¿Desea nuestra dirección y horario o consultar el total en bolívares?`
     }
+  }
+  // Elección de presentación ("Galón" / "Litro" / "Normal") tras ya haber confirmado filtro y aceite -> dar total final sin repetir lista de filtros (0 tokens)
+  if (ctx?.tienda && ultimoCliente && ctx.filtroYaConfirmado && /^\s*(?:de\s+)?(?:gal[oó]n|litro|litros|normal|botella)\s*[.!?🙌✨]*$/i.test(String(ultimoCliente.content || '').trim())) {
+    const msgFilPrev = [...mensajes].reverse().find(m => m.message_type === 1 && /(?:combo con filtro|filtro)\s+(MILLARD|WIX|FC|MARUSSI|VEGA|QUALID|XYAISIN|KEYSTONE|A1)\b/i.test(m.content || ''))
+    const mFilPrev = msgFilPrev && String(msgFilPrev.content || '').match(/(?:combo con filtro|filtro)\s+(MILLARD|WIX|FC|MARUSSI|VEGA|QUALID|XYAISIN|KEYSTONE|A1)\b/i)
+    const marcaFilPrev = mFilPrev ? mFilPrev[1].toUpperCase() : null
+    const msgAdPrev = [...mensajes].reverse().find(m => m.message_type === 1 && /si desea marca\s+([a-z0-9]+)\s+debe cancelar\s+(\d+)\s+adicional/i.test(m.content || ''))
+    const mAdPrev = msgAdPrev && String(msgAdPrev.content || '').match(/si desea marca\s+([a-z0-9]+)\s+debe cancelar\s+(\d+)\s+adicional/i)
+    const adicPrev = marcaFilPrev && mAdPrev && norm(marcaFilPrev) === norm(mAdPrev[1]) ? Number(mAdPrev[2]) : 0
+    const respFinalPres = await calcTotalComboAceite(marcaFilPrev, adicPrev)
+    if (respFinalPres) return respFinalPres
   }
   // Total en Bs cuando el cliente pide precio/total en Bs tras elegir aceite (con o sin filtro adicional Millard +2) (0 tokens)
   if (ctx?.tienda && ultimoCliente && /\b(total|precio\w*|cu[aá]nto|bs|bol[ií]vares)\b/i.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '')) {

@@ -1752,11 +1752,21 @@ try {
     { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su FIAT UNO (2006) - ML-4558 en las siguientes marcas ✅\n\n-FC\n-MARUSSI\n-VEGA' },
     { message_type: 0, content: 'Perfecto, quiero con marca millard' },
   ], { conversationId: 1063, tienda: 'maracay', marca: 'CM Maracay' })
-  ok('aceite: reconoce números escritos en palabras ("De cuatro por favor" -> 4 Litros) y avisa si piden marca de filtro no listada', () => {
+  const rEligeFcYGalon = await responder([
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Shell (galón) = 57\n-Shell = 59' },
+    { message_type: 0, content: 'Me interesa shell' },
+    { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su FIAT UNO (2006) - ML-4558 en las siguientes marcas ✅\n\n-FC\n-MARUSSI\n-VEGA' },
+    { message_type: 0, content: 'Fc' },
+    { message_type: 1, content: '¡Perfecto! Queda anotado su combo con filtro FC (incluido en el combo sin costo adicional) 🙌' },
+    { message_type: 0, content: 'Galón' },
+  ], { conversationId: 1064, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceite: reconoce números escritos en palabras ("De cuatro por favor" -> 4 Litros), avisa si piden marca de filtro no listada, y "Galón" tras filtro da total sin repetir lista', () => {
     assert.match(rCuatroPalabras, /🛢️ 20W-50 MINERAL/)
     assert.match(rCuatroPalabras, /4 Litros/i)
     assert.match(rFiltroAusente, /no contamos con filtro marca MILLARD/i)
     assert.match(rFiltroAusente, /-FC/)
+    assert.match(rEligeFcYGalon, /Shell \(galón\) = 57/)
+    assert.doesNotMatch(rEligeFcYGalon, /-MARUSSI/)
   })
 
   console.log(`\n${n} comprobaciones correctas`)
