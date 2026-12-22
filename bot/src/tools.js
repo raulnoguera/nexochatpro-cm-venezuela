@@ -1989,7 +1989,7 @@ export async function ejecutar(nombre, input, ctx) {
     const orden = { disponible: 0, pocas_unidades: 0, por_confirmar: 1, agotado: 2 }
     const todos = r.map(x => ({ x, d: disponibilidad(x.stock, tienda) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, tienda) - sinPrecio(b.x, tienda) || usdDe(a.x, tienda) - usdDe(b.x, tienda))
     const resultados = []
-    for (const { x, d } of todos.slice(0, MAX_RESULTADOS + 2)) {
+    for (const { x, d } of todos.slice(0, 60)) {
       resultados.push({
         marca: x.marca,
         modelo_filtro: x.modelo,
