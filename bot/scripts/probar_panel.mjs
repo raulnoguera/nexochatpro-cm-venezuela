@@ -1725,7 +1725,7 @@ try {
   })
 
   const rDifGalon = await responder([{ message_type: 0, content: 'Cual es la diferencia entre Valvoline (galón) y Valvoline?' }], { conversationId: 1059, tienda: 'maracay', marca: 'CM Maracay' })
-  const rMarcaSinStock = await responder([{ message_type: 0, content: '20w-50 mineral Castrol' }], { conversationId: 1060, tienda: 'maracay', marca: 'CM Maracay' })
+  const rMarcaSinStock = await responder([{ message_type: 0, content: 'Tienen aceite marca Castrol 20w-50 mineral?' }], { conversationId: 1060, tienda: 'maracay', marca: 'CM Maracay' })
   const rNoSabeVisc = await responder([{ message_type: 1, content: '¿Qué viscosidad necesita?' }, { message_type: 0, content: 'No sé qué viscosidad usa mi carro' }], { conversationId: 1061, tienda: 'maracay', marca: 'CM Maracay' })
   ok('aceite: diferencia galón vs normal, marca ausente avisa sin pedir litros, y si no sabe viscosidad remite a tapa/manual', () => {
     assert.match(rDifGalon, /mismo aceite/i)
@@ -1733,6 +1733,15 @@ try {
     assert.match(rMarcaSinStock, /no contamos|disponib/i)
     assert.doesNotMatch(rMarcaSinStock, /¿De cuántos litros/i)
     assert.match(rNoSabeVisc, /tapa.*manual/i)
+  })
+
+  const { atiendeHumano: atiendeHumEmpty } = await import('../src/index.js')
+  ok('atiendeHumano ignora external_echo vacío sin texto ni adjuntos', () => {
+    assert.strictEqual(atiendeHumEmpty([
+      { message_type: 0, content: '#prueba', created_at: 1000 },
+      { message_type: 1, content: '', content_attributes: { external_echo: true }, created_at: 1006 },
+      { message_type: 0, content: 'Necesito precio de aceite', created_at: 1010 },
+    ]), false)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

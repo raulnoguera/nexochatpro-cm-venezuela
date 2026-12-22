@@ -72,6 +72,7 @@ export function atiendeHumano(payload) {
   for (const m of payload.slice(inicio)) {
     if (m.message_type === 0) { ultCliente = m.created_at || 0; continue }
     if (m.message_type !== 1 || m.private || m.content_attributes?.bot) continue
+    if (!String(m.content || '').trim() && !m.attachments?.length) continue
     if (/^🚨\s*\*ALERTA ERROR DE ENV[IÍ]O\*/.test(m.content || '')) continue
     if (m.sender?.type === 'user') return true
     if (m.content_attributes?.external_echo && (m.created_at || 0) - ultCliente >= 5) return true
