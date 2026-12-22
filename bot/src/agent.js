@@ -1137,6 +1137,10 @@ async function conversar(payload, ctx, acum) {
       return `Solamente tenemos combos promocionales de 4 a 8 litros${sugCombo}:\n\n${formatearListasCauchos(ctxAlt.listasCauchos, false, payload)}`
     }
   }
+  // Estado único y cronológico de cotización de aceite (fuente de verdad para marca, moneda, factura y filtro)
+  const estadoAceite = construirEstadoAceite(mensajes, ctx)
+  const calcTotalComboAceite = async (marcaFiltro = null, adic = null) =>
+    cotizarDesdeEstadoAceite(estadoAceite, ctx, { tiendas, tasaPara, ejecutar, marcaFiltroOverride: marcaFiltro, adicOverride: adic })
   // Respuesta directa en 0 tokens cuando el cliente elige una marca de aceite tras recibir una lista de combo (4-8 litros) y aún no indica su vehículo
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const ultListaCombo = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && /\b[4-8]\s*litros\b|combo/i.test(m.content || ''))
@@ -1182,6 +1186,14 @@ async function conversar(payload, ctx, acum) {
     const ultAcNarrow = turnoBotPrevio.find(m => /🛢️/.test(m.content || ''))
     const marcasNarrow = ultAcNarrow ? [...new Set(String(ultAcNarrow.content || '').split('\n').filter(l => /^-[^=]+=\s*\d+/.test(l.trim())).map(l => l.trim().slice(1).split('=')[0].split('(')[0].trim()).filter(Boolean))] : []
     if (marcasNarrow.length === 1 && !/\blista\b/i.test(ultimoCliente.content || '')) {
+      if (estadoAceite.activo && estadoAceite.marca) {
+        estadoAceite.moneda = 'divisas'
+        const cotDivEst = await calcTotalComboAceite()
+        if (cotDivEst) {
+          const pregVehN = (ctx.filtroYaConfirmado || estadoAceite.vehiculoConfirmado) ? '' : '\n---\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌'
+          return `${cotDivEst}${pregVehN}`
+        }
+      }
       const mCabN = String(ultAcNarrow.content || '').match(/🛢️\s*([^\n(]+)/)
       const mPresN = String(ultAcNarrow.content || '').match(/\b([4-8]\s*Litros|Litro|Gal[oó]n|Paila)\b/i)
       const ctxDiv1 = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, yaOfrecioOpcionesMarcaAc: true, clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: `${ultimoCliente.content} precio en divisas` }
@@ -1286,10 +1298,6 @@ async function conversar(payload, ctx, acum) {
       }
     }
   }
-  // Estado único y cronológico de cotización de aceite (fuente de verdad para marca, moneda, factura y filtro)
-  const estadoAceite = construirEstadoAceite(mensajes, ctx)
-  const calcTotalComboAceite = async (marcaFiltro = null, adic = null) =>
-    cotizarDesdeEstadoAceite(estadoAceite, ctx, { tiendas, tasaPara, ejecutar, marcaFiltroOverride: marcaFiltro, adicOverride: adic })
   // Respuesta con la marca del vehículo tras preguntar por modelo multimarca ("Para confirmar el filtro exacto de su CENTURY (1998), ¿de qué marca es el vehículo? (BUICK, CHEVROLET, ...)" -> "Chevrolet") (0 tokens)
   const reMultiMarca = /(?:Para confirmar el filtro exacto de su|El modelo)\s+([A-Z0-9ÁÉÍÓÚÑ .\-]+?)\s*(?:\((\d{4})\))?(?:,\s*¿de qué marca es el vehículo\?|\s+aplica para varias marcas)\s*\(([^)]+)\)/i
   const msgMultiMarca = turnoBotPrevio.find(m => reMultiMarca.test(m.content || ''))
