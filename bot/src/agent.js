@@ -574,6 +574,9 @@ function analizarConsultaAceite(mensajes) {
       .replace(/\b(75|80|85|90)\s*w?\s*[-/ ]?\s*(90|140)\b/gi, ' ')
       .replace(/\b([24]\s*tiempos|[24]t|atf\s*[- ]?\d+|dexron\s*\d+|mercon\s*\w*|sae\s*\d+|monogrado\s*\d*|speed\s*7|hx\d+)\b/gi, ' ')
       .replace(/\b(\d[.,]\d|[3468]\s*cil\w*|v[468]|4\s*x\s*[24]|19[6-9]\d|20[0-2]\d)\b/gi, ' ')
+      .replace(/\buno\b/gi, '1').replace(/\bdos\b/gi, '2').replace(/\btres\b/gi, '3')
+      .replace(/\bcuatro\b/gi, '4').replace(/\bcinco\b/gi, '5').replace(/\bseis\b/gi, '6')
+      .replace(/\bsiete\b/gi, '7').replace(/\bocho\b/gi, '8')
     const mpCombo = sinRuido.match(/\b0?([4-8])\s*(?:litros?|lts?|l)\b|\b(?:combo|cambio|presentaci[oó]n)\s+(?:de\s+)?0?([4-8])\b/i)
     const mpSolo = !mpCombo && sinRuido.trim().match(/^(?:el\s+de\s+|de\s+|para\s+|necesito\s+|quiero\s+|dame\s+|son\s+|ser[ií]an\s+)?0?([4-8])\s*(?:por\s*favor|porfa|gracias)?[.!?\s]*$/i)
     if (mpCombo) presEste = `${mpCombo[1] || mpCombo[2]} Litros`
@@ -685,8 +688,9 @@ async function conversar(payload, ctx, acum) {
   const idxPrevC = previosAntesUlt.map(m => m.message_type).lastIndexOf(0)
   const turnoBotPrevio = previosAntesUlt.slice(idxPrevC + 1).filter(m => m.message_type === 1)
   const cantPrevMatch = clientesPrevios.length >= 2 ? String(clientesPrevios.at(-2).content || '').trim().match(SOLO_CANTIDAD_CAUCHOS) : null
+  const cantPrevTexto = clientesPrevios.length >= 2 ? String(clientesPrevios.at(-2).content || '').match(/\b([1-9]\d?)\s*(?:cauchos?|unidades?|llantas?|neum[aá]ticos?)\b/i) : null
   const cantBotPrevMatch = turnoBotPrevio.map(m => String(m.content || '').match(/🛞\s*[^\n]+\((\d+)\s+unidad/i)).find(Boolean)
-  const cantPendienteCau = cantPrevMatch?.[1] || cantBotPrevMatch?.[1]
+  const cantPendienteCau = cantPrevMatch?.[1] || cantPrevTexto?.[1] || cantBotPrevMatch?.[1]
   // Verificación de pagos / comprobantes (0 tokens): si dice solo "para verificar" preguntamos qué desea verificar; si dice pago/binance/zelle/pago móvil -> remitir a caja
   if (ultimoCliente) {
     const tVer = String(ultimoCliente.content || '').trim(), nVer = norm(tVer)
@@ -1141,6 +1145,20 @@ async function conversar(payload, ctx, acum) {
       if (ctxCaja.listasCauchos?.length) return formatearListasCauchos(ctxCaja.listasCauchos, false, payload)
     }
   }
+  // Marca de caucho con pago en Bs sin cantidad tras lista 🛞 ("quiero pagar en Bs, en Sportrak") (0 tokens)
+  if (ctx?.tienda && ultimoCliente && ctx.ultimaMedidaCauchos && /\b(bs|bol[ií]vares)\b/i.test(ultimoCliente.content || '') && !/\b([1-9]\d?|un\s+caucho|un\s+par|dos|tres|cuatro)\b/i.test(ultimoCliente.content || '') && !ctx.cantidadCauchosPendiente) {
+    const ultListaC = [...mensajes].reverse().find(m => m.message_type === 1 && /🛞/.test(m.content || ''))
+    if (ultListaC) {
+      const marcasC = [...String(ultListaC.content || '').matchAll(/^\s*-([A-Za-z0-9ÁÉÍÓÚÑ .\-]+?)\s*=/gm)].map(m => m[1].trim())
+      const nUltC = norm(ultimoCliente.content || '')
+      const mElC = marcasC.find(m => nUltC.includes(norm(m.split(' ')[0])))
+      if (mElC) {
+        const ctxC = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null }
+        await ejecutar('buscar_cauchos', { tienda: ctx.tienda, medida: ctx.ultimaMedidaCauchos, marca: mElC.split(' ')[0] }, ctxC).catch(() => {})
+        if (ctxC.mensajeTotalCauchos) return ctxC.mensajeTotalCauchos
+      }
+    }
+  }
   // Cliente no sabe qué viscosidad usa su vehículo tras preguntarle (0 tokens)
   if (ultimoCliente && turnoBotPrevio.some(m => /viscosidad|mineral,\s*semi/i.test(m.content || '')) && /\b(no\s+(?:s[eé]|conozco|recuerdo|tengo\s+idea)|ni\s+idea|desconozco|cu[aá]l\s+(?:usa|lleva|recomienda)|qu[eé]\s+viscosidad\s+(?:usa|lleva))\b/i.test(norm(ultimoCliente.content || ''))) {
     return 'La viscosidad recomendada aparece en la tapa del aceite del motor o en el manual de su vehículo 🙌\n\nEn cuanto la verifique, me indica por favor la viscosidad, si lo busca mineral, semi sintético o sintético y de cuántos litros necesita el cambio para enviarle las opciones.'
@@ -1167,6 +1185,18 @@ async function conversar(payload, ctx, acum) {
         ...(ctx.aceiteParcial?.presentacion ? { presentacion: ctx.aceiteParcial.presentacion } : {}),
       }, ctxOp).catch(() => {})
       if (ctxOp.mensajeTotalCauchos) return ctxOp.mensajeTotalCauchos
+      if (ultAcList) {
+        const lins = String(ultAcList.content || '').split('\n').filter(l => l.startsWith('-'))
+          .map(l => l.match(/^-([^=]+)=\s*(\d+(?:[.,]\d+)?)/)).filter(Boolean)
+          .filter(mm => norm(mm[1]).split(/[\s(]+/)[0] === norm(mMarcaOp))
+        if (lins.length) {
+          const esDiv = ctx.monedaPreferidaCliente === 'divisas' || /\bdivisa/i.test(ultimoCliente.content || '')
+          const esMO = /master/i.test(ctx.marca || '')
+          const bloq = lins.map(mm => `-${mm[1].trim()} = ${mm[2]}${esMO ? '$' : ''}`).join('\n\n')
+          const pieO = esDiv ? '\n\nOferta válida para pagos en divisas al contado' : ''
+          return `🛢️ ${ctx.aceiteParcial?.viscosidad || 'Aceite'}${ctx.aceiteParcial?.presentacion ? ` (${ctx.aceiteParcial.presentacion})` : ''}\n\n${bloq}\n\nOferta válida por 12 horas.${pieO}`
+        }
+      }
     }
   }
   // Selección de marca de aceite tras lista 🛢️ cuando hay variante galón y normal (ej. "Shell" -> preguntar "Shell (galón) o Shell") (0 tokens)

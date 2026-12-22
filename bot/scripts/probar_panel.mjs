@@ -1744,5 +1744,15 @@ try {
     ]), false)
   })
 
+  const rCuatroPalabras = await responder([
+    { message_type: 0, content: '20w50 mineral' },
+    { message_type: 1, content: '¿De cuántos litros requiere el cambio de aceite?' },
+    { message_type: 0, content: 'De cuatro por favor' },
+  ], { conversationId: 1062, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceite: reconoce números escritos en palabras ("De cuatro por favor" -> 4 Litros)', () => {
+    assert.match(rCuatroPalabras, /🛢️ 20W-50 MINERAL/)
+    assert.match(rCuatroPalabras, /4 Litros/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

@@ -1048,12 +1048,15 @@ export async function ejecutar(nombre, input, ctx) {
     }
     // Si el cliente indicó cantidad pero aún NO eligió marca y YA se le mostró la lista de ESTA medida exacta, nunca reenviar toda la lista multiplicada
     let cantPedidaSinMarca = 0
-    if (input.cantidad && !input.marca && !input.codigo && r.length > 1) {
+    const cantSinMarcaRaw = !input.marca && !input.codigo
+      ? (input.cantidad > 0 ? Number(input.cantidad) : (ctx?.clienteDioCantidadCauchos !== false ? (extraerCantidadCauchosTexto(ctx?.ultimoTextoCliente) || 0) : 0))
+      : 0
+    if (cantSinMarcaRaw > 0 && !input.marca && !input.codigo && r.length > 1) {
       const medUnicaPre = unico(r.map(x => ({ m: x.medida })), 'm')
       const titPre = medUnicaPre ? `🛞 ${fmtMedSlash(medUnicaPre)}` : ''
       const yaMostroEstaMedida = !Array.isArray(ctx?.mensajesBot) || (Boolean(titPre) && ctx.mensajesBot.some(c => c.includes(titPre)))
       if (yaMostroEstaMedida) {
-        const q = Math.floor(Number(input.cantidad))
+        const q = Math.floor(cantSinMarcaRaw)
         const etiqUnid = q === 1 ? 'la unidad' : `las ${q} unidades`
         const mensaje_oficial = `Perfecto 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál marca le interesa para confirmarle disponibilidad de ${etiqUnid} y su monto total.`
         return {
@@ -1063,7 +1066,7 @@ export async function ejecutar(nombre, input, ctx) {
           instruccion: `NO vuelvas a llamar a buscar_cauchos en este turno. Responde al cliente exactamente con: «${mensaje_oficial}»`,
         }
       }
-      cantPedidaSinMarca = Math.floor(Number(input.cantidad))
+      cantPedidaSinMarca = Math.floor(cantSinMarcaRaw)
       if (ctx) ctx.cantidadCauchosPendiente = cantPedidaSinMarca
       input = { ...input, cantidad: undefined }
     }
