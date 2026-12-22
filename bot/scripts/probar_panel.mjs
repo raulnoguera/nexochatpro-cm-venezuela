@@ -1792,5 +1792,21 @@ try {
     assert.doesNotMatch(rValvolineSemiBase, /= 89/)
   })
 
+  const rMillardSinDobleSuma = await responder([
+    { message_type: 1, content: '🛢️ 15W-40 SEMISINTÉTICO (4 Litros)\n\n-Valvoline (galón) = 55\n-Valvoline = 57' },
+    { message_type: 0, content: 'Quiero Valvoline' },
+    { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su CHEVROLET CENTURY (1998) - ML-3980 en las siguientes marcas ✅\n\n-FC\n-MILLARD\n\nSi desea marca Millard debe cancelar 2 adicionales.' },
+    { message_type: 0, content: 'Quiero en millard' },
+    { message_type: 1, content: '🛢️ 15W-40 SEMISINTÉTICO (4 Litros)\n\n-Valvoline (galón) = 57\n-Valvoline = 59\n\nCON FILTRO MILLARD\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'De litro' },
+    { message_type: 1, content: '🛢️ 15W-40 SEMISINTÉTICO (4 Litros)\n\n-Valvoline = 59\n\nCON FILTRO MILLARD\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Cuánto sería con factura fiscal?' },
+  ], { conversationId: 1068, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceite + Millard: no suma +2 repetidamente y aplica 16% IVA con factura fiscal', () => {
+    assert.match(rMillardSinDobleSuma, /68,44/)
+    assert.match(rMillardSinDobleSuma, /16%.*IVA/i)
+    assert.doesNotMatch(rMillardSinDobleSuma, /= 61\b|= 63\b/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

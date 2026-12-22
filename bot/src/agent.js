@@ -1226,7 +1226,7 @@ async function conversar(payload, ctx, acum) {
   }
   // Selección directa de marca de filtro tras mostrar marcas disponibles en combo ("Si, quiero con filtro Millard") (0 tokens)
   const calcTotalComboAceite = async (marcaFiltro = null, adic = 0) => {
-    const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || ''))
+    const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && !/CON FILTRO\s+/i.test(m.content || ''))
     if (!ultLista) return null
     const histClienteAc = mensajes.filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
     const hitsLineas = String(ultLista.content || '').split('\n').filter(l => l.startsWith('-'))
@@ -1254,18 +1254,24 @@ async function conversar(payload, ctx, acum) {
     const tasa = await tasaPara(mon).catch(() => null)
     const etqTasa = mon === 'EUR' ? 'tasa BCV/€' : 'tasa dólar BCV'
     const fmtBs = n => (Math.trunc(n * 100) / 100).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    const fmtRef = n => { const r = Math.round(n * 100) / 100; return Number.isInteger(r) ? String(r) : r.toFixed(2).replace('.', ',') }
+    const pideFact = /\b(factura(\s+fiscal)?|con\s+iva|m[aá]s\s+iva|incluy\w*\s+(?:el\s+)?iva|sum[aá](?:le)?\s+el\s+iva)\b/i.test(
+      mensajes.slice(-4).filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
+    )
+    const multFact = pideFact ? 1.16 : 1
     const cabList = (String(ultLista.content || '').match(/(🛢️[^\n]+)/))?.[1] || '🛢️ Combo de aceite'
     const presList = !/\(\d+\s*Litros\)/i.test(cabList) && ctx.aceiteParcial?.presentacion ? ` (${ctx.aceiteParcial.presentacion})` : ''
     const bloques = itemsMatch.map(it => {
-      const totalRef = it.ref + adic
+      const totalRef = (it.ref + adic) * multFact
       const nom = it.marca || 'Combo'
       const linBs = tasa?.rate > 0 ? `\nMonto en Bs = ${fmtBs(totalRef * tasa.rate)}` : ''
-      return `-${nom} = ${totalRef}${esMaster ? '$' : ''}${linBs}`
+      return `-${nom} = ${fmtRef(totalRef)}${esMaster ? '$' : ''}${linBs}`
     }).join('\n\n')
     const linFiltro = marcaFiltro ? `\n\nCON FILTRO ${marcaFiltro.toUpperCase()}` : ''
+    const linFact = pideFact ? '\n\nCon factura fiscal (incluye 16% de IVA)' : ''
     const pieTasa = tasa?.rate > 0 ? `\n\nPrecio en Bs según la ${etqTasa} de hoy` : ''
     const pregOpt = itemsMatch.length >= 2 ? '\n\n¿Cuál opción prefiere: galón o por litro? 🙌' : ''
-    return `${cabList}${presList}\n\n${bloques}${linFiltro}\n\nOferta válida por 12 horas.${pieTasa}${pregOpt}`
+    return `${cabList}${presList}\n\n${bloques}${linFiltro}${linFact}\n\nOferta válida por 12 horas.${pieTasa}${pregOpt}`
   }
   if (ctx?.tienda && ultimoCliente && turnoBotPrevio.some(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible|marcas de filtro disponibles para su modelo/i.test(m.content || ''))) {
     const msgFil = turnoBotPrevio.find(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible|marcas de filtro disponibles para su modelo/i.test(m.content || ''))
@@ -1296,8 +1302,8 @@ async function conversar(payload, ctx, acum) {
     const respFinalPres = await calcTotalComboAceite(marcaFilPrev, adicPrev)
     if (respFinalPres) return respFinalPres
   }
-  // Total en Bs cuando el cliente pide precio/total en Bs tras elegir aceite (con o sin filtro adicional Millard +2) (0 tokens)
-  if (ctx?.tienda && ultimoCliente && /\b(total|precio\w*|cu[aá]nto|bs|bol[ií]vares)\b/i.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '')) {
+  // Total en Bs cuando el cliente pide precio/total/factura fiscal tras elegir aceite (con o sin filtro adicional Millard +2) (0 tokens)
+  if (ctx?.tienda && ultimoCliente && /\b(total|precio\w*|cu[aá]nto|bs|bol[ií]vares|factura|iva)\b/i.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '')) {
     const msgAdic = [...mensajes].reverse().find(m => m.message_type === 1 && /si desea marca\s+([a-z0-9]+)\s+debe cancelar\s+(\d+)\s+adicional/i.test(m.content || ''))
     const mAd = msgAdic && String(msgAdic.content || '').match(/si desea marca\s+([a-z0-9]+)\s+debe cancelar\s+(\d+)\s+adicional/i)
     const histRecienteCli = mensajes.slice(-6).filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
