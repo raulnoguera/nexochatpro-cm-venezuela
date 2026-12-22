@@ -1482,7 +1482,8 @@ async function conversar(payload, ctx, acum) {
       if (respTotM) return respTotM
     }
     const ultAcMsg = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || ''))
-    const acTieneUnaOpcion = ultAcMsg && String(ultAcMsg.content || '').split('\n').filter(l => /^-[^=]+=\s*\d+/.test(l.trim())).length === 1
+    const marcasUltAc = ultAcMsg ? new Set(String(ultAcMsg.content || '').split('\n').filter(l => /^-[^=]+=\s*\d+/.test(l.trim())).map(l => norm(l.trim().slice(1).split('=')[0].split('(')[0]))) : new Set()
+    const acTieneUnaOpcion = marcasUltAc.size === 1
     const yaEligioAceite = ultAcMsg && (acTieneUnaOpcion || mensajes.some(m => m.message_type === 1 && /disponemos del aceite y del filtro|Queda anotado su combo|Excelente elección|CON FILTRO\s+/i.test(m.content || '')))
     if (yaEligioAceite && /\b(bs|bol[ií]vares|total|factura|iva)\b/i.test(txtTurnoCliente || '')) {
       const respSinAdic = await calcTotalComboAceite(mConFil ? mConFil[1].toUpperCase() : null, 0)
