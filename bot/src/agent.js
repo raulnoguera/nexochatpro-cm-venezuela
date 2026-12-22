@@ -1172,6 +1172,23 @@ async function conversar(payload, ctx, acum) {
   // Respuesta directa en código (0 tokens, sin riesgo de error) cuando el cliente dice "Sí" o "No" a la oferta de lista en divisas
   const yaEnvioDivReciente = mensajes.slice(-6).some(m => m.message_type === 1 && /OFERTA EXCLUSIVA/i.test(m.content || '')) && !/\b(reenvi\w*|repite|repetir|otra vez)\b/i.test(ultimoCliente?.content || '')
   if (ctx?.tienda && ultimoCliente && !yaEnvioDivReciente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && quiereListaDivisas(ultimoCliente.content, mensajes)) {
+    const ultAcNarrow = turnoBotPrevio.find(m => /🛢️/.test(m.content || ''))
+    const marcasNarrow = ultAcNarrow ? [...new Set(String(ultAcNarrow.content || '').split('\n').filter(l => /^-[^=]+=\s*\d+/.test(l.trim())).map(l => l.trim().slice(1).split('=')[0].split('(')[0].trim()).filter(Boolean))] : []
+    if (marcasNarrow.length === 1 && !/\blista\b/i.test(ultimoCliente.content || '')) {
+      const mCabN = String(ultAcNarrow.content || '').match(/🛢️\s*([^\n(]+)/)
+      const mPresN = String(ultAcNarrow.content || '').match(/\b([4-8]\s*Litros|Litro|Gal[oó]n|Paila)\b/i)
+      const ctxDiv1 = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, yaOfrecioOpcionesMarcaAc: true, clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: `${ultimoCliente.content} precio en divisas` }
+      await ejecutar('buscar_aceites', {
+        tienda: ctx.tienda,
+        marca: marcasNarrow[0],
+        ...(mCabN?.[1] ? { tipo: mCabN[1].trim() } : {}),
+        ...(mPresN?.[1] ? { presentacion: mPresN[1].trim() } : {}),
+      }, ctxDiv1).catch(() => {})
+      if (ctxDiv1.mensajeTotalCauchos) {
+        const pregVehN = ctx.filtroYaConfirmado ? '' : '\n---\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌'
+        return /veh[ií]culo y año/i.test(ctxDiv1.mensajeTotalCauchos) ? ctxDiv1.mensajeTotalCauchos : `${ctxDiv1.mensajeTotalCauchos}${pregVehN}`
+      }
+    }
     const listasPrev = await recuperarListaDivisas(mensajes, ctx)
     if (listasPrev?.length) return formatearListasCauchos(listasPrev, true, payload)
   }
