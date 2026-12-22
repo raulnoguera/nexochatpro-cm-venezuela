@@ -1831,5 +1831,21 @@ try {
     assert.doesNotMatch(rFinanciamientoNivel4, /🛢️/)
   })
 
+  const rAceite2050Tres = await responder([
+    { message_type: 0, content: '2050 mineral' },
+    { message_type: 1, content: 'Entendido, es 20W-50 Mineral. ¿De cuántos litros requiere el cambio de aceite?' },
+    { message_type: 0, content: 'Tres' },
+  ], { conversationId: 1071, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceite: "2050 mineral" -> "Tres" explica combos 4 a 8 litros y muestra lista por Litro', () => {
+    assert.match(rAceite2050Tres, /4 a 8 litros/i)
+    assert.match(rAceite2050Tres, /combo de 4 litros/i)
+    assert.match(rAceite2050Tres, /20W-50 MINERAL/i)
+    assert.match(rAceite2050Tres, /Presentaci[oó]n:\s*Litro/i)
+  })
+  ok('postProcesar no agrega "Oferta válida por 12 horas" cuando dice "es 20W-50" sin precio', () => {
+    const pp = postProcesar('Entendido, es 20W-50 Mineral. ¿De cuántos litros requiere el cambio de aceite?', [], { tienda: 'maracay' })
+    assert.doesNotMatch(pp, /Oferta v[aá]lida por 12 horas/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

@@ -356,7 +356,7 @@ export function postProcesar(texto, payload = [], ctx = null) {
       .replace(/Puede revisar (?:las opciones|su foto y detalles|los modelos y colores disponibles) en el enlace enviado arriba\.\s*/gi, '')
       .replace(/\s*en el enlace enviado arriba/gi, '')
   }
-  const tienePrecioPost = /(\b(?:Precio unitario|Total monto en Bs|Monto en Bs|Monto total|EL TOTAL SERIA)\s*=|=\s*\d|\b\d+(?:[.,]\d+)?\s*(?:Bs\b|\$)|(?:\b(?:total(?:\s+[^.\n]{0,60})?\s+es|es|son|cuesta|vale|sale\s+en|queda\s+en|referencia)\s+\d+(?:[.,]\d+)?(?![0-9/.,xX])(?!\s*(?:am|pm|horas?|d[ií]as?|meses?|a[nñ]os?|litros?|unidades?|cauchos?|cuotas?|%))))/i.test(t)
+  const tienePrecioPost = /(\b(?:Precio unitario|Total monto en Bs|Monto en Bs|Monto total|EL TOTAL SERIA)\s*=|=\s*\d|\b\d+(?:[.,]\d+)?\s*(?:Bs\b|\$)|(?:\b(?:total(?:\s+[^.\n]{0,60})?\s+es|es|son|cuesta|vale|sale\s+en|queda\s+en|referencia)\s+\d+(?:[.,]\d+)?(?![0-9/.,xXwW-])(?!\s*(?:am|pm|horas?|d[ií]as?|meses?|a[nñ]os?|litros?|unidades?|cauchos?|cuotas?|%))))/i.test(t)
   const esMensajeNoCotiz = /cup[oó]n|whatsapp\.com\/channel|Nivel 1 desde 60%|horario de atenci[oó]n/i.test(t) && !/(?:🛞|🔋|🛢|🚲|Alineaci[oó]n|CADA MONTURA|REVISION DE TREN|EL TOTAL SERIA|Monto)/i.test(t)
   if (tienePrecioPost && !esMensajeNoCotiz && !/oferta\s+v[aá]lida\s+por\s+12\s+horas/i.test(t)) {
     const idxSep = t.search(/\n[ \t]*-{3,}[ \t]*\n|\n\s*Estamos a la orden/i)
@@ -562,13 +562,14 @@ function analizarConsultaAceite(mensajes) {
     }
   }
   const textosUser = mensajes.slice(inicio).filter(m => m.message_type === 0).map(m => String(m.content || ''))
-  let viscosidad = null, base = null, presentacion = null, presentacionUltimoTurno = null
+  let viscosidad = null, base = null, presentacion = null, presentacionUltimoTurno = null, fueraDeComboLitros = null
   for (const [idx, t] of textosUser.entries()) {
-    let presEste = null
+    let presEste = null, fueraEste = null
     const mv = t.match(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)\b/i)
+      || t.match(/\b(5|10|15|20|25)(20|30|40|50|60)\b/)
     const mg = !mv && t.match(/\b(75|80|85|90)\s*w?\s*[-/ ]?\s*(90|140)\b/i)
     const me = !mv && !mg && t.match(/\b(atf(?:\s*[- ]?\d+)?|hidr[aá]ulic\w*|transmisi[oó]n|[24]\s*tiempos|[24]t|valvulina|(?:sae\s+|monogrado\s+)?(?:40|50))\b/i)
-    if (mv) viscosidad = `${mv[1]}W-${mv[2]}`
+    if (mv && !/^20(2\d|30)$/.test(`${mv[1]}${mv[2]}`)) viscosidad = `${mv[1]}W-${mv[2]}`
     else if (mg) viscosidad = `${mg[1]}W-${mg[2]}`
     else if (me) viscosidad = me[1].toUpperCase().replace(/^(?:SAE|MONOGRADO)\s+/, '')
 
@@ -578,28 +579,33 @@ function analizarConsultaAceite(mensajes) {
 
     const sinRuido = t
       .replace(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)\b/gi, ' ')
+      .replace(/\b(5|10|15|20|25)(20|30|40|50|60)\b/g, ' ')
       .replace(/\b(75|80|85|90)\s*w?\s*[-/ ]?\s*(90|140)\b/gi, ' ')
       .replace(/\b([24]\s*tiempos|[24]t|atf\s*[- ]?\d+|dexron\s*\d+|mercon\s*\w*|sae\s*\d+|monogrado\s*\d*|speed\s*7|hx\d+)\b/gi, ' ')
       .replace(/\b(\d[.,]\d|[3468]\s*cil\w*|v[468]|4\s*x\s*[24]|19[6-9]\d|20[0-2]\d)\b/gi, ' ')
       .replace(/\buno\b/gi, '1').replace(/\bdos\b/gi, '2').replace(/\btres\b/gi, '3')
       .replace(/\bcuatro\b/gi, '4').replace(/\bcinco\b/gi, '5').replace(/\bseis\b/gi, '6')
-      .replace(/\bsiete\b/gi, '7').replace(/\bocho\b/gi, '8')
+      .replace(/\bsiete\b/gi, '7').replace(/\bocho\b/gi, '8').replace(/\bnueve\b/gi, '9').replace(/\bdiez\b/gi, '10')
     const mpCombo = sinRuido.match(/\b0?([4-8])\s*(?:litros?|lts?|l)\b|\b(?:combo|cambio|presentaci[oó]n)\s+(?:de\s+)?0?([4-8])\b/i)
     const mpSolo = !mpCombo && sinRuido.trim().match(/^(?:el\s+de\s+|de\s+|para\s+|necesito\s+|quiero\s+|dame\s+|son\s+|ser[ií]an\s+)?0?([4-8])\s*(?:por\s*favor|porfa|gracias)?[.!?\s]*$/i)
+    const mpFuera = !mpCombo && !mpSolo && (
+      sinRuido.match(/\b([1239]|1\d)\s*(?:litros?|lts?)\b/i) ||
+      sinRuido.trim().match(/^(?:el\s+de\s+|de\s+|para\s+|necesito\s+|quiero\s+|dame\s+|son\s+|ser[ií]an\s+)?([239]|1\d)\s*(?:por\s*favor|porfa|gracias)?[.!?\s]*$/i)
+    )
     if (mpCombo) presEste = `${mpCombo[1] || mpCombo[2]} Litros`
     else if (mpSolo) presEste = `${mpSolo[1]} Litros`
+    else if (mpFuera) { presEste = 'Litro'; fueraEste = Number(mpFuera[1]) }
     else if (/\b(por\s+litro|un\s+litro|1\s*(?:litro|lt|l)\b|individual|detallad\w*|sellad\w*|litro\s+individual)\b/i.test(sinRuido) || /\bprecio\s+por\s+litro\b/i.test(t)) presEste = 'Litro'
-    else if (/\b([239]|1\d)\s*(?:litros?|lts?)\b/i.test(sinRuido)) presEste = 'Litro'
     else if (/\bgal[oó]n\w*\b/i.test(sinRuido)) presEste = 'Galón'
     else if (/\bpailas?\b/i.test(sinRuido)) presEste = 'Paila'
     if (presEste) presentacion = presEste
-    if (idx === textosUser.length - 1) presentacionUltimoTurno = presEste
+    if (idx === textosUser.length - 1) { presentacionUltimoTurno = presEste; fueraDeComboLitros = fueraEste }
   }
   return {
     dioViscosidad: Boolean(viscosidad),
     dioBase: Boolean(base),
     dioPresentacion: Boolean(presentacion),
-    parcial: { viscosidad, base, presentacion, presentacionUltimoTurno },
+    parcial: { viscosidad, base, presentacion, presentacionUltimoTurno, fueraDeComboLitros },
   }
 }
 
@@ -1105,6 +1111,17 @@ async function conversar(payload, ctx, acum) {
   if (mSoloCant && turnoBotPrevio.some(m => /qué marca le interesa y cuántas unidades|🛞\s*[0-9]/.test(m.content || '')) && !turnoBotPrevio.some(m => /cu[aá]ntos litros|viscosidad|🛢️|🔋/i.test(m.content || ''))) {
     const q = aNumCantCaucho(mSoloCant[1])
     if (q > 0) return `Perfecto 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál marca le interesa para confirmarle disponibilidad de ${q === 1 ? 'la unidad' : `las ${q} unidades`} y su monto total.`
+  }
+  // Respuesta directa en 0 tokens cuando el cliente pide una cantidad fuera de combo (ej. 3 litros, 9 litros, 10 litros)
+  if (ctx?.tienda && ctx.aceiteParcial?.fueraDeComboLitros && ctx.aceiteParcial?.viscosidad && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente?.content || '')) {
+    const qFuera = ctx.aceiteParcial.fueraDeComboLitros
+    const tipoFuera = [ctx.aceiteParcial.viscosidad, ctx.aceiteParcial.base].filter(Boolean).join(' ')
+    const ctxOut = { ...ctx, listasCauchos: [], aceiteParcial: { ...ctx.aceiteParcial, presentacion: 'Litro' } }
+    await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: tipoFuera, presentacion: 'Litro' }, ctxOut).catch(() => {})
+    if (ctxOut.listasCauchos?.length) {
+      const sugCombo = qFuera <= 3 ? ' (si desea también puede llevar el combo de 4 litros para que le quede el restante para recargar)' : qFuera >= 9 ? ' (también puede llevar combo de 8 litros y sumar litros adicionales)' : ''
+      return `Solamente tenemos combos promocionales de 4 a 8 litros${sugCombo}. Si está interesado en precio por unidad (litro), la lista es la siguiente:\n\n${formatearListasCauchos(ctxOut.listasCauchos, false, payload)}`
+    }
   }
   // Respuesta directa en 0 tokens cuando el cliente elige una marca de aceite tras recibir una lista de combo (4-8 litros) y aún no indica su vehículo
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
