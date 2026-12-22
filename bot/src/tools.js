@@ -1650,6 +1650,16 @@ export async function ejecutar(nombre, input, ctx) {
         r = rf
       }
       const vendibles = r.filter(x => usdDe(x, tienda) > 0 && disponibilidad(x.stock, tienda).estado === 'disponible')
+      if (!vendibles.length && input.marca) {
+        ctx.enlace = null
+        return {
+          tienda: nombreTienda(tienda),
+          sin_disponibilidad_marca: true,
+          resultados: [],
+          nota: `No contamos con disponibilidad de la marca ${input.marca}${input.tipo ? ` en ${input.tipo}` : ''} por los momentos.`,
+          instruccion: `Informa exactamente al cliente que por los momentos no contamos con disponibilidad de la marca ${input.marca}${input.tipo ? ` en ${input.tipo}` : ''} en esta sede, y pregúntale si desea consultar por otra marca o producto.`,
+        }
+      }
       if (vendibles.length) r = vendibles
       if (!input.marca && ctx?.ultimoTextoCliente && (ctx?.ultimoContextoAceite || !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'aceites'))) {
         const mAuto = detectarMarcaEnTexto(ctx.ultimoTextoCliente, r.flatMap(x => [x.linea ? `${x.marca} ${x.linea}` : '', x.marca]))

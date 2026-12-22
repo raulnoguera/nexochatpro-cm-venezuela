@@ -1724,5 +1724,14 @@ try {
     assert.match(rPost12h, /Oferta válida por 12 horas\./)
   })
 
+  const rDifGalon = await responder([{ message_type: 0, content: 'Cual es la diferencia entre Valvoline (galón) y Valvoline?' }], { conversationId: 1059, tienda: 'maracay', marca: 'CM Maracay' })
+  const rMarcaSinStock = await responder([{ message_type: 0, content: '20w-50 mineral Castrol' }], { conversationId: 1060, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceite: diferencia galón vs normal responde claro, y marca ausente en viscosidad avisa sin pedir litros', () => {
+    assert.match(rDifGalon, /mismo aceite/i)
+    assert.match(rMarcaSinStock, /Castrol/i)
+    assert.match(rMarcaSinStock, /no contamos|disponib/i)
+    assert.doesNotMatch(rMarcaSinStock, /¿De cuántos litros/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

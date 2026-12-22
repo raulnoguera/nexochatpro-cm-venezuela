@@ -753,7 +753,9 @@ async function conversar(payload, ctx, acum) {
     const infoBat = analizarConsultaBateria(mensajes)
     const yaMostroListaAceite = quiereListaDivisas(ultimoCliente?.content, mensajes) && mensajes.some(m => m.message_type === 1 && /🛢️/.test(m.content || ''))
     const msgOpcionesMarcaAc = [...mensajes].reverse().find(m => m.message_type === 1 && /De esa marca tenemos disponible/i.test(m.content || ''))
-    const yaOfrecioOpcionesMarcaAc = Boolean(msgOpcionesMarcaAc)
+    const pidePrecioLosDos = /\b(?:precio|monto|cu[aá]nto)\s+de\s+los\s+dos\b/i.test(ultimoCliente?.content || '')
+    const ultListaAcCtx = pidePrecioLosDos ? [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '')) : null
+    const yaOfrecioOpcionesMarcaAc = Boolean(msgOpcionesMarcaAc) || Boolean(ultListaAcCtx)
     ctx.yaOfrecioOpcionesMarcaAc = yaOfrecioOpcionesMarcaAc
     ctx.clienteDioViscosidadAceite = infoAc.dioViscosidad || yaMostroListaAceite || yaOfrecioOpcionesMarcaAc
     ctx.clienteDioBaseAceite = infoAc.dioBase || yaMostroListaAceite || yaOfrecioOpcionesMarcaAc
@@ -761,6 +763,12 @@ async function conversar(payload, ctx, acum) {
     if (msgOpcionesMarcaAc && !infoAc.parcial?.viscosidad) {
       const mTipoBot = String(msgOpcionesMarcaAc.content || '').match(/\b(\d{1,2}W-\d{2}(?:\s+(?:FULL[-\s]*)?(?:SEMI\s*SINT[EÉ]TICO|SINT[EÉ]TICO|MINERAL))?)\b/i)
       if (mTipoBot) infoAc.parcial.viscosidad = mTipoBot[1].toUpperCase()
+    }
+    if (ultListaAcCtx) {
+      const mTipoL = String(ultListaAcCtx.content || '').match(/🛢️\s*([^\n(]+)/)
+      const mPresL = String(ultListaAcCtx.content || '').match(/\b([4-8]\s*Litros|Litro|Gal[oó]n|Paila)\b/i)
+      if (mTipoL && !infoAc.parcial?.viscosidad) infoAc.parcial.viscosidad = mTipoL[1].trim()
+      if (mPresL && !infoAc.parcial?.presentacion) infoAc.parcial.presentacion = mPresL[1].trim()
     }
     ctx.aceiteParcial = infoAc.parcial
     ctx.cantidadCauchosPendiente = cantPendienteCau ? Number(cantPendienteCau) : undefined
@@ -1133,15 +1141,24 @@ async function conversar(payload, ctx, acum) {
       if (ctxCaja.listasCauchos?.length) return formatearListasCauchos(ctxCaja.listasCauchos, false, payload)
     }
   }
-  // Seguimiento de opciones de marca de aceite ("De esa marca tenemos disponible X (galón) o X (20W-50)..." -> "Precio de los dos") (0 tokens)
-  if (ctx?.tienda && ultimoCliente && turnoBotPrevio.some(m => /De esa marca tenemos disponible/i.test(m.content || '')) && /\b(precio\w*|cu[aá]nto|los\s+dos|ambos|bs|bol[ií]vares|divisas?)\b/i.test(ultimoCliente.content || '')) {
+  // Diferencia entre aceite "(galón)" y presentación normal por litro (0 tokens)
+  if (ultimoCliente && /\b(diferencia|es\s+lo\s+mismo|cambia)\b/i.test(norm(ultimoCliente.content || '')) && /\bgalon\b/i.test(norm(ultimoCliente.content || '')) && (/\b(aceite|valvoline|shell|inca|dauer|wolf|sky|litro|botella)\b/i.test(norm(ultimoCliente.content || '')) || mensajes.some(m => m.message_type === 1 && /🛢️|aceite/i.test(m.content || '')))) {
+    return 'Es exactamente el mismo aceite y la misma marca; la única diferencia es la presentación del envase: el de (galón) viene en envase de galón y el otro en botellas individuales por litro 🙌'
+  }
+  // Seguimiento de opciones de marca de aceite ("De esa marca tenemos disponible X (galón) o X (20W-50)..." o lista previa con 2 opciones -> "Dame precio de los dos") (0 tokens)
+  if (ctx?.tienda && ultimoCliente && (turnoBotPrevio.some(m => /De esa marca tenemos disponible/i.test(m.content || '')) || /\b(?:precio|monto|cu[aá]nto)\s+de\s+los\s+dos\b/i.test(ultimoCliente.content || '')) && /\b(precio\w*|cu[aá]nto|los\s+dos|ambos|bs|bol[ií]vares|divisas?)\b/i.test(ultimoCliente.content || '')) {
     const mBotOp = turnoBotPrevio.find(m => /De esa marca tenemos disponible/i.test(m.content || ''))
-    const mMarcaOp = String(mBotOp?.content || '').match(/disponible\s+([A-Za-z0-9ÁÉÍÓÚÑ]+)/i)
+    const ultAcList = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || ''))
+    let mMarcaOp = mBotOp && String(mBotOp.content || '').match(/disponible\s+([A-Za-z0-9ÁÉÍÓÚÑ]+)/i)?.[1]
+    if (!mMarcaOp && ultAcList) {
+      const marcasLin = [...new Set(String(ultAcList.content || '').split('\n').filter(l => l.startsWith('-')).map(l => l.slice(1).split('=')[0].trim().split(/[\s(]+/)[0]).filter(Boolean))]
+      if (marcasLin.length === 1) mMarcaOp = marcasLin[0]
+    }
     if (mMarcaOp) {
       const ctxOp = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null }
       await ejecutar('buscar_aceites', {
         tienda: ctx.tienda,
-        marca: mMarcaOp[1],
+        marca: mMarcaOp,
         ...(ctx.aceiteParcial?.viscosidad ? { tipo: ctx.aceiteParcial.viscosidad } : {}),
         ...(ctx.aceiteParcial?.presentacion ? { presentacion: ctx.aceiteParcial.presentacion } : {}),
       }, ctxOp).catch(() => {})
