@@ -1101,9 +1101,23 @@ async function conversar(payload, ctx, acum) {
       const otraCosa = /\b(cauch\w*|bateri\w*|biciclet\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|horari\w*|direcci\w*|ubicaci\w*|divisas?|si\b|no\b)\b/.test(nEl)
       if (marcaElegida && !dioVehiculo && !otraCosa) {
         const baseElegida = norm(marcaElegida).split(/[\s(]+/)[0]
-        const variantesMarca = marcasLista.filter(m => norm(m).split(/[\s(]+/)[0] === baseElegida)
-        const nomMostrar = variantesMarca.length >= 2 ? marcaElegida.split('(')[0].trim() : marcaElegida
-        return `Excelente elección (${nomMostrar}) 🙌 Para verificar la disponibilidad del filtro incluido en el combo, ¿me indica por favor la marca, modelo y año de su vehículo?`
+        const presLista = ctx.aceiteParcial?.presentacion || (String(ultListaCombo.content).match(/\b([4-8]\s*Litros)\b/i) || [])[1]
+        const tipoLista = ctx.aceiteParcial?.viscosidad || (String(ultListaCombo.content).match(/🛢️\s*([^\n(]+)/) || [])[1]?.trim()
+        const ctxM = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, yaOfrecioOpcionesMarcaAc: true, clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: ctx.monedaPreferidaCliente === 'divisas' ? 'precio en divisas' : 'precio en bs' }
+        await ejecutar('buscar_aceites', {
+          tienda: ctx.tienda,
+          marca: baseElegida,
+          ...(tipoLista ? { tipo: tipoLista } : {}),
+          ...(presLista ? { presentacion: presLista } : {}),
+        }, ctxM).catch(() => {})
+        const pregVeh = ctx.filtroYaConfirmado ? '' : '\n---\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌'
+        if (ctxM.mensajeTotalCauchos) {
+          return /veh[ií]culo y año/i.test(ctxM.mensajeTotalCauchos) ? ctxM.mensajeTotalCauchos : `${ctxM.mensajeTotalCauchos}${pregVeh}`
+        }
+        const nomMostrar = marcaElegida.split('(')[0].trim()
+        return ctx.filtroYaConfirmado
+          ? `Excelente elección (${nomMostrar}), disponible en tienda 🙌\n\nPuede acercarse directamente para su compra e instalación.`
+          : `Excelente elección (${nomMostrar}) 🙌 Para verificar la disponibilidad del filtro incluido en el combo, ¿me indica por favor la marca, modelo y año de su vehículo?`
       }
     }
   }
@@ -1199,79 +1213,80 @@ async function conversar(payload, ctx, acum) {
       }
     }
   }
-  // Selección de marca de aceite tras lista 🛢️ cuando hay variante galón y normal (ej. "Shell" -> preguntar "Shell (galón) o Shell") (0 tokens)
-  if (ctx?.tienda && ultimoCliente && !/\b(gal[oó]n|litros?|botellas?|envase|normal)\b/i.test(ultimoCliente.content || '')) {
-    const tMarcaAc = String(ultimoCliente.content || '').trim()
-    if (tMarcaAc.length >= 2 && tMarcaAc.length <= 35 && /^[a-z0-9áéíóúñ\s-]+$/i.test(tMarcaAc) && !/\b(precio|cu[aá]nto|bs|divisa|hola|buen|gracias)\b/i.test(tMarcaAc)) {
-      const ultListaAc = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || ''))
-      if (ultListaAc) {
-        const lineas = String(ultListaAc.content || '').split('\n').filter(l => l.startsWith('-'))
-        const normL = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
-        const qM = normL(tMarcaAc)
-        const hitsM = lineas.map(l => l.slice(1).split('=')[0].trim()).filter(op => normL(op).split(/[\s(]+/)[0] === qM)
-        if (hitsM.length >= 2) {
-          const tipoCab = (String(ultListaAc.content || '').match(/🛢️\s*([^\n(]+)/) || [])[1]?.trim() || ''
-          const opts = hitsM.slice(0, 2).map(op => /\(/i.test(op) ? op : `${op}${tipoCab ? ` (${tipoCab})` : ''}`).join(' o ')
-          return `De esa marca tenemos disponible ${opts} 🙌 ¿Cuál prefiere?`
-        }
+  // Selección directa de marca de filtro tras mostrar marcas disponibles en combo ("Si, quiero con filtro Millard") (0 tokens)
+  const calcTotalComboAceite = async (marcaFiltro = null, adic = 0) => {
+    const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || ''))
+    if (!ultLista) return null
+    const histClienteAc = mensajes.filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
+    const hitsLineas = String(ultLista.content || '').split('\n').filter(l => l.startsWith('-'))
+    let itemsMatch = []
+    for (const l of hitsLineas) {
+      const mm = l.match(/^-([^=]+)=\s*(\d+(?:[.,]\d+)?)/)
+      if (mm && histClienteAc.toLowerCase().includes(mm[1].trim().split('(')[0].trim().toLowerCase())) {
+        itemsMatch.push({ marca: mm[1].trim(), ref: Number(mm[2].replace(',', '.')) })
       }
     }
+    if (itemsMatch.length > 1 && /\b(gal[oó]n|normal|litro|botella)\b/i.test(histClienteAc)) {
+      const quiereGalon = /\bgal[oó]n\b/i.test(histClienteAc)
+      const filtrado = itemsMatch.filter(it => /\bgal[oó]n\b/i.test(it.marca) === quiereGalon)
+      if (filtrado.length) itemsMatch = filtrado
+    }
+    if (!itemsMatch.length) {
+      const mRef = String(ultLista.content || '').match(/(?:Referencia|=)\s*(\d+(?:[.,]\d+)?)/i)
+      const mMar = String(ultLista.content || '').match(/MARCA:\s*([^\n]+)/i)
+      if (mRef) itemsMatch.push({ marca: mMar ? mMar[1].trim() : null, ref: Number(mRef[1].replace(',', '.')) })
+    }
+    if (!itemsMatch.length) return null
+    const t = tiendas()[ctx.tienda]
+    const esMaster = /master/i.test(ctx.marca || '')
+    const mon = esMaster || t?.moneda_bs !== 'EUR' ? 'USD' : 'EUR'
+    const tasa = await tasaPara(mon).catch(() => null)
+    const etqTasa = mon === 'EUR' ? 'tasa BCV/€' : 'tasa dólar BCV'
+    const fmtBs = n => (Math.trunc(n * 100) / 100).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    const cabList = (String(ultLista.content || '').match(/(🛢️[^\n]+)/))?.[1] || '🛢️ Combo de aceite'
+    const presList = !/\(\d+\s*Litros\)/i.test(cabList) && ctx.aceiteParcial?.presentacion ? ` (${ctx.aceiteParcial.presentacion})` : ''
+    const bloques = itemsMatch.map(it => {
+      const totalRef = it.ref + adic
+      const nom = it.marca || 'Combo'
+      const linBs = tasa?.rate > 0 ? `\nMonto en Bs = ${fmtBs(totalRef * tasa.rate)}` : ''
+      return `-${nom} = ${totalRef}${esMaster ? '$' : ''}${linBs}`
+    }).join('\n\n')
+    const linFiltro = marcaFiltro ? `\n\nCON FILTRO ${marcaFiltro.toUpperCase()}` : ''
+    const pieTasa = tasa?.rate > 0 ? `\n\nPrecio en Bs según la ${etqTasa} de hoy` : ''
+    return `${cabList}${presList}\n\n${bloques}${linFiltro}\n\nOferta válida por 12 horas.${pieTasa}`
   }
-  // Selección directa de marca de filtro tras mostrar marcas disponibles en combo ("Si, quiero con filtro Millard") (0 tokens)
-  if (ctx?.tienda && ultimoCliente && turnoBotPrevio.some(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible/i.test(m.content || '')) && !/\b(total|cu[aá]nto|bs|bol[ií]vares|precio)\b/i.test(txtTurnoCliente || '')) {
+  if (ctx?.tienda && ultimoCliente && turnoBotPrevio.some(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible/i.test(m.content || ''))) {
     const msgFil = turnoBotPrevio.find(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible/i.test(m.content || ''))
     const marcasFil = [...String(msgFil?.content || '').matchAll(/^\s*-\s*([A-Z0-9ÁÉÍÓÚÑ .\-]+)$/gm)].map(m => m[1].trim()).filter(Boolean)
+    const marcasConocidasFil = ['MILLARD', 'WIX', 'FC', 'MARUSSI', 'VEGA', 'QUALID', 'XYAISIN', 'KEYSTONE', 'A1']
+    const pedidaAusente = marcasConocidasFil.find(mk => new RegExp(`\\b${mk}\\b`, 'i').test(txtTurnoCliente) && !marcasFil.some(mf => norm(mf) === norm(mk)))
+    if (pedidaAusente && marcasFil.length) {
+      return `En este momento no contamos con filtro marca ${pedidaAusente} disponible para su vehículo; las marcas de filtro disponibles para su modelo son:\n\n${marcasFil.map(m => `-${m}`).join('\n')}\n\n¿Cuál de estas prefiere? 🙌`
+    }
     const elegidaFil = marcasFil.find(m => new RegExp(`\\b${m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(txtTurnoCliente))
     if (elegidaFil) {
       const mAd = String(msgFil?.content || '').match(new RegExp(`si desea marca\\s+${elegidaFil}\\s+debe cancelar\\s+(\\d+)\\s+adicional`, 'i'))
-      const notaAd = mAd ? ` (+${mAd[1]} adicionales)` : ''
-      return `¡Perfecto! Queda anotado su combo con filtro ${elegidaFil}${notaAd} 🙌\n\nAtendemos por orden de llegada. ¿Desea consultar el total o nuestra dirección y horario?`
+      if (mAd) {
+        const respTot = await calcTotalComboAceite(elegidaFil, Number(mAd[1]))
+        if (respTot) return respTot
+      }
+      return `¡Perfecto! Queda anotado su combo con filtro ${elegidaFil} (incluido en el combo sin costo adicional) 🙌\n\nAtendemos por orden de llegada. ¿Desea nuestra dirección y horario o consultar el total en bolívares?`
     }
   }
-  // Total en Bs cuando el cliente elige filtro adicional (ej. Millard +2) en combo de aceite (0 tokens)
-  if (ctx?.tienda && ultimoCliente && /\b(total|cu[aá]nto|bs|bol[ií]vares)\b/i.test(txtTurnoCliente || '')) {
+  // Total en Bs cuando el cliente pide precio/total en Bs tras elegir aceite (con o sin filtro adicional Millard +2) (0 tokens)
+  if (ctx?.tienda && ultimoCliente && /\b(total|precio\w*|cu[aá]nto|bs|bol[ií]vares)\b/i.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '')) {
     const msgAdic = [...mensajes].reverse().find(m => m.message_type === 1 && /si desea marca\s+([a-z0-9]+)\s+debe cancelar\s+(\d+)\s+adicional/i.test(m.content || ''))
     const mAd = msgAdic && String(msgAdic.content || '').match(/si desea marca\s+([a-z0-9]+)\s+debe cancelar\s+(\d+)\s+adicional/i)
     const histRecienteCli = mensajes.slice(-6).filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
-    if (mAd && new RegExp(`\\b${mAd[1]}\\b`, 'i').test(`${txtTurnoCliente} ${histRecienteCli}`)) {
-      const adic = Number(mAd[2])
-      const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || ''))
-      const histClienteAc = mensajes.filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
-      const hitsLineas = ultLista ? String(ultLista.content || '').split('\n').filter(l => l.startsWith('-')) : []
-      let itemsMatch = []
-      for (const l of hitsLineas) {
-        const mm = l.match(/^-([^=]+)=\s*(\d+(?:[.,]\d+)?)/)
-        if (mm && histClienteAc.toLowerCase().includes(mm[1].trim().split('(')[0].trim().toLowerCase())) {
-          itemsMatch.push({ marca: mm[1].trim(), ref: Number(mm[2].replace(',', '.')) })
-        }
-      }
-      if (itemsMatch.length > 1 && /\b(gal[oó]n|normal|litro|botella)\b/i.test(histClienteAc)) {
-        const quiereGalon = /\bgal[oó]n\b/i.test(histClienteAc)
-        const filtrado = itemsMatch.filter(it => /\bgal[oó]n\b/i.test(it.marca) === quiereGalon)
-        if (filtrado.length) itemsMatch = filtrado
-      }
-      if (!itemsMatch.length && ultLista) {
-        const mRef = String(ultLista.content || '').match(/(?:Referencia|=)\s*(\d+(?:[.,]\d+)?)/i)
-        if (mRef) itemsMatch.push({ marca: null, ref: Number(mRef[1].replace(',', '.')) })
-      }
-      if (itemsMatch.length) {
-        const t = tiendas()[ctx.tienda]
-        const esMaster = /master/i.test(ctx.marca || '')
-        const mon = esMaster || t?.moneda_bs !== 'EUR' ? 'USD' : 'EUR'
-        const tasa = await tasaPara(mon).catch(() => null)
-        const etqTasa = mon === 'EUR' ? 'tasa BCV/€' : 'tasa dólar BCV'
-        const fmtBs = n => (Math.trunc(n * 100) / 100).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-        const cabList = (ultLista && String(ultLista.content || '').match(/(🛢️[^\n]+)/))?.[1] || '🛢️ Combo de aceite'
-        const presList = !/\(\d+\s*Litros\)/i.test(cabList) && ctx.aceiteParcial?.presentacion ? ` (${ctx.aceiteParcial.presentacion})` : ''
-        const bloques = itemsMatch.map(it => {
-          const totalRef = it.ref + adic
-          const nom = it.marca || 'Combo'
-          const linBs = tasa?.rate > 0 ? `\nMonto en Bs = ${fmtBs(totalRef * tasa.rate)}` : ''
-          return `-${nom} = ${totalRef}${esMaster ? '$' : ''}${linBs}`
-        }).join('\n\n')
-        const pieTasa = tasa?.rate > 0 ? `\n\nPrecio en Bs según la ${etqTasa} de hoy` : ''
-        return `${cabList}${presList}\n\n${bloques}\n\nCON FILTRO ${mAd[1].toUpperCase()}\n\nOferta válida por 12 horas.${pieTasa}`
-      }
+    const usoAdic = mAd && new RegExp(`\\b${mAd[1]}\\b`, 'i').test(`${txtTurnoCliente} ${histRecienteCli}`)
+    if (usoAdic) {
+      const respTot = await calcTotalComboAceite(mAd[1], Number(mAd[2]))
+      if (respTot) return respTot
+    }
+    const yaEligioAceite = mensajes.some(m => m.message_type === 1 && /🛢️/.test(m.content || '')) && mensajes.some(m => m.message_type === 1 && /disponemos del aceite y del filtro|Queda anotado su combo|Excelente elección/i.test(m.content || ''))
+    if (yaEligioAceite && /\b(bs|bol[ií]vares|total)\b/i.test(txtTurnoCliente || '')) {
+      const respSinAdic = await calcTotalComboAceite(null, 0)
+      if (respSinAdic) return respSinAdic
     }
   }
   // Respuesta cordial cuando el cliente escribe algo sin especificar el producto/servicio (ej. respuesta a estado de WhatsApp: "Envíame la lista de precio porfa", "Tienes ese modelo disponible?")

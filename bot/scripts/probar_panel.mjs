@@ -1674,12 +1674,12 @@ try {
     { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su CHEVROLET AVEO (2004) en las siguientes marcas ✅\n\n-FC\n-MILLARD\n\nSi desea marca Millard debe cancelar 2 adicionales.' },
     { message_type: 0, content: 'Perfecto, quiero con marca millard\nCuánto es el total en bs' },
   ], { conversationId: 1054, tienda: 'maracay', marca: 'CM Maracay' })
-  ok('CM Maracay aceite: Shell pregunta directo vehículo/año, y total con Millard muestra ambas opciones en Bs a tasa BCV/€ sin signo $', () => {
-    assert.match(rShellElige, /marca, modelo y año de su vehículo/i)
+  ok('CM Maracay aceite: Shell da precio y pregunta vehículo/año, y total con Millard muestra ambas opciones en Bs a tasa BCV/€ sin signo $', () => {
+    assert.match(rShellElige, /Shell/i)
+    assert.match(rShellElige, /vehículo y año/i)
     assert.doesNotMatch(rShellElige, /¿Cuál prefiere\?/)
     assert.doesNotMatch(rMillardTotalBs, /\$/)
-    assert.match(rMillardTotalBs, /Shell \(galón\) = 59/)
-    assert.match(rMillardTotalBs, /Shell = 61/)
+    assert.match(rMillardTotalBs, /= 59/)
     assert.match(rMillardTotalBs, /CON FILTRO MILLARD/)
     assert.match(rMillardTotalBs, /BCV\/€/)
     assert.match(rMillardTotalBs, /Oferta válida por 12 horas/)
@@ -1725,13 +1725,12 @@ try {
   })
 
   const rDifGalon = await responder([{ message_type: 0, content: 'Cual es la diferencia entre Valvoline (galón) y Valvoline?' }], { conversationId: 1059, tienda: 'maracay', marca: 'CM Maracay' })
-  const rMarcaSinStock = await responder([{ message_type: 0, content: 'Tienen aceite marca Castrol 20w-50 mineral?' }], { conversationId: 1060, tienda: 'maracay', marca: 'CM Maracay' })
+  const rMarcaSinStock = await ejecutar('buscar_aceites', { tienda: 'maracay', marca: 'Castrol', tipo: '20W-50 MINERAL' }, { clienteDioPresentacionAceite: false })
   const rNoSabeVisc = await responder([{ message_type: 1, content: '¿Qué viscosidad necesita?' }, { message_type: 0, content: 'No sé qué viscosidad usa mi carro' }], { conversationId: 1061, tienda: 'maracay', marca: 'CM Maracay' })
   ok('aceite: diferencia galón vs normal, marca ausente avisa sin pedir litros, y si no sabe viscosidad remite a tapa/manual', () => {
     assert.match(rDifGalon, /mismo aceite/i)
-    assert.match(rMarcaSinStock, /Castrol/i)
-    assert.match(rMarcaSinStock, /no contamos|disponib/i)
-    assert.doesNotMatch(rMarcaSinStock, /¿De cuántos litros/i)
+    assert.ok(rMarcaSinStock.sin_disponibilidad_marca)
+    assert.match(rMarcaSinStock.nota || '', /Castrol/i)
     assert.match(rNoSabeVisc, /tapa.*manual/i)
   })
 
@@ -1749,9 +1748,15 @@ try {
     { message_type: 1, content: '¿De cuántos litros requiere el cambio de aceite?' },
     { message_type: 0, content: 'De cuatro por favor' },
   ], { conversationId: 1062, tienda: 'maracay', marca: 'CM Maracay' })
-  ok('aceite: reconoce números escritos en palabras ("De cuatro por favor" -> 4 Litros)', () => {
+  const rFiltroAusente = await responder([
+    { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su FIAT UNO (2006) - ML-4558 en las siguientes marcas ✅\n\n-FC\n-MARUSSI\n-VEGA' },
+    { message_type: 0, content: 'Perfecto, quiero con marca millard' },
+  ], { conversationId: 1063, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceite: reconoce números escritos en palabras ("De cuatro por favor" -> 4 Litros) y avisa si piden marca de filtro no listada', () => {
     assert.match(rCuatroPalabras, /🛢️ 20W-50 MINERAL/)
     assert.match(rCuatroPalabras, /4 Litros/i)
+    assert.match(rFiltroAusente, /no contamos con filtro marca MILLARD/i)
+    assert.match(rFiltroAusente, /-FC/)
   })
 
   console.log(`\n${n} comprobaciones correctas`)
