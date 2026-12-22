@@ -155,3 +155,21 @@ Este documento concentra **todas** las reglas, formatos exactos y correcciones v
 - **Bicicletas y garantías:** `"Rin 16 niño"` se atiende directo como bicicleta infantil (no caucho de vehículo), `mono patín` con espacio se asocia a monopatín/scooter, y las menciones de `"Master Cauchos"` ya no disparan por error la regla de garantía.
 - **Intervención humana desde WhatsApp en el teléfono (`external_echo`):** cuando un asesor responde manualmente desde la app de WhatsApp Business (llegando como `external_echo` tras >= 5s del mensaje del cliente), el bot se aparta automáticamente para no responder encima del asesor.
 - **Panel `/admin` y web (`cmvenezuela.com`):** agregar botones de exportación de inventario por sistema (`CM Maracay`, `Master Cauchos`, `CM Caracas`) en Excel con `Código`, `Producto`, `Cantidad` y `Disponibilidad`; permitir cargar archivo de compatibilidad reemplazando completo al subir; ocultar productos agotados en la web cuando el toggle está apagado.
+
+## 8. Reglas y cambios del 21/12/2026 (Engel / Raúl)
+- **CM Maracay sin signo `$` en precios:** en CM Maracay las cotizaciones siempre van a tasa oficial BCV/€ y **nunca** llevan signo `$` junto a los montos (salvaguarda automática en `postProcesar`).
+- **Aceites — `SINTÉTICO` + `FULL-SINTETICO` juntos:** al consultar por aceite sintético (ej. `10W-30 sintético`), incluir también los `FULL-SINTETICO` de esa viscosidad en la misma lista.
+- **Aceites en combo con variante galón y litro (`Wolf`, `Shell`, `Dauer`, `Valvoline`, `Inca`):**
+  - Al elegir la marca tras la lista de combos, **no** preguntar `"¿galón o normal?"`; preguntar **directo** por marca, modelo y año del vehículo para verificar el filtro incluido.
+  - Al dar los precios o el total en Bs/divisas, mostrar **ambas opciones** (`(galón)` y normal) separadas con salto de línea doble para que el cliente elija la de su preferencia.
+  - Si el cliente dice `"Dame precio de los dos"` tras haber pedido arriba en divisas (o en Bs), respetar esa moneda previa (no mezclar Bs y divisas como si pidiera `"las dos monedas"`).
+  - En mensajes con precio sin `$` ni `Bs` (ej. `"es 47"`), `postProcesar` agrega automáticamente `Oferta válida por 12 horas.`.
+- **Aceite de caja / dirección — seguimientos y variantes:** reconocer seguimientos cortos sin repetir `"aceite"` (`"Y de caja sincrónica?"` tras `ATF-3` → `80W-90`), no preguntar base (`mineral/sintético`) cuando el aceite no tiene base (`80W-90`, `ATF-3`, `ATF-4`), y reconocer `ATF+4` / `ATF-4` y `atf3`.
+- **Filtros incluidos en combos:**
+  - Aplicar tolerancia segura de **±1 año** en compatibilidad Millard únicamente cuando todas las filas cercanas comparten una misma referencia única (ej. `Aveo 2004` → `ML-3387`).
+  - Mostrar en el título de disponibilidad **únicamente la referencia Millard** junto al año del vehículo (ej. `OPTRA (2009) - ML-3387`, `FIAT UNO (2011) - ML-5949 / ML-3593`), sin códigos internos de otras marcas.
+  - Al elegir una marca de filtro de la lista (`"Si, quiero con filtro Millard"`), confirmar directo la selección sin repetir la lista de marcas; y si ya se confirmó el filtro en la conversación, no volver a preguntar vehículo/año si cambia de aceite.
+  - Al calcular el total en Bs con filtro adicional (`Millard +2`), sumar el adicional a cada opción de aceite, mostrar divisa/euro arriba + `Monto en Bs = ...` debajo con salto de línea doble, agregar `CON FILTRO MILLARD`, `Oferta válida por 12 horas.` y cerrar una sola vez con `Precio en Bs según la tasa BCV/€ de hoy`.
+- **Divisas:** reconocer `"Cambian dolares?"` para enviar el canal oficial de WhatsApp.
+- **Cauchos — `CARGA`, medidas incompletas, pares y sugerencias:** mantener `"CARGA"` íntegro (nunca `"CA/GA"`), priorizar medidas métricas sobre `7.00/15` / `30x9.5/15`, reconocer medidas incompletas dentro de frase (`"Precio de cauchos 175/13"`), y en venta en pares con varias lonas no repetir `(2 unidades)` ni la tasa por línea.
+- **Panel `/admin` — Lista de excepciones automáticas:** números de teléfono configurables desde `/admin` (normalizados a últimos 10 dígitos) a los que el bot no responde automáticamente.
