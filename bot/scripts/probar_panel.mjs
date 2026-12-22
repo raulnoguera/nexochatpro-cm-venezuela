@@ -1852,9 +1852,9 @@ try {
     { message_type: 0, content: 'Perfecto me interesa el Preston con factura' },
   ], { conversationId: 1072, tienda: 'maracay', marca: 'CM Maracay' })
   ok('aceite: elegir marca ("Preston con factura") aplica +16% IVA desde el primer momento', () => {
-    assert.match(rShellConFactura, /34,80/)
+    assert.match(rShellConFactura, /35,96/)
     assert.match(rShellConFactura, /16%.*IVA/i)
-    assert.doesNotMatch(rShellConFactura, /= 30\b/)
+    assert.doesNotMatch(rShellConFactura, /= 31\b/)
   })
 
   console.log(`\n${n} comprobaciones correctas`)
