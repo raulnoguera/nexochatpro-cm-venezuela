@@ -1266,7 +1266,7 @@ async function conversar(payload, ctx, acum) {
     if (!ultLista) return null
     const histClienteAc = mensajes.filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
     const confBotAc = mensajes
-      .filter(m => m.message_type === 1 && /excelente elecci[oó]n|tenemos disponible|combo\s+[a-záéíóúñ]+/i.test(m.content || ''))
+      .filter(m => m.message_type === 1 && !/🛢️/.test(m.content || '') && /excelente elecci[oó]n|tenemos disponible/i.test(m.content || ''))
       .map(m => String(m.content || ''))
       .join(' ')
     const textoBuscaMarca = `${histClienteAc} ${confBotAc}`
