@@ -1273,6 +1273,28 @@ async function conversar(payload, ctx, acum) {
     const pregOpt = itemsMatch.length >= 2 ? '\n\n¿Cuál opción prefiere: galón o por litro? 🙌' : ''
     return `${cabList}${presList}\n\n${bloques}${linFiltro}${linFact}\n\nOferta válida por 12 horas.${pieTasa}${pregOpt}`
   }
+  // Respuesta con la marca del vehículo tras preguntar por modelo multimarca ("El modelo CENTURY (1998) aplica para varias marcas (BUICK, CHEVROLET, ...) -> Chevrolet") (0 tokens)
+  const msgMultiMarca = turnoBotPrevio.find(m => /El modelo\s+[A-Z0-9ÁÉÍÓÚÑ .\-]+?\s*(?:\(\d{4}\))?\s+aplica para varias marcas\s*\([^)]+\)/i.test(m.content || ''))
+  if (ctx?.tienda && ultimoCliente && msgMultiMarca) {
+    const mmVeh = String(msgMultiMarca.content || '').match(/El modelo\s+([A-Z0-9ÁÉÍÓÚÑ .\-]+?)\s*(?:\((\d{4})\))?\s+aplica para varias marcas\s*\(([^)]+)\)/i)
+    if (mmVeh) {
+      const modeloVehEl = mmVeh[1].trim()
+      const anioVehEl = mmVeh[2] ? Number(mmVeh[2]) : null
+      const marcasPos = mmVeh[3].split(',').map(s => s.trim()).filter(Boolean)
+      const nCliMar = norm(txtTurnoCliente || '')
+      const marcaVehEl = marcasPos.find(mk => new RegExp(`\\b${norm(mk).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(nCliMar))
+      if (marcaVehEl) {
+        const ctxFil = { ...ctx, ultimoTextoCliente: `${marcaVehEl} ${modeloVehEl}${anioVehEl ? ' ' + anioVehEl : ''}` }
+        const resFil = await ejecutar('buscar_filtros', {
+          tienda: ctx.tienda,
+          vehiculo_marca: marcaVehEl,
+          vehiculo_modelo: modeloVehEl,
+          ...(anioVehEl ? { anio: anioVehEl } : {}),
+        }, ctxFil).catch(() => null)
+        if (resFil?.mensaje_oficial) return resFil.mensaje_oficial
+      }
+    }
+  }
   if (ctx?.tienda && ultimoCliente && turnoBotPrevio.some(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible|marcas de filtro disponibles para su modelo/i.test(m.content || ''))) {
     const msgFil = turnoBotPrevio.find(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible|marcas de filtro disponibles para su modelo/i.test(m.content || ''))
     const marcasFil = [...String(msgFil?.content || '').matchAll(/^\s*-\s*([A-Z0-9ÁÉÍÓÚÑ .\-]+)$/gm)].map(m => m[1].trim()).filter(Boolean)
@@ -1292,29 +1314,37 @@ async function conversar(payload, ctx, acum) {
     }
   }
   // Elección de presentación ("Galón" / "Litro" / "Normal") tras ya haber confirmado filtro y aceite -> dar total final sin repetir lista de filtros (0 tokens)
-  if (ctx?.tienda && ultimoCliente && ctx.filtroYaConfirmado && /^\s*(?:de\s+)?(?:gal[oó]n|litro|litros|normal|botella)\s*[.!?🙌✨]*$/i.test(String(ultimoCliente.content || '').trim())) {
+  if (ctx?.tienda && ultimoCliente && (ctx.filtroYaConfirmado || /CON FILTRO\s+/i.test(String(turnoBotPrevio[0]?.content || ''))) && /^\s*(?:de\s+)?(?:gal[oó]n|litro|litros|normal|botella)\s*[.!?🙌✨]*$/i.test(String(ultimoCliente.content || '').trim())) {
     const msgFilPrev = [...mensajes].reverse().find(m => m.message_type === 1 && /(?:combo con filtro|filtro)\s+(MILLARD|WIX|FC|MARUSSI|VEGA|QUALID|XYAISIN|KEYSTONE|A1)\b/i.test(m.content || ''))
     const mFilPrev = msgFilPrev && String(msgFilPrev.content || '').match(/(?:combo con filtro|filtro)\s+(MILLARD|WIX|FC|MARUSSI|VEGA|QUALID|XYAISIN|KEYSTONE|A1)\b/i)
     const marcaFilPrev = mFilPrev ? mFilPrev[1].toUpperCase() : null
     const msgAdPrev = [...mensajes].reverse().find(m => m.message_type === 1 && /si desea marca\s+([a-z0-9]+)\s+debe cancelar\s+(\d+)\s+adicional/i.test(m.content || ''))
     const mAdPrev = msgAdPrev && String(msgAdPrev.content || '').match(/si desea marca\s+([a-z0-9]+)\s+debe cancelar\s+(\d+)\s+adicional/i)
-    const adicPrev = marcaFilPrev && mAdPrev && norm(marcaFilPrev) === norm(mAdPrev[1]) ? Number(mAdPrev[2]) : 0
+    const adicPrev = marcaFilPrev && mAdPrev && norm(marcaFilPrev) === norm(mAdPrev[1]) ? Number(mAdPrev[2]) : (norm(marcaFilPrev || '') === 'millard' ? 2 : 0)
     const respFinalPres = await calcTotalComboAceite(marcaFilPrev, adicPrev)
     if (respFinalPres) return respFinalPres
   }
   // Total en Bs cuando el cliente pide precio/total/factura fiscal tras elegir aceite (con o sin filtro adicional Millard +2) (0 tokens)
   if (ctx?.tienda && ultimoCliente && /\b(total|precio\w*|cu[aá]nto|bs|bol[ií]vares|factura|iva)\b/i.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '')) {
+    const msgConFil = [...mensajes].reverse().find(m => m.message_type === 1 && /CON FILTRO\s+(MILLARD|WIX|FC|MARUSSI|VEGA|QUALID|XYAISIN|KEYSTONE|A1)\b/i.test(m.content || ''))
+    const mConFil = msgConFil && String(msgConFil.content || '').match(/CON FILTRO\s+(MILLARD|WIX|FC|MARUSSI|VEGA|QUALID|XYAISIN|KEYSTONE|A1)\b/i)
     const msgAdic = [...mensajes].reverse().find(m => m.message_type === 1 && /si desea marca\s+([a-z0-9]+)\s+debe cancelar\s+(\d+)\s+adicional/i.test(m.content || ''))
     const mAd = msgAdic && String(msgAdic.content || '').match(/si desea marca\s+([a-z0-9]+)\s+debe cancelar\s+(\d+)\s+adicional/i)
     const histRecienteCli = mensajes.slice(-6).filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
-    const usoAdic = mAd && new RegExp(`\\b${mAd[1]}\\b`, 'i').test(`${txtTurnoCliente} ${histRecienteCli}`)
+    const usoAdic = mAd && (new RegExp(`\\b${mAd[1]}\\b`, 'i').test(`${txtTurnoCliente} ${histRecienteCli}`) || (mConFil && norm(mConFil[1]) === norm(mAd[1])))
     if (usoAdic) {
       const respTot = await calcTotalComboAceite(mAd[1], Number(mAd[2]))
       if (respTot) return respTot
     }
-    const yaEligioAceite = mensajes.some(m => m.message_type === 1 && /🛢️/.test(m.content || '')) && mensajes.some(m => m.message_type === 1 && /disponemos del aceite y del filtro|Queda anotado su combo|Excelente elección/i.test(m.content || ''))
-    if (yaEligioAceite && /\b(bs|bol[ií]vares|total)\b/i.test(txtTurnoCliente || '')) {
-      const respSinAdic = await calcTotalComboAceite(null, 0)
+    if (mConFil && norm(mConFil[1]) === 'millard') {
+      const respTotM = await calcTotalComboAceite('MILLARD', 2)
+      if (respTotM) return respTotM
+    }
+    const ultAcMsg = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || ''))
+    const acTieneUnaOpcion = ultAcMsg && String(ultAcMsg.content || '').split('\n').filter(l => /^-[^=]+=\s*\d+/.test(l.trim())).length === 1
+    const yaEligioAceite = ultAcMsg && (acTieneUnaOpcion || mensajes.some(m => m.message_type === 1 && /disponemos del aceite y del filtro|Queda anotado su combo|Excelente elección|CON FILTRO\s+/i.test(m.content || '')))
+    if (yaEligioAceite && /\b(bs|bol[ií]vares|total|factura|iva)\b/i.test(txtTurnoCliente || '')) {
+      const respSinAdic = await calcTotalComboAceite(mConFil ? mConFil[1].toUpperCase() : null, 0)
       if (respSinAdic) return respSinAdic
     }
   }
