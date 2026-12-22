@@ -305,8 +305,7 @@ const PATRON_IA_GENERAL = /\b(actua como|finge ser|eres chatgpt|eres gemini|eres
 export const esAbusoIA = texto => {
   const n = norm(texto)
   if (!n) return false
-  if (PATRON_INYECCION.test(n)) return true
-  return !PALABRAS_TIENDA.test(n) && PATRON_IA_GENERAL.test(n)
+  return PATRON_INYECCION.test(n) || PATRON_IA_GENERAL.test(n)
 }
 const respuestaSoloTienda = ctx => `En ${nombreSede(ctx)} solo podemos ayudarte con precios y disponibilidad de cauchos, baterías, aceites, bicicletas y servicios de taller 🚗. ¿Qué producto o servicio necesitas consultar?`
 
@@ -1004,7 +1003,9 @@ async function conversar(payload, ctx, acum) {
   if (ctx?.tienda === 'maracay' && ultimoCliente) {
     const ultBotRef = [...mensajes].reverse().find(m => m.message_type === 1)
     const nAck = norm(ultimoCliente.content || '')
-    if (ultBotRef && /wa\.me\/584144885724/.test(ultBotRef.content || '') && nAck && nAck.split(' ').length <= 7 && /\b(gracias|ok|okey|okay|perfecto|listo|vale|excelente|entendido|ya|dale|fino|chevere|genial)\b/.test(nAck) && !/[?]|precio|cuanto|tien\w+|hay\b/.test(nAck) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
+    const confirmaVisAck = /\b(paso|pasare|pasaria|pasamos|pasaremos|ire|iria|voy|vamos|llego|llegare|manana|hoy mismo)\b/.test(nAck)
+    const tieneCotizCM = mensajes.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢|CON FILTRO|Oferta válida)/iu.test(m.content || ''))
+    if (ultBotRef && /wa\.me\/584144885724/.test(ultBotRef.content || '') && !(confirmaVisAck && tieneCotizCM) && nAck && nAck.split(' ').length <= 7 && /\b(gracias|ok|okey|okay|perfecto|listo|vale|excelente|entendido|ya|dale|fino|chevere|genial)\b/.test(nAck) && !/[?]|precio|cuanto|tien\w+|hay\b/.test(nAck) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
       return 'Con gusto, estamos a la orden 🙌'
     }
   }
@@ -1082,6 +1083,12 @@ async function conversar(payload, ctx, acum) {
       const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
       return `${pref}¿Está interesado en bicicleta rin ${mRinSuelto[1]} o en caucho para vehículo? 🙌`
     }
+  }
+  // Respuesta directa en 0 tokens cuando el cliente pregunta si puede apartar o reservar mercancía sin dar medida exacta
+  if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '') && /\b(apart\w*|reserv\w*)\b/i.test(ultimoCliente.content || '') && !/\b(precio\w*|cu[aá]nto|lista|tienen|hay|viscosidad|amperaje)\b/i.test(ultimoCliente.content || '')) {
+    const esPrimero = !mensajes.some(m => m.message_type === 1)
+    const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+    return `${pref}No realizamos reservaciones ni apartado de mercancía; la venta e instalación se atiende por orden de llegada directamente al acercarse a la tienda 🙌`
   }
   // Respuesta directa en 0 tokens cuando el cliente pide cauchos (o solo dice el rin / vehículo) sin dar la medida completa
   if (ctx?.tienda && ultimoCliente) {
@@ -1328,7 +1335,9 @@ async function conversar(payload, ctx, acum) {
     const multFact = pideFact ? 1.16 : 1
     const esDivAc = (ctx.monedaPreferidaCliente === 'divisas' || /OFERTA EXCLUSIVA|divisas al contado/i.test(ultLista.content || '')) && !/\b(bs|bol[ií]vares)\b/i.test(txtTurnoCliente || '')
     const cabList = cabMatched || (String(ultLista.content || '').match(/(🛢️[^\n]+)/))?.[1] || '🛢️ Combo de aceite'
-    const presList = !/\(\d+\s*Litros\)/i.test(cabList) && ctx.aceiteParcial?.presentacion ? ` (${ctx.aceiteParcial.presentacion})` : ''
+    const presDeUltLista = (String(ultLista.content || '').match(/\b([4-8]\s*Litros)\b/i))?.[1]
+    const presFinal = presDeUltLista || ctx.aceiteParcial?.presentacion
+    const presList = !/\(\d+\s*Litros\)/i.test(cabList) && presFinal ? ` (${presFinal})` : ''
     const bloques = itemsMatch.map(it => {
       const totalRef = (it.ref + adic) * multFact
       const nom = it.marca || 'Combo'
@@ -1649,7 +1658,7 @@ async function conversar(payload, ctx, acum) {
         if (/\b(apart\w*|reserv\w*)\b/i.test(tPol)) {
           notasPol.push('No realizamos reservaciones ni apartado de mercancía; la venta e instalación se atiende directamente al acercarse a la tienda 🙌')
         }
-        if (/\b(iva|factur\w*|fiscal|nota\s+de\s+entrega|impuest\w*)\b/i.test(tPol)) {
+        if (/\b(iva|factur\w*|fiscal|nota\s+de\s+entrega|impuest\w*)\b/i.test(tPol) && !/Con factura fiscal/i.test(ctx.mensajeTotalCauchos)) {
           notasPol.push('Los precios no incluyen IVA. Entregamos nota de entrega, si desea factura fiscal debe cancelar el IVA correspondiente (16%).')
         }
         return notasPol.length ? `${notasPol.join('\n\n')}\n---\n${ctx.mensajeTotalCauchos}` : ctx.mensajeTotalCauchos

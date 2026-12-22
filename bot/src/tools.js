@@ -515,8 +515,9 @@ async function ejecutarServicios(input, tienda, ctx) {
     const msgInicial = `Alineación computarizada 3D 🔥\n\n${tituloVeh} = ${fmtSrvDual(f.delantera, pctAli)}${subTren}${bloqueLaina}${tieneLaina ? '\n\n' : '\n\n\n'}${HORARIO_ALINEACION}\n\n${pie}`
     const msgTrasero = tieneDosTrenes ? `Mismo precio para tren trasero!\n\nSi desea realizar ambas le quedaría en ${fmtSrvDual(f.ambas, pctAli)}✨` : ''
 
-    if ((input.eje === 'trasero' || input.eje === 'ambos') && tieneDosTrenes) {
-      const mensaje_oficial = input.eje === 'ambos' && !ctx.yaMostroAlineacion ? `${msgInicial}\n---\n${msgTrasero}` : msgTrasero
+    const ejeEfectivo = input.eje || (/\btrasero\b/i.test(txtUltSrv) ? 'trasero' : /\b(ambos\s+trenes|delantero\s+y\s+trasero|las\s+dos)\b/i.test(txtUltSrv) ? 'ambos' : null)
+    if ((ejeEfectivo === 'trasero' || ejeEfectivo === 'ambos') && tieneDosTrenes) {
+      const mensaje_oficial = ejeEfectivo === 'ambos' && !ctx.yaMostroAlineacion ? `${msgInicial}\n---\n${msgTrasero}` : msgTrasero
       ctx.yaMostroAlineacion = true
       ctx.mensajeServicioOficial = mensaje_oficial
       return {
@@ -899,7 +900,7 @@ function pideFacturaFiscal(ctx) {
   const textos = [ctx?.ultimoTextoCliente, ...(Array.isArray(ctx?.mensajesCliente) ? ctx.mensajesCliente.slice(-4) : [])].filter(Boolean).join(' ')
   return /\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|sum[aá](?:le)?\s+el\s+iva|incluy\w*\s+(?:el\s+)?iva|con\s+iva)\b/i.test(textos)
 }
-const pieFiscal = conFactura => (conFactura ? 'Con factura fiscal' : 'Con nota de entrega\nNo incluye IVA')
+const pieFiscal = conFactura => (conFactura ? 'Con factura fiscal (incluye 16% de IVA)' : 'Con nota de entrega\nNo incluye IVA')
 const fmtUsdIva = n => {
   const r = Math.round(Number(n) * 100) / 100
   return Number.isInteger(r) ? String(r) : r.toFixed(2).replace('.', ',')
