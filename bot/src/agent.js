@@ -1150,7 +1150,8 @@ async function conversar(payload, ctx, acum) {
         const presLista = ctx.aceiteParcial?.presentacion || (String(ultListaCombo.content).match(/\b([4-8]\s*Litros)\b/i) || [])[1]
         const tipoCabUlt = (String(ultListaCombo.content).match(/🛢️\s*([^\n(]+)/) || [])[1]?.trim()
         const tipoLista = tipoCabUlt || [ctx.aceiteParcial?.viscosidad, ctx.aceiteParcial?.base].filter(Boolean).join(' ')
-        const ctxM = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, yaOfrecioOpcionesMarcaAc: true, clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: `${tEl} ${ctx.monedaPreferidaCliente === 'divisas' ? 'precio en divisas' : 'precio en bs'}`.trim() }
+        const enDivCombo = ctx.monedaPreferidaCliente === 'divisas' || /OFERTA EXCLUSIVA|divisas al contado/i.test(ultListaCombo.content || '')
+        const ctxM = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, yaOfrecioOpcionesMarcaAc: true, clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: `${tEl} ${enDivCombo ? 'precio en divisas' : 'precio en bs'}`.trim() }
         await ejecutar('buscar_aceites', {
           tienda: ctx.tienda,
           marca: baseElegida,
@@ -1169,7 +1170,8 @@ async function conversar(payload, ctx, acum) {
     }
   }
   // Respuesta directa en código (0 tokens, sin riesgo de error) cuando el cliente dice "Sí" o "No" a la oferta de lista en divisas
-  if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && quiereListaDivisas(ultimoCliente.content, mensajes)) {
+  const yaEnvioDivReciente = mensajes.slice(-6).some(m => m.message_type === 1 && /OFERTA EXCLUSIVA/i.test(m.content || '')) && !/\b(reenvi\w*|repite|repetir|otra vez)\b/i.test(ultimoCliente?.content || '')
+  if (ctx?.tienda && ultimoCliente && !yaEnvioDivReciente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && quiereListaDivisas(ultimoCliente.content, mensajes)) {
     const listasPrev = await recuperarListaDivisas(mensajes, ctx)
     if (listasPrev?.length) return formatearListasCauchos(listasPrev, true, payload)
   }
@@ -1448,7 +1450,7 @@ async function conversar(payload, ctx, acum) {
     return `Sí, puede cancelar la base imponible en divisas (efectivo, Zelle o Binance) y pagar el 16% del IVA en bolívares a la ${etqTasaIva} del día 🙌`
   }
   // Consulta directa de financiamiento / Cashea / inicial por nivel (0 tokens)
-  if (ctx?.tienda && ultimoCliente && CASHEA_RE.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|alineaci[oó]n|balanceo|montura)\b/i.test(txtTurnoCliente || '')) {
+  if (ctx?.tienda && ultimoCliente && CASHEA_RE.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|alineacion|balanceo|montura)\b/.test(norm(txtTurnoCliente || ''))) {
     const esMaster = /master/i.test(ctx.marca || '')
     return esMaster
       ? 'Sí contamos con Cashea ✨ Nivel 1 desde 60% de inicial, Nivel 2 desde 50% y Niveles 3 al 6 desde 40% (el resto en 3 cuotas). Disponible únicamente de forma presencial en la tienda y debe comprar el titular de la cuenta con su cédula laminada.'

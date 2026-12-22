@@ -1885,5 +1885,14 @@ try {
     assert.match(rIvaEnBsBaseDivisas, /Zelle.*Binance/i)
   })
 
+  const rMarcaTrasDivisas = await responder([
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Preston = 27\n\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.' },
+    { message_type: 0, content: 'Quiero Preston' },
+  ], { conversationId: 1075, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceite: elegir marca tras lista OFERTA EXCLUSIVA en divisas cotiza en divisas (sin cambiar a Bs)', () => {
+    assert.match(rMarcaTrasDivisas, /divisas/i)
+    assert.doesNotMatch(rMarcaTrasDivisas, /Monto en Bs/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
