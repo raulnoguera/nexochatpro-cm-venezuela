@@ -1273,10 +1273,11 @@ async function conversar(payload, ctx, acum) {
     const pregOpt = itemsMatch.length >= 2 ? '\n\n¿Cuál opción prefiere: galón o por litro? 🙌' : ''
     return `${cabList}${presList}\n\n${bloques}${linFiltro}${linFact}\n\nOferta válida por 12 horas.${pieTasa}${pregOpt}`
   }
-  // Respuesta con la marca del vehículo tras preguntar por modelo multimarca ("El modelo CENTURY (1998) aplica para varias marcas (BUICK, CHEVROLET, ...) -> Chevrolet") (0 tokens)
-  const msgMultiMarca = turnoBotPrevio.find(m => /El modelo\s+[A-Z0-9ÁÉÍÓÚÑ .\-]+?\s*(?:\(\d{4}\))?\s+aplica para varias marcas\s*\([^)]+\)/i.test(m.content || ''))
+  // Respuesta con la marca del vehículo tras preguntar por modelo multimarca ("Para confirmar el filtro exacto de su CENTURY (1998), ¿de qué marca es el vehículo? (BUICK, CHEVROLET, ...)" -> "Chevrolet") (0 tokens)
+  const reMultiMarca = /(?:Para confirmar el filtro exacto de su|El modelo)\s+([A-Z0-9ÁÉÍÓÚÑ .\-]+?)\s*(?:\((\d{4})\))?(?:,\s*¿de qué marca es el vehículo\?|\s+aplica para varias marcas)\s*\(([^)]+)\)/i
+  const msgMultiMarca = turnoBotPrevio.find(m => reMultiMarca.test(m.content || ''))
   if (ctx?.tienda && ultimoCliente && msgMultiMarca) {
-    const mmVeh = String(msgMultiMarca.content || '').match(/El modelo\s+([A-Z0-9ÁÉÍÓÚÑ .\-]+?)\s*(?:\((\d{4})\))?\s+aplica para varias marcas\s*\(([^)]+)\)/i)
+    const mmVeh = String(msgMultiMarca.content || '').match(reMultiMarca)
     if (mmVeh) {
       const modeloVehEl = mmVeh[1].trim()
       const anioVehEl = mmVeh[2] ? Number(mmVeh[2]) : null
@@ -1293,6 +1294,42 @@ async function conversar(payload, ctx, acum) {
         }, ctxFil).catch(() => null)
         if (resFil?.mensaje_oficial) return resFil.mensaje_oficial
       }
+    }
+  }
+  // Respuesta con vehículo y año tras preguntar "¿Para qué vehículo y año es el cambio de aceite?" -> buscar_filtros directo (0 tokens, evita que el LLM reenvíe buscar_aceites)
+  if (
+    ctx?.tienda && ultimoCliente &&
+    turnoBotPrevio.some(m => /veh[ií]culo(?:\s+y\s+a[nñ]o)?\s+es\s+el\s+cambio\s+de\s+aceite|marca,\s*modelo\s+y\s+a[nñ]o\s+de\s+su\s+veh[ií]culo|confirmar\s+el\s+filtro\s+incluido/i.test(m.content || '')) &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    !/\b(precio\w*|cu[aá]nto|bs|bol[ií]vares|divisas?|factura|iva|gal[oó]n|litro|bater[ií]a|caucho|alineaci[oó]n|balanceo|direcci[oó]n|horario)\b/i.test(txtTurnoCliente || '')
+  ) {
+    let anioFil = null
+    let txtSinAnio = String(txtTurnoCliente || '').trim()
+    const mAnio4 = txtSinAnio.match(/\b(19[6-9]\d|20[0-2]\d)\b/)
+    if (mAnio4) {
+      anioFil = Number(mAnio4[1])
+      txtSinAnio = txtSinAnio.replace(mAnio4[0], ' ')
+    } else {
+      const mAnio2 = txtSinAnio.match(/(?:^|\s|del\s+)(\d{2})(?=\s|$|[.,!?])/i)
+      if (mAnio2) {
+        const n2 = Number(mAnio2[1])
+        anioFil = n2 >= 60 ? 1900 + n2 : 2000 + n2
+        txtSinAnio = txtSinAnio.replace(mAnio2[0], ' ')
+      }
+    }
+    const modeloLimpio = txtSinAnio
+      .replace(/\b(para\s+un[oa]?|para\s+mi|es\s+un[oa]?|tengo\s+un[oa]?|veh[ií]culo|carro|camioneta|a[nñ]o|del|de|el|la|un|una)\b/gi, ' ')
+      .replace(/[.,!?🙌✨🚗]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (modeloLimpio.length >= 2) {
+      const ctxFilAuto = { ...ctx, ultimoTextoCliente: txtTurnoCliente }
+      const resFilAuto = await ejecutar('buscar_filtros', {
+        tienda: ctx.tienda,
+        vehiculo_modelo: modeloLimpio,
+        ...(anioFil ? { anio: anioFil } : {}),
+      }, ctxFilAuto).catch(() => null)
+      if (resFilAuto?.mensaje_oficial) return resFilAuto.mensaje_oficial
     }
   }
   if (ctx?.tienda && ultimoCliente && turnoBotPrevio.some(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible|marcas de filtro disponibles para su modelo/i.test(m.content || ''))) {
