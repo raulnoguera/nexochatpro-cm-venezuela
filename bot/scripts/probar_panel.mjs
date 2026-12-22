@@ -1840,7 +1840,7 @@ try {
     assert.match(rAceite2050Tres, /4 a 8 litros/i)
     assert.match(rAceite2050Tres, /combo de 4 litros/i)
     assert.match(rAceite2050Tres, /20W-50 MINERAL/i)
-    assert.match(rAceite2050Tres, /Presentaci[oó]n:\s*Litro/i)
+    assert.match(rAceite2050Tres, /Presentaci[oó]n:\s*Litro|4 Litros/i)
   })
   ok('postProcesar no agrega "Oferta válida por 12 horas" cuando dice "es 20W-50" sin precio', () => {
     const pp = postProcesar('Entendido, es 20W-50 Mineral. ¿De cuántos litros requiere el cambio de aceite?', [], { tienda: 'maracay' })

@@ -1116,11 +1116,17 @@ async function conversar(payload, ctx, acum) {
   if (ctx?.tienda && ctx.aceiteParcial?.fueraDeComboLitros && ctx.aceiteParcial?.viscosidad && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente?.content || '')) {
     const qFuera = ctx.aceiteParcial.fueraDeComboLitros
     const tipoFuera = [ctx.aceiteParcial.viscosidad, ctx.aceiteParcial.base].filter(Boolean).join(' ')
+    const sugCombo = qFuera <= 3 ? ' (si desea también puede llevar el combo de 4 litros para que le quede el restante para recargar)' : qFuera >= 9 ? ' (también puede llevar combo de 8 litros y sumar litros adicionales)' : ''
     const ctxOut = { ...ctx, listasCauchos: [], aceiteParcial: { ...ctx.aceiteParcial, presentacion: 'Litro' } }
     await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: tipoFuera, presentacion: 'Litro' }, ctxOut).catch(() => {})
     if (ctxOut.listasCauchos?.length) {
-      const sugCombo = qFuera <= 3 ? ' (si desea también puede llevar el combo de 4 litros para que le quede el restante para recargar)' : qFuera >= 9 ? ' (también puede llevar combo de 8 litros y sumar litros adicionales)' : ''
       return `Solamente tenemos combos promocionales de 4 a 8 litros${sugCombo}. Si está interesado en precio por unidad (litro), la lista es la siguiente:\n\n${formatearListasCauchos(ctxOut.listasCauchos, false, payload)}`
+    }
+    const presAlt = qFuera <= 3 ? '4 Litros' : '8 Litros'
+    const ctxAlt = { ...ctx, listasCauchos: [], aceiteParcial: { ...ctx.aceiteParcial, presentacion: presAlt } }
+    await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: tipoFuera, presentacion: presAlt }, ctxAlt).catch(() => {})
+    if (ctxAlt.listasCauchos?.length) {
+      return `Solamente tenemos combos promocionales de 4 a 8 litros${sugCombo}:\n\n${formatearListasCauchos(ctxAlt.listasCauchos, false, payload)}`
     }
   }
   // Respuesta directa en 0 tokens cuando el cliente elige una marca de aceite tras recibir una lista de combo (4-8 litros) y aún no indica su vehículo
