@@ -1141,6 +1141,10 @@ async function conversar(payload, ctx, acum) {
       if (ctxCaja.listasCauchos?.length) return formatearListasCauchos(ctxCaja.listasCauchos, false, payload)
     }
   }
+  // Cliente no sabe qué viscosidad usa su vehículo tras preguntarle (0 tokens)
+  if (ultimoCliente && turnoBotPrevio.some(m => /viscosidad|mineral,\s*semi/i.test(m.content || '')) && /\b(no\s+(?:s[eé]|conozco|recuerdo|tengo\s+idea)|ni\s+idea|desconozco|cu[aá]l\s+(?:usa|lleva|recomienda)|qu[eé]\s+viscosidad\s+(?:usa|lleva))\b/i.test(norm(ultimoCliente.content || ''))) {
+    return 'La viscosidad recomendada aparece en la tapa del aceite del motor o en el manual de su vehículo 🙌\n\nEn cuanto la verifique, me indica por favor la viscosidad, si lo busca mineral, semi sintético o sintético y de cuántos litros necesita el cambio para enviarle las opciones.'
+  }
   // Diferencia entre aceite "(galón)" y presentación normal por litro (0 tokens)
   if (ultimoCliente && /\b(diferencia|es\s+lo\s+mismo|cambia)\b/i.test(norm(ultimoCliente.content || '')) && /\bgalon\b/i.test(norm(ultimoCliente.content || '')) && (/\b(aceite|valvoline|shell|inca|dauer|wolf|sky|litro|botella)\b/i.test(norm(ultimoCliente.content || '')) || mensajes.some(m => m.message_type === 1 && /🛢️|aceite/i.test(m.content || '')))) {
     return 'Es exactamente el mismo aceite y la misma marca; la única diferencia es la presentación del envase: el de (galón) viene en envase de galón y el otro en botellas individuales por litro 🙌'
