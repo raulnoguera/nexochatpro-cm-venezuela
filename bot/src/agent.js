@@ -1326,7 +1326,7 @@ async function conversar(payload, ctx, acum) {
       mensajes.some(m => m.message_type === 1 && /Con factura fiscal/i.test(m.content || ''))
     )
     const multFact = pideFact ? 1.16 : 1
-    const esDivAc = ctx.monedaPreferidaCliente === 'divisas' && !/\b(bs|bol[ií]vares)\b/i.test(txtTurnoCliente || '')
+    const esDivAc = (ctx.monedaPreferidaCliente === 'divisas' || /OFERTA EXCLUSIVA|divisas al contado/i.test(ultLista.content || '')) && !/\b(bs|bol[ií]vares)\b/i.test(txtTurnoCliente || '')
     const cabList = cabMatched || (String(ultLista.content || '').match(/(🛢️[^\n]+)/))?.[1] || '🛢️ Combo de aceite'
     const presList = !/\(\d+\s*Litros\)/i.test(cabList) && ctx.aceiteParcial?.presentacion ? ` (${ctx.aceiteParcial.presentacion})` : ''
     const bloques = itemsMatch.map(it => {
