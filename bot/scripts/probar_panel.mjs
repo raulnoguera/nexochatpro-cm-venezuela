@@ -1848,10 +1848,10 @@ try {
   })
 
   const rShellConFactura = await responder([
-    { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Mobil = 30' },
-    { message_type: 0, content: 'Perfecto me interesa el Mobil con factura' },
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Preston = 30' },
+    { message_type: 0, content: 'Perfecto me interesa el Preston con factura' },
   ], { conversationId: 1072, tienda: 'maracay', marca: 'CM Maracay' })
-  ok('aceite: elegir marca ("Mobil con factura") aplica +16% IVA desde el primer momento', () => {
+  ok('aceite: elegir marca ("Preston con factura") aplica +16% IVA desde el primer momento', () => {
     assert.match(rShellConFactura, /34,80/)
     assert.match(rShellConFactura, /16%.*IVA/i)
     assert.doesNotMatch(rShellConFactura, /= 30\b/)
