@@ -138,7 +138,7 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
       if (/🛢️/.test(c)) {
         estado.activo = true
         const esAjustada = /CON FILTRO\s+|Con factura fiscal/i.test(c)
-        const esDiv = /OFERTA EXCLUSIVA|divisas al contado|pagos en divisas/i.test(c) && !/Monto en Bs/i.test(c)
+        const esDiv = /OFERTA EXCLUSIVA|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) && !/Monto en Bs|Precio en Bs|seg[uú]n la tasa BCV/i.test(c)
         const mPresLitros = c.match(/\b([4-8]\s*Litros)\b/i)
         const mPres = mPresLitros || c.match(/\b(Litro|Gal[oó]n|Paila)\b/i)
         const mCab = c.match(/🛢️\s*([^\n(]+)/)

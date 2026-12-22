@@ -1971,5 +1971,27 @@ try {
     assert.doesNotMatch(rCambioFiltroYSinFactura, /16%.*IVA|38,28|33\b/i)
   })
 
+  // 5) La pregunta "¿Desea que le enviemos la lista con precios para pagos en divisas?" al final de una lista en Bs NUNCA debe marcar estado.moneda = 'divisas'
+  const rListaBsConOfertaDiv = await responder([
+    { message_type: 0, content: '20w50 mineral 4 litros' },
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Preston = 31\n-Lubrichampion = 33\n\nOferta válida por 12 horas.\n\nPrecio en Bs según la tasa BCV/€ de hoy\n---\n¿Desea que le enviemos la lista con precios para pagos en divisas?' },
+    { message_type: 0, content: 'Aveo 2007' },
+    { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su AVEO (2007) en las siguientes marcas ✅\n\n-FC\n-MILLARD\n\nSi desea marca Millard debe cancelar 2 adicionales.' },
+    { message_type: 0, content: 'Quiero Preston con filtro Millard' },
+  ], { conversationId: 1081, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('estado_cotizacion: pregunta de oferta divisas al pie de lista Bs no cambia moneda a divisas (Preston 31 + 2 = 33 en Bs)', () => {
+    assert.match(rListaBsConOfertaDiv, /-Preston = 33\b/)
+    assert.match(rListaBsConOfertaDiv, /Monto en Bs =/)
+    assert.doesNotMatch(rListaBsConOfertaDiv, /divisas al contado/i)
+  })
+
+  // 6) buscar_aceites corrige viscosidad alucinada por el LLM (ej. "15W-40") cuando el cliente escribió "20 50" en ráfaga con otro mensaje
+  const ctxVisc = { tienda: 'maracay', marca: 'CM Maracay', mensajesCliente: ['20 50 de cuatro litros', 'En divisa'], ultimoTextoCliente: 'En divisa', aceiteParcial: { viscosidad: '20W-50', base: 'MINERAL', presentacion: '4 Litros', presentacionUltimoTurno: '4 Litros' } }
+  const resVisc = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '15W-40 MINERAL' }, ctxVisc)
+  ok('buscar_aceites: corrige viscosidad alucinada por LLM (15W-40 -> 20W-50) cuando el cliente escribió "20 50"', () => {
+    assert.match(resVisc.mensaje_lista_bs || '', /20W-50 MINERAL/)
+    assert.doesNotMatch(resVisc.mensaje_lista_bs || '', /15W-40/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

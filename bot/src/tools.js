@@ -1460,7 +1460,17 @@ export async function ejecutar(nombre, input, ctx) {
       }
       if (ctx?.aceiteParcial) {
         const { viscosidad, base, presentacion, presentacionUltimoTurno } = ctx.aceiteParcial
-        if (viscosidad && !canonTokensTipoAceite(tipoLim).some(w => w.includes('W') || w === viscosidad)) tipoLim = `${viscosidad} ${tipoLim}`.trim()
+        const toksLim = canonTokensTipoAceite(tipoLim)
+        const viscEnLim = toksLim.find(w => /^\d{1,2}W-\d{2,3}$/.test(w))
+        const textosCli = [ctx?.ultimoTextoCliente, ...(ctx?.mensajesCliente || [])].join(' ')
+        const cliDijoViscLim = viscEnLim ? canonTokensTipoAceite(textosCli).includes(viscEnLim) : false
+        if (viscosidad) {
+          if (viscEnLim && viscEnLim !== viscosidad && !cliDijoViscLim) {
+            tipoLim = tipoLim.replace(/\b\d{1,2}\s*w?\s*[-/ ]?\s*\d{2,3}\b/gi, viscosidad).trim()
+          } else if (!toksLim.some(w => w.includes('W') || w === viscosidad)) {
+            tipoLim = `${viscosidad} ${tipoLim}`.trim()
+          }
+        }
         if (base && !canonTokensTipoAceite(tipoLim).includes(base)) tipoLim = `${tipoLim} ${base}`.trim()
         if (presentacionUltimoTurno) input = { ...input, presentacion: presentacionUltimoTurno }
         else if (!input.presentacion && presentacion && ctx?.clienteDioPresentacionAceite !== false) input = { ...input, presentacion }

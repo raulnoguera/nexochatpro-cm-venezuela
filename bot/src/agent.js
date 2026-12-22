@@ -561,9 +561,12 @@ function analizarConsultaAceite(mensajes) {
       break
     }
   }
-  const textosUser = mensajes.slice(inicio).filter(m => m.message_type === 0).map(m => String(m.content || ''))
+  const idxUltBot = mensajes.map(m => m.message_type).lastIndexOf(1)
+  const msgsUser = mensajes.slice(inicio).map((m, relIdx) => ({ m, absIdx: inicio + relIdx })).filter(x => x.m.message_type === 0)
   let viscosidad = null, base = null, presentacion = null, presentacionUltimoTurno = null, fueraDeComboLitros = null
-  for (const [idx, t] of textosUser.entries()) {
+  for (const { m, absIdx } of msgsUser) {
+    const t = String(m.content || '')
+    const esTurnoActual = absIdx > idxUltBot
     let presEste = null, fueraEste = null
     const mv = t.match(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)\b/i)
       || t.match(/\b(5|10|15|20|25)(20|30|40|50|60)\b/)
@@ -599,7 +602,7 @@ function analizarConsultaAceite(mensajes) {
     else if (/\bgal[oó]n\w*\b/i.test(sinRuido)) presEste = 'Galón'
     else if (/\bpailas?\b/i.test(sinRuido)) presEste = 'Paila'
     if (presEste) presentacion = presEste
-    if (idx === textosUser.length - 1) { presentacionUltimoTurno = presEste; fueraDeComboLitros = fueraEste }
+    if (esTurnoActual && presEste) { presentacionUltimoTurno = presEste; fueraDeComboLitros = fueraEste }
   }
   return {
     dioViscosidad: Boolean(viscosidad),
