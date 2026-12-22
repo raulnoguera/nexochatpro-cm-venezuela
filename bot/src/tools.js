@@ -1868,13 +1868,14 @@ export async function ejecutar(nombre, input, ctx) {
         const etqTasaA1 = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : (esMaster ? 'tasa dólar BCV' : 'tasa BCV')
         const multA1 = conFactura ? 1.16 : 1
         const lineaPrecio = modoAc1 === 'bs' && tasaHoy?.rate > 0
-          ? `Precio unitario = ${refBs}${esMaster ? '$' : ''}\nMonto en Bs = ${fmtBsHoy(refBs * multA1 * tasaHoy.rate)}`
+          ? `Precio unitario = ${fmtUsdIva(refBs * multA1)}${esMaster ? '$' : ''}\nMonto en Bs = ${fmtBsHoy(refBs * multA1 * tasaHoy.rate)}`
           : bloquePrecioCotizacion({ modo: modoAc1, montoUsd, refBs, tasaHoy, t, conFactura })
+        const linFactA1 = conFactura ? '\n\nCon factura fiscal (incluye 16% de IVA)' : `\n\n${pieFis}`
         const pieTasaA1 = modoAc1 === 'bs' && tasaHoy?.rate > 0 ? `\n\nPrecio en Bs según la ${etqTasaA1} de hoy` : ''
         const cierreCombo = esCombo && !yaVioListaAc1 && !ctx?.filtroYaConfirmado
           ? '\n---\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌'
           : ''
-        if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${u.tipo}\n\nMARCA: ${etiqM}${linInc}\n\n${lineaPrecio}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaA1}${cierreCombo}`
+        if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${u.tipo}\n\nMARCA: ${etiqM}${linInc}\n\n${lineaPrecio}${linFactA1}\n\nOferta válida por 12 horas.${pieTasaA1}${cierreCombo}`
       } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'aceites')) {
         const segFiltro = ctx?.filtroYaConfirmado
           ? 'Puede acercarse directamente a nuestra tienda para su compra e instalación, o indicarme si desea consultar algo más.'
@@ -1890,24 +1891,26 @@ export async function ejecutar(nombre, input, ctx) {
       const yaEnvioListaAc = Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.some(m => /🛢️/.test(m))
       if (modoPrecio) {
         const etqTasaA = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : (esMaster ? 'tasa dólar BCV' : 'tasa BCV')
+        const multA = conFactura ? 1.16 : 1
         const lineasA = dispRes.map(u => {
           const etiqM = etiqAceite(u)
           const refBs = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
           if (modoPrecio === 'bs' && tasaHoy?.rate > 0) {
-            return `-${etiqM} = ${refBs}${esMaster ? '$' : ''}\nMonto en Bs = ${fmtBsHoy(refBs * tasaHoy.rate)}`
+            return `-${etiqM} = ${fmtUsdIva(refBs * multA)}${esMaster ? '$' : ''}\nMonto en Bs = ${fmtBsHoy(refBs * multA * tasaHoy.rate)}`
           }
           if (modoPrecio === 'divisas') {
-            return `-${etiqM} = ${u.pagando_en_dolares_usd}${esMaster ? '$' : ''}`
+            return `-${etiqM} = ${fmtUsdIva(u.pagando_en_dolares_usd * multA)}${esMaster ? '$' : ''}`
           }
-          const lp = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, enLinea: true })
+          const lp = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, enLinea: true, conFactura })
           return `-${etiqM}\n${lp}`
         }).join('\n\n')
+        const linFactA = conFactura ? '\n\nCon factura fiscal (incluye 16% de IVA)' : ''
         const pieTasaA = modoPrecio === 'bs' && tasaHoy?.rate > 0
           ? `\n\nPrecio en Bs según la ${etqTasaA} de hoy`
           : modoPrecio === 'divisas'
             ? '\n\nOferta válida para pagos en divisas al contado'
             : ''
-        if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${dispRes[0].tipo} (${dispRes[0].presentacion})\n\n${lineasA}\n\nOferta válida por 12 horas.${pieTasaA}`
+        if (ctx) ctx.mensajeTotalCauchos = `🛢️ ${dispRes[0].tipo} (${dispRes[0].presentacion})\n\n${lineasA}${linFactA}\n\nOferta válida por 12 horas.${pieTasaA}`
       } else if (!yaEnvioListaAc && dispItems.length) {
         listas = armarListasAceites(dispItems, tienda, t, dispRes[0].tipo, dispRes[0].presentacion, esMaster)
         const clave = `aceites:${dispRes[0].tipo}|${dispRes[0].presentacion}`
