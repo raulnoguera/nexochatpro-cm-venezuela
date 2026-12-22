@@ -843,10 +843,13 @@ function canonPresAceite(s) {
   if (/\b1\s*(?:LITRO|LT|L)\b|\bLITROS?\b|^1$/.test(u)) return 'LITRO'
   return normSrv(u)
 }
+const etiqAceite = x => (/^mobil$/i.test(String(x?.marca || '').trim()) && !/gal[oó]n/i.test(x?.linea || ''))
+  ? x.marca
+  : (x?.linea && !normSrv(x.marca).includes(normSrv(x.linea)) ? `${x.marca} ${x.linea}` : x?.marca)
 function armarListasAceites(items, tienda, t, tipo, presentacion, esMaster = false) {
   const precioBs = x => usdBsDe(x, tienda, esMaster, 'aceites') || usdDe(x, tienda)
   const precioUsd = x => usdDe(x, tienda)
-  const etiqMarca = x => (x.linea && !normSrv(x.marca).includes(normSrv(x.linea)) ? `${x.marca} ${x.linea}` : x.marca)
+  const etiqMarca = etiqAceite
   const esComboLitros = /^[4-8]\s*Litros$/i.test(presentacion)
   const sub = esComboLitros ? `Incluye: ${presentacion} + filtro + servicio de cambio gratis` : `Presentación: ${presentacion}`
   const sufD = esMaster ? '$' : ''
@@ -1852,7 +1855,7 @@ export async function ejecutar(nombre, input, ctx) {
       }
     } else if (!bat && input.marca && dispRes.length === 1) {
       const u = dispRes[0]
-      const etiqM = u.linea && !normSrv(u.marca).includes(normSrv(u.linea)) ? `${u.marca} ${u.linea}` : u.marca
+      const etiqM = etiqAceite(u)
       const esCombo = /^[4-8]\s*Litros$/i.test(u.presentacion)
       const yaVioListaAc1 = Boolean(ctx?.ultimoContextoAceite) || (Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.some(m => /🛢️/.test(m)))
       const modoAc1 = modoPrecio || (!yaVioListaAc1 ? (ctx?.monedaPreferidaCliente || 'bs') : null)
@@ -1888,7 +1891,7 @@ export async function ejecutar(nombre, input, ctx) {
       if (modoPrecio) {
         const etqTasaA = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : (esMaster ? 'tasa dólar BCV' : 'tasa BCV')
         const lineasA = dispRes.map(u => {
-          const etiqM = u.linea && !normSrv(u.marca).includes(normSrv(u.linea)) ? `${u.marca} ${u.linea}` : u.marca
+          const etiqM = etiqAceite(u)
           const refBs = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
           if (modoPrecio === 'bs' && tasaHoy?.rate > 0) {
             return `-${etiqM} = ${refBs}${esMaster ? '$' : ''}\nMonto en Bs = ${fmtBsHoy(refBs * tasaHoy.rate)}`
@@ -1924,7 +1927,7 @@ export async function ejecutar(nombre, input, ctx) {
         if (esComboVar && !ctx?.filtroYaConfirmado) {
           ctx.mensajeTotalCauchos = `Excelente elección (${dispRes[0].marca.split('(')[0].trim()}) 🙌 Para verificar la disponibilidad del filtro incluido en el combo, ¿me indica por favor la marca, modelo y año de su vehículo?`
         } else {
-          const opts = dispRes.map(u => (u.linea && !normSrv(u.marca).includes(normSrv(u.linea)) ? `${u.marca} ${u.linea}` : u.marca)).join(' o ')
+          const opts = dispRes.map(u => etiqAceite(u)).join(' o ')
           ctx.mensajeTotalCauchos = `De esa marca tenemos disponible ${opts} (${dispRes[0].tipo}) 🙌 ¿Cuál prefiere?`
         }
       }

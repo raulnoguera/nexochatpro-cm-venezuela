@@ -1776,5 +1776,13 @@ try {
     assert.match(rJuegoCauchos, /4 unidades/)
   })
 
+  const rMobilSoloMarca = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '15W-40 SEMISINTETICO', presentacion: '7 Litros' }, {})
+  ok('aceite: Mobil se lista solo como "Mobil" sin la línea', () => {
+    if (rMobilSoloMarca.mensaje_lista_bs && /mobil/i.test(rMobilSoloMarca.mensaje_lista_bs)) {
+      assert.match(rMobilSoloMarca.mensaje_lista_bs, /-Mobil\s*=/)
+      assert.doesNotMatch(rMobilSoloMarca.mensaje_lista_bs, /Delvac/i)
+    }
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
