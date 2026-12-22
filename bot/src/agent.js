@@ -1142,12 +1142,18 @@ async function conversar(payload, ctx, acum) {
     const ultListaCombo = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && /\b[4-8]\s*litros\b|combo/i.test(m.content || ''))
     if (ultListaCombo && turnoBotPrevio.some(m => /🛢️|pagos\s+(?:en\s+)?divisas(?:\s+al\s+contado)?\?|cu[aá]l\s+opci[oó]n\s+le\s+interesa|De esa marca tenemos disponible|cu[aá]l\s+prefiere/i.test(m.content || ''))) {
       const tEl = ultimoCliente.content || '', nEl = norm(tEl)
-      const marcasLista = [...String(ultListaCombo.content).matchAll(/^\s*-?\s*([^\n=]{2,45}?)\s*=\s*\d/gm)].map(m => m[1].trim()).filter(m => norm(m).length >= 2)
-      const marcaElegida = marcasLista.find(m => nEl.includes(norm(m)))
+      const marcasLista = [...String(ultListaCombo.content).matchAll(/^\s*-?\s*([^\n=]{2,45}?)\s*=\s*\d/gm)]
+        .map(m => m[1].trim())
+        .filter(m => norm(m).length >= 2)
+        .sort((a, b) => norm(b.split('(')[0].trim()).length - norm(a.split('(')[0].trim()).length)
+      const marcaElegida = marcasLista.find(m => {
+        const b = norm(m.split('(')[0].trim())
+        return b && new RegExp(`\\b${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(nEl)
+      })
       const dioVehiculo = /\b(19\d{2}|20[0-2]\d|aveo|optra|corolla|fiesta|spark|corsa|chevrolet|toyota|ford|hyundai|kia|nissan|honda|mitsubishi|mazda|jeep|renault|peugeot|volkswagen|chery|orinoco|arauca|turpial|centauro|silverado|fortuner|hilux|yaris|accent|elantra|tucson|explorer|ecosport|focus|fusion|civic|accord|lancer|signo|crv|rav4|prado|4runner|camry|sentra|tiida|versa|rio|picanto|cerato|sportage|sorento|grand\s+vitara|vitara|swift|celerio|baleno|alto|d-?max|luv|blazer|tahoe|trailblazer|cruze|sonic|cobalt|malibu|impala|cavalier|sunfire|monte\s+carlo|neon|caliber|journey|cherokee|compass|wrangler|ram|f-?150|f-?250|f-?350|super\s+duty|triton|fx4|ka|laser|festiva|bronco|ranger|expedition|escape|edge)\b/i.test(tEl)
       const otraCosa = /\b(cauch\w*|bateri\w*|biciclet\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|horari\w*|direcci\w*|ubicaci\w*|si\b|no\b)\b/.test(nEl)
       if (marcaElegida && !dioVehiculo && !otraCosa) {
-        const baseElegida = norm(marcaElegida).split(/[\s(]+/)[0]
+        const baseElegida = marcaElegida.split('(')[0].trim()
         const presLista = ctx.aceiteParcial?.presentacion || (String(ultListaCombo.content).match(/\b([4-8]\s*Litros)\b/i) || [])[1]
         const tipoCabUlt = (String(ultListaCombo.content).match(/🛢️\s*([^\n(]+)/) || [])[1]?.trim()
         const tipoLista = tipoCabUlt || [ctx.aceiteParcial?.viscosidad, ctx.aceiteParcial?.base].filter(Boolean).join(' ')
@@ -1283,7 +1289,7 @@ async function conversar(payload, ctx, acum) {
   // Estado único y cronológico de cotización de aceite (fuente de verdad para marca, moneda, factura y filtro)
   const estadoAceite = construirEstadoAceite(mensajes, ctx)
   const calcTotalComboAceite = async (marcaFiltro = null, adic = null) =>
-    cotizarDesdeEstadoAceite(estadoAceite, ctx, { tiendas, tasaPara, marcaFiltroOverride: marcaFiltro, adicOverride: adic })
+    cotizarDesdeEstadoAceite(estadoAceite, ctx, { tiendas, tasaPara, ejecutar, marcaFiltroOverride: marcaFiltro, adicOverride: adic })
   // Respuesta con la marca del vehículo tras preguntar por modelo multimarca ("Para confirmar el filtro exacto de su CENTURY (1998), ¿de qué marca es el vehículo? (BUICK, CHEVROLET, ...)" -> "Chevrolet") (0 tokens)
   const reMultiMarca = /(?:Para confirmar el filtro exacto de su|El modelo)\s+([A-Z0-9ÁÉÍÓÚÑ .\-]+?)\s*(?:\((\d{4})\))?(?:,\s*¿de qué marca es el vehículo\?|\s+aplica para varias marcas)\s*\(([^)]+)\)/i
   const msgMultiMarca = turnoBotPrevio.find(m => reMultiMarca.test(m.content || ''))
@@ -1380,9 +1386,14 @@ async function conversar(payload, ctx, acum) {
       ? 'Sí contamos con Cashea ✨ Nivel 1 desde 60% de inicial, Nivel 2 desde 50% y Niveles 3 al 6 desde 40% (el resto en 3 cuotas). Disponible únicamente de forma presencial en la tienda y debe comprar el titular de la cuenta con su cédula laminada.'
       : 'En esta sede no contamos con Cashea ni otro método de financiamiento; en nuestra tienda aliada Master Cauchos sí hay disponible Cashea, puede comunicarse con ellos para comparar precios ✨\n\nhttps://wa.me/584144885724'
   }
+  // Cambio de filtro posterior ("Mejor con filtro FC" tras CON FILTRO MILLARD, o viceversa) (0 tokens)
+  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && estadoAceite.vehiculoConfirmado && /\b(?:filtro|con|marca|cambia\w*|mejor)\s+(millard|wix|fc|marussi|vega|qualid|xyaisin|keystone|a1)\b/i.test(txtTurnoCliente || '') && turnoBotPrevio.some(m => /CON FILTRO\s+|combo con filtro\s+/i.test(m.content || ''))) {
+    const respCambioFil = await calcTotalComboAceite()
+    if (respCambioFil) return respCambioFil
+  }
   // Total en Bs / divisas / factura fiscal tras elegir aceite (usando estado único de cotización) (0 tokens)
-  const preguntaSoloPoliticaIva = /\b(incluye\w*\s+iva|lleva\s+iva|tiene\s+iva)\b/i.test(txtTurnoCliente || '') && !/\b(cu[aá]nto|total|bs|bol[ií]vares|con\s+factura|factura\s+fiscal)\b/i.test(txtTurnoCliente || '')
-  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && !preguntaSoloPoliticaIva && /\b(total|precio\w*|cu[aá]nto|bs|bol[ií]vares|con\s+factura|factura\s+fiscal|con\s+iva|m[aá]s\s+iva|sum[aá](?:le)?\s+el\s+iva)\b/i.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cashea|inicial|cuotas?|nivel\s*\d|nivel\s*(?:uno|dos|tres|cuatro|cinco|seis)|financiamiento|apartado|tarjeta)\b/i.test(txtTurnoCliente || '')) {
+  const preguntaSoloPoliticaIva = /\b(incluye\w*\s+iva|lleva\s+iva|tiene\s+iva)\b/i.test(txtTurnoCliente || '') && !/\b(cu[aá]nto|total|bs|bol[ií]vares|divisas?|con\s+factura|factura\s+fiscal)\b/i.test(txtTurnoCliente || '')
+  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && !preguntaSoloPoliticaIva && /\b(total|precio\w*|cu[aá]nto|bs|bol[ií]vares|divisas?|d[oó]lares?|zelle|binance|con\s+factura|factura\s+fiscal|sin\s+factura|nota\s+de\s+entrega|con\s+iva|m[aá]s\s+iva|sum[aá](?:le)?\s+el\s+iva)\b/i.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cashea|inicial|cuotas?|nivel\s*\d|nivel\s*(?:uno|dos|tres|cuatro|cinco|seis)|financiamiento|apartado|tarjeta)\b/i.test(txtTurnoCliente || '')) {
     const respEstado = await calcTotalComboAceite()
     if (respEstado) return respEstado
   }

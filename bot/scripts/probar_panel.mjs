@@ -1913,5 +1913,63 @@ try {
     assert.doesNotMatch(rCambioAceiteYMoneda, /= 47\b|= 49\b|Wolf/i)
   })
 
+  // 1) Aislamiento entre rubros: tras cotizar aceite, si el cliente pasa a baterías/cauchos, estadoAceite se desactiva y no secuestra preguntas de precio
+  const rAislamientoRubro = await responder([
+    { message_type: 0, content: 'Aceite 20w50 mineral 4 litros' },
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Preston = 31' },
+    { message_type: 0, content: 'Quiero Preston' },
+    { message_type: 1, content: 'Excelente elección (Preston) 🙌' },
+    { message_type: 0, content: 'También busco cauchos 175/70/13' },
+    { message_type: 1, content: '🛞 175/70/13\n\n-Habilead = 38\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Cuánto sería el total en bolívares por 2 Habilead?' },
+  ], { conversationId: 1077, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('estado_cotizacion: cambiar de aceite a cauchos desactiva estadoAceite y nunca devuelve Preston', () => {
+    assert.doesNotMatch(rAislamientoRubro, /Preston|🛢️/i)
+    assert.match(rAislamientoRubro, /Habilead/i)
+  })
+
+  // 2) Sky vs Sky Evolub: coincidencia exacta no mezcla Sky con Sky Evolub
+  const rSkyExacto = await responder([
+    { message_type: 1, content: '🛢️ 20W-50 SEMISINTÉTICO\nIncluye: 6 Litros + filtro + servicio de cambio gratis\n\n-Sky Evolub (galón) = 59\n-Sky = 60\n-Sky Evolub = 61\n\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.' },
+    { message_type: 0, content: 'Me interesa el Sky' },
+    { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su MERU (2006) en las siguientes marcas ✅\n\n-FC\n-MILLARD\n\nSi desea marca Millard debe cancelar 2 adicionales.' },
+    { message_type: 0, content: 'Con millard' },
+  ], { conversationId: 1078, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('estado_cotizacion: "Sky" no arrastra "Sky Evolub" cuando ambos están en la lista', () => {
+    assert.match(rSkyExacto, /-Sky = 62\b/)
+    assert.doesNotMatch(rSkyExacto, /Sky Evolub/i)
+  })
+
+  // 3) Cambio de Bs -> Millard -> Divisas cuando nunca se mostró la lista en divisas en el chat (consulta inventario real: Preston Bs=31 vs Div=28 -> +2 Millard = 30, nunca 33)
+  const rBsADivisasSinListaPrevia = await responder([
+    { message_type: 0, content: '20w50 mineral 4 litros' },
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Preston = 31\n-Lubrichampion = 33' },
+    { message_type: 0, content: 'Preston' },
+    { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su AVEO (2007) en las siguientes marcas ✅\n\n-FC\n-MILLARD\n\nSi desea marca Millard debe cancelar 2 adicionales.' },
+    { message_type: 0, content: 'Con millard' },
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL (4 Litros)\n\n-Preston = 33\n\nCON FILTRO MILLARD\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Y si lo pago en divisas cuánto me queda?' },
+  ], { conversationId: 1079, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('estado_cotizacion: cambiar a divisas sin lista previa consulta inventario real (28 + 2 = 30, nunca 33)', () => {
+    assert.match(rBsADivisasSinListaPrevia, /-Preston = 30\b/)
+    assert.match(rBsADivisasSinListaPrevia, /divisas al contado/i)
+    assert.doesNotMatch(rBsADivisasSinListaPrevia, /= 33\b|Monto en Bs/i)
+  })
+
+  // 4) Cambio posterior de filtro (Millard +2 -> filtro FC +0) y quitar factura fiscal ("mejor sin factura")
+  const rCambioFiltroYSinFactura = await responder([
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Preston = 31\n-Lubrichampion = 33' },
+    { message_type: 0, content: 'Preston con factura fiscal' },
+    { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su AVEO (2007) en las siguientes marcas ✅\n\n-FC\n-MILLARD\n\nSi desea marca Millard debe cancelar 2 adicionales.' },
+    { message_type: 0, content: 'Con millard' },
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL (4 Litros)\n\n-Preston = 38,28\n\nCON FILTRO MILLARD\n\nCon factura fiscal (incluye 16% de IVA)\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Mejor con filtro FC y sin factura, cuánto queda?' },
+  ], { conversationId: 1080, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('estado_cotizacion: cambiar de Millard a filtro FC y pedir sin factura recalcula a precio base (31) con CON FILTRO FC', () => {
+    assert.match(rCambioFiltroYSinFactura, /-Preston = 31\b/)
+    assert.match(rCambioFiltroYSinFactura, /CON FILTRO FC/i)
+    assert.doesNotMatch(rCambioFiltroYSinFactura, /16%.*IVA|38,28|33\b/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

@@ -1,6 +1,7 @@
 // Estado único y determinista de cotización de aceite por conversación (forward pass cronológico).
 // Evita arrastrar marcas viejas al cambiar de aceite, mezclar precios de divisas con Bs,
-// doble-sumar recargos (+2 Millard) o perder la bandera de factura fiscal (+16% IVA).
+// contaminar otros rubros (cauchos/baterías/servicios), doble-sumar recargos (+2 Millard)
+// o perder la bandera de factura fiscal (+16% IVA).
 
 const norm = s => String(s || '')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -22,7 +23,7 @@ const dist1 = (a, b) => {
   return true
 }
 
-function extraerItemsDeLista(texto) {
+export function extraerItemsDeLista(texto) {
   const items = []
   let cabActual = null
   for (const raw of String(texto || '').split('\n')) {
@@ -62,12 +63,11 @@ function detectarMarcaEnLista(texto, items) {
   if (!texto || !items?.length) return null
   const n = norm(texto)
   const toks = n.split(/[^a-z0-9]+/).filter(tk => tk.length >= 4)
-  // Primero coincidencia exacta de marcaBase (priorizar las más largas para evitar colisiones parciales)
+  // Priorizar marcas más largas primero (ej. "sky evolub" antes que "sky")
   const bases = [...new Set(items.map(it => it.marcaBase).filter(Boolean))].sort((a, b) => b.length - a.length)
   for (const b of bases) {
     if (new RegExp(`\\b${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(n)) return b
   }
-  // Luego tolerancia de 1 letra por typo (ej. "motuñ" -> "motul", "chronos" -> "chronus")
   for (const b of bases) {
     if (b.length >= 4 && toks.some(tk => dist1(tk, b))) return b
   }
@@ -95,6 +95,9 @@ function extraerCambioAceiteEnTexto(t) {
   return { viscosidad, base, litros }
 }
 
+const OTRO_RUBRO_BOT = /(?:🛞|🔋|🚲|🛴)|Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN/iu
+const OTRO_RUBRO_CLI = /\b(cauch\w*|llant\w*|neumatic\w*|bateri\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*\s+de\s+tren)\b|\b\d{3}\s*[/ -]\s*\d{2}\s*[/ rR-]\s*\d{2}\b/i
+
 /**
  * Construye el estado único y cronológico de la cotización de aceite activa.
  */
@@ -104,39 +107,47 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
     viscosidad: null,
     base: null,
     presentacion: null,
-    marca: null,           // marcaBase normalizada (ej. 'valvoline', 'shell', 'motul')
-    variante: null,        // 'galon' | 'litro' | null
-    moneda: 'bs',          // 'bs' | 'divisas'
+    marca: null,                  // marcaBase normalizada (ej. 'valvoline', 'shell', 'sky', 'sky evolub')
+    variante: null,               // 'galon' | 'litro' | null
+    moneda: 'bs',                 // 'bs' | 'divisas'
     conFactura: false,
-    filtroMarca: null,     // 'MILLARD' | 'FC' | ...
+    filtroMarca: null,            // 'MILLARD' | 'FC' | ...
     filtroAdic: 0,
-    adicPorMarca: {},      // ej. { millard: 2 }
+    adicPorMarca: {},             // ej. { millard: 2 }
+    marcasFiltroDisponibles: [],  // ej. ['FC', 'MILLARD']
     vehiculoConfirmado: false,
-    listaBs: null,         // texto de la última lista Bs sin IVA/CON FILTRO del aceite actual
-    listaDiv: null,        // texto de la última lista divisas sin IVA/CON FILTRO del aceite actual
+    listaBs: null,
+    listaDiv: null,
     itemsBs: [],
     itemsDiv: [],
   }
+
+  let ultBotFueListaFiltros = false
 
   for (const m of mensajes) {
     if (!m || m.private || !m.content) continue
     const c = String(m.content)
 
     if (m.message_type === 1) {
-      // Mensaje del bot
+      ultBotFueListaFiltros = false
+      // Si el bot pasó a atender otro rubro (cauchos, baterías, bicicletas, servicios) sin aceite, desactivar estado de aceite
+      if (!/🛢️/.test(c) && OTRO_RUBRO_BOT.test(c)) {
+        estado.activo = false
+        continue
+      }
       if (/🛢️/.test(c)) {
         estado.activo = true
         const esAjustada = /CON FILTRO\s+|Con factura fiscal/i.test(c)
         const esDiv = /OFERTA EXCLUSIVA|divisas al contado|pagos en divisas/i.test(c) && !/Monto en Bs/i.test(c)
-        const mPres = c.match(/\b([4-8]\s*Litros|Litro|Gal[oó]n|Paila)\b/i)
+        const mPresLitros = c.match(/\b([4-8]\s*Litros)\b/i)
+        const mPres = mPresLitros || c.match(/\b(Litro|Gal[oó]n|Paila)\b/i)
         const mCab = c.match(/🛢️\s*([^\n(]+)/)
         const cambioCab = mCab ? extraerCambioAceiteEnTexto(mCab[1]) : {}
 
-        // Si el bot mostró una lista base de un aceite distinto (otra viscosidad, base o litros), resetear marca/variante
         const cambioTipo = (
           (cambioCab.viscosidad && estado.viscosidad && cambioCab.viscosidad !== estado.viscosidad) ||
           (cambioCab.base && estado.base && cambioCab.base !== estado.base && !(estado.base === 'SINTETICO' && cambioCab.base === 'FULL SINTETICO')) ||
-          (mPres && estado.presentacion && norm(mPres[1]) !== norm(estado.presentacion) && /\d+\s*litros/i.test(mPres[1]))
+          (mPresLitros && estado.presentacion && norm(mPresLitros[1]) !== norm(estado.presentacion))
         )
         if (cambioTipo && !esAjustada) {
           estado.marca = null
@@ -148,14 +159,13 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
         }
         if (cambioCab.viscosidad) estado.viscosidad = cambioCab.viscosidad
         if (cambioCab.base) estado.base = cambioCab.base
-        if (mPres && /\d+\s*litros/i.test(mPres[1])) estado.presentacion = mPres[1]
+        if (mPresLitros) estado.presentacion = mPresLitros[1]
         else if (mPres && !estado.presentacion) estado.presentacion = mPres[1]
 
         if (!esAjustada) {
           const items = extraerItemsDeLista(c)
           const marcasUnicas = [...new Set(items.map(it => it.marcaBase).filter(Boolean))]
           if (esDiv) {
-            // Si es lista completa (>1 marca) o todavía no hay listaDiv, guardar
             if (marcasUnicas.length > 1 || !estado.itemsDiv.length) {
               estado.listaDiv = c
               estado.itemsDiv = items
@@ -166,7 +176,6 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
               estado.listaBs = c
               estado.itemsBs = items
             }
-            if (marcasUnicas.length === 1 && !estado.marca) estado.marca = marcasUnicas[0]
           }
           if (marcasUnicas.length === 1) estado.marca = marcasUnicas[0]
         } else {
@@ -176,9 +185,9 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
             estado.filtroAdic = estado.adicPorMarca[norm(estado.filtroMarca)] ?? (norm(estado.filtroMarca) === 'millard' ? 2 : 0)
           }
           if (/Con factura fiscal/i.test(c)) estado.conFactura = true
+          if (esDiv) estado.moneda = 'divisas'
         }
       } else {
-        // Confirmación de marca sin emoji 🛢️
         if (/excelente elecci[oó]n|tenemos disponible/i.test(c)) {
           const itemsRef = estado.itemsDiv.length ? estado.itemsDiv : estado.itemsBs
           const mConf = detectarMarcaEnLista(c, itemsRef)
@@ -187,9 +196,11 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
             estado.marca = mConf
           }
         }
-        // Confirmación de filtros disponibles y recargo Millard
         if (/disponemos del aceite y del filtro para su|filtro de aceite disponible|marcas de filtro disponibles/i.test(c)) {
           estado.vehiculoConfirmado = true
+          ultBotFueListaFiltros = true
+          const mFilList = [...c.matchAll(/^\s*-\s*([A-Z0-9ÁÉÍÓÚÑ .\-]+)$/gm)].map(x => x[1].trim().toUpperCase()).filter(Boolean)
+          if (mFilList.length) estado.marcasFiltroDisponibles = mFilList
           for (const mAd of c.matchAll(/si desea marca\s+([a-z0-9]+)\s+debe cancelar\s+(\d+)\s+adicional/gi)) {
             estado.adicPorMarca[norm(mAd[1])] = Number(mAd[2])
           }
@@ -202,7 +213,13 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
         }
       }
     } else if (m.message_type === 0) {
-      // Mensaje del cliente
+      // Si el cliente cambia de rubro (pide cauchos, baterías, bicicletas o alineación sin hablar de aceite/filtro), pausar estado de aceite
+      const mencionaAceiteOFil = /\b(aceit\w*|lubricant\w*|filtr\w*|millard|viscosidad|\d{1,2}\s*w\s*-?\s*\d{2}|mineral|sint[eé]tic\w*|semisint[eé]tic\w*)\b/i.test(c)
+      if (!mencionaAceiteOFil && OTRO_RUBRO_CLI.test(norm(c))) {
+        estado.activo = false
+        continue
+      }
+
       const cambioCli = extraerCambioAceiteEnTexto(c)
       const cambioAceiteReal = (
         (cambioCli.viscosidad && estado.viscosidad && cambioCli.viscosidad !== estado.viscosidad) ||
@@ -222,38 +239,39 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
       if (cambioCli.base) estado.base = cambioCli.base
       if (cambioCli.litros) estado.presentacion = cambioCli.litros
 
-      // Cambio de moneda explícito
+      if (!estado.activo) continue
+
       const pideBsCli = /\b(bs|bol[ií]vares|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)
       const pideDivCli = /\b(divisas?|d[oó]lares?|usd|zelle|binance|usdt)\b/i.test(c)
       if (pideBsCli && !pideDivCli) estado.moneda = 'bs'
       else if (pideDivCli && !pideBsCli) estado.moneda = 'divisas'
 
-      // Factura fiscal explícita (sin dispararse en preguntas genéricas "¿incluye IVA?")
       if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
         estado.conFactura = false
       } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|con\s+iva|m[aá]s\s+iva|sum[aá](?:le)?\s+el\s+iva)\b/i.test(c)) {
         estado.conFactura = true
       }
 
-      // Selección de marca del aceite actual
       const itemsAct = estado.moneda === 'divisas' && estado.itemsDiv.length ? estado.itemsDiv : (estado.itemsBs.length ? estado.itemsBs : estado.itemsDiv)
       const mCli = detectarMarcaEnLista(c, itemsAct)
-      if (mCli) {
+      // Evitar confundir "filtro FC" con aceite marca "FC"
+      const pideExplicitoFiltro = /\b(filtro|marca\s+de\s+filtro)\s+(millard|wix|fc|marussi|vega|qualid|xyaisin|keystone|a1)\b/i.test(c)
+      if (mCli && !(pideExplicitoFiltro && mCli === 'fc')) {
         if (estado.marca && estado.marca !== mCli) estado.variante = null
         estado.marca = mCli
       }
 
-      // Selección de variante (galón / litro)
       if (estado.marca && /\b(gal[oó]n|normal|litro|litros|botella)\b/i.test(c) && !/\b[4-8]\s*litros?\b/i.test(c)) {
         if (/\bgal[oó]n\b/i.test(c)) estado.variante = 'galon'
         else if (/\b(litro|litros|normal|botella)\b/i.test(c)) estado.variante = 'litro'
       }
 
-      // Selección de marca de filtro
       const mFilCli = c.match(/\b(millard|wix|fc|marussi|vega|qualid|xyaisin|keystone|a1)\b/i)
       if (mFilCli && (estado.vehiculoConfirmado || Object.keys(estado.adicPorMarca).length > 0)) {
         const mf = mFilCli[1].toUpperCase()
-        if (norm(mf) !== estado.marca) {
+        const esFcAmbiguo = mf === 'FC' && !ultBotFueListaFiltros && !pideExplicitoFiltro
+        const estaDisponible = !estado.marcasFiltroDisponibles.length || estado.marcasFiltroDisponibles.some(x => norm(x) === norm(mf))
+        if (!esFcAmbiguo && estaDisponible && (pideExplicitoFiltro || ultBotFueListaFiltros || norm(mf) !== estado.marca)) {
           estado.filtroMarca = mf
           estado.filtroAdic = estado.adicPorMarca[norm(mf)] ?? (norm(mf) === 'millard' ? 2 : 0)
         }
@@ -268,26 +286,53 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
 }
 
 /**
- * Genera la cotización oficial desde el estado único de aceite (0 riesgo de doble suma o mezcla de moneda).
+ * Genera la cotización oficial desde el estado único de aceite.
+ * Si falta la lista de la moneda pedida (p. ej. empezó en divisas y luego pide Bs, o viceversa),
+ * consulta el inventario real con `ejecutar('buscar_aceites', ...)` para nunca mezclar precios de divisas con Bs.
  */
-export async function cotizarDesdeEstadoAceite(estado, ctx, { tiendas, tasaPara, marcaFiltroOverride = null, adicOverride = null } = {}) {
-  if (!estado) return null
+export async function cotizarDesdeEstadoAceite(estado, ctx, { tiendas, tasaPara, ejecutar = null, marcaFiltroOverride = null, adicOverride = null } = {}) {
+  if (!estado || !estado.activo) return null
   const esDiv = estado.moneda === 'divisas'
-  const itemsFuente = esDiv
-    ? (estado.itemsDiv.length ? estado.itemsDiv : estado.itemsBs)
-    : (estado.itemsBs.length ? estado.itemsBs : null)
+  let itemsFuente = esDiv ? estado.itemsDiv : estado.itemsBs
+
+  // Si el cliente cambió a una moneda cuya lista nunca se mostró en el chat, consultarla en vivo del inventario
+  if (!itemsFuente?.length && ejecutar && ctx?.tienda && (estado.viscosidad || estado.marca)) {
+    const tipoQ = [estado.viscosidad, estado.base].filter(Boolean).join(' ')
+    const ctxFetch = {
+      ...ctx,
+      listasCauchos: [],
+      mensajeTotalCauchos: null,
+      clienteDioViscosidadAceite: true,
+      clienteDioBaseAceite: true,
+      clienteDioPresentacionAceite: true,
+    }
+    const resFetch = await ejecutar('buscar_aceites', {
+      tienda: ctx.tienda,
+      ...(tipoQ ? { tipo: tipoQ } : {}),
+      ...(estado.presentacion ? { presentacion: estado.presentacion } : {}),
+    }, ctxFetch).catch(() => null)
+    const txtLista = esDiv ? resFetch?.mensaje_lista_divisas : resFetch?.mensaje_lista_bs
+    if (txtLista) {
+      itemsFuente = extraerItemsDeLista(txtLista)
+      if (esDiv) estado.itemsDiv = itemsFuente
+      else estado.itemsBs = itemsFuente
+    }
+  }
   if (!itemsFuente?.length) return null
 
   let itemsMatch = []
   if (estado.marca) {
-    itemsMatch = itemsFuente.filter(it =>
-      it.marcaBase === estado.marca ||
-      (it.marcaBase && it.marcaBase.startsWith(`${estado.marca} `)) ||
-      (it.marcaBase && estado.marca.startsWith(`${it.marcaBase} `))
-    )
+    // 1) Coincidencia exacta primero (evita que 'sky' arrastre 'sky evolub')
+    itemsMatch = itemsFuente.filter(it => it.marcaBase === estado.marca)
+    // 2) Solo si no hubo coincidencia exacta, permitir prefijo de línea (ej. 'shell' <-> 'shell helix hx5')
+    if (!itemsMatch.length) {
+      itemsMatch = itemsFuente.filter(it =>
+        (it.marcaBase && it.marcaBase.startsWith(`${estado.marca} `)) ||
+        (it.marcaBase && estado.marca.startsWith(`${it.marcaBase} `))
+      )
+    }
   } else {
     const basesUnicas = new Set(itemsFuente.map(it => it.marcaBase).filter(Boolean))
-    // NUNCA caer al primer precio si la lista tiene varias marcas y no se identificó cuál eligió
     if (basesUnicas.size > 1) return null
     itemsMatch = [...itemsFuente]
   }
@@ -300,7 +345,7 @@ export async function cotizarDesdeEstadoAceite(estado, ctx, { tiendas, tasaPara,
   }
 
   const marcaFiltro = marcaFiltroOverride !== null ? marcaFiltroOverride : estado.filtroMarca
-  const adic = adicOverride !== null ? adicOverride : (marcaFiltro ? (estado.filtroAdic || (norm(marcaFiltro) === 'millard' ? 2 : 0)) : 0)
+  const adic = adicOverride !== null ? adicOverride : (marcaFiltro ? (estado.adicPorMarca[norm(marcaFiltro)] ?? (norm(marcaFiltro) === 'millard' ? 2 : 0)) : 0)
   const multFact = estado.conFactura ? 1.16 : 1
 
   const t = tiendas()[ctx.tienda]
