@@ -696,8 +696,9 @@ async function conversar(payload, ctx, acum) {
   const turnoBotPrevio = previosAntesUlt.slice(idxPrevC + 1).filter(m => m.message_type === 1)
   const cantPrevMatch = clientesPrevios.length >= 2 ? String(clientesPrevios.at(-2).content || '').trim().match(SOLO_CANTIDAD_CAUCHOS) : null
   const cantPrevNum = cantPrevMatch ? aNumCantCaucho(cantPrevMatch[1]) : null
-  const cantPrevTexto = clientesPrevios.length >= 2 ? String(clientesPrevios.at(-2).content || '').match(/\b([1-9]\d?)\s*(?:cauchos?|unidades?|llantas?|neum[aá]ticos?)\b/i) : null
-  const cantPrevPal = clientesPrevios.length >= 2 ? (/\b(?:(?:un|el)\s+juego(?:\s+completo)?|juego\s+completo)\b/i.test(clientesPrevios.at(-2).content || '') ? 4 : /\b(?:un|el)\s+par\b/i.test(clientesPrevios.at(-2).content || '') ? 2 : null) : null
+  const txtUltCauCli = [...clientesPrevios.slice(0, -1)].reverse().slice(0, 4).find(m => /\b([1-9]\d?)\s*(?:cauchos?|unidades?|llantas?|neum[aá]ticos?)\b|\b(?:(?:un|el)\s+(?:par|juego(?:\s+completo)?)|juego\s+completo)\b/i.test(m.content || ''))?.content || ''
+  const cantPrevTexto = txtUltCauCli.match(/\b([1-9]\d?)\s*(?:cauchos?|unidades?|llantas?|neum[aá]ticos?)\b/i)
+  const cantPrevPal = /\b(?:(?:un|el)\s+juego(?:\s+completo)?|juego\s+completo)\b/i.test(txtUltCauCli) ? 4 : /\b(?:un|el)\s+par\b/i.test(txtUltCauCli) ? 2 : null
   const cantBotPrevMatch = turnoBotPrevio.map(m => String(m.content || '').match(/🛞\s*[^\n]+\((\d+)\s+unidad/i)).find(Boolean)
   const cantPendienteCau = cantPrevNum || cantPrevTexto?.[1] || cantPrevPal || cantBotPrevMatch?.[1]
   // Verificación de pagos / comprobantes (0 tokens): si dice solo "para verificar" preguntamos qué desea verificar; si dice pago/binance/zelle/pago móvil -> remitir a caja
