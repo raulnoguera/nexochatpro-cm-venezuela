@@ -372,7 +372,7 @@ const DIV_CAMBIO_RE = /\b(comprando\s+(?:divisas?|d[o\u00f3]lares?|euros?|efecti
 // Completa la respuesta con lo que el cliente pidi\u00f3 y el modelo omiti\u00f3 (0 tokens):
 // 1) Cashea (aunque lo escriban mal) junto a una consulta de producto: primero el precio y luego lo de Cashea (en CM remite a Master).
 // 2) Ubicaci\u00f3n/direcci\u00f3n pedida junto a otra consulta: se agrega el cierre oficial (direcci\u00f3n, horario y mapa) despu\u00e9s de resolver lo dem\u00e1s.
-const CASHEA_RE = /\b(?:cashea|cachea|caschea|cahsea|cashe|kashea|casheo|cacheas?)\b/i
+const CASHEA_RE = /\b(?:cashea|cachea|caschea|cahsea|cashe|kashea|casheo|cacheas?|financiamiento|financiaci[oó]n|cr[eé]dito|inicial\b[\s\S]{0,30}\b(?:nivel|cuotas?)|nivel\s*(?:\d|uno|dos|tres|cuatro|cinco|seis)\b[\s\S]{0,20}\b(?:inicial|cuotas?)|en\s+cuotas)\b/i
 const UBICACION_RE = /\b(?:d[o\u00f3]nde\s+(?:est[a\u00e1]n|se\s+(?:encuentran|ubican)|quedan|los\s+ubico|est[a\u00e1]\s+ubicad)|ubicad[oa]s?|ubicaci[o\u00f3]n|direcci[o\u00f3]n|d[o\u00f3]nde\s+queda)\b/i
 const OTRA_CIUDAD = /\b(valencia|barquisimeto|maturin|puerto\s+ordaz|los\s+teques|san\s+felipe|cagua|turmero|la\s+victoria|san\s+juan|el\s+lim[o\u00f3]n)\b/i
 export function completarRespuesta(resp, payload, ctx) {
@@ -1396,6 +1396,13 @@ async function conversar(payload, ctx, acum) {
     const adicPrev = marcaFilPrev && mAdPrev && norm(marcaFilPrev) === norm(mAdPrev[1]) ? Number(mAdPrev[2]) : (norm(marcaFilPrev || '') === 'millard' ? 2 : 0)
     const respFinalPres = await calcTotalComboAceite(marcaFilPrev, adicPrev)
     if (respFinalPres) return respFinalPres
+  }
+  // Consulta directa de financiamiento / Cashea / inicial por nivel (0 tokens)
+  if (ctx?.tienda && ultimoCliente && CASHEA_RE.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|alineaci[oó]n|balanceo|montura)\b/i.test(txtTurnoCliente || '')) {
+    const esMaster = /master/i.test(ctx.marca || '')
+    return esMaster
+      ? 'Sí contamos con Cashea ✨ Nivel 1 desde 60% de inicial, Nivel 2 desde 50% y Niveles 3 al 6 desde 40% (el resto en 3 cuotas). Disponible únicamente de forma presencial en la tienda y debe comprar el titular de la cuenta con su cédula laminada.'
+      : 'En esta sede no contamos con Cashea ni otro método de financiamiento; en nuestra tienda aliada Master Cauchos sí hay disponible Cashea, puede comunicarse con ellos para comparar precios ✨\n\nhttps://wa.me/584144885724'
   }
   // Total en Bs cuando el cliente pide precio/total/factura fiscal tras elegir aceite (con o sin filtro adicional Millard +2) (0 tokens)
   if (ctx?.tienda && ultimoCliente && /\b(total|precio\w*|cu[aá]nto|bs|bol[ií]vares|factura|iva)\b/i.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cashea|inicial|cuotas?|nivel\s*\d|nivel\s*(?:uno|dos|tres|cuatro|cinco|seis)|financiamiento|apartado|tarjeta)\b/i.test(txtTurnoCliente || '')) {

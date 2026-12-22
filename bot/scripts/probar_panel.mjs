@@ -1821,5 +1821,15 @@ try {
     assert.doesNotMatch(rMotulTypoMillard, /= 62\b/)
   })
 
+  const rFinanciamientoNivel4 = await responder([
+    { message_type: 1, content: '🛢️ 5W-30 SINTÉTICO (5 Litros)\n\n-Motul = 97\n\nCON FILTRO MILLARD\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Disculpe, cuánto sería la inicial para a nivel cuatro?' },
+  ], { conversationId: 1070, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('financiamiento / inicial nivel cuatro en CM Maracay: responde que no hay Cashea/financiamiento y remite a Master Cauchos', () => {
+    assert.match(rFinanciamientoNivel4, /no contamos con Cashea/i)
+    assert.match(rFinanciamientoNivel4, /wa\.me\/584144885724/)
+    assert.doesNotMatch(rFinanciamientoNivel4, /🛢️/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
