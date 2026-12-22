@@ -372,7 +372,7 @@ const DIV_CAMBIO_RE = /\b(comprando\s+(?:divisas?|d[o\u00f3]lares?|euros?|efecti
 // Completa la respuesta con lo que el cliente pidi\u00f3 y el modelo omiti\u00f3 (0 tokens):
 // 1) Cashea (aunque lo escriban mal) junto a una consulta de producto: primero el precio y luego lo de Cashea (en CM remite a Master).
 // 2) Ubicaci\u00f3n/direcci\u00f3n pedida junto a otra consulta: se agrega el cierre oficial (direcci\u00f3n, horario y mapa) despu\u00e9s de resolver lo dem\u00e1s.
-const CASHEA_RE = /\b(?:cashea|cachea|caschea|cahsea|cashe|kashea|casheo|cacheas?|financiamiento|financiaci[oó]n|cr[eé]dito|inicial\b[\s\S]{0,30}\b(?:nivel|cuotas?)|nivel\s*(?:\d|uno|dos|tres|cuatro|cinco|seis)\b[\s\S]{0,20}\b(?:inicial|cuotas?)|en\s+cuotas)\b/i
+const CASHEA_RE = /\b(?:cashea|cachea|caschea|cahsea|cashe|kashea|casheo|cacheas?|financiamiento|financiaci[oó]n|inicial\b[\s\S]{0,30}\b(?:nivel|cuotas?)|nivel\s*(?:\d|uno|dos|tres|cuatro|cinco|seis)\b[\s\S]{0,20}\b(?:inicial|cuotas?)|en\s+cuotas)\b/i
 const UBICACION_RE = /\b(?:d[o\u00f3]nde\s+(?:est[a\u00e1]n|se\s+(?:encuentran|ubican)|quedan|los\s+ubico|est[a\u00e1]\s+ubicad)|ubicad[oa]s?|ubicaci[o\u00f3]n|direcci[o\u00f3]n|d[o\u00f3]nde\s+queda)\b/i
 const OTRA_CIUDAD = /\b(valencia|barquisimeto|maturin|puerto\s+ordaz|los\s+teques|san\s+felipe|cagua|turmero|la\s+victoria|san\s+juan|el\s+lim[o\u00f3]n)\b/i
 export function completarRespuesta(resp, payload, ctx) {
