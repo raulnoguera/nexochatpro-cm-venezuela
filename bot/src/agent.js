@@ -1255,7 +1255,7 @@ async function conversar(payload, ctx, acum) {
   }
   // Selección directa de marca de filtro tras mostrar marcas disponibles en combo ("Si, quiero con filtro Millard") (0 tokens)
   const calcTotalComboAceite = async (marcaFiltro = null, adic = 0) => {
-    const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && !/CON FILTRO\s+/i.test(m.content || ''))
+    const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && !/CON FILTRO\s+|Con factura fiscal/i.test(m.content || ''))
     if (!ultLista) return null
     const histClienteAc = mensajes.filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
     const confBotAc = mensajes
@@ -1320,21 +1320,26 @@ async function conversar(payload, ctx, acum) {
     const etqTasa = mon === 'EUR' ? 'tasa BCV/€' : 'tasa dólar BCV'
     const fmtBs = n => (Math.trunc(n * 100) / 100).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     const fmtRef = n => { const r = Math.round(n * 100) / 100; return Number.isInteger(r) ? String(r) : r.toFixed(2).replace('.', ',') }
-    const pideFact = /\b(factura(\s+fiscal)?|con\s+iva|m[aá]s\s+iva|incluy\w*\s+(?:el\s+)?iva|sum[aá](?:le)?\s+el\s+iva)\b/i.test(
-      mensajes.slice(-4).filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
+    const pideSinFact = /\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(txtTurnoCliente || '')
+    const pideFact = !pideSinFact && (
+      /\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|con\s+iva|m[aá]s\s+iva|sum[aá](?:le)?\s+el\s+iva)\b/i.test(histClienteAc) ||
+      mensajes.some(m => m.message_type === 1 && /Con factura fiscal/i.test(m.content || ''))
     )
     const multFact = pideFact ? 1.16 : 1
+    const esDivAc = ctx.monedaPreferidaCliente === 'divisas' && !/\b(bs|bol[ií]vares)\b/i.test(txtTurnoCliente || '')
     const cabList = cabMatched || (String(ultLista.content || '').match(/(🛢️[^\n]+)/))?.[1] || '🛢️ Combo de aceite'
     const presList = !/\(\d+\s*Litros\)/i.test(cabList) && ctx.aceiteParcial?.presentacion ? ` (${ctx.aceiteParcial.presentacion})` : ''
     const bloques = itemsMatch.map(it => {
       const totalRef = (it.ref + adic) * multFact
       const nom = it.marca || 'Combo'
-      const linBs = tasa?.rate > 0 ? `\nMonto en Bs = ${fmtBs(totalRef * tasa.rate)}` : ''
+      const linBs = !esDivAc && tasa?.rate > 0 ? `\nMonto en Bs = ${fmtBs(totalRef * tasa.rate)}` : ''
       return `-${nom} = ${fmtRef(totalRef)}${esMaster ? '$' : ''}${linBs}`
     }).join('\n\n')
     const linFiltro = marcaFiltro ? `\n\nCON FILTRO ${marcaFiltro.toUpperCase()}` : ''
     const linFact = pideFact ? '\n\nCon factura fiscal (incluye 16% de IVA)' : ''
-    const pieTasa = tasa?.rate > 0 ? `\n\nPrecio en Bs según la ${etqTasa} de hoy` : ''
+    const pieTasa = esDivAc
+      ? '\n\nOferta válida para pagos en divisas al contado'
+      : (tasa?.rate > 0 ? `\n\nPrecio en Bs según la ${etqTasa} de hoy` : '')
     const pregOpt = itemsMatch.length >= 2 ? '\n\n¿Cuál opción prefiere: galón o por litro? 🙌' : ''
     return `${cabList}${presList}\n\n${bloques}${linFiltro}${linFact}\n\nOferta válida por 12 horas.${pieTasa}${pregOpt}`
   }

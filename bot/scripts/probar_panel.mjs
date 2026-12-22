@@ -1857,5 +1857,24 @@ try {
     assert.doesNotMatch(rShellConFactura, /= 31\b/)
   })
 
+  const rSkyDivisaFacturaMillard = await responder([
+    { message_type: 0, content: '20 50 semisintetico de seis litros' },
+    { message_type: 0, content: 'En divisa' },
+    { message_type: 1, content: '🛢️ 20W-50 SEMISINTÉTICO\nIncluye: 6 Litros + filtro + servicio de cambio gratis\n\n-Sky = 60\n\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.' },
+    { message_type: 0, content: 'Me interesa el SKY con factura' },
+    { message_type: 1, content: '🛢️ 20W-50 SEMISINTÉTICO (6 Litros)\n\n-Sky = 69,60\n\nCon factura fiscal (incluye 16% de IVA)\n\nOferta válida por 12 horas.\n\nOferta válida para pagos en divisas al contado' },
+    { message_type: 0, content: 'Cuánto sería la inicial para nivel 2?' },
+    { message_type: 1, content: 'No contamos con Cashea...' },
+    { message_type: 0, content: 'Una meru del 2006' },
+    { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su MERU (2006) - ML-3614 en las siguientes marcas ✅\n\n-QUALID\n-MILLARD\n\nSi desea marca Millard debe cancelar 2 adicionales.' },
+    { message_type: 0, content: 'Perfecto, con marca millard' },
+  ], { conversationId: 1073, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceite en divisa + factura + Millard: conserva divisa y factura ((60+2)*1.16 = 71,92, sin Bs)', () => {
+    assert.match(rSkyDivisaFacturaMillard, /-Sky = 71,92\b/)
+    assert.match(rSkyDivisaFacturaMillard, /16%.*IVA/i)
+    assert.match(rSkyDivisaFacturaMillard, /divisas al contado/i)
+    assert.doesNotMatch(rSkyDivisaFacturaMillard, /Monto en Bs|71,60/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
