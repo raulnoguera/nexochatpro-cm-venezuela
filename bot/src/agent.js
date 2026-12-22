@@ -1441,6 +1441,53 @@ async function conversar(payload, ctx, acum) {
     }
   }
   const contents = aMensajes(payload)
+  let corregidoPrecio = false
+  const recolectarPrecios = (val, outSet) => {
+    if (val == null) return
+    if (typeof val === 'number' && Number.isFinite(val) && val > 0) { outSet.add(val); return }
+    if (typeof val === 'string') {
+      for (const m of val.matchAll(/(?:=\s*|Bs\s*=\s*|Referencia\s*=?\s*|\$\s*)(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})|\d+(?:[.,]\d{1,2})?)/gi)) {
+        const s = m[1].includes(',') && m[1].includes('.') ? m[1].replace(/\./g, '').replace(',', '.') : m[1].replace(',', '.')
+        const n = Number(s)
+        if (Number.isFinite(n) && n > 0) outSet.add(n)
+      }
+      return
+    }
+    if (Array.isArray(val)) { for (const x of val) recolectarPrecios(x, outSet); return }
+    if (typeof val === 'object') {
+      for (const [k, v] of Object.entries(val)) {
+        if (/^(anio|desde|hasta|cantidad|stock|existencia|garantia|amperaje|rin|litros|total_coincidencias)$/i.test(k)) continue
+        recolectarPrecios(v, outSet)
+      }
+    }
+  }
+  const extraerCandidatosPrecio = txt => {
+    const nums = []
+    const limpio = String(txt || '').replace(/\b\d{1,2}\s*horas?\b|\b\d{1,3}\s*%|\b\d+\s*a[nñ]os?\b|\b\d{2,3}\/\d{2,3}\/\d{2}\b|\b\d{1,2}w\s*-?\s*\d{2}\b/gi, ' ')
+    const reP = /(?:(?:=|precio(?:\s+unitario)?|monto(?:\s+total|\s+en\s+bs)?|total(?:\s+en\s+bs)?|cuesta|sale\s+en|queda\s+en|ser[ií]a|son)\s*(?::|=|en|de)?\s*\$?\s*|(?:\$\s*))(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})|\d+(?:[.,]\d{1,2})?)|(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})|\d+(?:[.,]\d{1,2})?)\s*(?:bs\b|bol[ií]vares|\$|usd\b|euros?\b|divisas?\b)/gi
+    for (const m of limpio.matchAll(reP)) {
+      const raw = m[1] || m[2]
+      if (!raw) continue
+      const s = raw.includes(',') && raw.includes('.') ? raw.replace(/\./g, '').replace(',', '.') : raw.replace(',', '.')
+      const n = Number(s)
+      if (Number.isFinite(n) && n > 0 && !(n >= 1980 && n <= 2035 && Number.isInteger(n))) nums.push(n)
+    }
+    return nums
+  }
+  const esPrecioValido = (cand, baseSet) => {
+    for (const b of baseSet) {
+      const vars = [b, b + 2, b * 1.16, (b + 2) * 1.16]
+      for (const v of vars) {
+        if (Math.abs(cand - v) <= 0.06) return true
+      }
+      if (ctx?.tasaTurno) {
+        for (const v of vars) {
+          if (Math.abs(cand - v * ctx.tasaTurno) <= Math.max(1, v * ctx.tasaTurno * 0.005)) return true
+        }
+      }
+    }
+    return false
+  }
   for (let i = 0; i < 6; i++) {
     const parts = await llm(ctx?.marca || process.env.BUSINESS_NAME, contexto(ctx), contents, acum)
     const llamadas = parts.filter(p => p.functionCall)
@@ -1595,6 +1642,18 @@ async function conversar(payload, ctx, acum) {
       if (!mensajes.some(m => m.message_type === 1) && !/^Gracias por comunicarte/i.test(limpioFinal) && !/^(?:🛞|🔋BATERIAS|🛢|Alineaci[oó]n|CADA MONTURA|REVISION DE TREN|S[ií] tenemos filtro|Estamos a la orden|Art[ií]culos disponibles|La compra de los cauchos no incluye alineaci[oó]n)/iu.test(limpioFinal) && !/\b(?:incluye|trae|lleva|viene\s+con)\s+(?:la\s+)?alineaci[oó]n\b/i.test(ultimoCliente?.content || '')) {
         limpioFinal = `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n${limpioFinal}`
       }
+      if (ctx?.llamoBusquedaEnTurno && ctx?.preciosPermitidosTurno?.size) {
+        const cands = extraerCandidatosPrecio(limpioFinal)
+        const invalidos = cands.filter(c => !esPrecioValido(c, ctx.preciosPermitidosTurno))
+        if (invalidos.length) {
+          if (!corregidoPrecio) {
+            corregidoPrecio = true
+            contents.push({ role: 'user', parts: [{ text: `[Sistema] BLOQUEADO: mencionaste un monto (${invalidos.join(', ')}) que NO coincide con los precios devueltos por la herramienta en este turno. Usa ÚNICAMENTE los montos exactos de la herramienta; si falta confirmar marca o presentación, pregúntalo sin inventar ni estimar precios.` }] })
+            continue
+          }
+          return 'Para confirmarle el monto exacto, ¿me indica por favor la marca o presentación específica que le interesa? 🙌'
+        }
+      }
       return conEnlace(limpioFinal, payload, ctx)
     }
     const respuestas = []
@@ -1605,6 +1664,16 @@ async function conversar(payload, ctx, acum) {
       if (ctx && !['listar_servicios', 'guardar_cliente'].includes(call.name)) ctx.soloServicios = false
       if (ctx) ctx.soloOtros = (ctx.soloOtros ?? true) && ['buscar_otros', 'guardar_cliente'].includes(call.name)
       const out = await ejecutar(call.name, call.args || {}, ctx).catch(e => ({ error: e.message }))
+      if (ctx && /^buscar_|^listar_servicios$/.test(call.name) && out && !out.error) {
+        ctx.preciosPermitidosTurno ||= new Set()
+        recolectarPrecios(out, ctx.preciosPermitidosTurno)
+        if (!ctx.tasaTurno) {
+          const tObj = tiendas()[ctx.tienda]
+          const monT = /master/i.test(ctx.marca || '') || tObj?.moneda_bs !== 'EUR' ? 'USD' : 'EUR'
+          const tRes = await tasaPara(monT).catch(() => null)
+          if (tRes?.rate > 0) ctx.tasaTurno = tRes.rate
+        }
+      }
       respuestas.push({ functionResponse: { id: call.id, name: call.name, response: out } })
     }
     const txtUlt = ctx?.ultimoTextoCliente || ''
