@@ -1969,6 +1969,18 @@ export async function ejecutar(nombre, input, ctx) {
         }
       }
       const refs = [...new Set(filas.map(c => norm(c.referencia)).filter(Boolean))]
+      const marcasVehFil = [...new Set(filas.map(c => String(c.marca || '').trim()).filter(Boolean))]
+      if (!input.vehiculo_marca && marcasVehFil.length > 1 && refs.length > 1) {
+        const msgMar = `Para confirmar el filtro exacto de su ${String(input.vehiculo_modelo || '').toUpperCase()}${input.anio ? ` (${input.anio})` : ''}, ¿de qué marca es el vehículo? (${marcasVehFil.join(', ')}) 🚗`
+        if (ctx) ctx.mensajeTotalCauchos = msgMar
+        return {
+          tienda: nombreTienda(tienda),
+          requiere_marca_vehiculo: true,
+          marcas_posibles: marcasVehFil,
+          mensaje_oficial: msgMar,
+          instruccion: `El modelo coincide con varias marcas de vehículo (${marcasVehFil.join(', ')}). Pregunta exactamente con mensaje_oficial antes de listar marcas de filtro.`,
+        }
+      }
       compatFiltro = {
         vehiculos: [...new Set(filas.slice(0, 8).map(c => `${c.marca} ${c.modelo}${c.motor ? ' (' + c.motor + ')' : ''} [${c.desde || ''}-${c.hasta || ''}] -> ${c.referencia}`))],
         referencias_millard: [...new Set(filas.map(c => c.referencia))],
