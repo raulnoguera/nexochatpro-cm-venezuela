@@ -1808,5 +1808,18 @@ try {
     assert.doesNotMatch(rMillardSinDobleSuma, /= 61\b|= 63\b/)
   })
 
+  const rMotulTypoMillard = await responder([
+    { message_type: 1, content: '🛢️ 5W-30 SINTÉTICO\nIncluye: 5 Litros + filtro + servicio de cambio gratis\n\n-Voltex = 60\n-Inca = 72\n-Chronus = 78\n-Motul = 95' },
+    { message_type: 0, content: 'Me interesa el motuñ' },
+    { message_type: 1, content: 'Excelente elección, el aceite Motul está disponible ✅\n\nPara verificar la disponibilidad del filtro incluido en el combo, ¿para qué vehículo y año es el cambio de aceite?' },
+    { message_type: 0, content: 'Explorer de 2011' },
+    { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su EXPLORER (2011) - ML-10060 en las siguientes marcas ✅\n\n-FC\n-MILLARD\n\nSi desea marca Millard debe cancelar 2 adicionales.' },
+    { message_type: 0, content: 'Si quiero con millard' },
+  ], { conversationId: 1069, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceite con typo de marca ("motuñ") + Millard: cotiza Motul (97) y nunca cae al primer precio de la lista (62)', () => {
+    assert.match(rMotulTypoMillard, /-Motul = 97\b/)
+    assert.doesNotMatch(rMotulTypoMillard, /= 62\b/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

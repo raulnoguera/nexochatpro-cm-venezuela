@@ -1229,12 +1229,46 @@ async function conversar(payload, ctx, acum) {
     const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && !/CON FILTRO\s+/i.test(m.content || ''))
     if (!ultLista) return null
     const histClienteAc = mensajes.filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
-    const hitsLineas = String(ultLista.content || '').split('\n').filter(l => l.startsWith('-'))
+    const confBotAc = mensajes
+      .filter(m => m.message_type === 1 && /excelente elecci[oó]n|tenemos disponible|combo\s+[a-záéíóúñ]+/i.test(m.content || ''))
+      .map(m => String(m.content || ''))
+      .join(' ')
+    const textoBuscaMarca = `${histClienteAc} ${confBotAc}`
+    const normBuscaMarca = norm(textoBuscaMarca)
+    const toksBuscaMarca = normBuscaMarca.split(/[^a-z0-9]+/).filter(tk => tk.length >= 4)
+    const dist1 = (a, b) => {
+      if (Math.abs(a.length - b.length) > 1) return false
+      if (a.length === b.length) {
+        let diff = 0
+        for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && ++diff > 1) return false
+        return diff <= 1
+      }
+      const [s, l] = a.length < b.length ? [a, b] : [b, a]
+      let i = 0, j = 0, diff = 0
+      while (i < s.length && j < l.length) {
+        if (s[i] === l[j]) { i++; j++ }
+        else { if (++diff > 1) return false; j++ }
+      }
+      return true
+    }
+    const lineasLista = String(ultLista.content || '').split('\n')
+    const hitsLineas = lineasLista.filter(l => l.startsWith('-'))
     let itemsMatch = []
-    for (const l of hitsLineas) {
+    let cabMatched = null
+    let cabActual = null
+    for (const l of lineasLista) {
+      if (/^🛢️/.test(l.trim())) { cabActual = l.trim(); continue }
+      if (!l.startsWith('-')) continue
       const mm = l.match(/^-([^=]+)=\s*(\d+(?:[.,]\d+)?)/)
-      if (mm && histClienteAc.toLowerCase().includes(mm[1].trim().split('(')[0].trim().toLowerCase())) {
+      if (!mm) continue
+      const nomBase = norm(mm[1].trim().split('(')[0].trim())
+      const coincide = nomBase && (
+        normBuscaMarca.includes(nomBase) ||
+        (nomBase.length >= 4 && toksBuscaMarca.some(tk => dist1(tk, nomBase)))
+      )
+      if (coincide) {
         itemsMatch.push({ marca: mm[1].trim(), ref: Number(mm[2].replace(',', '.')) })
+        if (!cabMatched && cabActual) cabMatched = cabActual
       }
     }
     if (itemsMatch.length > 1 && /\b(gal[oó]n|normal|litro|botella)\b/i.test(histClienteAc)) {
@@ -1243,6 +1277,8 @@ async function conversar(payload, ctx, acum) {
       if (filtrado.length) itemsMatch = filtrado
     }
     if (!itemsMatch.length) {
+      // NUNCA tomar el primer precio de una lista multimarca si no se pudo identificar la marca elegida
+      if (hitsLineas.length > 1) return null
       const mRef = String(ultLista.content || '').match(/(?:Referencia|=)\s*(\d+(?:[.,]\d+)?)/i)
       const mMar = String(ultLista.content || '').match(/MARCA:\s*([^\n]+)/i)
       if (mRef) itemsMatch.push({ marca: mMar ? mMar[1].trim() : null, ref: Number(mRef[1].replace(',', '.')) })
@@ -1259,7 +1295,7 @@ async function conversar(payload, ctx, acum) {
       mensajes.slice(-4).filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
     )
     const multFact = pideFact ? 1.16 : 1
-    const cabList = (String(ultLista.content || '').match(/(🛢️[^\n]+)/))?.[1] || '🛢️ Combo de aceite'
+    const cabList = cabMatched || (String(ultLista.content || '').match(/(🛢️[^\n]+)/))?.[1] || '🛢️ Combo de aceite'
     const presList = !/\(\d+\s*Litros\)/i.test(cabList) && ctx.aceiteParcial?.presentacion ? ` (${ctx.aceiteParcial.presentacion})` : ''
     const bloques = itemsMatch.map(it => {
       const totalRef = (it.ref + adic) * multFact
@@ -1362,7 +1398,7 @@ async function conversar(payload, ctx, acum) {
     if (respFinalPres) return respFinalPres
   }
   // Total en Bs cuando el cliente pide precio/total/factura fiscal tras elegir aceite (con o sin filtro adicional Millard +2) (0 tokens)
-  if (ctx?.tienda && ultimoCliente && /\b(total|precio\w*|cu[aá]nto|bs|bol[ií]vares|factura|iva)\b/i.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '')) {
+  if (ctx?.tienda && ultimoCliente && /\b(total|precio\w*|cu[aá]nto|bs|bol[ií]vares|factura|iva)\b/i.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cashea|inicial|cuotas?|nivel\s*\d|nivel\s*(?:uno|dos|tres|cuatro|cinco|seis)|financiamiento|apartado|tarjeta)\b/i.test(txtTurnoCliente || '')) {
     const msgConFil = [...mensajes].reverse().find(m => m.message_type === 1 && /CON FILTRO\s+(MILLARD|WIX|FC|MARUSSI|VEGA|QUALID|XYAISIN|KEYSTONE|A1)\b/i.test(m.content || ''))
     const mConFil = msgConFil && String(msgConFil.content || '').match(/CON FILTRO\s+(MILLARD|WIX|FC|MARUSSI|VEGA|QUALID|XYAISIN|KEYSTONE|A1)\b/i)
     const msgAdic = [...mensajes].reverse().find(m => m.message_type === 1 && /si desea marca\s+([a-z0-9]+)\s+debe cancelar\s+(\d+)\s+adicional/i.test(m.content || ''))
