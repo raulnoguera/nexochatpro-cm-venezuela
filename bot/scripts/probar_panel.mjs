@@ -1876,5 +1876,14 @@ try {
     assert.doesNotMatch(rSkyDivisaFacturaMillard, /Monto en Bs|71,60/)
   })
 
+  const rIvaEnBsBaseDivisas = await responder([
+    { message_type: 0, content: 'Si pago la base imponible en divisas, puedo cancelar el IVA en bolívares?' },
+  ], { conversationId: 1074, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('pago mixto factura: confirma que sí puede pagar el 16% del IVA en bolívares (y base en divisas/Zelle/Binance)', () => {
+    assert.match(rIvaEnBsBaseDivisas, /S[ií],?\s+puede cancelar/i)
+    assert.match(rIvaEnBsBaseDivisas, /IVA en bol[ií]vares/i)
+    assert.match(rIvaEnBsBaseDivisas, /Zelle.*Binance/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
