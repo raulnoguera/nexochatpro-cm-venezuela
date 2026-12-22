@@ -1920,8 +1920,8 @@ try {
     { message_type: 0, content: 'Quiero Preston' },
     { message_type: 1, content: 'Excelente elección (Preston) 🙌' },
     { message_type: 0, content: 'También busco cauchos 175/70/13' },
-    { message_type: 1, content: '🛞 175/70/13\n\n-Habilead = 38\n\nOferta válida por 12 horas.' },
-    { message_type: 0, content: 'Cuánto sería el total en bolívares por 2 Habilead?' },
+    { message_type: 1, content: '🛞 175/70/13\n\n-Sportrak SP716 = 53\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Cuánto sería el total en bolívares por 2 Sportrak SP716?' },
   ], { conversationId: 1077, tienda: 'maracay', marca: 'CM Maracay' })
   ok('estado_cotizacion: cambiar de aceite a cauchos desactiva estadoAceite y nunca devuelve Preston', () => {
     assert.doesNotMatch(rAislamientoRubro, /Preston|🛢️/i)
