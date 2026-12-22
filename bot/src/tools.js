@@ -929,10 +929,12 @@ function extraerCantidadCauchosTexto(texto) {
   const mNum = limpio.match(/\b([1-9]\d?)\s*(?:cauchos?|unidades?|llantas?)\b/i)
   if (mNum) return Number(mNum[1])
   if (/\b(solo\s+1|solo\s+un[oa]?|un\s+solo|un[oa]\s+sol[oa]|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|un\s+caucho|una\s+unidad)\b/i.test(limpio) || /^\s*un[oa]\s*[.!?]*$/i.test(limpio)) return 1
-  if (/\b(un\s+par|dos)\b/i.test(limpio)) return 2
+  if (/\b(?:(?:un|el)\s+par|dos)\b/i.test(limpio) || /^\s*par\s*[.!?]*$/i.test(limpio)) return 2
   if (/\btres\b/i.test(limpio)) return 3
-  if (/\bcuatro\b/i.test(limpio)) return 4
+  if (/\b(?:cuatro|(?:un|el)\s+juego(?:\s+completo)?|juego\s+completo)\b/i.test(limpio)) return 4
+  if (/\bcinco\b/i.test(limpio)) return 5
   if (/\bseis\b/i.test(limpio)) return 6
+  if (/\bsiete\b/i.test(limpio)) return 7
   if (/\bocho\b/i.test(limpio)) return 8
   return undefined
 }

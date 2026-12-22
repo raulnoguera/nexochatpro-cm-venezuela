@@ -539,7 +539,14 @@ const DICE_LISTA_SIN_TOOL = /(?:🛞|🔋|🛢)|(?:^|\n)\s*-[A-Za-zÁÉÍÓÚÑa
 const LISTA_MULTILINEA = /(?:^|\n)\s*(?:-[A-Za-zÁÉÍÓÚÑa-z0-9 ()./-]{2,35}=\s*\d+|🔋\s*\d{3,4}\s*AMP)/mu
 const sinMarkdown = s => String(s || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,4}\s+/gm, '')
 
-const SOLO_CANTIDAD_CAUCHOS = /^(?:(?:hola|buenas|amigo|ok|perfecto|fino|dale)[,\s]+)*(?:necesito|quiero|busco|ser[ií]an|son|dame|llevo|me llevo|para)?\s*([1-9]\d?)\s*(?:cauchos?|unidades?|llantas?)?[.!?\s]*$/i
+const SOLO_CANTIDAD_CAUCHOS = /^(?:(?:hola|buenas|amigo|ok|perfecto|fino|dale)[,\s]+)*(?:necesito|quiero|busco|ser[ií]an|son|dame|llevo|me llevo|para)?\s*([1-9]\d?|(?:un|el)\s+par|(?:un|el)\s+juego(?:\s+completo)?|juego\s+completo|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho)\s*(?:de\s+)?(?:cauchos?|unidades?|llantas?)?[.!?\s]*$/i
+const aNumCantCaucho = s => {
+  const n = String(s || '').toLowerCase().trim()
+  if (/^\d+$/.test(n)) return Number(n)
+  if (/\b(?:par)\b/.test(n) || n === 'dos') return 2
+  if (/\b(?:juego)\b/.test(n) || n === 'cuatro') return 4
+  return ({ uno: 1, una: 1, tres: 3, cinco: 5, seis: 6, siete: 7, ocho: 8 })[n] || 0
+}
 
 function analizarConsultaAceite(mensajes) {
   let inicio = 0
@@ -629,9 +636,9 @@ function dioCantidadCauchosReal(texto, cantPrevMatch) {
     .replace(/\b\d+\s*(?:lonas?|pr|amp\w*|litros?|lts?|meses?|años?)\b/gi, ' ')
     .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
   if (tieneMedida) {
-    return /\b([2-9]|1\d|solo\s+1|solo\s+un[oa]?|un[oa]\s+sol[oa]|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|un\s+par|dos|tres|cuatro|cinco|seis|ocho|\d+\s*(?:unidades?|cauchos?|llantas?))\b/i.test(limpio)
+    return /\b([2-9]|1\d|solo\s+1|solo\s+un[oa]?|un[oa]\s+sol[oa]|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|(?:un|el)\s+par|(?:un|el)\s+juego(?:\s+completo)?|juego\s+completo|dos|tres|cuatro|cinco|seis|siete|ocho|\d+\s*(?:unidades?|cauchos?|llantas?))\b/i.test(limpio)
   }
-  return /\b([1-9]\d?|un\s+caucho|una\s+unidad|solo\s+un[oa]?|un[oa]\s+sol[oa]|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|un\s+par|dos|tres|cuatro|cinco|seis|ocho)\b/i.test(limpio) || /^\s*un[oa]\s*[.!?]*$/i.test(limpio)
+  return /\b([1-9]\d?|un\s+caucho|una\s+unidad|solo\s+un[oa]?|un[oa]\s+sol[oa]|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|(?:un|el)\s+par|(?:un|el)\s+juego(?:\s+completo)?|juego\s+completo|dos|tres|cuatro|cinco|seis|siete|ocho)\b/i.test(limpio) || /^\s*un[oa]\s*[.!?]*$/i.test(limpio)
 }
 
 function detectarMonedaPreferida(clientesPrevios) {
@@ -688,9 +695,11 @@ async function conversar(payload, ctx, acum) {
   const idxPrevC = previosAntesUlt.map(m => m.message_type).lastIndexOf(0)
   const turnoBotPrevio = previosAntesUlt.slice(idxPrevC + 1).filter(m => m.message_type === 1)
   const cantPrevMatch = clientesPrevios.length >= 2 ? String(clientesPrevios.at(-2).content || '').trim().match(SOLO_CANTIDAD_CAUCHOS) : null
+  const cantPrevNum = cantPrevMatch ? aNumCantCaucho(cantPrevMatch[1]) : null
   const cantPrevTexto = clientesPrevios.length >= 2 ? String(clientesPrevios.at(-2).content || '').match(/\b([1-9]\d?)\s*(?:cauchos?|unidades?|llantas?|neum[aá]ticos?)\b/i) : null
+  const cantPrevPal = clientesPrevios.length >= 2 ? (/\b(?:(?:un|el)\s+juego(?:\s+completo)?|juego\s+completo)\b/i.test(clientesPrevios.at(-2).content || '') ? 4 : /\b(?:un|el)\s+par\b/i.test(clientesPrevios.at(-2).content || '') ? 2 : null) : null
   const cantBotPrevMatch = turnoBotPrevio.map(m => String(m.content || '').match(/🛞\s*[^\n]+\((\d+)\s+unidad/i)).find(Boolean)
-  const cantPendienteCau = cantPrevMatch?.[1] || cantPrevTexto?.[1] || cantBotPrevMatch?.[1]
+  const cantPendienteCau = cantPrevNum || cantPrevTexto?.[1] || cantPrevPal || cantBotPrevMatch?.[1]
   // Verificación de pagos / comprobantes (0 tokens): si dice solo "para verificar" preguntamos qué desea verificar; si dice pago/binance/zelle/pago móvil -> remitir a caja
   if (ultimoCliente) {
     const tVer = String(ultimoCliente.content || '').trim(), nVer = norm(tVer)
@@ -1087,8 +1096,8 @@ async function conversar(payload, ctx, acum) {
   // Respuesta directa en 0 tokens cuando el cliente indica solo la cantidad ("Necesito 2") inmediatamente tras una lista de cauchos
   const mSoloCant = ultimoCliente && String(ultimoCliente.content || '').trim().match(SOLO_CANTIDAD_CAUCHOS)
   if (mSoloCant && turnoBotPrevio.some(m => /qué marca le interesa y cuántas unidades|🛞\s*[0-9]/.test(m.content || '')) && !turnoBotPrevio.some(m => /cu[aá]ntos litros|viscosidad|🛢️|🔋/i.test(m.content || ''))) {
-    const q = Number(mSoloCant[1])
-    return `Perfecto 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál marca le interesa para confirmarle disponibilidad de ${q === 1 ? 'la unidad' : `las ${q} unidades`} y su monto total.`
+    const q = aNumCantCaucho(mSoloCant[1])
+    if (q > 0) return `Perfecto 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál marca le interesa para confirmarle disponibilidad de ${q === 1 ? 'la unidad' : `las ${q} unidades`} y su monto total.`
   }
   // Respuesta directa en 0 tokens cuando el cliente elige una marca de aceite tras recibir una lista de combo (4-8 litros) y aún no indica su vehículo
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {

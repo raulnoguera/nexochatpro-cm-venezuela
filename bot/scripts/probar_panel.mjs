@@ -1769,5 +1769,12 @@ try {
     assert.doesNotMatch(rEligeFcYGalon, /-MARUSSI/)
   })
 
+  const rParCauchos = await responder([{ message_type: 1, content: '🛞 175/70/13\n-Haida = 35' }, { message_type: 0, content: 'Un par' }], { conversationId: 1065, tienda: 'maracay', marca: 'CM Maracay' })
+  const rJuegoCauchos = await responder([{ message_type: 1, content: '🛞 175/70/13\n-Haida = 35' }, { message_type: 0, content: 'Juego completo' }], { conversationId: 1066, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('cauchos: reconoce "Un par" como 2 unidades y "Juego completo" como 4 unidades', () => {
+    assert.match(rParCauchos, /2 unidades/)
+    assert.match(rJuegoCauchos, /4 unidades/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
