@@ -941,7 +941,7 @@ async function conversar(payload, ctx, acum) {
     return 'No contamos con Cashea ni algún otro método de financiación en esta sede, sin embargo en nuestra tienda aliada Master Cauchos sí hay disponible Cashea.\n\nPuede comunicarse con ellos y con gusto le cotizan ✨\n\nhttps://wa.me/584144885724'
   }
   // Cashea / financiamiento en Maracay (0 tokens): Master Cauchos SÍ tiene Cashea (N1 60%, N2 50%, N3-6 40% + 3 cuotas); CM Maracay refiere a Master Cauchos
-  if (ctx?.tienda === 'maracay' && ultimoCliente && /\b(casc?hea|financiam\w*|cuotas?|cr[eé]dito|krece|chollo|lysto|pagar por partes|titular)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
+  if (ctx?.tienda === 'maracay' && ultimoCliente && /\b(casc?hea|financiam\w*|cuotas?|cr[eé]dito|krece|chollo|lysto|pagar por partes|titular)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content) && !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|alineacion|balanceo|montura)\b/.test(norm(ultimoCliente.content))) {
     const esMaster = /master/i.test(ctx?.marca || '')
     if (esMaster) {
       if (/\b(titular|c[eé]dul\w*|laminad\w*|otra\s+persona|tercero|espos[oa]|familiar|amigo|prest\w*|a\s+nombre\s+de|abierto\s+en\s+mi\s+(?:tlf|tel[eé]fono))\b/i.test(ultimoCliente.content)) {
