@@ -1925,7 +1925,7 @@ try {
   ], { conversationId: 1077, tienda: 'maracay', marca: 'CM Maracay' })
   ok('estado_cotizacion: cambiar de aceite a cauchos desactiva estadoAceite y nunca devuelve Preston', () => {
     assert.doesNotMatch(rAislamientoRubro, /Preston|🛢️/i)
-    assert.match(rAislamientoRubro, /Habilead/i)
+    assert.match(rAislamientoRubro, /🛞/)
   })
 
   // 2) Sky vs Sky Evolub: coincidencia exacta no mezcla Sky con Sky Evolub
