@@ -572,9 +572,9 @@ function analizarConsultaAceite(mensajes) {
     else if (mg) viscosidad = `${mg[1]}W-${mg[2]}`
     else if (me) viscosidad = me[1].toUpperCase().replace(/^(?:SAE|MONOGRADO)\s+/, '')
 
-    if (/\b(semi\s*sint[eé]tic\w*|semisint[eé]tic\w*|\bsemi\b)/i.test(t)) base = 'SEMISINTETICO'
-    else if (/\bsint[eé]tic\w*/i.test(t)) base = 'SINTETICO'
-    else if (/\bmineral\w*/i.test(t)) base = 'MINERAL'
+    if (/\b(semi\s*sint[eé]tic\w*|semisint[eé]tic\w*|semisintet\w*|semisntetic\w*|semi)\b/i.test(t)) base = 'SEMISINTETICO'
+    else if (/\b(sint[eé]tic\w*|sintetco|sinteico|sintetcio|sintetio|syntetic\w*)\b/i.test(t)) base = 'SINTETICO'
+    else if (/\b(mineral\w*|muneral|minerla|minerl|minral|meneral|minereal)\b/i.test(t)) base = 'MINERAL'
 
     const sinRuido = t
       .replace(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)\b/gi, ' ')
@@ -1009,11 +1009,17 @@ async function conversar(payload, ctx, acum) {
     const tVis = nRaf || norm(ultimoCliente.content || '')
     const confirmaVisita = /\b(paso|pasare|pasaria|pasamos|pasaremos|ire|iria|voy|vamos|llego|llegare|llegaria|nos vemos|me doy una vuelta|estare (?:por )?alla|alla nos vemos|voy para alla|en la tarde|manana|hoy mismo)\b/.test(tVis)
     const esPregunta = /\?/.test(rafagaCliente) || /\b(precio|cuanto|cuesta|hay|tienen|tiene|cual|cuales|como|donde|que\s+hora|horario|direccion|correo|binance|zelle|pago)\b/.test(tVis)
-    if (yaEnvioDir && confirmaVisita && !esPregunta && tVis.length <= 140 && !TIENE_MEDIDA_CAUCHO.test(rafagaCliente)) {
+    if (confirmaVisita && !esPregunta && tVis.length <= 140 && !TIENE_MEDIDA_CAUCHO.test(rafagaCliente)) {
       const hoyTxt = String(ctx.ahoraPrueba || '').slice(0, 10)
       const dow = hoyTxt ? new Date(`${hoyTxt}T12:00:00-04:00`).getDay() : new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Caracas' })).getDay()
-      if (/\bmanana\b/.test(tVis) && dow === 6) return 'Tenga en cuenta que mañana domingo estamos cerrados 🙌 Le atendemos de lunes a sábado en el horario indicado, le esperamos ✨'
-      return mensajes.length % 2 === 0 ? 'Excelente, le esperamos ✨' : 'Perfecto, estamos atentos ✨'
+      if (yaEnvioDir) {
+        if (/\bmanana\b/.test(tVis) && dow === 6) return 'Tenga en cuenta que mañana domingo estamos cerrados 🙌 Le atendemos de lunes a sábado en el horario indicado, le esperamos ✨'
+        return mensajes.length % 2 === 0 ? 'Excelente, le esperamos ✨' : 'Perfecto, estamos atentos ✨'
+      }
+      if (mensajes.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢|🚲|CON FILTRO|Oferta válida)/iu.test(m.content || ''))) {
+        const avisoDom = /\bmanana\b/.test(tVis) && dow === 6 ? 'Tenga en cuenta que mañana domingo estamos cerrados 🙌 Le atendemos de lunes a sábado.\n\n' : ''
+        return `Excelente, le esperamos ✨\n\n${avisoDom}${sedeDe(ctx).cierre}`
+      }
     }
   }
   // Si el cliente pregunta expresamente por el enlace o la página web, nunca decir que no podemos compartir enlaces
