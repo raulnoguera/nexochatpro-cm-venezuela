@@ -1777,11 +1777,19 @@ try {
   })
 
   const rMobilSoloMarca = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '15W-40 SEMISINTETICO', presentacion: '7 Litros' }, {})
-  ok('aceite: Mobil se lista solo como "Mobil" sin la línea', () => {
+  const rValvolineSemiBase = await responder([
+    { message_type: 0, content: '15 40 semi, siete litros' },
+    { message_type: 1, content: '🛢️ 15W-40 SEMISINTÉTICO\nIncluye: 7 Litros + filtro + servicio de cambio gratis\n\n-Valvoline (galón) = 91\n-Valvoline = 94' },
+    { message_type: 0, content: 'Eso es a BCV?' },
+    { message_type: 1, content: 'Esos precios son para pagos en bolívares, calculados con el tipo de cambio oficial de la moneda extranjera de mayor valor publicada por el BCV (€) ✨\n\nSi desea cancelar en divisas, ¿desea que le envíe la lista del precio de descuento para pagos en divisas?' },
+    { message_type: 0, content: 'Quiero Valvoline' },
+  ], { conversationId: 1067, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceite: Mobil se lista solo como "Mobil" sin la línea, y Valvoline conserva base SEMISINTÉTICO tras pregunta BCV', () => {
     if (rMobilSoloMarca.mensaje_lista_bs && /mobil/i.test(rMobilSoloMarca.mensaje_lista_bs)) {
       assert.match(rMobilSoloMarca.mensaje_lista_bs, /-Mobil\s*=/)
       assert.doesNotMatch(rMobilSoloMarca.mensaje_lista_bs, /Delvac/i)
     }
+    assert.doesNotMatch(rValvolineSemiBase, /= 89/)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

@@ -1111,7 +1111,8 @@ async function conversar(payload, ctx, acum) {
       if (marcaElegida && !dioVehiculo && !otraCosa) {
         const baseElegida = norm(marcaElegida).split(/[\s(]+/)[0]
         const presLista = ctx.aceiteParcial?.presentacion || (String(ultListaCombo.content).match(/\b([4-8]\s*Litros)\b/i) || [])[1]
-        const tipoLista = ctx.aceiteParcial?.viscosidad || (String(ultListaCombo.content).match(/🛢️\s*([^\n(]+)/) || [])[1]?.trim()
+        const tipoCabUlt = (String(ultListaCombo.content).match(/🛢️\s*([^\n(]+)/) || [])[1]?.trim()
+        const tipoLista = tipoCabUlt || [ctx.aceiteParcial?.viscosidad, ctx.aceiteParcial?.base].filter(Boolean).join(' ')
         const ctxM = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, yaOfrecioOpcionesMarcaAc: true, clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: ctx.monedaPreferidaCliente === 'divisas' ? 'precio en divisas' : 'precio en bs' }
         await ejecutar('buscar_aceites', {
           tienda: ctx.tienda,
