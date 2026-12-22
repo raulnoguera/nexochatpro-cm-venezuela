@@ -1253,7 +1253,8 @@ async function conversar(payload, ctx, acum) {
     }).join('\n\n')
     const linFiltro = marcaFiltro ? `\n\nCON FILTRO ${marcaFiltro.toUpperCase()}` : ''
     const pieTasa = tasa?.rate > 0 ? `\n\nPrecio en Bs según la ${etqTasa} de hoy` : ''
-    return `${cabList}${presList}\n\n${bloques}${linFiltro}\n\nOferta válida por 12 horas.${pieTasa}`
+    const pregOpt = itemsMatch.length >= 2 ? '\n\n¿Cuál opción prefiere: galón o por litro? 🙌' : ''
+    return `${cabList}${presList}\n\n${bloques}${linFiltro}\n\nOferta válida por 12 horas.${pieTasa}${pregOpt}`
   }
   if (ctx?.tienda && ultimoCliente && turnoBotPrevio.some(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible|marcas de filtro disponibles para su modelo/i.test(m.content || ''))) {
     const msgFil = turnoBotPrevio.find(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible|marcas de filtro disponibles para su modelo/i.test(m.content || ''))
