@@ -2260,5 +2260,40 @@ try {
     assert.match(rElevOct, /ELEVADOR DE OCTANAJE[\s\S]*Gonher/i)
   })
 
+  // 20) Tanda 4: 5W-40 no choca con 15W-40, "CON SET" tras lista de cauchos no dispara garantía, garantía Titán remite a Duncan, pago Zelle/Binance/efectivo no dispara cambio de divisas y vigencia + apartado se responden juntos
+  await api('POST', '/aceites/items', { marca: 'Mobil', tipo: '5W-40 SEMISINTETICO', presentacion: '6 Litros', usd: 58, bs: 64, cm: 5, mc: 5 })
+  const ctx5w40 = { conversationId: 1104, tienda: 'maracay', marca: 'Master Cauchos', listasCauchos: [], clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: 'Aceite 5w40 semisintetico de 6 litros' }
+  const r5w40 = await ejecutar('buscar_aceites', { tienda: 'maracay', tipo: '5W-40 SEMISINTETICO', presentacion: '6 Litros' }, ctx5w40)
+  const rConSet = await responder([
+    { message_type: 1, content: '🛞 7.50/16\n\n-Bearway = 120\n\nGarantía de 5 años contra defectos de fábrica\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Qué incluye cuando dice con set en cauchos de camión?' },
+  ], { conversationId: 1105, tienda: 'maracay', marca: 'CM Maracay' })
+  const rGarTitan = await responder([
+    { message_type: 0, content: 'Tengo una batería Titán en garantía que está fallando' },
+  ], { conversationId: 1106, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rMetPagoDiv = await responder([
+    { message_type: 0, content: 'Si pago en divisas puedo pagar por Binance o Zelle o tiene que ser efectivo?' },
+  ], { conversationId: 1107, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rApartVig = await responder([
+    { message_type: 0, content: 'Hoy se me complica ir, me puedes apartar 2 Habilead para mañana y mantenerme el precio de la oferta?' },
+  ], { conversationId: 1108, tienda: 'maracay', marca: 'Master Cauchos' })
+  ok('tanda 4: 5W-40 no hace match con 15W-40, CON SET explica tripa y protector sin activar reclamo de garantía, Titán remite a duncan.com.ve, consulta de métodos de pago en divisas no dispara cambio de divisas y apartado+vigencia responde ambos', () => {
+    assert.equal(r5w40.falta_especificar_aceite, undefined)
+    assert.match(r5w40.mensaje_lista_bs, /5W-40 SEMISINT[ÉE]TICO[\s\S]*Mobil/i)
+    assert.match(rConSet, /tripa y protector/i)
+    assert.doesNotMatch(rConSet, /reclamos por garant[ií]a/i)
+    assert.match(rGarTitan, /duncan\.com\.ve\/servicentros/i)
+    assert.match(rMetPagoDiv, /efectivo.*Zelle.*Binance/i)
+    assert.doesNotMatch(rMetPagoDiv, /No realizamos cambios de Zelle/i)
+    assert.match(rApartVig, /No realizamos reservaciones ni apartado[\s\S]*validez de 12 horas/i)
+    const estBatCh = construirEstadoBaterias([
+      { message_type: 1, content: '🔋BATERIAS PARA AVEO (2011) NUEVAS🔋\n✨Cashea y tasa dólar BCV✨\n\n🔋 900 AMP\n🐈‍⬛Fulgor Black 86 = 86$\n\nSin chatarra + 17$\n\nOferta válida por 12 horas.\n\nSi desea cancelar en divisas al contado, tenemos una oferta exclusiva...' },
+      { message_type: 0, content: 'Cuánto sale la Fulgor de 900 amp en divisas sin entregar chatarra?' },
+      { message_type: 1, content: '🔋 900 AMP PARA AVEO (2011)\n\nMARCA: Fulgor Black\n\nPrecio = 88$ (oferta para pagos en divisas al contado)\nSin entregar chatarra (+10$ incluido)' },
+      { message_type: 0, content: 'Ah mejor sí entrego mi batería vieja, cuánto queda entonces en divisas?' },
+    ])
+    assert.equal(estBatCh.sinChatarra, false)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

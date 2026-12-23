@@ -181,8 +181,8 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
       if (/🛢️/.test(c)) {
         estado.activo = true
         const esAjustada = /CON FILTRO\s+|Con factura fiscal/i.test(c)
-        const tienePieBs = /Monto en Bs|Precio en Bs|seg[uú]n la tasa BCV|Para con el tipo de cambio|Para pagos en bol[ií]vares/i.test(c)
-        const esDiv = !tienePieBs && (/OFERTA EXCLUSIVA|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) || estado.moneda === 'divisas')
+        const tienePieBs = /Monto en Bs|Precio en Bs|seg[uú]n la tasa BCV|Para con el tipo de cambio|Para pagos en bol[ií]vares|Cashea y tasa d[oó]lar BCV|Tasa d[oó]lar BCV/i.test(c)
+        const esDiv = !tienePieBs && (/OFERTA EXCLUSIVA PARA (?:CON )?PAGOS|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) || estado.moneda === 'divisas')
         const mPresLitros = c.match(/\b([4-8]\s*Litros)\b/i)
         const mPres = mPresLitros || c.match(/\b(Litro|Gal[oó]n|Paila)\b/i)
         const mCab = c.match(/🛢️\s*([^\n(]+)/)
@@ -202,7 +202,7 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
           estado.itemsDiv = []
         }
         if (cambioCab.viscosidad) estado.viscosidad = cambioCab.viscosidad
-        if (cambioCab.base) estado.base = cambioCab.base
+        if (cambioCab.base && !(estado.base === 'SINTETICO' && cambioCab.base === 'FULL SINTETICO')) estado.base = cambioCab.base
         if (mPresLitros) estado.presentacion = mPresLitros[1]
         else if (mPres && !estado.presentacion) estado.presentacion = mPres[1]
 
@@ -366,6 +366,8 @@ export async function cotizarDesdeEstadoAceite(estado, ctx, { tiendas, tasaPara,
       ...ctx,
       listasCauchos: [],
       mensajeTotalCauchos: null,
+      ultimoTextoCliente: '',
+      ultimoContextoAceite: null,
       clienteDioViscosidadAceite: true,
       clienteDioBaseAceite: true,
       clienteDioPresentacionAceite: true,
@@ -645,11 +647,11 @@ export function construirEstadoCauchos(mensajes = []) {
           if (TIENE_MEDIDA_CAUCHO.test(ms[1])) estado.medidasValidas.add(normMed(ms[1]))
         }
 
-        const esDiv = /OFERTA EXCLUSIVA|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) &&
-          !/Monto (?:total )?en Bs|Total monto en Bs|Precio (?:calculado |en Bs )?seg[uú]n la tasa BCV|Para con el tipo de cambio oficial|Para pagos en bol[ií]vares|seg[uú]n la tasa (?:d[oó]lar )?BCV/i.test(c)
+        const esDiv = /OFERTA EXCLUSIVA PARA (?:CON )?PAGOS|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) &&
+          !/Monto (?:total )?en Bs|Total monto en Bs|Precio (?:calculado |en Bs )?seg[uú]n la tasa BCV|Para con el tipo de cambio oficial|Para pagos en bol[ií]vares|seg[uú]n la tasa (?:d[oó]lar )?BCV|Cashea y tasa d[oó]lar BCV|Tasa d[oó]lar BCV/i.test(c)
         if (esDiv) {
           estado.moneda = 'divisas'
-          if (/OFERTA EXCLUSIVA/i.test(c)) estado.vioListaDivisas = true
+          if (/OFERTA EXCLUSIVA PARA (?:CON )?PAGOS/i.test(c)) estado.vioListaDivisas = true
         }
 
         const marcasLin = [...c.matchAll(/^\s*-([A-Za-z0-9ÁÉÍÓÚÑ .()/\-]+?)\s*=\s*\d/gm)]
@@ -955,8 +957,8 @@ export function construirEstadoBaterias(mensajes = []) {
 
       if (/🔋/.test(c)) {
         estado.activo = true
-        const esDiv = /OFERTA EXCLUSIVA|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) &&
-          !/Monto en Bs|Precio en Bs|seg[uú]n la tasa BCV|Para con el tipo de cambio oficial|Para pagos en bol[ií]vares|seg[uú]n la tasa (?:d[oó]lar )?BCV/i.test(c)
+        const esDiv = /OFERTA EXCLUSIVA PARA (?:CON )?PAGOS|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) &&
+          !/Monto en Bs|Precio en Bs|seg[uú]n la tasa BCV|Para con el tipo de cambio oficial|Para pagos en bol[ií]vares|seg[uú]n la tasa (?:d[oó]lar )?BCV|Cashea y tasa d[oó]lar BCV|Tasa d[oó]lar BCV/i.test(c)
         if (esDiv) estado.moneda = 'divisas'
 
         const mHdrVeh = c.match(/🔋\s*BATERIAS\s+PARA\s+(.+?)(?:\s*\((\d{4})\))?\s+NUEVAS\s*🔋/i)
@@ -1130,10 +1132,11 @@ export function construirEstadoBaterias(mensajes = []) {
         estado.cambioFacturaEnTurno = true
       }
 
-      if (/\b(sin\s+(?:la\s+|entregar\s+)?chatarra|no\s+tengo\s+(?:la\s+)?chatarra|no\s+entrego\s+(?:la\s+)?chatarra|sin\s+bater[ií]a\s+vieja)\b/i.test(c)) {
+      const NOM_CHATARRA = '(?:chatarra|bater[ií]a\\s+(?:vieja|usada|anterior|da[nñ]ada))'
+      if (new RegExp(`\\b(sin\\s+(?:la\\s+|mi\\s+|entregar\\s+(?:la\\s+|mi\\s+)?|dejar\\s+(?:la\\s+|mi\\s+)?|llevar\\s+(?:la\\s+|mi\\s+)?)?${NOM_CHATARRA}|no\\s+(?:tengo|entrego|llevo|dejo)\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA})\\b`, 'i').test(c)) {
         estado.sinChatarra = true
         estado.cambioChatarraEnTurno = true
-      } else if (/\b(con\s+(?:la\s+)?chatarra|entrego\s+(?:la\s+)?chatarra|entregando\s+(?:la\s+)?chatarra|s[ií]\s+tengo\s+(?:la\s+)?chatarra)\b/i.test(c)) {
+      } else if (new RegExp(`\\b(con\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA}|(?:entrego|entregando|llevo|llevando|dejo|dejando)\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA}|s[ií]\\s+(?:tengo|entrego|llevo)\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA})\\b`, 'i').test(c)) {
         estado.sinChatarra = false
         estado.cambioChatarraEnTurno = true
       }
