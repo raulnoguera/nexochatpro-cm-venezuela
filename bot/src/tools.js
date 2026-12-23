@@ -359,6 +359,9 @@ const ALIAS_VEHICULO = [
   [/\bCOMANDER\b/g, 'COMMANDER'], [/\b4\s*-?\s*RUNNER\b/g, '4RUNNER'], [/\bCR\s*-?\s*V\b/g, 'CRV'],
   [/\bRAV\s*-?\s*4\b/g, 'RAV4'], [/\bD\s*-?\s*MAX\b/g, 'DMAX'], [/\bBT\s*-?\s*50\b/g, 'BT50'],
   [/\bX\s*-?\s*TRAIL\b/g, 'XTRAIL'], [/\bF\s*-\s*(\d{3,4})\b/g, 'F$1'], [/\bF\s+(\d{3,4})\b/g, 'F$1'],
+  [/\bTRAILBLAZER\b/g, 'TRAIL BLAZER'], [/\bGRANDBLAZER\b/g, 'GRAND BLAZER'], [/\bGRANDVITARA\b/g, 'GRAND VITARA'],
+  [/\bGRANDCHEROKEE\b/g, 'GRAND CHEROKEE'], [/\bGRANDTIGGO\b/g, 'GRAND TIGGO'], [/\bLANDCRUISER\b/g, 'LAND CRUISER'],
+  [/\bMONTECARLO\b/g, 'MONTE CARLO'], [/\bSUPERDUTY\b/g, 'SUPER DUTY'],
 ]
 function canonVeh(s) {
   let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\([^)]*\)/g, ' ')
@@ -1073,7 +1076,7 @@ export async function ejecutar(nombre, input, ctx) {
     const cantSinMarcaRaw = !input.marca && !input.codigo
       ? (input.cantidad > 0 ? Number(input.cantidad) : (ctx?.clienteDioCantidadCauchos !== false ? (extraerCantidadCauchosTexto(ctx?.ultimoTextoCliente) || 0) : 0))
       : 0
-    if (cantSinMarcaRaw > 0 && !input.marca && !input.codigo && r.length > 1) {
+    if (cantSinMarcaRaw > 0 && !input.marca && !input.codigo && !marcaNoDisponible && r.length > 1) {
       const medUnicaPre = unico(r.map(x => ({ m: x.medida })), 'm')
       const titPre = medUnicaPre ? `🛞 ${fmtMedSlash(medUnicaPre)}` : ''
       const yaMostroEstaMedida = !Array.isArray(ctx?.mensajesBot) || (Boolean(titPre) && ctx.mensajesBot.some(c => c.includes(titPre)))
@@ -1553,6 +1556,11 @@ export async function ejecutar(nombre, input, ctx) {
       if (bat) {
         const exactasM = sub.filter(x => (!input.amperaje || x.amp === input.amperaje) && (norm(x.marca) === norm(mTxt) || norm(`${x.marca} ${codigoCortoBateria(x)}`) === norm(mTxt)))
         if (exactasM.length) sub = exactasM
+      } else {
+        const baseAc = s => norm(String(s || '').split('(')[0].trim())
+        const qBaseAc = baseAc(mTxt)
+        const exactasAc = qBaseAc ? sub.filter(x => baseAc(x.marca) === qBaseAc || baseAc(`${x.marca} ${x.linea || ''}`) === qBaseAc) : []
+        if (exactasAc.length) sub = exactasAc
       }
       return sub
     }
@@ -1612,9 +1620,9 @@ export async function ejecutar(nombre, input, ctx) {
         return true
       })
       let filasSinAnio = buscarFilasCompat(toksMod)
+      const RE_SUBMODELO_BAT = /\b(4X[24]|GLX|GLS|GL|LT|LS|LTZ|LX|EX|DX|SE|LE|XLI|GLI|AUTOMATICO|AUTOMATICA|SINCRONICO|SINCRONICA|MECANICO|MECANICA|MANUAL|TURBO|POWER|MOVE|MAX|BALITA|SPEED|PLUS|ARAYA|SAPITO|PANTALLITA|SENSACION|EMOTION|EVOLUTION|ACTIVE|CONFORT|COMFORT|STYLE|SYNC|TITANIUM|DYNAMIC|COUPE|SEDAN|HATCHBACK|RANCHERA)\b/g
       if (!filasSinAnio.length && toksMod.length > 1) {
-        const toksSinCil = canonCompatBat(rawMod.replace(/\b\d[.,]\d\b/g, ' '))
-          .replace(/\b(4X[24]|GLX|GLS|GL|LT|LS|LTZ|LX|EX|DX|SE|LE|XLI|GLI|AUTOMATICO|AUTOMATICA|SINCRONICO|SINCRONICA|MECANICO|MECANICA|MANUAL|TURBO)\b/g, ' ')
+        const toksSinCil = canonCompatBat(rawMod.replace(/\b\d[.,]\d\b/g, ' ')).replace(RE_SUBMODELO_BAT, ' ')
         const toksLim = toksSinCil.split(' ').filter(Boolean)
         if (toksLim.length && toksLim.length < toksMod.length) {
           toksMod = toksLim
@@ -1622,9 +1630,9 @@ export async function ejecutar(nombre, input, ctx) {
           filasSinAnio = buscarFilasCompat(toksMod)
         }
       }
-      // Si el modelo existe bajo otra marca aliada/comercial en la tabla (ej. Daihatsu Terios -> TOYOTA TERIOS, Daewoo/Suzuki -> CHEVROLET) o el LLM dedujo una marca que el cliente no escribió
+      // Si el modelo existe bajo otra marca aliada/comercial en la tabla (ej. Daihatsu Terios -> TOYOTA TERIOS, Saipa -> VENIRAUTO, Daewoo/Suzuki -> CHEVROLET) o el LLM dedujo una marca que el cliente no escribió
       if (!filasSinAnio.length && qMar && toksMod.length && !input.modelo_exacto) {
-        const MARCAS_EQUIV_BAT = { DAIHATSU: ['TOYOTA'], TOYOTA: ['DAIHATSU'], SUZUKI: ['CHEVROLET'], CHEVROLET: ['SUZUKI', 'DAEWOO', 'ISUZU'], DAEWOO: ['CHEVROLET'], ISUZU: ['CHEVROLET'], DODGE: ['CHRYSLER', 'JEEP'], CHRYSLER: ['DODGE', 'JEEP'] }
+        const MARCAS_EQUIV_BAT = { DAIHATSU: ['TOYOTA'], TOYOTA: ['DAIHATSU'], SUZUKI: ['CHEVROLET'], CHEVROLET: ['SUZUKI', 'DAEWOO', 'ISUZU'], DAEWOO: ['CHEVROLET'], ISUZU: ['CHEVROLET'], DODGE: ['CHRYSLER', 'JEEP'], CHRYSLER: ['DODGE', 'JEEP'], SAIPA: ['VENIRAUTO'], VENIRAUTO: ['SAIPA'] }
         const cliEscribioMarca = canonCompatBat(ctx?.ultimoTextoCliente || '').split(' ').includes(qMar)
         const marcasAlt = MARCAS_EQUIV_BAT[qMar] || []
         const sinMarca = compatibilidad().filter(c => {
@@ -1653,6 +1661,18 @@ export async function ejecutar(nombre, input, ctx) {
         if (sinBaby.length) filasSinAnio = sinBaby
       }
       let filas = anioBat ? filasSinAnio.filter(c => anioBat >= c.desde && anioBat <= c.hasta) : filasSinAnio
+      if (!filas.length && toksMod.length > 1) {
+        const toksBaseAnio = toksMod.filter(tk => !new RegExp(`^${RE_SUBMODELO_BAT.source.slice(2, -2)}$`).test(tk))
+        if (toksBaseAnio.length && toksBaseAnio.length < toksMod.length) {
+          const fBase = buscarFilasCompat(toksBaseAnio)
+          const fBaseAnio = anioBat ? fBase.filter(c => anioBat >= c.desde && anioBat <= c.hasta) : fBase
+          if (fBaseAnio.length) {
+            toksMod = toksBaseAnio
+            qMod = toksBaseAnio.join(' ')
+            filas = fBaseAnio
+          }
+        }
+      }
       if (!filas.length && /\bSENSACION\b/i.test(qMod)) {
         const toksSinSens = toksMod.filter(tk => tk !== 'SENSACION')
         if (toksSinSens.length) {
@@ -1800,11 +1820,14 @@ export async function ejecutar(nombre, input, ctx) {
     // Listas deterministas en 2 pasos (Bs -> enlace -> oferta divisas -> lista divisas) para Baterías y Aceites
     let listas = {}
     const dispItems = todos.filter(o => o.d.estado === 'disponible' && usdDe(o.x, tienda) > 0).map(o => o.x)
-    if (bat && input.grupo && !input.marca && !dispItems.length) {
+    if (bat && (input.grupo || filasCompatBat.length) && !input.marca && !dispItems.length) {
+      const modSinSt = unico(filasCompatBat.map(c => ({ d: c.modelo })), 'd') || (filasCompatBat[0]?.modelo || '')
       const gSinSt = String(input.grupo || '').trim().toUpperCase().replace(/^GRUPO\s+/i, '')
-      const msgSinGrp = `Por los momentos no contamos con disponibilidad de baterías Grupo ${gSinSt} en nuestra sede 🔋\n\nSi desea, indíqueme la marca, modelo y año de su vehículo para verificar si alguna otra opción disponible le aplica 🙌`
+      const msgSinGrp = modSinSt
+        ? `Por los momentos no contamos con disponibilidad en stock de baterías para su ${modSinSt}${anioBat ? ` (${anioBat})` : ''} en nuestra sede 🔋\n\n¿Desea consultar por otro vehículo o producto? 🙌`
+        : `Por los momentos no contamos con disponibilidad de baterías Grupo ${gSinSt} en nuestra sede 🔋\n\nSi desea, indíqueme la marca, modelo y año de su vehículo para verificar si alguna otra opción disponible le aplica 🙌`
       if (ctx) ctx.mensajeTotalCauchos = msgSinGrp
-      return { tienda: nombreTienda(tienda), sin_disponibilidad_grupo: true, grupo: gSinSt, resultados: [], mensaje_oficial: msgSinGrp, instruccion: `Responde exactamente con: «${msgSinGrp}»` }
+      return { tienda: nombreTienda(tienda), sin_disponibilidad_grupo: true, ...(gSinSt && { grupo: gSinSt }), resultados: [], mensaje_oficial: msgSinGrp, instruccion: `Responde exactamente con: «${msgSinGrp}»` }
     }
     if (bat && !cantEfectiva && !input.marca && dispItems.length && (filasCompatBat.length || input.grupo)) {
       const modUnico = unico(filasCompatBat.map(c => ({ d: c.modelo })), 'd') || (filasCompatBat[0]?.modelo || '')
@@ -2060,14 +2083,38 @@ export async function ejecutar(nombre, input, ctx) {
     let compatFiltro = null
     if (input.vehiculo_marca || input.vehiculo_modelo) {
       const tablaCF = compatibilidadFiltros()
-      const marcasCF = new Set(tablaCF.map(c => norm(c.marca)).filter(Boolean))
+      const marcasCFMap = new Map()
+      for (const c of tablaCF) {
+        const rawM = String(c.marca || '').trim()
+        const nM = norm(rawM)
+        if (nM && !marcasCFMap.has(nM)) marcasCFMap.set(nM, rawM)
+      }
+      const marcasCF = new Set(marcasCFMap.keys())
       let marcaEff = input.vehiculo_marca ? norm(input.vehiculo_marca) : ''
       let toksMod = String(input.vehiculo_modelo || '').split(/\s+/).map(norm).filter(Boolean)
       if (!marcaEff && toksMod.length > 1 && marcasCF.has(toksMod[0])) {
         marcaEff = toksMod[0]
         toksMod = toksMod.slice(1)
+        input = { ...input, vehiculo_marca: marcasCFMap.get(marcaEff) || marcaEff, vehiculo_modelo: String(input.vehiculo_modelo || '').trim().split(/\s+/).slice(1).join(' ') }
       } else if (marcaEff && toksMod.length > 1 && toksMod[0] === marcaEff) {
         toksMod = toksMod.slice(1)
+      }
+      if (!marcaEff && ctx?.ultimoTextoCliente) {
+        const rawWords = String(ctx.ultimoTextoCliente).split(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+/).map(norm).filter(Boolean)
+        const candsTxt = new Set()
+        for (let wi = 0; wi < rawWords.length; wi++) {
+          const w1 = rawWords[wi]
+          const w2 = wi + 1 < rawWords.length ? `${w1}${rawWords[wi + 1]}` : ''
+          if (w2 && marcasCF.has(w2) && !toksMod.includes(w1) && !toksMod.includes(rawWords[wi + 1])) {
+            candsTxt.add(w2)
+          } else if (w1.length >= 3 && marcasCF.has(w1) && !toksMod.includes(w1)) {
+            candsTxt.add(w1)
+          }
+        }
+        if (candsTxt.size === 1) {
+          marcaEff = [...candsTxt][0]
+          input = { ...input, vehiculo_marca: marcasCFMap.get(marcaEff) || marcaEff }
+        }
       }
       const buscarCompat = (toks, conMarca, tolAnio = 0) => tablaCF.filter(c => {
         if (conMarca && marcaEff && !norm(c.marca).includes(marcaEff)) return false

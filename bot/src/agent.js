@@ -66,8 +66,8 @@ const limpiarGoogle = contents => contents.map(c => ({
 }))
 
 // Convierte el historial interno { role, parts } al formato OpenAI/OpenRouter (system + user / assistant / tool)
-function aMensajesOR(model, fijo, ctxTexto, contents) {
-  const cacheExplicita = process.env.LLM_CACHE !== '0' && /^(google\/gemini|anthropic\/)/i.test(model)
+function aMensajesOR(model, fijo, ctxTexto, contents, sinCache = false) {
+  const cacheExplicita = !sinCache && process.env.LLM_CACHE !== '0' && /^(google\/gemini|anthropic\/)/i.test(model)
   const msgs = [{
     role: 'system',
     content: cacheExplicita
@@ -110,19 +110,22 @@ async function llmOpenRouter(marca, ctxTexto, contents, acum) {
   const respaldo = modeloOR(process.env.LLM_FALLBACK_MODEL)
   const pensar = process.env.LLM_PENSAR || ''
   const maxTokens = Number(process.env.LLM_MAX_TOKENS) || 1500
-  // Si el modelo principal es :free, se intenta 1 sola vez con timeout corto y ante 429/fallo pasa al instante al respaldo pago
+  // Si el modelo principal es :free, se intenta 1 sola vez con timeout corto y ante 429/fallo pasa al instante al respaldo pago; siempre incluye un respaldo final distinto para que una respuesta vacía del proveedor nunca tumbe el turno
   const esFree = /:free$/i.test(primario)
-  const modelos = (respaldo ? (esFree ? [primario, respaldo, respaldo] : [primario, primario, respaldo]) : [primario, primario, primario]).filter(Boolean)
+  const baseModelos = (respaldo ? (esFree ? [primario, respaldo, respaldo] : [primario, primario, respaldo]) : [primario, primario]).filter(Boolean)
+  const emergenciaOR = 'openai/gpt-4o-mini'
+  const modelos = baseModelos.includes(emergenciaOR) ? baseModelos : [...baseModelos, emergenciaOR]
   let ultimo
   for (const [i, model] of modelos.entries()) {
     if (i && !(esFree && i === 1)) await new Promise(r => setTimeout(r, 1000))
-    const reintentoVacio = i >= 1 && /respuesta vac[ií]a/i.test(ultimo || '')
+    const reintentoVacio = i >= 1 && /respuesta vac[ií]a|token corrupto/i.test(ultimo || '')
     const soportaPensar = !reintentoVacio && pensar && /gemini-[23]|gemma-4|deepseek-r1|qwq|\/o[134]|gpt-5/i.test(model)
     const cuerpo = {
       model,
-      messages: aMensajesOR(model, fijo, ctxTexto, contents),
+      messages: aMensajesOR(model, fijo, ctxTexto, contents, reintentoVacio),
       tools: herramientasOR,
       max_tokens: maxTokens,
+      ...(reintentoVacio && { temperature: 0.35 }),
       ...(soportaPensar && { reasoning: { effort: pensar === 'minimal' ? 'low' : pensar } }),
     }
     const r = await fetch(`${BASE_OR()}/chat/completions`, {
@@ -137,7 +140,13 @@ async function llmOpenRouter(marca, ctxTexto, contents, acum) {
       signal: AbortSignal.timeout(/:free$/i.test(model) ? 22000 : 38000),
     }).catch(e => ({ ok: false, status: 0, text: async () => e.message }))
     if (r.ok) {
-      const j = await r.json()
+      let errJson = null
+      const j = await r.json().catch(e => { errJson = e; return null })
+      if (!j) {
+        registrarUso(model, null, 'error')
+        ultimo = `OpenRouter body error: ${errJson?.message || 'respuesta incompleta o timeout'}`
+        continue
+      }
       if (j.error) {
         const cod = Number(j.error.code) || 500
         registrarUso(model, null, cod === 429 ? '429' : 'error')
@@ -167,6 +176,11 @@ async function llmOpenRouter(marca, ctxTexto, contents, acum) {
       }
       if (msg.reasoning_details && parts.length) parts[0]._reasoning_details = msg.reasoning_details
       const llamadas = parts.some(p => p.functionCall)
+      if (!llamadas && (/<[|｜][^|｜]{1,40}[|｜]>/u.test(textoMsg) || (textoMsg && !/[A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/.test(textoMsg)))) {
+        registrarUso(model, null, 'error')
+        ultimo = `LLM: token corrupto en salida (${textoMsg.slice(0, 80)})`
+        continue
+      }
       if (!llamadas && /(?:Canvas failed|error could not be parsed|Expected array for [`'"]?tools|Provider returned error)/i.test(textoMsg)) {
         registrarUso(model, null, 'error')
         ultimo = `OpenRouter upstream: ${textoMsg.slice(0, 160)}`
@@ -176,7 +190,7 @@ async function llmOpenRouter(marca, ctxTexto, contents, acum) {
       if (!parts.length) { ultimo = `LLM: respuesta vacía (${choice?.finish_reason || 'sin detalle'})`; continue }
       return parts
     }
-    const cuerpoError = await r.text()
+    const cuerpoError = await r.text().catch(e => e?.message || '')
     registrarUso(model, null, r.status === 429 ? '429' : 'error')
     ultimo = `OpenRouter ${r.status}: ${cuerpoError.slice(0, 300)}`
     if (![0, 408, 429, 500, 502, 503, 504].includes(r.status) && !esFree) break
@@ -206,7 +220,13 @@ async function llm(marca, ctxTexto, contents, acum) {
       signal: AbortSignal.timeout(45000),
     }).catch(e => ({ ok: false, status: 0, text: async () => e.message }))
     if (r.ok) {
-      const j = await r.json()
+      let errJsonG = null
+      const j = await r.json().catch(e => { errJsonG = e; return null })
+      if (!j) {
+        registrarUso(model, null, 'error')
+        ultimo = `LLM body error: ${errJsonG?.message || 'respuesta incompleta o timeout'}`
+        continue
+      }
       const u = j.usageMetadata || {}
       registrarUso(model, { prompt_tokens: u.promptTokenCount, completion_tokens: u.candidatesTokenCount, pensando: u.thoughtsTokenCount, cache: u.cachedContentTokenCount })
       const gasto = { entrada: u.promptTokenCount || 0, cache: u.cachedContentTokenCount || 0, salida: u.candidatesTokenCount || 0, pensando: u.thoughtsTokenCount || 0 }
@@ -219,7 +239,7 @@ async function llm(marca, ctxTexto, contents, acum) {
       if (!parts.length) { ultimo = `LLM: respuesta vacía (${cand?.finishReason || j.promptFeedback?.blockReason || 'sin detalle'})`; continue }
       return parts
     }
-    const cuerpoError = await r.text()
+    const cuerpoError = await r.text().catch(e => e?.message || '')
     if (cache && /cached|cache/i.test(cuerpoError)) cachés.delete(`${model}|${marca}`)    // caché vencida o inválida: se recrea en el próximo intento
     registrarUso(model, null, r.status === 429 ? '429' : 'error')
     ultimo = `LLM ${r.status}: ${cuerpoError}`
@@ -1058,7 +1078,7 @@ async function conversar(payload, ctx, acum) {
     }
   }
   // Si el cliente pregunta expresamente por el enlace o la página web, nunca decir que no podemos compartir enlaces
-  if (ultimoCliente && /^\s*¿?\s*(?:cu[aá]l es el (?:enlace|link)|p[aá]sa(?:me)? el (?:enlace|link)|env[ií]a(?:me)? el (?:enlace|link)|no (?:veo|tengo|me sali[oó]) el (?:enlace|link)|(?:me )?(?:das|pasas|mandas) el (?:enlace|link)|enlace de la p[aá]gina|link de la p[aá]gina)\s*\??[.!\s]*$/i.test(ultimoCliente.content)) {
+  if (ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '') && /^\s*¿?\s*(?:(?:hola|buenas|disculpa|por\s*favor|porfa)[,\s]+)*(?:cu[aá]l es (?:el|su) (?:enlace|link|p[aá]gina(?:\s+web)?)|p[aá]sa(?:me)? (?:el|su) (?:enlace|link)|env[ií]a(?:me)? (?:el|su) (?:enlace|link)|no (?:veo|tengo|me sali[oó]|abri[oó]) el (?:enlace|link)|(?:me )?(?:das|pasas|mandas|regalas|compartes) (?:el|su) (?:enlace|link|cat[aá]logo(?:\s+web)?)|(?:el\s+)?(?:enlace|link) de (?:la|su) (?:p[aá]gina|web|tienda)|tienen p[aá]gina web)(?:\s+de\s+(?:la\s+p[aá]gina(?:\s+web)?|su\s+p[aá]gina|la\s+web|internet|los\s+cauchos|los\s+productos|ustedes))?(?:\s+por\s*favor|\s+porfa|\s+gracias)?\s*\??[.!\s]*$/i.test(ultimoCliente.content)) {
     const ultUrl = [...mensajes].reverse().filter(m => m.message_type === 1).map(m => m.content?.match(/https?:\/\/\S*catalogo\.html\S*/)?.[0]).find(Boolean)
     const baseWeb = (process.env.WEB_URL || 'https://cmvenezuela.com').replace(/\/$/, '')
     const url = ultUrl || `${baseWeb}/catalogo.html?ciudad=${ctx?.tienda || 'maracay'}`
@@ -1142,6 +1162,46 @@ async function conversar(payload, ctx, acum) {
     const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
     return `${pref}No realizamos reservaciones ni apartado de mercancía; la venta e instalación se atiende por orden de llegada directamente al acercarse a la tienda 🙌`
   }
+  // Consultas sobre cauchos/tripas para moto o reparación/vulcanizado de cauchos espichados (0 tokens, nunca pide medida de carro)
+  if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
+    const nEspCau = norm(ultimoCliente.content || '')
+    if (/\b(cauch\w*|llant\w*|neumatic\w*|tripas?)\b/.test(nEspCau) && /\bmotos?\b/.test(nEspCau) && !/\b(aceit\w*|lubricant\w*|2\s*tiempos|4\s*tiempos|2t|4t)\b/.test(nEspCau)) {
+      const esPrimM = !mensajes.some(m => m.message_type === 1)
+      return (esPrimM ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + 'No trabajamos con cauchos ni tripas para motos; únicamente vendemos cauchos para vehículos, camionetas y camiones (además de aceites 2T y 4T para moto) 🙌'
+    }
+    if (/\b(espichad\w*|pinchad\w*|vulcaniz\w*|parch\w*|despinch\w*)\b/.test(nEspCau) || (/\brepar\w*\b/.test(nEspCau) && /\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(nEspCau))) {
+      const esPrimV = !mensajes.some(m => m.message_type === 1)
+      return (esPrimV ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + 'No realizamos reparación de cauchos espichados ni vulcanizado; en nuestro taller ofrecemos servicios de montura, balanceo, rotación, alineación computarizada 3D y revisión de tren 🙌'
+    }
+  }
+  // Aclaración en 0 tokens cuando el cliente pregunta si el precio de los cauchos recién listados incluye montura, balanceo o válvulas
+  if (
+    ultimoCliente &&
+    turnoBotPrevio.some(m => /🛞\s*[0-9]/.test(m.content || '')) &&
+    /\b(incluye\w*|trae\w*|viene\w*\s+con|con\s+instalaci[oó]n)\b/i.test(ultimoCliente.content || '') &&
+    /\b(montur\w*|balance\w*|v[aá]lvul\w*|instalaci[oó]n|calibraci[oó]n)\b/i.test(ultimoCliente.content || '') &&
+    !/\balineaci[oó]n\b/i.test(ultimoCliente.content || '') &&
+    !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')
+  ) {
+    const msgCauPrev = turnoBotPrevio.find(m => /🛞\s*[0-9]/.test(m.content || ''))?.content || ''
+    if (/INCLUYE:\s*Montura/i.test(msgCauPrev)) {
+      return '¡Sí! El precio publicado de los cauchos ya incluye montura, balanceo, válvulas nuevas y calibración gratis directamente en nuestra tienda (únicamente las opciones marcadas «Para llevar» no incluyen instalación, y el servicio de alineación se cobra por separado) 🙌'
+    }
+    return 'En esa medida de camión/carga el precio publicado corresponde únicamente al caucho (no incluye servicio de montura ni balanceo) 🙌'
+  }
+  // Aclaración en 0 tokens cuando el cliente pregunta si los cauchos recién listados son nuevos o cuánto tiempo de garantía tienen (sin ser reclamo)
+  if (
+    ultimoCliente &&
+    turnoBotPrevio.some(m => /🛞\s*[0-9]/.test(m.content || '')) &&
+    /\b(garant[ií]a|nuevos?|usados?|reencauchad\w*|chinos?|fecha\s+de\s+fabricaci[oó]n)\b/i.test(ultimoCliente.content || '') &&
+    !/\b(reclam\w*|da[nñ]\w*|deform\w*|explot\w*|abomb\w*|compr[eé]|factura\s+de\s+compra|falla\w*)\b/i.test(ultimoCliente.content || '') &&
+    !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')
+  ) {
+    const msgCauGar = turnoBotPrevio.find(m => /🛞\s*[0-9]/.test(m.content || ''))?.content || ''
+    const mAniosGar = msgCauGar.match(/(\d+\s*a[nñ]os?)\s+de\s+garant[ií]a|Garant[ií]a\s+de\s+(\d+\s*a[nñ]os?)/i)
+    const durGar = (mAniosGar?.[1] || mAniosGar?.[2] || '5 años').toLowerCase()
+    return `Todos nuestros cauchos son totalmente nuevos y cuentan con ${durGar} de garantía contra defectos de fábrica 🛞✅ ¿Cuál marca y cuántas unidades desea cotizar? 🙌`
+  }
   // Respuesta directa en 0 tokens cuando el cliente pide cauchos (o solo dice el rin / vehículo) sin dar la medida completa
   if (ctx?.tienda && ultimoCliente) {
     const tCau = (ultimoCliente.content || '').replace(/\bmaster\s+cauchos?\b/gi, ''), nCau = norm(tCau)
@@ -1209,7 +1269,7 @@ async function conversar(payload, ctx, acum) {
   }
   // Respuesta directa en 0 tokens cuando el cliente elige una marca de aceite tras recibir una lista de combo (4-8 litros) y aún no indica su vehículo
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
-    const ultListaCombo = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && !/CON FILTRO\s+/i.test(m.content || '') && /\b[4-8]\s*litros\b|combo/i.test(m.content || ''))
+    const ultListaCombo = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && !/CON FILTRO\s+/i.test(m.content || '') && !/no contamos con disponibilidad/i.test(m.content || '') && (/\b[4-8]\s*litros\b|combo/i.test(m.content || '')))
     if (ultListaCombo && turnoBotPrevio.some(m => /🛢️|pagos\s+(?:en\s+)?divisas(?:\s+al\s+contado)?\?|cu[aá]l\s+opci[oó]n\s+le\s+interesa|De esa marca tenemos disponible|cu[aá]l\s+prefiere/i.test(m.content || ''))) {
       const tEl = ultimoCliente.content || '', nEl = norm(tEl)
       const marcasLista = [...String(ultListaCombo.content).matchAll(/^\s*-?\s*([^\n=]{2,45}?)\s*=\s*\d/gm)]
@@ -1311,14 +1371,16 @@ async function conversar(payload, ctx, acum) {
     const esAtf4 = /\batf\s*[-+]?\s*(?:4|iv)\b|\bdexron\s*[-+]?\s*(?:4|iv)\b/.test(nCaja)
     const esAtf3 = !esDexron6 && !esMercon5 && /\b(automatic\w*|hidraulic\w*|atf(?:\s*[-+]?\s*(?:3|iii))?|dexron(?:\s*[-+]?\s*(?:3|iii))?)\b/.test(nCaja)
     const esSinc = /\b(sincronic\w*|manual|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
-    const yaHablabaCaja = mensajes.slice(-4).some(m => m.message_type === 1 && /ATF-[34]|Dexron VI|Mercon V|80W-90|tipo de caja/i.test(m.content || ''))
-    const hablaDeCajaODir = /\b(caja|transmisi[oó]n|sincronic\w*|hidraulic\w*|direcci[oó]n\s+(?:automatic\w*|hidraulic\w*)|atf(?:\s*[-+]?\s*[34]|i{2,3}|iv)?|dexron|mercon|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja) || (yaHablabaCaja && (esDexron6 || esMercon5 || esAtf4 || esAtf3 || esSinc))
+    const es85w140 = /\b85\s*w?\s*[-/]?\s*140\b/.test(nCaja)
+    const es140 = !es85w140 && /\b(?:aceite|valvulina|sae|grado|litro\w*)\b[\s\S]{0,25}\b140\b|\b140\b[\s\S]{0,20}\b(?:por\s+litro|transmisi[oó]n|caja)\b/.test(nCaja)
+    const yaHablabaCaja = mensajes.slice(-4).some(m => m.message_type === 1 && /ATF-[34]|Dexron VI|Mercon V|80W-90|85W-140|tipo de caja/i.test(m.content || ''))
+    const hablaDeCajaODir = /\b(caja|transmisi[oó]n|sincronic\w*|hidraulic\w*|direcci[oó]n\s+(?:automatic\w*|hidraulic\w*)|atf(?:\s*[-+]?\s*[34]|i{2,3}|iv)?|dexron|mercon|80\s*w?\s*[-/]?\s*90|85\s*w?\s*[-/]?\s*140)\b/.test(nCaja) || es140 || (yaHablabaCaja && (esDexron6 || esMercon5 || esAtf4 || esAtf3 || esSinc || es85w140 || es140))
     const yaHablabaAceite = mensajes.slice(-4).some(m => m.message_type === 1 && /🛢️|aceite|tipo de caja/i.test(m.content || ''))
-    const tieneAceiteCaja = /\b(aceit\w*|lubricant\w*)\b/.test(nCaja) || yaPregCaja || yaHablabaAceite || /\b(atf(?:\s*[-+]?\s*[34]|i{2,3}|iv)?|dexron|mercon|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
-    if (!esPailaOHid68 && tieneAceiteCaja && (hablaDeCajaODir || (yaPregCaja && (esDexron6 || esMercon5 || esAtf4 || esAtf3 || esSinc)))) {
+    const tieneAceiteCaja = /\b(aceit\w*|lubricant\w*|valvulin\w*)\b/.test(nCaja) || yaPregCaja || yaHablabaAceite || /\b(atf(?:\s*[-+]?\s*[34]|i{2,3}|iv)?|dexron|mercon|80\s*w?\s*[-/]?\s*90|85\s*w?\s*[-/]?\s*140)\b/.test(nCaja)
+    if (!esPailaOHid68 && tieneAceiteCaja && (hablaDeCajaODir || (yaPregCaja && (esDexron6 || esMercon5 || esAtf4 || esAtf3 || esSinc || es85w140 || es140)))) {
       const esPrimero = !mensajes.some(m => m.message_type === 1)
       const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
-      const tipoCaja = esDexron6 ? 'Dexron VI' : esMercon5 ? 'Mercon V' : esAtf4 ? 'ATF-4' : esAtf3 ? 'ATF-3' : esSinc ? '80W-90' : null
+      const tipoCaja = esDexron6 ? 'Dexron VI' : esMercon5 ? 'Mercon V' : esAtf4 ? 'ATF-4' : esAtf3 ? 'ATF-3' : es85w140 ? '85W-140' : es140 ? '140' : esSinc ? '80W-90' : null
       if (!tipoCaja) {
         return `${pref}¿Para qué tipo de caja lo necesita: automática o sincrónica? 🛢️`
       }
@@ -1428,6 +1490,10 @@ async function conversar(payload, ctx, acum) {
           const esPrimVB = !mensajes.some(m => m.message_type === 1)
           return (esPrimVB && !/^Gracias por comunicarte/i.test(msgDirectoVB) ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + msgDirectoVB
         }
+      } else if (!anioBat0 && !respAPregVehBat && !estadoBaterias.vehiculoModelo && !estadoBaterias.versionesPendientes.length) {
+        const esPrimGenB = !mensajes.some(m => m.message_type === 1)
+        const prefGenB = esPrimGenB ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+        return `${prefGenB}🔋 Si tenemos baterías disponibles, indiqueme:\n⚡¿Para qué vehículo la necesita?\n⚡ Año de su vehículo`
       }
     }
     if (estadoBaterias.cambioVersionEnTurno && estadoBaterias.vehiculoModelo) {
@@ -1451,16 +1517,67 @@ async function conversar(payload, ctx, acum) {
       if (respEstBat) return respEstBat
     }
   }
-  // Motor unificado de estado de CAUCHOS (selección/cambio de marca, cantidad, moneda Bs <-> divisas, factura fiscal +16% y CON/SIN SET en 0 tokens)
+  // Motor unificado de estado de CAUCHOS (selección/cambio de marca, marca no disponible, cantidad, moneda Bs <-> divisas, factura fiscal +16% y CON/SIN SET en 0 tokens)
   if (
-    ctx?.tienda && ultimoCliente && estadoCauchos.activo && estadoCauchos.medida && estadoCauchos.marca &&
-    !(estadoCauchos.cambioMedidaEnTurno && !estadoCauchos.cambioMarcaEnTurno) &&
+    ctx?.tienda && ultimoCliente && estadoCauchos.activo && estadoCauchos.medida && (estadoCauchos.marca || estadoCauchos.marcaNoDisponiblePedida) &&
+    !(estadoCauchos.cambioMedidaEnTurno && !estadoCauchos.cambioMarcaEnTurno && !estadoCauchos.marcaNoDisponiblePedida) &&
     !esPreguntaPoliticaOAislada(txtTurnoCliente, 'cauchos')
   ) {
-    const mutacionCau = estadoCauchos.cambioMarcaEnTurno || estadoCauchos.cambioCantidadEnTurno || estadoCauchos.cambioMonedaEnTurno || estadoCauchos.cambioFacturaEnTurno || estadoCauchos.cambioSetEnTurno
+    const mutacionCau = Boolean(estadoCauchos.marcaNoDisponiblePedida) || estadoCauchos.cambioMarcaEnTurno || estadoCauchos.cambioCantidadEnTurno || estadoCauchos.cambioMonedaEnTurno || estadoCauchos.cambioFacturaEnTurno || estadoCauchos.cambioSetEnTurno
     if (mutacionCau) {
       const respEstCau = await cotizarDesdeEstadoCauchos(estadoCauchos, ctx, { ejecutar })
       if (respEstCau) return respEstCau
+    }
+  }
+  // Consulta completa de lista de combo de aceite (viscosidad + base + 4..8 Litros sin marca elegida ni otro rubro) -> buscar_aceites en 0 tokens
+  if (
+    ctx?.tienda && ultimoCliente &&
+    ctx.aceiteParcial?.viscosidad && ctx.aceiteParcial?.base && /^[4-8]\s*Litros$/i.test(ctx.aceiteParcial?.presentacion || '') &&
+    !estadoAceite.marca && !estadoAceite.cambioMarcaEnTurno && !estadoAceite.marcaNoDisponiblePedida && !estadoAceite.vehiculoConfirmado &&
+    !PALABRAS_ELECCION_O_SERVICIO.test(norm(txtTurnoCliente || '')) &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    !/\b(cauch\w*|llant\w*|bateri\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|paila|suelt\w*|por\s+litro|un\s+litro|1\s+litro|diferencia|incluye\w*\s+iva|correo|zelle|binance|pdf|empresa)\b/i.test(txtTurnoCliente || '') &&
+    (/\b(aceit\w*|combo|cambio|litros?|lts?|[4-8]|cuatro|cinco|seis|siete|ocho|\d{1,2}\s*w?\s*[-/ ]?\s*\d{2})\b/i.test(txtTurnoCliente || ''))
+  ) {
+    const tipoCombo0 = `${ctx.aceiteParcial.viscosidad} ${ctx.aceiteParcial.base}`
+    const presCombo0 = ctx.aceiteParcial.presentacion
+    const ctxAc0 = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: txtTurnoCliente }
+    await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: tipoCombo0, presentacion: presCombo0 }, ctxAc0).catch(() => null)
+    if (ctxAc0.listasCauchos?.length) {
+      const yaMostroMisma = turnoBotPrevio.some(m => m.content?.includes(ctxAc0.listasCauchos[0].bs.split('\n')[0]))
+      if (!yaMostroMisma) {
+        guardarUltimasListas(ctx.conversationId, ctxAc0.listasCauchos)
+        const pideDivAc0 = (/\b(divisas?|d[oó]lares?|usd)\b/i.test(txtTurnoCliente || '') || /\$/.test(txtTurnoCliente || '')) && !/\b(bs|bol[ií]vares?|cashea)\b/i.test(txtTurnoCliente || '')
+        return formatearListasCauchos(ctxAc0.listasCauchos, pideDivAc0, payload)
+      }
+    }
+  }
+  // Consulta directa de alineación por vehículo (sin otros productos ni horario) -> listar_servicios en 0 tokens
+  if (
+    ctx?.tienda && ultimoCliente &&
+    /\balineaci[oó]n|\balinear\b/i.test(txtTurnoCliente || '') &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    !/\b(cauch\w*|llant\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|montur\w*|balance\w*|rotaci\w*|cup[oó]n|horario|hora|cita|incluye|trae|viene)\b/i.test(txtTurnoCliente || '')
+  ) {
+    const ejeAli0 = /\b(ambos|los\s+dos|delanter[oa]\s+y\s+traser[oa])\b/i.test(txtTurnoCliente || '')
+      ? 'ambos'
+      : (/\btraser[oa]\b/i.test(txtTurnoCliente || '') ? 'trasero' : 'delantero')
+    const vehAliLimpio = String(txtTurnoCliente || '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
+      .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|disculpa|precio\w*|cuanto|cuesta|sale|vale|seria|servicio|de|del|la|el|los|las|un|una|mi|su|para|por|con|en|tambien|si|alineacion|alinear|computarizada|3d|tren|eje|delantero|delantera|trasero|trasera|ambos|trenes|pagando|divisas?|dolares?|al|contado|bolivares?|bs|carro|vehiculo|camioneta)\b/gi, ' ')
+      .replace(/[^a-zA-Z0-9 -]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (vehAliLimpio.length >= 2 || (ctx.yaMostroAlineacion && (ejeAli0 === 'trasero' || ejeAli0 === 'ambos'))) {
+      const ctxAli0 = { ...ctx, mensajeServicioOficial: null, ultimoTextoCliente: txtTurnoCliente }
+      await ejecutar('listar_servicios', {
+        tienda: ctx.tienda,
+        tipo_consulta: 'alineacion',
+        eje: ejeAli0,
+        ...(vehAliLimpio.length >= 2 ? { vehiculo_modelo: vehAliLimpio } : {}),
+      }, ctxAli0).catch(() => null)
+      if (ctxAli0.mensajeServicioOficial) return ctxAli0.mensajeServicioOficial
     }
   }
   // Cliente no sabe qué viscosidad usa su vehículo tras preguntarle (0 tokens)

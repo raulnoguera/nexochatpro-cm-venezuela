@@ -18,7 +18,7 @@ process.chdir(tmp)
 process.env.LISTA_CLAVE = 'clave-de-prueba'
 const { montarLista, aCatalogo, leerExcel } = await import(pathToFileURL(path.join(aqui, '../src/lista.js')).href)
 const { ejecutar, normMed, TIENE_MEDIDA_CAUCHO, expandirMedidasCompartidas } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
-const { extraerCantidadCauchosTurno, construirEstadoBaterias } = await import(pathToFileURL(path.join(aqui, '../src/estado_cotizacion.js')).href)
+const { extraerCantidadCauchosTurno, construirEstadoBaterias, construirEstadoCauchos } = await import(pathToFileURL(path.join(aqui, '../src/estado_cotizacion.js')).href)
 const { conEnlace, formatearListasCauchos, quiereListaDivisas, responder, postProcesar, completarRespuesta } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
 const app = express(); app.use(express.json()); montarLista(app)
 const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`
@@ -2293,6 +2293,60 @@ try {
       { message_type: 0, content: 'Ah mejor sí entrego mi batería vieja, cuánto queda entonces en divisas?' },
     ])
     assert.equal(estBatCh.sinChatarra, false)
+  })
+
+  // 21) Tanda 5 (casos comunes + variantes venezolanas): marca de caucho ausente tras lista, apodos venezolanos (Fiesta Move, Corsa Speed, Trailblazer), "La normal a gasolina" en versión, cauchos de moto / vulcanizado y Sky vs Sky Evolub en buscar_aceites
+  await api('POST', '/compatibilidad/items', { marca: 'FORD', modelo: 'FIESTA', desde: 2007, hasta: 2014, grupo: 'GRUPO 24' })
+  await api('POST', '/compatibilidad/items', { marca: 'CHEVROLET', modelo: 'TRAIL BLAZER', desde: 2002, hasta: 2008, grupo: 'GRUPO 24' })
+  const rCauAusente = await responder([
+    { message_type: 1, content: '🛞 165/65/13\n\n-Sportrak SP716 = 35\n-Habilead = 30\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Cuánto salen 2 Pirelli en bolívares?' },
+  ], { conversationId: 1109, tienda: 'maracay', marca: 'CM Maracay' })
+  const rCauMoto = await responder([
+    { message_type: 0, content: 'Buenas venden cauchos para moto Bera 90/90-18?' },
+  ], { conversationId: 1110, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rVulcan = await responder([
+    { message_type: 0, content: 'Buenas ustedes reparan cauchos espichados o hacen vulcanizado?' },
+  ], { conversationId: 1111, tienda: 'maracay', marca: 'CM Maracay' })
+  const rFiestaMove = await responder([
+    { message_type: 0, content: 'Tienen batería para un Fiesta Move 2011?' },
+  ], { conversationId: 1112, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rTrailblazer = await responder([
+    { message_type: 0, content: 'Batería para una Chevrolet Trailblazer 2006' },
+  ], { conversationId: 1113, tienda: 'maracay', marca: 'Master Cauchos' })
+  const estFortGas = construirEstadoBaterias([
+    { message_type: 1, content: 'Para ese vehículo del año 2012 tenemos estas versiones: FORTUNER, FORTUNER DIESEL. ¿Cuál versión específica tiene para confirmarle la batería exacta? 🔋' },
+    { message_type: 0, content: 'La normal a gasolina' },
+  ])
+  await api('POST', '/aceites/items', { marca: 'Sky', tipo: '20W-50 SEMISINTETICO', presentacion: '6 Litros', usd: 60, bs: 66, cm: 5, mc: 5 })
+  await api('POST', '/aceites/items', { marca: 'Sky Evolub', tipo: '20W-50 SEMISINTETICO', presentacion: '6 Litros', usd: 61, bs: 67, cm: 5, mc: 5 })
+  const ctxSky6 = { conversationId: 1114, tienda: 'maracay', marca: 'CM Maracay', listasCauchos: [], mensajeTotalCauchos: null, yaOfrecioOpcionesMarcaAc: true, clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: 'Quiero el Sky en divisas precio en divisas' }
+  await ejecutar('buscar_aceites', { tienda: 'maracay', marca: 'Sky', tipo: '20W-50 SEMISINTETICO', presentacion: '6 Litros' }, ctxSky6)
+  fs.writeFileSync(path.join(tmp, 'data', 'compatibilidad_filtros.json'), JSON.stringify([
+    { marca: 'CHEVROLET', modelo: 'SPARK', desde: 2006, hasta: 2014, referencia: 'ML-4997' },
+    { marca: 'HONDA', modelo: 'SPARK', desde: 2006, hasta: 2014, referencia: 'ML-7317' },
+  ], null, 2))
+  await api('POST', '/filtros/items', { marca: 'Millard', modelo: 'ML-4997', equivalencia: 'ML-4997', usd: 8, bs: 9, cm: 5, mc: 5 })
+  const ctxSparkFil = { conversationId: 1115, tienda: 'maracay', marca: 'CM Maracay', mensajeTotalCauchos: null, ultimoTextoCliente: 'Cuánto cuesta el filtro de aceite para un Chevrolet Spark 2009?' }
+  const rSparkFil = await ejecutar('buscar_filtros', { tienda: 'maracay', vehiculo_modelo: 'Spark', anio: 2009 }, ctxSparkFil)
+  ok('tanda 5: avisa marca de caucho ausente en 0 tokens, aclara cauchos de moto y vulcanizado, resuelve apodos Fiesta Move y Trailblazer, elige versión base con "La normal a gasolina", Sky no arrastra Sky Evolub y buscar_filtros extrae marca de vehículo del texto del cliente', () => {
+    assert.match(rCauAusente, /no contamos con disponibilidad de cauchos marca Pirelli[\s\S]*Las marcas disponibles son: Sportrak SP716, Habilead/i)
+    assert.match(rCauMoto, /No trabajamos con cauchos ni tripas para motos/i)
+    assert.match(rVulcan, /No realizamos reparación de cauchos espichados ni vulcanizado/i)
+    assert.match(rFiestaMove, /FIESTA \(2011\)/i)
+    assert.match(rTrailblazer, /TRAIL BLAZER \(2006\)/i)
+    assert.equal(estFortGas.vehiculoModelo, 'FORTUNER')
+    assert.match(ctxSky6.mensajeTotalCauchos, /MARCA:\s*Sky\b/i)
+    assert.doesNotMatch(ctxSky6.mensajeTotalCauchos, /Sky Evolub/i)
+    assert.equal(rSparkFil.requiere_marca_vehiculo, undefined)
+    assert.match(rSparkFil.mensaje_oficial || ctxSparkFil.mensajeTotalCauchos || '', /CHEVROLET SPARK \(2009\)\s*-\s*ML-4997/i)
+    const estKumhoParcial = construirEstadoCauchos([
+      { message_type: 1, content: 'No contamos con las 4 unidades de Kumho (205/55/16); por los momentos solo quedan 2 unidades disponibles de esa marca.\n---\nAquí tienes la lista con los cauchos disponibles en 4 unidades por los momentos:\n---\n🛞 205/55/16\n\n-Milemax = 60\n-Vinmax = 62\n\nOferta válida por 12 horas.' },
+      { message_type: 0, content: 'Ok dame precio de esos dos Kumho en divisas' },
+    ])
+    assert.equal(estKumhoParcial.marca, 'Kumho')
+    assert.equal(estKumhoParcial.cantidad, 2)
+    assert.equal(estKumhoParcial.marcaNoDisponiblePedida, null)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

@@ -457,12 +457,35 @@ const OTRO_RUBRO_SIN_CAUCHO_CLI = /\b(aceit\w*|lubricant\w*|viscosidad|\d{1,2}\s
 
 const MARCAS_CAUCHOS_CONOCIDAS = [
   'Sportrak', 'Haida', 'Milemax', 'Bearway', 'Vinmax', 'Habilead', 'Triangle', 'Kumho',
-  'Pirelli', 'Pneus Pirelli', 'Pneus', 'Alix Firestone', 'Alix Vendetta', 'Alix', 'Firestone',
+  'Copartner', 'Pirelli', 'Pneus Pirelli', 'Pneus', 'Alix Firestone', 'Alix Vendetta', 'Alix', 'Firestone',
   'Maxtrek', 'Cotechoo', 'Rockblade', 'Duringon', 'Roatiger', 'Sonix', 'Charmhoo', 'Timax',
   'Zextour', 'Dovroad', 'Goddard', 'Arietis', 'Aurunze', 'Olivine', 'Linglong', 'Sailun',
   'Westlake', 'Goodride', 'Joyroad', 'Kenda', 'Fujisaki', 'Austone', 'Double Coin', 'Goodyear',
   'Bridgestone', 'Michelin', 'Continental', 'Dunlop', 'Yokohama', 'Hankook', 'Toyo', 'Falken', 'Nexen',
 ]
+
+function detectarMarcaCauchoAusente(texto, marcasDisponibles = []) {
+  const rawNorm = norm(String(texto || '').replace(/\bsportrack\b/gi, 'Sportrak'))
+  if (!rawNorm || /\b(que\s+marcas|cuales\s+marcas|todas\s+las\s+marcas)\b/.test(rawNorm)) return null
+  const palabras = rawNorm.split(/[^a-z0-9]+/).filter(Boolean)
+  const presentes = new Set(
+    marcasDisponibles
+      .flatMap(m => {
+        const l = limpiarEtiquetaMarcaCaucho(m)
+        return [norm(l), norm(l.split(/\s+/)[0])]
+      })
+      .filter(Boolean)
+  )
+  const ordenadas = [...MARCAS_CAUCHOS_CONOCIDAS].sort((a, b) => b.length - a.length)
+  for (const m of ordenadas) {
+    const nm = norm(m)
+    const baseNm = norm(m.split(/\s+/)[0])
+    if (presentes.has(nm) || presentes.has(baseNm)) continue
+    const toks = nm.split(/[^a-z0-9]+/).filter(Boolean)
+    if (toks.length && toks.every(tk => palabras.includes(tk))) return m
+  }
+  return null
+}
 
 function limpiarEtiquetaMarcaCaucho(s) {
   return String(s || '')
@@ -581,6 +604,7 @@ export function construirEstadoCauchos(mensajes = []) {
     vioListaDivisas: false,
     conFactura: false,
     marcasDisponibles: [],
+    marcasStockParcial: [],
     medidasValidas: new Set(),
     // Banderas del último turno del cliente
     cambioMedidaEnTurno: false,
@@ -589,6 +613,7 @@ export function construirEstadoCauchos(mensajes = []) {
     cambioMonedaEnTurno: false,
     cambioFacturaEnTurno: false,
     cambioSetEnTurno: false,
+    marcaNoDisponiblePedida: null,
     esListaMultimarcaActiva: false,
   }
 
@@ -599,6 +624,7 @@ export function construirEstadoCauchos(mensajes = []) {
     estado.cambioMonedaEnTurno = false
     estado.cambioFacturaEnTurno = false
     estado.cambioSetEnTurno = false
+    estado.marcaNoDisponiblePedida = null
   }
 
   const fijarMedida = (medRaw, desdeCliente = false) => {
@@ -611,6 +637,7 @@ export function construirEstadoCauchos(mensajes = []) {
       estado.cantidad = null
       estado.tipoSet = null
       estado.marcasDisponibles = []
+      estado.marcasStockParcial = []
       estado.vioListaDivisas = false
       if (desdeCliente) estado.moneda = null
     }
@@ -636,6 +663,13 @@ export function construirEstadoCauchos(mensajes = []) {
           estado.activo = true
           fijarMedida(p.get('medida'), false)
         }
+      }
+      const mParcial = c.match(/No contamos con las \d+ unidades de ([^\n(]+?)\s*\(([0-9][^)]+)\);\s*por los momentos solo quedan?\s+\d+\s+unidad/i)
+      if (mParcial) {
+        estado.activo = true
+        fijarMedida(mParcial[2], false)
+        const marPar = limpiarEtiquetaMarcaCaucho(mParcial[1])
+        if (marPar && !estado.marcasStockParcial.includes(marPar)) estado.marcasStockParcial.push(marPar)
       }
       if (/🛞/.test(c)) {
         estado.activo = true
@@ -735,10 +769,14 @@ export function construirEstadoCauchos(mensajes = []) {
         estado.cambioCantidadEnTurno = true
       }
 
-      const mDet = detectarMarcaCauchoEnLista(c, estado.marcasDisponibles)
+      const poolMarcasCau = [...new Set([...estado.marcasDisponibles, ...estado.marcasStockParcial])]
+      const mDet = detectarMarcaCauchoEnLista(c, poolMarcasCau)
       if (mDet) {
         estado.marca = mDet
         estado.cambioMarcaEnTurno = true
+      } else if (poolMarcasCau.length > 0 && !medsCli.length) {
+        const mAusenteCau = detectarMarcaCauchoAusente(c, poolMarcasCau)
+        if (mAusenteCau) estado.marcaNoDisponiblePedida = mAusenteCau
       }
     }
   }
@@ -752,7 +790,13 @@ export function construirEstadoCauchos(mensajes = []) {
  * alternativas, `CON SET`/`SIN SET`, `INCLUYE`, tasa BCV/€ vs USD y +16% IVA.
  */
 export async function cotizarDesdeEstadoCauchos(estado, ctx, { ejecutar } = {}) {
-  if (!estado?.activo || !estado.medida || !estado.marca || !ejecutar || !ctx?.tienda) return null
+  if (!estado?.activo || !estado.medida || (!estado.marca && !estado.marcaNoDisponiblePedida) || !ejecutar || !ctx?.tienda) return null
+  if (estado.marcaNoDisponiblePedida && estado.marcasDisponibles.length > 0) {
+    const medFmt = String(estado.medida).replace(/(\d)R(?=\d)/i, '$1/')
+    const marcasUnicas = [...new Set(estado.marcasDisponibles.map(m => m.replace(/\s+(?:HT|AT|MT|LT|AT\/LT)\b.*$/i, '').trim()).filter(Boolean))]
+    return `Por los momentos no contamos con disponibilidad de cauchos marca ${estado.marcaNoDisponiblePedida} en la medida ${medFmt} 🛞\n\nLas marcas disponibles son: ${marcasUnicas.join(', ')}.\n\n¿Cuál de estas opciones desea cotizar? 🙌`
+  }
+  if (!estado.marca) return null
   const partesSint = [estado.marca]
   if (estado.cantidad > 0) partesSint.push(`${estado.cantidad} unidades`)
   if (estado.moneda === 'bs') partesSint.push('precio en bolívares')
@@ -837,6 +881,11 @@ function detectarMarcaBateriaEnTexto(texto, opcionesDisponibles = []) {
 
 function resolverVersionPendiente(texto, versiones = []) {
   if (!versiones?.length) return null
+  if (/\b(normal|sencill[oa]|b[aá]sic[oa]|est[aá]ndar|standard|cl[aá]sic[oa]|tradicional|gasolina)\b/i.test(texto || '')) {
+    const sinSufijo = versiones.filter(v => !/\b(DIESEL|GNV|HYBRID|H[IÍ]BRID[OA]|LIMITED|TOURING|XL7|SPORT|BELTA|ADVENTURE|TITANIUM|VXR|DUBAI|KAVAK|LT|LTZ)\b/i.test(v))
+    if (sinSufijo.length === 1) return sinSufijo[0]
+    if (sinSufijo.length > 1) return [...sinSufijo].sort((a, b) => a.length - b.length)[0]
+  }
   const limpio = String(texto || '')
     .replace(/\b(es|el|la|un|una|version|versión|modelo|mi|carro|vehiculo|vehículo|camioneta|por\s*favor|porfa|gracias)\b/gi, ' ')
     .replace(/\bdesign\b/gi, 'desing')
