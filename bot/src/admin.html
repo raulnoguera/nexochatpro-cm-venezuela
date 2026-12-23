@@ -10,10 +10,18 @@ button,input,select,textarea{font:inherit;color:inherit}
 a{color:inherit}
 /* ---- estructura ---- */
 .app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+.app.lat-oculta{grid-template-columns:1fr}
+.app.lat-oculta nav.lat{display:none}
+.app.lat-oculta main{max-width:none}
 nav.lat{background:var(--dark);color:#E9E9E3;padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto;border-right:3px solid var(--y)}
-.marca-lat{display:flex;align-items:center;padding:4px 8px 16px}
+.marca-lat{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px 16px}
 .marca-lat img{height:34px;width:auto;display:block}
 .marca-lat span{font-weight:800;letter-spacing:.04em;color:var(--y);display:none}
+.btn-lat-ocultar{min-height:32px;width:32px;padding:0;border-radius:8px;background:transparent;color:#A5A59E;display:grid;place-items:center;flex:none}
+.btn-lat-ocultar:hover{background:var(--dark2);color:#fff}
+.btn-lat-ocultar svg{width:18px;height:18px}
+#btn-lat-mostrar{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 12px;font-size:13px;margin-bottom:14px}
+#btn-lat-mostrar svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .nav-t{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8B8B84;margin:16px 10px 6px;font-weight:700}
 nav.lat a{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:10px;color:#D8D8D2;text-decoration:none;font-weight:600;cursor:pointer}
 nav.lat a:hover{background:var(--dark2)}
@@ -115,7 +123,7 @@ button.del{background:transparent;border:1.5px solid var(--bad);color:var(--bad)
 .pg{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
 .aviso{background:var(--s2);border:1px dashed var(--line);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--muted);margin-bottom:10px}
 @media(max-width:1020px){.fila{grid-template-columns:repeat(5,minmax(0,1fr));row-gap:8px}.fila .th{grid-column:1;grid-row:1}.fila .nm{grid-column:2/5;grid-row:1}.fila .acc{grid-column:5;grid-row:1;flex-direction:column}.fila.sinx{grid-template-columns:minmax(0,1fr) auto}.fila.sinx .nm,.fila.sinx .acc{grid-row:auto;grid-column:auto}}
-@media(max-width:820px){.app{grid-template-columns:1fr}nav.lat{position:static;height:auto;display:flex;gap:6px;overflow-x:auto;padding:10px;border-right:0;border-bottom:3px solid var(--y);white-space:nowrap}.marca-lat,.nav-t{display:none}nav.lat a{width:auto;padding:8px 12px}main{padding:18px 14px 60px}}
+@media(max-width:820px){.app,.app.lat-oculta{grid-template-columns:1fr}.app.lat-oculta nav.lat{display:flex}nav.lat{position:static;height:auto;display:flex;gap:6px;overflow-x:auto;padding:10px;border-right:0;border-bottom:3px solid var(--y);white-space:nowrap}.marca-lat,.nav-t,#btn-lat-mostrar{display:none!important}nav.lat a{width:auto;padding:8px 12px}main{padding:18px 14px 60px}}
 /* ---- formulario ---- */
 dialog{border:1px solid var(--line);border-radius:18px;background:var(--s);color:var(--ink);width:min(620px,95vw);padding:0;max-height:92vh;overflow:hidden}
 dialog::backdrop{background:rgba(0,0,0,.55)}
@@ -138,8 +146,8 @@ details summary{cursor:pointer;font-weight:700}
 .car-sinp{display:block;color:#b45309;margin-top:2px}
 </style></head>
 <body><div class="app">
-<nav class="lat" aria-label="Secciones">
-  <div class="marca-lat"><img src="https://cmvenezuela.com/assets/logo.png" alt="CM Venezuela" onerror="this.style.display='none';this.nextElementSibling.style.display='block'"><span>CM VENEZUELA</span></div>
+<nav class="lat" id="nav-lat" aria-label="Secciones">
+  <div class="marca-lat"><img src="https://cmvenezuela.com/assets/logo.png" alt="CM Venezuela" onerror="this.style.display='none';this.nextElementSibling.style.display='block'"><span>CM VENEZUELA</span><button type="button" class="btn-lat-ocultar" id="btn-lat-ocultar" title="Ocultar menú lateral" aria-label="Ocultar menú lateral" aria-controls="nav-lat" aria-expanded="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 9l-3 3 3 3"/></svg></button></div>
   <a href="#inicio" data-v="inicio"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Inicio</a>
   <div class="nav-t">Productos</div>
   <a href="#cauchos" data-v="cauchos"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/></svg>Cauchos<span class="n" id="n-cauchos"></span></a>
@@ -165,6 +173,7 @@ details summary{cursor:pointer;font-weight:700}
 </nav>
 
 <main>
+<button type="button" class="sec" id="btn-lat-mostrar" hidden aria-label="Mostrar menú lateral" aria-controls="nav-lat" aria-expanded="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M13 9l3 3-3 3"/></svg>Mostrar menú</button>
 <!-- ===== INICIO ===== -->
 <section class="vista" id="v-inicio">
   <div class="cab"><div><h1>Resumen</h1><p class="sub" id="ini-sub">Cargando…</p></div>
@@ -1335,6 +1344,18 @@ $('#xpub').onclick = async () => {
     ITEMS = []; if (!Object.keys(REV).length) { $('#xres').hidden = true; $('#xf').value = ''; $('#xrev').disabled = true } else cuentaRev()
   } catch (er) { $('#xmsg').className = 'err'; $('#xmsg').textContent = er.message; $('#xpub').disabled = false }
 }
+
+// ---------- menú lateral plegable ----------
+const setLatOculta = oculta => {
+  $('.app').classList.toggle('lat-oculta', oculta)
+  $('#btn-lat-mostrar').hidden = !oculta
+  $('#btn-lat-ocultar').setAttribute('aria-expanded', String(!oculta))
+  $('#btn-lat-mostrar').setAttribute('aria-expanded', String(!oculta))
+  try { localStorage.setItem('admin_lat_oculta', oculta ? '1' : '0') } catch {}
+}
+$('#btn-lat-ocultar').onclick = () => setLatOculta(true)
+$('#btn-lat-mostrar').onclick = () => setLatOculta(false)
+try { if (localStorage.getItem('admin_lat_oculta') === '1') setLatOculta(true) } catch {}
 
 // ---------- arranque ----------
 api('GET', '/resumen').then(r => { for (const c of Object.keys(NOMBRES)) $('#n-' + c).textContent = r.categorias[c].total }).catch(() => {})
