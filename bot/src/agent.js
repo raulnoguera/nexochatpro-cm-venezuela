@@ -392,7 +392,8 @@ export function completarRespuesta(resp, payload, ctx) {
       ? `${SEP}Sobre Cashea: s\u00ed contamos con Cashea \u2728 Nivel 1 desde 60% de inicial, Nivel 2 desde 50% y Niveles 3 al 6 desde 40% (el resto en 3 cuotas). Disponible \u00fanicamente de forma presencial en la tienda y debe comprar el titular de la cuenta con su c\u00e9dula laminada.`
       : `${SEP}Sobre Cashea: no contamos con Cashea ni otro m\u00e9todo de financiaci\u00f3n en esta sede; en nuestra tienda aliada Master Cauchos s\u00ed hay disponible Cashea, puede comunicarse con ellos para comparar precios \u2728\n\nhttps://wa.me/584144885724`
   }
-  if (UBICACION_RE.test(turno) && !/parque\s+aragua|c\.?c\.?\s*global|la\s+barraca|maps\.app\.goo\.gl/i.test(out)) {
+  const esDireccionMecanica = /\b(hidr[aá]ulic\w*|atf|dexron|sincr[oó]nic\w*|valvulina|caja|transmisi[oó]n|asistid\w*|electrohidr[aá]ulic\w*)\b/i.test(turno) && !/\b(ubicaci[oó]n|ubicad[oa]s?|mapa|d[oó]nde\s+(?:est[aá]n|quedan|queda))\b/i.test(turno)
+  if (UBICACION_RE.test(turno) && !esDireccionMecanica && !/parque\s+aragua|c\.?c\.?\s*global|la\s+barraca|maps\.app\.goo\.gl/i.test(out)) {
     const cierre = sedeDe(ctx).cierre
     if (cierre) out += `${SEP}${OTRA_CIUDAD.test(turno) ? 'Contamos con sedes en Maracay y Caracas 🙌\n\n' : ''}${cierre}`
   }
@@ -769,6 +770,7 @@ async function conversar(payload, ctx, acum) {
     ctx.yaMostroAlineacion = mensajes.some(m => m.message_type === 1 && /Alineaci[oó]n computarizada 3D/i.test(m.content || ''))
     ctx.clienteDioMedida = estadoCauchos.medidasValidas.size > 0
     ctx.clienteDioAnio = Boolean(estadoBaterias.anio)
+    ctx.anioBateriaEstado = estadoBaterias.activo ? estadoBaterias.anio : null
     // Detectar si estamos en el seguimiento de un combo de aceite (4-8L) verificando disponibilidad del filtro incluido
     const ultBotRecientes = [...mensajes].reverse().filter(m => m.message_type === 1).slice(0, 4)
     let enCombo = false
@@ -964,7 +966,8 @@ async function conversar(payload, ctx, acum) {
   const nRaf = norm(rafagaCliente)
   const pideDatosPago = /\b(correo|datos?|cuenta|id|numero|telefono|wallet|billetera)\b[\s\S]{0,45}\b(binance|zelle|pago\s*movil|transferencia|pagar|cancelar|abonar)\b/.test(nRaf) ||
     /\b(binance|zelle|pago\s*movil|transferencia)\b[\s\S]{0,45}\b(correo|datos?|cuenta|numero|pas\w*|envi\w*|pagar|cancelar|concretar)\b/.test(nRaf)
-  if (ctx?.tienda && pideDatosPago && !TIENE_MEDIDA_CAUCHO.test(rafagaCliente)) {
+  const esConsultaPoliticaPago = /\biva\b/.test(nRaf) || (/\b(puedo|se\s+puede|aceptan|reciben|trabajan\s+con)\b/.test(nRaf) && !/\b(correo|datos?|cuenta|numero|telefono|pasam\w*|enviam\w*)\b/.test(nRaf))
+  if (ctx?.tienda && pideDatosPago && !esConsultaPoliticaPago && !TIENE_MEDIDA_CAUCHO.test(rafagaCliente)) {
     await ejecutar('pasar_a_humano', { motivo: 'Cliente solicita datos para concretar pago a distancia' }, ctx).catch(() => {})
     if (ctx?.fueraDeHorarioHandoff) {
       return `Se ha asignado tu consulta a un asesor, quien te responderá dentro de nuestro horario laboral 🙌\n\n🕒 Horario de atención:\n${ctx.fueraDeHorarioHandoff}`
@@ -986,8 +989,9 @@ async function conversar(payload, ctx, acum) {
     const mapaDir = (sedeDe(ctx).cierre || '').match(/maps\.app\.goo\.gl\/\S+/)?.[0]
     const yaEnvioDir = mapaDir && mensajes.some(m => m.message_type === 1 && m.content?.includes(mapaDir))
     const tVis = nRaf || norm(ultimoCliente.content || '')
-    const confirmaVisita = /\b(paso|pasare|pasaria|pasamos|pasaremos|ire|iria|voy|vamos|llego|llegare|llegaria|nos vemos|me doy una vuelta|estare (?:por )?alla|alla nos vemos|voy para alla|en la tarde|manana|hoy mismo)\b/.test(tVis)
-    const esPregunta = /\?/.test(rafagaCliente) || /\b(precio|cuanto|cuesta|hay|tienen|tiene|cual|cuales|como|donde|que\s+hora|horario|direccion|correo|binance|zelle|pago)\b/.test(tVis)
+    const confirmaVisita = /\b(paso|pasare|pasaria|pasamos|pasaremos|ire|iria|voy(?!\s+a\s+(?:pagar|cancelar|abonar|comprar|llevar|elegir|escoger|ver|revisar|consultar|preguntar|pedir|pensar))|vamos(?!\s+a\s+(?:pagar|cancelar|abonar|comprar|llevar|elegir|escoger|ver|revisar|consultar|preguntar|pedir|pensar))|llego|llegare|llegaria|nos vemos|me doy una vuelta|estare (?:por )?alla|alla nos vemos|voy para alla|en la tarde|manana|hoy mismo)\b/.test(tVis)
+    const esRespuestaNoAPregunta = /^\s*no\b/.test(tVis) && turnoBotPrevio.some(m => /\?/.test(m.content || ''))
+    const esPregunta = esRespuestaNoAPregunta || /\?/.test(rafagaCliente) || /\b(precio|cuanto|cuesta|hay|tienen|tiene|cual|cuales|como|donde|que\s+hora|horario|direccion|correo|binance|zelle|pago|pagar\w*|cancelar\w*|punto|divisas?|bolivares?|bs)\b/.test(tVis)
     if (confirmaVisita && !esPregunta && tVis.length <= 140 && !TIENE_MEDIDA_CAUCHO.test(rafagaCliente)) {
       const hoyTxt = String(ctx.ahoraPrueba || '').slice(0, 10)
       const dow = hoyTxt ? new Date(`${hoyTxt}T12:00:00-04:00`).getDay() : new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Caracas' })).getDay()
@@ -1229,8 +1233,19 @@ async function conversar(payload, ctx, acum) {
       if (ctxCaja.listasCauchos?.length) return formatearListasCauchos(ctxCaja.listasCauchos, false, payload)
     }
   }
-  // Motor unificado de estado de BATERÍAS (resolución de versión + selección/cambio de marca, amperaje, moneda, factura y chatarra en 0 tokens)
+  // Motor unificado de estado de BATERÍAS (año solo, resolución de versión + selección/cambio de marca, amperaje, moneda, factura y chatarra en 0 tokens)
   if (ctx?.tienda && ultimoCliente && estadoBaterias.activo && !esPreguntaPoliticaOAislada(txtTurnoCliente, 'baterias')) {
+    const idxInicioBat = [...mensajes].map((m, i) => ({ m, i })).reverse().find(({ m }) => m.message_type === 1 && !/🔋|bater[ií]a/i.test(m.content || '') && /(?:🛞|🛢|🚲|Alineaci[oó]n|CADA MONTURA)/iu.test(m.content || ''))?.i ?? -1
+    const textoCliBatAcum = norm(mensajes.slice(idxInicioBat + 1).filter(m => m.message_type === 0).map(m => m.content || '').join(' '))
+    const PAL_GEN_BAT = new Set(['hola', 'buenas', 'buenos', 'dias', 'tardes', 'noches', 'amigo', 'disculpa', 'disculpe', 'por', 'favor', 'porfa', 'gracias', 'necesito', 'busco', 'quiero', 'quisiera', 'tienen', 'tiene', 'hay', 'precio', 'precios', 'cotizar', 'cotizacion', 'cuanto', 'sale', 'vale', 'cuesta', 'una', 'un', 'la', 'el', 'las', 'los', 'bateria', 'baterias', 'acumulador', 'para', 'mi', 'su', 'carro', 'vehiculo', 'auto', 'automovil', 'camioneta', 'ano', 'modelo', 'del', 'de', 'es'])
+    const toksCliBat = textoCliBatAcum.split(/\s+/).filter(Boolean)
+    const soloDioAnioSinModelo = Boolean(estadoBaterias.anio) && !estadoBaterias.vehiculoModelo && !estadoBaterias.grupo && !estadoBaterias.versionesPendientes.length &&
+      toksCliBat.length > 0 && toksCliBat.every(w => PAL_GEN_BAT.has(w) || /^\d{2,4}$/.test(w))
+    if (soloDioAnioSinModelo) {
+      const esPrimeroBatAnio = !mensajes.some(m => m.message_type === 1)
+      const prefBatAnio = esPrimeroBatAnio ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+      return `${prefBatAnio}¿Para qué marca y modelo de vehículo del año ${estadoBaterias.anio} necesita la batería? 🔋`
+    }
     if (estadoBaterias.cambioVersionEnTurno && estadoBaterias.vehiculoModelo) {
       const ctxVerBat = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, clienteDioAnio: Boolean(estadoBaterias.anio) }
       await ejecutar('buscar_baterias', {
@@ -1391,10 +1406,15 @@ async function conversar(payload, ctx, acum) {
       return `¡Perfecto! Queda anotado su combo con filtro ${elegidaFil} (incluido en el combo sin costo adicional) 🙌\n\nAtendemos por orden de llegada. ¿Desea nuestra dirección y horario o consultar el total en bolívares?`
     }
   }
-  // Elección de presentación ("Galón" / "Litro" / "Normal") tras ya haber confirmado filtro y aceite -> dar total final sin repetir lista de filtros (0 tokens)
-  if (ctx?.tienda && ultimoCliente && (ctx.filtroYaConfirmado || Boolean(estadoAceite.filtroMarca)) && /^\s*(?:de\s+)?(?:gal[oó]n|litro|litros|normal|botella)\s*[.!?🙌✨]*$/i.test(String(ultimoCliente.content || '').trim())) {
+  // Elección o cambio de presentación ("Galón" / "Litro" / "Normal" / "En botella por litro") sobre marca de aceite activa -> recalcular total en 0 tokens desde estadoAceite
+  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && estadoAceite.cambioVarianteEnTurno && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cauch\w*|bateri\w*|biciclet\w*|alinea\w*|balance\w*|montur\w*|horari\w*|direcci[oó]n|ubicaci[oó]n)\b/i.test(txtTurnoCliente || '')) {
     const respFinalPres = await calcTotalComboAceite()
-    if (respFinalPres) return respFinalPres
+    if (respFinalPres) {
+      const pregVehVar = (ctx.filtroYaConfirmado || estadoAceite.vehiculoConfirmado || Boolean(estadoAceite.filtroMarca))
+        ? ''
+        : '\n---\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌'
+      return /veh[ií]culo y año/i.test(respFinalPres) ? respFinalPres : `${respFinalPres}${pregVehVar}`
+    }
   }
   // Consulta directa sobre pagar base imponible en divisas e IVA en bolívares (0 tokens)
   if (ctx?.tienda && ultimoCliente && /\biva\b/i.test(txtTurnoCliente || '') && /\b(bol[ií]vares|bs|pago\s*m[oó]vil)\b/i.test(txtTurnoCliente || '') && /\b(divisas?|d[oó]lares?|efectivo|zelle|binance|base(?:\s+imponible)?|puedo|se\s+puede|aceptan|reciben)\b/i.test(txtTurnoCliente || '')) {

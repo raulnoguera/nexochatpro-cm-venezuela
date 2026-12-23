@@ -18,7 +18,7 @@ process.chdir(tmp)
 process.env.LISTA_CLAVE = 'clave-de-prueba'
 const { montarLista, aCatalogo, leerExcel } = await import(pathToFileURL(path.join(aqui, '../src/lista.js')).href)
 const { ejecutar, normMed, TIENE_MEDIDA_CAUCHO, expandirMedidasCompartidas } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
-const { extraerCantidadCauchosTurno } = await import(pathToFileURL(path.join(aqui, '../src/estado_cotizacion.js')).href)
+const { extraerCantidadCauchosTurno, construirEstadoBaterias } = await import(pathToFileURL(path.join(aqui, '../src/estado_cotizacion.js')).href)
 const { conEnlace, formatearListasCauchos, quiereListaDivisas, responder, postProcesar, completarRespuesta } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
 const app = express(); app.use(express.json()); montarLista(app)
 const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`
@@ -2099,6 +2099,92 @@ try {
   ok('cauchos: confirmar "Sí esa misma" tras sugerencia de medida mal escrita envía la lista oficial', () => {
     assert.match(rConfMedSug, /🛞 165\/65\/13/)
     assert.doesNotMatch(rConfMedSug, /¿Qué medida exacta/)
+  })
+
+  // 14) Consulta de pago mixto de IVA con Binance + Pago Móvil no pasa a asesor humano, sino que confirma IVA en bolívares
+  const ctxIvaMixto = { conversationId: 1087, tienda: 'maracay', marca: 'CM Maracay' }
+  const rIvaMixto = await responder([
+    { message_type: 0, content: 'Si pago la base en divisas por Binance puedo cancelar el 16% de IVA en bolívares por pago móvil?' },
+  ], ctxIvaMixto)
+  ok('IVA mixto: preguntar si puede pagar base por Binance e IVA por Pago Móvil responde política sin pasar a humano', () => {
+    assert.ok(!ctxIvaMixto.handoff)
+    assert.match(rIvaMixto, /Sí, puede cancelar la base imponible en divisas.*16% del IVA en bolívares/i)
+  })
+
+  // 15) "No gracias, voy a pagar por punto" tras oferta divisas no cierra con dirección ("voy"), y elegir variante "En botella por litro" filtra limpio
+  const histNoPunto = [
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Shell (galón) = 48\n-Shell = 50\n\nOferta válida por 12 horas.\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?' },
+    { message_type: 0, content: 'No gracias, voy a pagar por punto' },
+  ]
+  const rNoPunto1 = await responder(histNoPunto, { conversationId: 1088, tienda: 'maracay', marca: 'CM Maracay' })
+  histNoPunto.push(
+    { message_type: 1, content: rNoPunto1 },
+    { message_type: 0, content: 'Shell' },
+  )
+  const rNoPunto2 = await responder(histNoPunto, { conversationId: 1088, tienda: 'maracay', marca: 'CM Maracay' })
+  histNoPunto.push(
+    { message_type: 1, content: rNoPunto2 },
+    { message_type: 0, content: 'Corsa 2004' },
+    { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su CHEVROLET CORSA (2004) - ML-3387 en las siguientes marcas ✅\n\n-FC\n-MILLARD\n\nSi desea marca Millard debe cancelar 2 adicionales.' },
+    { message_type: 0, content: 'Con Millard' },
+  )
+  const rNoPunto3 = await responder(histNoPunto, { conversationId: 1088, tienda: 'maracay', marca: 'CM Maracay' })
+  histNoPunto.push({ message_type: 1, content: rNoPunto3 }, { message_type: 0, content: 'En botella por litro' })
+  const rNoPunto4 = await responder(histNoPunto, { conversationId: 1088, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceites: "No gracias, voy a pagar por punto" invita a elegir opción y "En botella por litro" filtra a litro sin galón (50+2=52)', () => {
+    assert.match(rNoPunto1, /cuál opción le interesa/i)
+    assert.doesNotMatch(rNoPunto1, /La Barraca|le esperamos/i)
+    assert.match(rNoPunto2, /Shell/i)
+    assert.match(rNoPunto2, /Monto en Bs/i)
+    assert.match(rNoPunto4, /-Shell = 52\b/)
+    assert.doesNotMatch(rNoPunto4, /Shell \(galón\)/i)
+    assert.match(rNoPunto4, /CON FILTRO MILLARD/i)
+  })
+
+  // 16) "Y aceite hidraulico para direccion?" no adjunta dirección física de la tienda
+  const rHidDir = await responder([
+    { message_type: 0, content: 'Y aceite hidraulico para direccion?' },
+  ], { conversationId: 1089, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceites: "aceite hidraulico para direccion" lista ATF-3 sin anexar dirección física de la tienda', () => {
+    assert.match(rHidDir, /ATF-3/)
+    assert.doesNotMatch(rHidDir, /La Barraca|maps\.app\.goo\.gl/i)
+  })
+
+  // 17) Baterías: resetea sinChatarra al cambiar de vehículo (aun con link catalogo.html) + extrae "grupo 42" directo + resuelve Daihatsu Terios -> TOYOTA TERIOS + año solo ("carro año 2014") + Cherokee -> Grand Cherokee
+  const estBatCambio = construirEstadoBaterias([
+    { message_type: 0, content: 'Batería para Aveo 2012' },
+    { message_type: 1, content: '🔋BATERIAS PARA AVEO LT (2012) NUEVAS🔋\n\n🔋 800 AMP\n🔴Aokly 22M = 84\n\nSin chatarra + 12\n\nOferta válida por 12 horas\n---\nMira estas opciones 👉 https://cmvenezuela.com/catalogo.html?ciudad=maracay&cat=baterias&vm=CHEVROLET&vd=AVEO+LT&va=2012' },
+    { message_type: 0, content: 'Cuánto sale la Aokly en divisas sin entregar chatarra?' },
+    { message_type: 1, content: '🔋 800 AMP PARA AVEO LT (2012)\n\nMARCA: Aokly\n\nPrecio = 83 (oferta para pagos en divisas)\nSin entregar chatarra (+10 incluido)\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Y batería para Toyota Corolla 2014?' },
+    { message_type: 1, content: '🔋BATERIAS PARA COROLLA (2014) NUEVAS🔋\n\n🔋 750 AMP\n🔵Duncan 22MR = 87\n\nSin chatarra + 12\n\nOferta válida por 12 horas\n---\nMira estas opciones 👉 https://cmvenezuela.com/catalogo.html?ciudad=maracay&cat=baterias&vm=TOYOTA&vd=COROLLA&va=2014' },
+    { message_type: 0, content: 'Cuánto sale la Duncan en divisas?' },
+  ])
+  const estCherokeeAGrand = construirEstadoBaterias([
+    { message_type: 0, content: 'Batería para Jeep Cherokee 2008' },
+    { message_type: 1, content: 'Para ese vehículo del año 2008 tenemos estas versiones: CHEROKEE, CHEROKEE KK. ¿Cuál versión específica tiene para confirmarle la batería exacta? 🔋' },
+    { message_type: 0, content: 'Y para una Grand Cherokee 2012?' },
+  ])
+  const rSoloAnioBat = await responder([
+    { message_type: 0, content: 'Necesito una batería para un carro año 2014' },
+  ], { conversationId: 1092, tienda: 'maracay', marca: 'CM Maracay' })
+  await api('POST', '/compatibilidad/items', { marca: 'TOYOTA', modelo: 'TERIOS', desde: 2006, hasta: 2015, grupo: 'GRUPO 24' })
+  await api('POST', '/baterias/items', { marca: 'Duncan', descripcion: '800 AMP', grupo: '42', usd: 80, usd_bs: 92, cm: 4, mc: 2, garantia: 18 })
+  const ctxGrp42 = { conversationId: 1090, tienda: 'maracay', marca: 'CM Maracay', listasCauchos: [], ultimoTextoCliente: 'Tienen batería grupo 42?' }
+  const rGrp42 = await ejecutar('buscar_baterias', { tienda: 'maracay' }, ctxGrp42)
+  const ctxTerios = { conversationId: 1091, tienda: 'maracay', marca: 'CM Maracay', listasCauchos: [], clienteDioAnio: true, ultimoTextoCliente: 'Batería para una Terios del 06' }
+  const rTerios = await ejecutar('buscar_baterias', { tienda: 'maracay', vehiculo_marca: 'Daihatsu', vehiculo_modelo: 'Terios', anio: 2006 }, ctxTerios)
+  const ctxRedirBat = { conversationId: 1093, tienda: 'maracay', marca: 'CM Maracay', listasCauchos: [], clienteDioAnio: false, mensajesBot: ['🔋 Si tenemos baterías disponibles, indiqueme:\n⚡¿Para qué vehículo la necesita?\n⚡ Año de su vehículo'], mensajesCliente: ['Buenas tienen baterías?', 'Para un Volkswagen Fox'], ultimoTextoCliente: 'Para un Volkswagen Fox' }
+  const rRedirBat = await ejecutar('buscar_filtros', { tienda: 'maracay', vehiculo_marca: 'Volkswagen', vehiculo_modelo: 'Fox' }, ctxRedirBat)
+  ok('estadoBaterias y buscar_baterias: resetea sinChatarra con link catalogo.html, no confunde Cherokee->Grand Cherokee, responde año solo 2014, redirige buscar_filtros->buscar_baterias en flujo 🔋, auto-extrae grupo 42 y resuelve Daihatsu Terios 2006', () => {
+    assert.equal(estBatCambio.sinChatarra, false)
+    assert.equal(estBatCambio.vehiculoModelo, 'COROLLA')
+    assert.equal(estCherokeeAGrand.cambioVersionEnTurno, false)
+    assert.equal(estCherokeeAGrand.versionesPendientes.length, 0)
+    assert.match(rSoloAnioBat, /¿Para qué marca y modelo de vehículo del año 2014 necesita la batería\? 🔋/)
+    assert.equal(rRedirBat.falta_anio_vehiculo, true)
+    assert.match(rGrp42.mensaje_lista_bs, /🔋BATERIAS GRUPO 42 NUEVAS🔋/)
+    assert.match(rTerios.mensaje_lista_bs, /🔋BATERIAS PARA TERIOS \(2006\) NUEVAS🔋/)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

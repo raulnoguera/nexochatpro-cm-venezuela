@@ -124,6 +124,19 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
     itemsBs: [],
     itemsDiv: [],
     esListaMultimarcaActiva: false,
+    cambioMarcaEnTurno: false,
+    cambioVarianteEnTurno: false,
+    cambioMonedaEnTurno: false,
+    cambioFacturaEnTurno: false,
+    cambioFiltroEnTurno: false,
+  }
+
+  const resetTurnFlags = () => {
+    estado.cambioMarcaEnTurno = false
+    estado.cambioVarianteEnTurno = false
+    estado.cambioMonedaEnTurno = false
+    estado.cambioFacturaEnTurno = false
+    estado.cambioFiltroEnTurno = false
   }
 
   let ultBotFueListaFiltros = false
@@ -225,6 +238,7 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
         }
       }
     } else if (m.message_type === 0) {
+      resetTurnFlags()
       // Si el cliente cambia de rubro (pide cauchos, baterías, bicicletas o alineación sin hablar de aceite/filtro), pausar estado de aceite
       const mencionaAceiteOFil = /\b(aceit\w*|lubricant\w*|filtr\w*|millard|viscosidad|\d{1,2}\s*w\s*-?\s*\d{2}|mineral|sint[eé]tic\w*|semisint[eé]tic\w*)\b/i.test(c)
       if (!mencionaAceiteOFil && OTRO_RUBRO_CLI.test(norm(c))) {
@@ -253,15 +267,17 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
 
       const pideBsCli = /\b(bs|bol[ií]vares|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)
       const pideDivCli = /\b(divisas?|d[oó]lares?|usd|zelle|binance|usdt)\b/i.test(c)
-      if (pideBsCli && !pideDivCli) estado.moneda = 'bs'
-      else if (pideDivCli && !pideBsCli) estado.moneda = 'divisas'
+      if (pideBsCli && !pideDivCli) { estado.moneda = 'bs'; estado.cambioMonedaEnTurno = true }
+      else if (pideDivCli && !pideBsCli) { estado.moneda = 'divisas'; estado.cambioMonedaEnTurno = true }
 
       if (!estado.activo) continue
 
       if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
         estado.conFactura = false
+        estado.cambioFacturaEnTurno = true
       } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|con\s+iva|m[aá]s\s+iva|sum[aá](?:le)?\s+el\s+iva)\b/i.test(c)) {
         estado.conFactura = true
+        estado.cambioFacturaEnTurno = true
       }
 
       const itemsAct = estado.moneda === 'divisas' && estado.itemsDiv.length ? estado.itemsDiv : (estado.itemsBs.length ? estado.itemsBs : estado.itemsDiv)
@@ -272,14 +288,16 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
         if (estado.marca && estado.marca !== mCli) estado.variante = null
         estado.marca = mCli
         estado.esListaMultimarcaActiva = false
+        estado.cambioMarcaEnTurno = true
       }
 
       const esPreguntaDif = /\b(diferencia|es\s+lo\s+mismo|cambia)\b/i.test(c)
       if (/\b(los\s+dos|ambos|las\s+dos(?:\s+opciones)?)\b/i.test(c)) {
         estado.variante = null
-      } else if (!esPreguntaDif && estado.marca && /\b(gal[oó]n|normal|litro|litros|botella)\b/i.test(c) && !/\b[4-8]\s*litros?\b/i.test(c)) {
-        if (/\bgal[oó]n\b/i.test(c)) estado.variante = 'galon'
-        else if (/\b(litro|litros|normal|botella)\b/i.test(c)) estado.variante = 'litro'
+        estado.cambioVarianteEnTurno = true
+      } else if (!esPreguntaDif && estado.marca && /\b(gal[oó]n|normal|litro|litros|botellas?)\b/i.test(c) && !/\b[4-8]\s*litros?\b/i.test(c)) {
+        if (/\bgal[oó]n\b/i.test(c)) { estado.variante = 'galon'; estado.cambioVarianteEnTurno = true }
+        else if (/\b(litro|litros|normal|botellas?)\b/i.test(c)) { estado.variante = 'litro'; estado.cambioVarianteEnTurno = true }
       }
 
       const mFilCli = c.match(/\b(millard|wix|fc|marussi|vega|qualid|xyaisin|keystone|a1)\b/i)
@@ -290,6 +308,7 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
         if (!esFcAmbiguo && estaDisponible && (pideExplicitoFiltro || ultBotFueListaFiltros || norm(mf) !== estado.marca)) {
           estado.filtroMarca = mf
           estado.filtroAdic = estado.adicPorMarca[norm(mf)] ?? (norm(mf) === 'millard' ? 2 : 0)
+          estado.cambioFiltroEnTurno = true
         }
       }
     }
@@ -839,6 +858,8 @@ export function construirEstadoBaterias(mensajes = []) {
   const resetSeleccion = () => {
     estado.marca = null
     estado.amperaje = null
+    estado.sinChatarra = false
+    estado.conFactura = false
     estado.opcionesDisponibles = []
     estado.chatarraBs = 0
     estado.chatarraDiv = 0
@@ -862,10 +883,18 @@ export function construirEstadoBaterias(mensajes = []) {
         const p = new URLSearchParams(um[1])
         if (p.get('cat') === 'baterias') {
           estado.activo = true
+          const vdUrl = p.get('vd'), vaUrl = p.get('va') ? Number(p.get('va')) : null, grpUrl = p.get('grupo')
+          if (
+            (vdUrl && estado.vehiculoModelo && norm(estado.vehiculoModelo) !== norm(vdUrl)) ||
+            (vaUrl && estado.anio && vaUrl !== estado.anio) ||
+            (grpUrl && estado.grupo && norm(estado.grupo) !== norm(grpUrl))
+          ) {
+            resetSeleccion()
+          }
           if (p.get('vm')) estado.vehiculoMarca = p.get('vm')
-          if (p.get('vd')) { estado.vehiculoModelo = p.get('vd'); estado.modeloExacto = true }
-          if (p.get('va')) estado.anio = Number(p.get('va'))
-          if (p.get('grupo')) estado.grupo = p.get('grupo')
+          if (vdUrl) { estado.vehiculoModelo = vdUrl; estado.modeloExacto = true }
+          if (vaUrl) estado.anio = vaUrl
+          if (grpUrl) estado.grupo = grpUrl
         }
       }
 
@@ -961,7 +990,7 @@ export function construirEstadoBaterias(mensajes = []) {
       }
     } else if (m.message_type === 0) {
       resetTurnFlags()
-      const mencionaBat = /\b(bateri\w*|acumulador\w*|chatarra|\d{3,4}\s*amp\w*|grupo\s*[0-9a-z]{2,6})\b/i.test(c)
+      const mencionaBat = /\b(bateri\w*|acumulador\w*|chatarra|\d{3,4}\s*amp\w*|grupo\s*[0-9a-z]{2,6})\b/i.test(norm(c))
       if (!mencionaBat && !estado.versionesPendientes.length && !estado.esperandoAnio && (TIENE_MEDIDA_CAUCHO.test(c) || OTRO_RUBRO_SIN_BAT_CLI.test(norm(c)))) {
         estado.activo = false
         continue
@@ -990,11 +1019,13 @@ export function construirEstadoBaterias(mensajes = []) {
         ? Number(mAnio4[1])
         : (mAnio2 ? ((Number(mAnio2[1]) >= 50 ? 1900 : 2000) + Number(mAnio2[1])) : null)
 
-      // Detectar si el cliente cambió a OTRO vehículo distinto del ya listado (ej. tras AVEO 2012 pregunta "Y batería para Corolla 2015?")
+      // Detectar si el cliente cambió a OTRO vehículo distinto del ya listado (ej. tras AVEO 2012 pregunta "Y batería para Corolla 2015?" o de Cherokee a Grand Cherokee)
       if (estado.vehiculoModelo && !estado.versionesPendientes.length) {
         const vehActualNorm = norm(`${estado.vehiculoMarca || ''} ${estado.vehiculoModelo}`)
-        const mOtroVeh = c.match(/\b(aveo|optra|corolla|spark|fiesta|corsa|hilux|fortuner|yaris|accent|elantra|tucson|explorer|ecosport|focus|fusion|lancer|signo|orinoco|centauro|arauca|turpial|camry|civic|accord|crv|rav4|prado|4runner|sentra|tiida|versa|rio|picanto|cerato|sportage|sorento|vitara|swift|celerio|d-?max|luv|blazer|tahoe|silverado|cruze|malibu|impala|cavalier|neon|caliber|cherokee|wrangler|ram|f-?150|f-?250|f-?350|super\s+duty|triton|ranger|ka|festiva|bronco|gol|fox|polo|jetta|clio|logan|symbol|megane|twingo|206|207|307|uno|palio|siena|terios|meru|autana|machito|burbuja|wagoneer|century|caprice|monza|chevette|getz|matrix|santa\s+fe|sonata|optima)\b/i)
-        const pideOtroModelo = mOtroVeh && !vehActualNorm.includes(norm(mOtroVeh[1]))
+        const mOtroVeh = c.match(/\b(grand?\s+cherokee|grand?\s+vitara|grand?\s+tiggo|grand?\s+tigger|grand?\s+blazer|grand?\s+caravan|grand?\s+wagoneer|aveo|optra|corolla|spark|fiesta|corsa|hilux|fortuner|yaris|accent|elantra|tucson|explorer|ecosport|focus|fusion|lancer|signo|orinoco|centauro|arauca|turpial|camry|civic|accord|crv|rav4|prado|4runner|sentra|tiida|versa|rio|picanto|cerato|sportage|sorento|vitara|swift|celerio|d-?max|luv|blazer|tahoe|silverado|cruze|malibu|impala|cavalier|neon|caliber|cherokee|wrangler|ram|f-?150|f-?250|f-?350|super\s+duty|triton|ranger|ka|festiva|bronco|gol|fox|polo|jetta|clio|logan|symbol|megane|twingo|206|207|307|uno|palio|siena|terios|meru|autana|machito|burbuja|wagoneer|century|caprice|monza|chevette|getz|matrix|santa\s+fe|sonata|optima)\b/i)
+        const cliPideGrand = /\bgran(?:d)?\s+(?:cherokee|vitara|tiggo|tigger|blazer|caravan|wagoneer)\b/i.test(c)
+        const cambioGrand = Boolean(mOtroVeh) && (cliPideGrand !== /\bgrand\b/i.test(vehActualNorm))
+        const pideOtroModelo = Boolean(mOtroVeh && (!vehActualNorm.includes(norm(mOtroVeh[1])) || cambioGrand))
         const pideOtroAnio = Boolean(anioDetectado && estado.anio && anioDetectado !== estado.anio && !estado.esperandoAnio)
         if (pideOtroModelo || pideOtroAnio) {
           estado.vehiculoMarca = null
@@ -1012,13 +1043,24 @@ export function construirEstadoBaterias(mensajes = []) {
       }
 
       if (estado.versionesPendientes.length) {
-        const verRes = resolverVersionPendiente(c, estado.versionesPendientes)
-        if (verRes) {
-          resetSeleccion()
-          estado.vehiculoModelo = verRes
-          estado.modeloExacto = true
+        const cliPideGrandVer = /\bgran(?:d)?\s+(?:cherokee|vitara|tiggo|tigger|blazer|caravan|wagoneer)\b/i.test(c)
+        const ningunaPendienteEsGrand = cliPideGrandVer && !estado.versionesPendientes.some(v => /\bgrand\b/i.test(v))
+        const cambioAnioDuranteVersion = Boolean(anioDetectado && estado.anio && anioDetectado !== estado.anio && !estado.esperandoAnio)
+        if (ningunaPendienteEsGrand || cambioAnioDuranteVersion) {
           estado.versionesPendientes = []
-          estado.cambioVersionEnTurno = true
+          estado.vehiculoMarca = null
+          estado.vehiculoModelo = null
+          estado.modeloExacto = false
+          resetSeleccion()
+        } else {
+          const verRes = resolverVersionPendiente(c, estado.versionesPendientes)
+          if (verRes) {
+            resetSeleccion()
+            estado.vehiculoModelo = verRes
+            estado.modeloExacto = true
+            estado.versionesPendientes = []
+            estado.cambioVersionEnTurno = true
+          }
         }
       }
 

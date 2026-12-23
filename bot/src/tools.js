@@ -917,7 +917,7 @@ function bloquePrecioCotizacion({ modo, montoUsd, refBs, tasaHoy, t, enLinea = f
   const sufCont = esMc ? ' al contado' : ''
   const uFin = fmtUsdIva((Number(montoUsd) || 0) * mult)
   const rFin = (Number(refBs) || 0) * mult
-  const etiqTasa = t?.moneda_bs === 'EUR' ? 'según la tasa BCV/€ de hoy' : 'según la tasa BCV de hoy'
+  const etiqTasa = t?.moneda_bs === 'EUR' ? 'según la tasa BCV/€ de hoy' : (esMc ? 'según la tasa dólar BCV de hoy' : 'según la tasa BCV de hoy')
   const lineaBs = tasaHoy?.rate > 0
     ? `${fmtBsHoy(rFin * tasaHoy.rate)} Bs ${etiqTasa}`
     : `Referencia ${fmtUsdIva(rFin)}${sufD} (${etiqTasa})`
@@ -1446,10 +1446,28 @@ export async function ejecutar(nombre, input, ctx) {
     const bat = nombre === 'buscar_baterias'
     if (bat && !ctx?.ultimoContextoBat && (input.vehiculo_marca || input.vehiculo_modelo)) {
       input = { ...input, amperaje: undefined, marca: undefined }
+      // Guardia anti-alucinación: nunca aceptar un vehiculo_modelo inventado por el LLM que el cliente jamás escribió en el chat
+      if (!input.modelo_exacto && input.vehiculo_modelo) {
+        const histCliBat = canonCompatBat([ctx?.ultimoTextoCliente, ...(Array.isArray(ctx?.mensajesCliente) ? ctx.mensajesCliente : [])].filter(Boolean).join(' '))
+        const toksModIn = canonCompatBat(input.vehiculo_modelo).split(' ').filter(tk => tk.length >= 2)
+        if (histCliBat && toksModIn.length && !toksModIn.some(tk => histCliBat.split(' ').some(w => w === tk || (tk.length >= 4 && (w.startsWith(tk) || tk.startsWith(w)))))) {
+          input = { ...input, vehiculo_marca: undefined, vehiculo_modelo: undefined }
+        }
+      }
     }
     if (bat && !input.amperaje && ctx?.ultimoTextoCliente) {
       const mAmp = String(ctx.ultimoTextoCliente).match(/\b(\d{3,4})\s*amp\w*\b/i)
       if (mAmp) input = { ...input, amperaje: Number(mAmp[1]) }
+    }
+    if (bat && !input.grupo && !input.vehiculo_modelo && ctx?.ultimoTextoCliente) {
+      const mGrp = String(ctx.ultimoTextoCliente).match(/\bgrupo\s+([0-9a-z]{2,6})\b/i)
+      if (mGrp) input = { ...input, grupo: mGrp[1].toUpperCase() }
+    }
+    if (bat && !input.anio && ctx?.clienteDioAnio && ctx?.ultimoTextoCliente) {
+      const mAn4 = String(ctx.ultimoTextoCliente).match(/\b(19[6-9]\d|20[0-2]\d)\b/)
+      const mAn2 = !mAn4 && String(ctx.ultimoTextoCliente).match(/\b(?:a[nñ]o|del?)\s+([6-9]\d|0\d|1\d|2[0-6])\b/i)
+      if (mAn4) input = { ...input, anio: Number(mAn4[1]) }
+      else if (mAn2) { const v2 = Number(mAn2[1]); input = { ...input, anio: (v2 >= 50 ? 1900 : 2000) + v2 } }
     }
     if (bat && (input.marca || input.amperaje) && ctx?.ultimoContextoBat) {
       const cb = ctx.ultimoContextoBat
@@ -1536,7 +1554,9 @@ export async function ejecutar(nombre, input, ctx) {
     if (anioNorm >= 0 && anioNorm < 100 && Number.isFinite(anioNorm) && input.anio !== '' && input.anio != null) {
       anioNorm = anioNorm >= 50 ? 1900 + anioNorm : 2000 + anioNorm
     } else if (!anioNorm && bat) {
-      if (ctx?.clienteDioAnio) {
+      if (ctx?.anioBateriaEstado) {
+        anioNorm = Number(ctx.anioBateriaEstado)
+      } else if (ctx?.clienteDioAnio) {
         const txtA = [ctx?.ultimoTextoCliente, ...(Array.isArray(ctx?.mensajesCliente) ? ctx.mensajesCliente.slice(-3) : [])].filter(Boolean).join(' ')
         const m4 = txtA.match(/\b(19[6-9]\d|20[0-2]\d)\b/)
         const m2 = !m4 && txtA.match(/\b([6-9]\d|0\d|1\d|2[0-6])\b/)
@@ -1555,6 +1575,9 @@ export async function ejecutar(nombre, input, ctx) {
       const pidioBase = /\b(NORMAL|SENCILL[OA]|BASIC[OA]|ESTANDAR|STANDARD|TRADICIONAL|CLASIC[OA])\b/i.test(rawMod)
       const qMar = canonCompatBat(input.vehiculo_marca)
       let qMod = canonCompatBat(rawMod.replace(/\b(NORMAL|SENCILL[OA]|BASIC[OA]|ESTANDAR|STANDARD|TRADICIONAL|CLASIC[OA])\b/gi, ' '))
+      if (!input.modelo_exacto && /\bgran(?:d)?\s+(?:cherokee|vitara|tiggo|tigger|blazer|caravan|wagoneer)\b/i.test(ctx?.ultimoTextoCliente || '') && !/\bGRAND\b/.test(qMod)) {
+        qMod = `GRAND ${qMod}`.trim()
+      }
       let toksMod = qMod.split(' ').filter(Boolean)
       if (toksMod.length > 1 && Array.isArray(ctx?.mensajesCliente) && ctx.mensajesCliente.length) {
         const histCli = canonCompatBat(ctx.mensajesCliente.join(' '))
@@ -1571,15 +1594,35 @@ export async function ejecutar(nombre, input, ctx) {
       })
       let filasSinAnio = buscarFilasCompat(toksMod)
       if (!filasSinAnio.length && toksMod.length > 1) {
-        const toksSinCil = rawMod.replace(/\b\d[.,]\d\b/g, ' ').replace(/\b(4x[24]|glx|gls|gl|lt|ls|ltz|lx|ex|dx|se|le|xli|gli|automatic[oa]?|sincronic[oa]?|mecanico|manual)\b/gi, ' ')
-        const toksLim = canonCompatBat(toksSinCil).split(' ').filter(Boolean)
+        const toksSinCil = canonCompatBat(rawMod.replace(/\b\d[.,]\d\b/g, ' '))
+          .replace(/\b(4X[24]|GLX|GLS|GL|LT|LS|LTZ|LX|EX|DX|SE|LE|XLI|GLI|AUTOMATICO|AUTOMATICA|SINCRONICO|SINCRONICA|MECANICO|MECANICA|MANUAL|TURBO)\b/g, ' ')
+        const toksLim = toksSinCil.split(' ').filter(Boolean)
         if (toksLim.length && toksLim.length < toksMod.length) {
           toksMod = toksLim
           qMod = toksLim.join(' ')
           filasSinAnio = buscarFilasCompat(toksMod)
         }
       }
-      if (toksMod.length && !toksMod.includes('GRAND')) {
+      // Si el modelo existe bajo otra marca aliada/comercial en la tabla (ej. Daihatsu Terios -> TOYOTA TERIOS, Daewoo/Suzuki -> CHEVROLET) o el LLM dedujo una marca que el cliente no escribió
+      if (!filasSinAnio.length && qMar && toksMod.length && !input.modelo_exacto) {
+        const MARCAS_EQUIV_BAT = { DAIHATSU: ['TOYOTA'], TOYOTA: ['DAIHATSU'], SUZUKI: ['CHEVROLET'], CHEVROLET: ['SUZUKI', 'DAEWOO', 'ISUZU'], DAEWOO: ['CHEVROLET'], ISUZU: ['CHEVROLET'], DODGE: ['CHRYSLER', 'JEEP'], CHRYSLER: ['DODGE', 'JEEP'] }
+        const cliEscribioMarca = canonCompatBat(ctx?.ultimoTextoCliente || '').split(' ').includes(qMar)
+        const marcasAlt = MARCAS_EQUIV_BAT[qMar] || []
+        const sinMarca = compatibilidad().filter(c => {
+          const marC = canonCompatBat(c.marca), modC = canonCompatBat(c.modelo), fullC = `${marC} ${modC}`.trim()
+          if (cliEscribioMarca && marcasAlt.length && !marcasAlt.includes(marC)) return false
+          return !cliEscribioMarca || marcasAlt.length
+            ? toksMod.every(tk => fullC.split(' ').some(w => w === tk || (tk.length >= 4 && w.startsWith(tk))))
+            : false
+        })
+        if (sinMarca.length && new Set(sinMarca.map(c => canonCompatBat(c.marca))).size === 1) {
+          filasSinAnio = sinMarca
+        }
+      }
+      if (toksMod.includes('GRAND')) {
+        const conGrand = filasSinAnio.filter(c => canonCompatBat(c.modelo).split(' ').includes('GRAND'))
+        if (conGrand.length) filasSinAnio = conGrand
+      } else if (toksMod.length && !toksMod.includes('GRAND')) {
         const sinGrand = filasSinAnio.filter(c => !canonCompatBat(c.modelo).split(' ').includes('GRAND'))
         if (sinGrand.length) filasSinAnio = sinGrand
       }
@@ -1959,6 +2002,16 @@ export async function ejecutar(nombre, input, ctx) {
   }
   if (nombre === 'buscar_filtros') {
     if (!tienda) return FALTA_TIENDA
+    const ultBotTxt = Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.length ? String(ctx.mensajesBot.at(-1) || '') : ''
+    const vieneDePreguntaBateria = /🔋/.test(ultBotTxt) && /Para qu[eé] veh[ií]culo la necesita|necesita la bater[ií]a|de qu[eé] a[nñ]o es tu veh[ií]culo|tenemos estas versiones:/i.test(ultBotTxt)
+    if (vieneDePreguntaBateria && !/\b(filtr\w*|aceit\w*|lubricant\w*|millard|wix)\b/i.test(ctx?.ultimoTextoCliente || '')) {
+      return ejecutar('buscar_baterias', {
+        tienda: input.tienda || tienda,
+        ...(input.vehiculo_marca ? { vehiculo_marca: input.vehiculo_marca } : {}),
+        ...(input.vehiculo_modelo ? { vehiculo_modelo: input.vehiculo_modelo } : {}),
+        ...(input.anio ? { anio: input.anio } : {}),
+      }, ctx)
+    }
     let r = filtros().filter(x => enCiudad(x, tienda))
     let compatFiltro = null
     if (input.vehiculo_marca || input.vehiculo_modelo) {
