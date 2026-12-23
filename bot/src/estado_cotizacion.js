@@ -123,6 +123,7 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
     listaDiv: null,
     itemsBs: [],
     itemsDiv: [],
+    esListaMultimarcaActiva: false,
   }
 
   let ultBotFueListaFiltros = false
@@ -180,8 +181,14 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
               estado.itemsBs = items
             }
           }
-          if (marcasUnicas.length === 1) estado.marca = marcasUnicas[0]
+          if (marcasUnicas.length === 1) {
+            estado.marca = marcasUnicas[0]
+            estado.esListaMultimarcaActiva = false
+          } else if (marcasUnicas.length > 1) {
+            estado.esListaMultimarcaActiva = true
+          }
         } else {
+          estado.esListaMultimarcaActiva = false
           const mConFil = c.match(/CON FILTRO\s+(MILLARD|WIX|FC|MARUSSI|VEGA|QUALID|XYAISIN|KEYSTONE|A1)\b/i)
           if (mConFil) {
             estado.filtroMarca = mConFil[1].toUpperCase()
@@ -197,6 +204,7 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
           if (mConf) {
             if (estado.marca && estado.marca !== mConf) estado.variante = null
             estado.marca = mConf
+            estado.esListaMultimarcaActiva = false
           }
         }
         if (/disponemos del aceite y del filtro para su|filtro de aceite disponible|marcas de filtro disponibles/i.test(c)) {
@@ -262,9 +270,13 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
       if (mCli && !(pideExplicitoFiltro && mCli === 'fc')) {
         if (estado.marca && estado.marca !== mCli) estado.variante = null
         estado.marca = mCli
+        estado.esListaMultimarcaActiva = false
       }
 
-      if (estado.marca && /\b(gal[oó]n|normal|litro|litros|botella)\b/i.test(c) && !/\b[4-8]\s*litros?\b/i.test(c)) {
+      const esPreguntaDif = /\b(diferencia|es\s+lo\s+mismo|cambia)\b/i.test(c)
+      if (/\b(los\s+dos|ambos|las\s+dos(?:\s+opciones)?)\b/i.test(c)) {
+        estado.variante = null
+      } else if (!esPreguntaDif && estado.marca && /\b(gal[oó]n|normal|litro|litros|botella)\b/i.test(c) && !/\b[4-8]\s*litros?\b/i.test(c)) {
         if (/\bgal[oó]n\b/i.test(c)) estado.variante = 'galon'
         else if (/\b(litro|litros|normal|botella)\b/i.test(c)) estado.variante = 'litro'
       }

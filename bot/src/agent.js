@@ -1156,7 +1156,7 @@ async function conversar(payload, ctx, acum) {
     const pideListaExp = /\blista\b/i.test(ultimoCliente.content || '')
     const ultAcNarrow = turnoBotPrevio.find(m => /🛢️/.test(m.content || ''))
     const marcasNarrow = ultAcNarrow ? [...new Set(String(ultAcNarrow.content || '').split('\n').filter(l => /^-[^=]+=\s*\d+/.test(l.trim())).map(l => l.trim().slice(1).split('=')[0].split('(')[0].trim()).filter(Boolean))] : []
-    if (marcasNarrow.length === 1 && !pideListaExp) {
+    if (!pideListaExp && ((marcasNarrow.length === 1) || (estadoAceite.activo && estadoAceite.marca && !estadoAceite.esListaMultimarcaActiva))) {
       if (estadoAceite.activo && estadoAceite.marca) {
         estadoAceite.moneda = 'divisas'
         const cotDivEst = await calcTotalComboAceite()
@@ -1209,7 +1209,8 @@ async function conversar(payload, ctx, acum) {
     const esAtf4 = /\batf\s*[-+]?\s*(?:4|iv)\b|\bdexron\s*[-+]?\s*(?:4|iv)\b/.test(nCaja)
     const esAtf3 = /\b(automatic\w*|hidraulic\w*|atf(?:\s*[-+]?\s*(?:3|iii))?|dexron(?:\s*[-+]?\s*(?:3|iii))?)\b/.test(nCaja)
     const esSinc = /\b(sincronic\w*|manual|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
-    const hablaDeCajaODir = /\b(caja|transmisi[oó]n|hidraulic\w*|direcci[oó]n\s+(?:automatic\w*|hidraulic\w*)|atf(?:\s*[-+]?\s*[34]|i{2,3}|iv)?|dexron|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
+    const yaHablabaCaja = mensajes.slice(-4).some(m => m.message_type === 1 && /ATF-[34]|80W-90|tipo de caja/i.test(m.content || ''))
+    const hablaDeCajaODir = /\b(caja|transmisi[oó]n|sincronic\w*|hidraulic\w*|direcci[oó]n\s+(?:automatic\w*|hidraulic\w*)|atf(?:\s*[-+]?\s*[34]|i{2,3}|iv)?|dexron|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja) || (yaHablabaCaja && (esAtf4 || esAtf3 || esSinc))
     const yaHablabaAceite = mensajes.slice(-4).some(m => m.message_type === 1 && /🛢️|aceite|tipo de caja/i.test(m.content || ''))
     const tieneAceiteCaja = /\b(aceit\w*|lubricant\w*)\b/.test(nCaja) || yaPregCaja || yaHablabaAceite || /\b(atf(?:\s*[-+]?\s*[34]|i{2,3}|iv)?|dexron|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
     if (tieneAceiteCaja && (hablaDeCajaODir || (yaPregCaja && (esAtf4 || esAtf3 || esSinc)))) {
