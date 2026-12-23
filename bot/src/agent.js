@@ -315,8 +315,8 @@ const nombreSede = ctx => (/master/i.test(ctx?.marca || '') ? 'MASTER CAUCHOS' :
 const bienvenida = ctx => `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\nTenemos variedad en cauchos, baterías y combos para cambio de aceite!\n\n¿En qué podemos ayudarte?`
 
 // Saludo sin rubro: se contesta con la bienvenida oficial sin llamar al modelo (más rápido y sin costo)
-const PALABRAS_SALUDO = new Set('hola holaa holaaa buenas buenos dias dia tardes noches saludos hey ola hello que tal como estan esta info informacion quisiera necesito quiero una un consulta ayuda por favor gracias amigo amigos disculpa disculpe permiso epa buen'.split(' '))
-const soloSaluda = texto => { const w = norm(texto).split(' ').filter(Boolean); return w.length > 0 && w.length <= 7 && w.every(x => PALABRAS_SALUDO.has(x)) }
+const PALABRAS_SALUDO = new Set('hola holaa holaaa buenas buenos dias dia tardes noches saludos hey ola hello que tal como estan esta info informacion quisiera necesito quiero una un consulta ayuda por favor gracias amigo amigos disculpa disculpe permiso epa buen prueba'.split(' '))
+const soloSaluda = texto => { const w = norm(String(texto || '').replace(/#prueba\b/gi, 'prueba')).split(' ').filter(Boolean); return w.length > 0 && w.length <= 7 && w.every(x => PALABRAS_SALUDO.has(x)) }
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim()
 
 const contexto = ctx => `Contexto de esta conversación:
@@ -341,7 +341,7 @@ export const esAbusoIA = texto => {
   if (!n) return false
   return PATRON_INYECCION.test(n) || PATRON_IA_GENERAL.test(n)
 }
-const respuestaSoloTienda = ctx => `En ${nombreSede(ctx)} solo podemos ayudarte con precios y disponibilidad de cauchos, baterías, aceites, bicicletas y servicios de taller 🚗. ¿Qué producto o servicio necesitas consultar?`
+const respuestaSoloTienda = ctx => `En ${nombreSede(ctx)} solo podemos ayudarte con precios y disponibilidad de cauchos, baterías, aceites${/master/i.test(ctx?.marca || '') ? ', bicicletas' : ''} y servicios de taller 🚗. ¿Qué producto o servicio necesitas consultar?`
 
 const MAX_HISTORIAL = 16
 const MAX_CHARS_MENSAJE = 700     // evita que peguen textos largos para resumir, traducir o inflar tokens de entrada
@@ -1472,13 +1472,31 @@ async function conversar(payload, ctx, acum) {
         .replace(/[.,!?¿¡🙌✨🔋]+/g, ' ')
         .replace(/\s+/g, ' ')
         .trim()
-      if (modBatLimpio.length >= 2) {
-        const anioUsar = anioBat0 || (respAPregVehBat ? estadoBaterias.anio : null)
-        const ctxVehBat = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, clienteDioAnio: Boolean(anioUsar), ultimoTextoCliente: txtTurnoCliente }
+      let modBatFinal = modBatLimpio
+      let anioFinalBat = anioBat0 || (respAPregVehBat ? estadoBaterias.anio : null)
+      if (modBatFinal.length < 2 && !respAPregVehBat && !estadoBaterias.vehiculoModelo && !estadoBaterias.versionesPendientes.length) {
+        const prevCliBat = mensajes.slice(-6).filter(m => m.message_type === 0 && m !== ultimoCliente).map(m => String(m.content || '').replace(/#prueba\b/gi, '').trim()).filter(Boolean)
+        for (const pTxt of [...prevCliBat].reverse()) {
+          if (TIENE_MEDIDA_CAUCHO.test(pTxt) || /\b(cauch\w*|aceit\w*|filtr\w*|biciclet\w*)\b/i.test(pTxt)) continue
+          let pClean = pTxt
+          const mPA4 = pClean.match(/\b(19[6-9]\d|20[0-2]\d)\b/)
+          if (mPA4) { if (!anioFinalBat) anioFinalBat = Number(mPA4[1]); pClean = pClean.replace(mPA4[0], ' ') }
+          const candPrev = pClean
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/\b(?:con|por|en|mediante)\s+cashea\b/gi, ' ')
+            .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|disculpa|disculpe|necesito|busco|quiero|quisiera|tienen|tiene|hay|precio\w*|cotiz\w*|cuanto|que|cual(?:es)?|sale|vale|cuesta|baterias?|acumulador\w*|para|de|del|mi|su|un|una|el|la|los|las|ese|esa|esos|esas|este|esta|estos|estas|otro|otra|mismo|misma|me|te|se|le|nos|les|carro|vehiculo|camioneta|auto|automovil|ano|modelo|marca|aqui|alla|por\s*favor|porfa|gracias|cashea|divisas?|dolares?|bolivares?|bs|ah|ok|si|no|claro|bueno|entonces|pero|como|con|por|en|al|lo|perdon|es|tambien|ahora|y|chatarra|entreg\w*|llev\w*|dej\w*|sin|viej\w*|usad\w*|danad\w*|anterior|mas|economic\w*|barat\w*|disponible\w*|factura|fiscal|iva|efectivo|pago|movil|transferencia|punto|contado|pa)\b/gi, ' ')
+            .replace(/[.,!?¿¡🙌✨🔋]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+          if (candPrev.length >= 2) { modBatFinal = candPrev; break }
+        }
+      }
+      if (modBatFinal.length >= 2) {
+        const ctxVehBat = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, clienteDioAnio: Boolean(anioFinalBat), ultimoTextoCliente: txtTurnoCliente }
         const rVehBat = await ejecutar('buscar_baterias', {
           tienda: ctx.tienda,
-          vehiculo_modelo: modBatLimpio,
-          ...(anioUsar ? { anio: anioUsar } : {}),
+          vehiculo_modelo: modBatFinal,
+          ...(anioFinalBat ? { anio: anioFinalBat } : {}),
         }, ctxVehBat).catch(() => null)
         if (ctxVehBat.listasCauchos?.length) {
           guardarUltimasListas(ctx.conversationId, ctxVehBat.listasCauchos)

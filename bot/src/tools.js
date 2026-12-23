@@ -362,6 +362,7 @@ const ALIAS_VEHICULO = [
   [/\bTRAILBLAZER\b/g, 'TRAIL BLAZER'], [/\bGRANDBLAZER\b/g, 'GRAND BLAZER'], [/\bGRANDVITARA\b/g, 'GRAND VITARA'],
   [/\bGRANDCHEROKEE\b/g, 'GRAND CHEROKEE'], [/\bGRANDTIGGO\b/g, 'GRAND TIGGO'], [/\bLANDCRUISER\b/g, 'LAND CRUISER'],
   [/\bMONTECARLO\b/g, 'MONTE CARLO'], [/\bSUPERDUTY\b/g, 'SUPER DUTY'],
+  [/\b(?:COROLLA\s+)?(?:AVILA|ARAYA|SAPITO|PANTALLITA|NEW\s+SENSATION)\b/g, 'COROLLA'],
 ]
 function canonVeh(s) {
   let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\([^)]*\)/g, ' ')

@@ -2372,5 +2372,24 @@ try {
     assert.doesNotMatch(rIvaEnBsCm, /BCV\/€/i)
   })
 
+  // 23) Chat Engel #10869 (23/12/2026): #prueba responde bienvenida oficial, "Necesito precio para un Toyota Ávila" -> "Quiero batería" conserva Toyota Ávila y pide solo el año, y "Toyota Ávila" año 86 resuelve TOYOTA COROLLA (1986)
+  await api('POST', '/compatibilidad/items', { marca: 'TOYOTA', modelo: 'COROLLA', desde: 1986, hasta: 2002, grupo: 'GRUPO 24' })
+  const rPruebaSal = await responder([{ message_type: 0, content: '#prueba' }], { conversationId: 1119, tienda: 'maracay', marca: 'CM Maracay' })
+  const rAvilaBat = await responder([
+    { message_type: 0, content: 'Necesito precio para un Toyota Ávila' },
+    { message_type: 1, content: 'Contamos con varios productos para tu Toyota Ávila. ¿Qué necesitas consultar?' },
+    { message_type: 0, content: 'Quiero batería' },
+  ], { conversationId: 1120, tienda: 'maracay', marca: 'CM Maracay' })
+  const rAvila86 = await responder([
+    { message_type: 0, content: 'Batería para Toyota Ávila del 86' },
+  ], { conversationId: 1121, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('chat Engel #10869: #prueba da bienvenida oficial, "Quiero batería" recuerda Toyota Ávila del mensaje previo y Toyota Ávila del 86 resuelve COROLLA (1986)', () => {
+    assert.match(rPruebaSal, /Tenemos variedad en cauchos, bater[ií]as y combos/i)
+    assert.doesNotMatch(rPruebaSal, /bicicletas/i)
+    assert.match(rAvilaBat, /a[nñ]o/i)
+    assert.doesNotMatch(rAvilaBat, /Para qu[eé] veh[ií]culo la necesita/i)
+    assert.match(rAvila86, /COROLLA \(1986\)/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
