@@ -10,6 +10,15 @@ const norm = s => String(s || '')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .toLowerCase().replace(/\s+/g, ' ').trim()
 
+// Evita que preguntas aclaratorias o de política muten banderas de cobro (moneda / +16% IVA)
+const esPreguntaPoliticaMoneda = c =>
+  (/\biva\b/i.test(c) && /\b(bol[ií]vares|bs|pago\s*m[oó]vil)\b/i.test(c)) ||
+  (/\b(aceptan|reciben|tienen|trabajan\s+con|manejan)\b/i.test(c) && !/\b(cu[aá]nto|precio|queda|sale|ser[ií]a|dame|quiero|cotiz\w*)\b/i.test(c))
+
+const esPreguntaPoliticaFactura = c =>
+  /\b(incluye\w*|entregan|dan|emiten|manejan|trabajan\s+con|c[oó]mo\s+es\s+lo\s+de)\b/i.test(c) &&
+  !/\b(cu[aá]nto|precio|queda|sale|ser[ií]a|dame|quiero|necesito|cotiz\w*|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva)\b/i.test(c)
+
 const dist1 = (a, b) => {
   if (!a || !b || Math.abs(a.length - b.length) > 1) return false
   if (a.length === b.length) {
@@ -291,19 +300,23 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
       if (cambioCli.base) estado.base = cambioCli.base
       if (cambioCli.litros) estado.presentacion = cambioCli.litros
 
-      const pideBsCli = /\b(bs|bol[ií]vares|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)
-      const pideDivCli = /\b(divisas?|d[oó]lares?|usd|zelle|binance|usdt)\b/i.test(c)
-      if (pideBsCli && !pideDivCli) { estado.moneda = 'bs'; estado.cambioMonedaEnTurno = true }
-      else if (pideDivCli && !pideBsCli) { estado.moneda = 'divisas'; estado.cambioMonedaEnTurno = true }
+      if (!esPreguntaPoliticaMoneda(c)) {
+        const pideBsCli = /\b(bs|bol[ií]vares|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)
+        const pideDivCli = /\b(divisas?|d[oó]lares?|usd|zelle|binance|usdt)\b/i.test(c)
+        if (pideBsCli && !pideDivCli) { estado.moneda = 'bs'; estado.cambioMonedaEnTurno = true }
+        else if (pideDivCli && !pideBsCli) { estado.moneda = 'divisas'; estado.cambioMonedaEnTurno = true }
+      }
 
       if (!estado.activo) continue
 
-      if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
-        estado.conFactura = false
-        estado.cambioFacturaEnTurno = true
-      } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
-        estado.conFactura = true
-        estado.cambioFacturaEnTurno = true
+      if (!esPreguntaPoliticaFactura(c)) {
+        if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
+          estado.conFactura = false
+          estado.cambioFacturaEnTurno = true
+        } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
+          estado.conFactura = true
+          estado.cambioFacturaEnTurno = true
+        }
       }
 
       const itemsAct = estado.moneda === 'divisas' && estado.itemsDiv.length ? estado.itemsDiv : (estado.itemsBs.length ? estado.itemsBs : estado.itemsDiv)
@@ -737,8 +750,7 @@ export function construirEstadoCauchos(mensajes = []) {
 
       if (!estado.activo) continue
 
-      const esIvaMixto = /\biva\b/i.test(c) && /\b(bol[ií]vares|bs)\b/i.test(c) && /\b(divisas?|d[oó]lares?|base)\b/i.test(c)
-      if (!esIvaMixto) {
+      if (!esPreguntaPoliticaMoneda(c)) {
         const pideBs = /\b(bs|bol[ií]vares|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)
         const pideDiv = /\$/.test(c) || /\b(divisas?|d[oó]lares?|usd|zelle|binance|usdt|efectivo)\b/i.test(c)
         const pideAmbos = (pideBs && pideDiv) || /\b(las\s+dos\s+monedas|ambas\s+monedas)\b/i.test(c)
@@ -747,12 +759,14 @@ export function construirEstadoCauchos(mensajes = []) {
         else if (pideDiv && !pideBs) { estado.moneda = 'divisas'; estado.cambioMonedaEnTurno = true }
       }
 
-      if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
-        estado.conFactura = false
-        estado.cambioFacturaEnTurno = true
-      } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
-        estado.conFactura = true
-        estado.cambioFacturaEnTurno = true
+      if (!esPreguntaPoliticaFactura(c)) {
+        if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
+          estado.conFactura = false
+          estado.cambioFacturaEnTurno = true
+        } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
+          estado.conFactura = true
+          estado.cambioFacturaEnTurno = true
+        }
       }
 
       if (/\bcon\s+set\b/i.test(c) && !/\bsin\s+set\b/i.test(c)) {
@@ -1163,8 +1177,7 @@ export function construirEstadoBaterias(mensajes = []) {
         }
       }
 
-      const esIvaMixto = /\biva\b/i.test(c) && /\b(bol[ií]vares|bs)\b/i.test(c) && /\b(divisas?|d[oó]lares?|base)\b/i.test(c)
-      if (!esIvaMixto) {
+      if (!esPreguntaPoliticaMoneda(c)) {
         const pideBs = /\b(bs|bol[ií]vares|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)
         const pideDiv = /\$/.test(c) || /\b(divisas?|d[oó]lares?|usd|zelle|binance|usdt|efectivo)\b/i.test(c)
         const pideAmbos = (pideBs && pideDiv) || /\b(las\s+dos\s+monedas|ambas\s+monedas)\b/i.test(c)
@@ -1173,12 +1186,14 @@ export function construirEstadoBaterias(mensajes = []) {
         else if (pideDiv && !pideBs) { estado.moneda = 'divisas'; estado.cambioMonedaEnTurno = true }
       }
 
-      if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
-        estado.conFactura = false
-        estado.cambioFacturaEnTurno = true
-      } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
-        estado.conFactura = true
-        estado.cambioFacturaEnTurno = true
+      if (!esPreguntaPoliticaFactura(c)) {
+        if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
+          estado.conFactura = false
+          estado.cambioFacturaEnTurno = true
+        } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
+          estado.conFactura = true
+          estado.cambioFacturaEnTurno = true
+        }
       }
 
       const NOM_CHATARRA = '(?:chatarra|bater[ií]a\\s+(?:vieja|usada|anterior|da[nñ]ada))'
