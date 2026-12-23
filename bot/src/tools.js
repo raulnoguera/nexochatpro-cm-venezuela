@@ -362,11 +362,11 @@ const ALIAS_VEHICULO = [
   [/\bTRAILBLAZER\b/g, 'TRAIL BLAZER'], [/\bGRANDBLAZER\b/g, 'GRAND BLAZER'], [/\bGRANDVITARA\b/g, 'GRAND VITARA'],
   [/\bGRANDCHEROKEE\b/g, 'GRAND CHEROKEE'], [/\bGRANDTIGGO\b/g, 'GRAND TIGGO'], [/\bLANDCRUISER\b/g, 'LAND CRUISER'],
   [/\bMONTECARLO\b/g, 'MONTE CARLO'], [/\bSUPERDUTY\b/g, 'SUPER DUTY'],
-  [/\b(?:COROLLA\s+)?(?:AVILA|ARAYA|SAPITO|PANTALLITA|NEW\s+SENSATION)\b/g, 'COROLLA'],
 ]
 function canonVeh(s) {
   let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\([^)]*\)/g, ' ')
   for (const [re, rep] of ALIAS_VEHICULO) u = u.replace(re, rep)
+  u = u.replace(/\b(?:COROLLA\s+)?(?:AVILA|ARAYA|SAPITO|PANTALLITA|NEW\s+SENSATION)\b/g, 'COROLLA')
   u = u.replace(/\b(VEHICULOS?|CARROS?|AUTOS?|AUTOMOVIL(?:ES)?|COCHES?|CAMIONETAS?|DESCONOCID[OA]|PENDIENTE|GENERAL|CUALQUIER[A]?|NO\s+INDICA\w*|SIN\s+ESPECIFICAR|NONE|NULL)\b/g, ' ')
   return u.replace(/[^A-Z0-9]+/g, ' ').trim()
 }
@@ -1621,6 +1621,17 @@ export async function ejecutar(nombre, input, ctx) {
         return true
       })
       let filasSinAnio = buscarFilasCompat(toksMod)
+      // Fallback para apodos venezolanos de Corolla cuando no existe una fila explícita con ese apodo (ej. si la tabla tiene COROLLA AVILA entra directo arriba; si no, cae en COROLLA)
+      if (!filasSinAnio.length && /\b(AVILA|ARAYA|SAPITO|PANTALLITA|NEW\s+SENSATION)\b/.test(qMod)) {
+        if (/\bNEW\s+SENSATION\b/.test(qMod)) {
+          filasSinAnio = buscarFilasCompat(['COROLLA', 'SENSACION'])
+          if (filasSinAnio.length) { toksMod = ['COROLLA', 'SENSACION']; qMod = 'COROLLA SENSACION' }
+        }
+        if (!filasSinAnio.length) {
+          filasSinAnio = buscarFilasCompat(['COROLLA'])
+          if (filasSinAnio.length) { toksMod = ['COROLLA']; qMod = 'COROLLA' }
+        }
+      }
       const RE_SUBMODELO_BAT = /\b(4X[24]|GLX|GLS|GL|LT|LS|LTZ|LX|EX|DX|SE|LE|XLI|GLI|AUTOMATICO|AUTOMATICA|SINCRONICO|SINCRONICA|MECANICO|MECANICA|MANUAL|TURBO|POWER|MOVE|MAX|BALITA|SPEED|PLUS|ARAYA|SAPITO|PANTALLITA|SENSACION|EMOTION|EVOLUTION|ACTIVE|CONFORT|COMFORT|STYLE|SYNC|TITANIUM|DYNAMIC|COUPE|SEDAN|HATCHBACK|RANCHERA)\b/g
       if (!filasSinAnio.length && toksMod.length > 1) {
         const toksSinCil = canonCompatBat(rawMod.replace(/\b\d[.,]\d\b/g, ' ')).replace(RE_SUBMODELO_BAT, ' ')

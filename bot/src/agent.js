@@ -1547,14 +1547,14 @@ async function conversar(payload, ctx, acum) {
       if (respEstCau) return respEstCau
     }
   }
-  // Consulta completa de lista de combo de aceite (viscosidad + base + 4..8 Litros sin marca elegida ni otro rubro) -> buscar_aceites en 0 tokens
+  // Consulta completa de lista de aceite (viscosidad + base + 4..8 Litros o Litro suelto sin marca elegida ni otro rubro) -> buscar_aceites en 0 tokens
   if (
     ctx?.tienda && ultimoCliente &&
-    ctx.aceiteParcial?.viscosidad && ctx.aceiteParcial?.base && /^[4-8]\s*Litros$/i.test(ctx.aceiteParcial?.presentacion || '') &&
+    ctx.aceiteParcial?.viscosidad && ctx.aceiteParcial?.base && /^(?:[4-8]\s*Litros|Litro)$/i.test(ctx.aceiteParcial?.presentacion || '') &&
     !estadoAceite.marca && !estadoAceite.cambioMarcaEnTurno && !estadoAceite.marcaNoDisponiblePedida && !estadoAceite.vehiculoConfirmado &&
     !PALABRAS_ELECCION_O_SERVICIO.test(norm(txtTurnoCliente || '')) &&
     !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
-    !/\b(cauch\w*|llant\w*|bateri\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|paila|suelt\w*|por\s+litro|un\s+litro|1\s+litro|diferencia|incluye\w*\s+iva|correo|zelle|binance|pdf|empresa)\b/i.test(txtTurnoCliente || '') &&
+    !/\b(cauch\w*|llant\w*|bateri\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|paila|diferencia|incluye\w*\s+iva|correo|zelle|binance|pdf|empresa)\b/i.test(txtTurnoCliente || '') &&
     (/\b(aceit\w*|combo|cambio|litros?|lts?|[4-8]|cuatro|cinco|seis|siete|ocho|\d{1,2}\s*w?\s*[-/ ]?\s*\d{2})\b/i.test(txtTurnoCliente || ''))
   ) {
     const tipoCombo0 = `${ctx.aceiteParcial.viscosidad} ${ctx.aceiteParcial.base}`
@@ -1724,6 +1724,21 @@ async function conversar(payload, ctx, acum) {
         if (respTot) return respTot
       }
       return `¡Perfecto! Queda anotado su combo con filtro ${elegidaFil} (incluido en el combo sin costo adicional) 🙌\n\nAtendemos por orden de llegada. ¿Desea nuestra dirección y horario o consultar el total en bolívares?`
+    }
+  }
+  // Selección directa de marca de aceite tras lista de combo (ej. "Quiero el Valvoline, tiene filtro millard?") sin haber confirmado vehículo -> cotiza la marca y pide marca, modelo y año para el filtro en 0 tokens
+  if (
+    ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && estadoAceite.cambioMarcaEnTurno &&
+    !estadoAceite.vehiculoConfirmado && !estadoAceite.marcaNoDisponiblePedida &&
+    /^[4-8]\s*Litros$/i.test(estadoAceite.presentacion || '') &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    !/\b(19[6-9]\d|20[0-2]\d)\b/.test(txtTurnoCliente || '') &&
+    !/\b(cauch\w*|bateri\w*|biciclet\w*|alinea\w*|balance\w*|montur\w*|horari\w*|direcci[oó]n|ubicaci[oó]n|cashea|inicial|cuotas?|nivel\s*\d)\b/i.test(txtTurnoCliente || '')
+  ) {
+    const respSelAc = await calcTotalComboAceite()
+    if (respSelAc) {
+      const pregVehSel = '\n---\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌'
+      return /veh[ií]culo y año/i.test(respSelAc) ? respSelAc : `${respSelAc}${pregVehSel}`
     }
   }
   // Elección o cambio de presentación ("Galón" / "Litro" / "Normal" / "En botella por litro") sobre marca de aceite activa -> recalcular total en 0 tokens desde estadoAceite
