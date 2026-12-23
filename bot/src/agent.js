@@ -855,6 +855,9 @@ async function conversar(payload, ctx, acum) {
     if (esConsultaMetodoPago && !TIENE_MEDIDA_CAUCHO.test(txtM) && !tieneProductoDiv && /\b(zelle|binance|efectivo|divisas?)\b/i.test(txtM) && !/\b(correo|datos?|cuenta|id|n[uú]mero|tel[eé]fono|wallet|billetera|p[aá]same|env[ií]ame|iva)\b/i.test(txtM)) {
       return 'Sí, para pagos en divisas aceptamos efectivo en tienda, Zelle y Binance (USDT) 🙌'
     }
+    if (!TIENE_MEDIDA_CAUCHO.test(txtM) && !tieneProductoDiv && /\b(punto\s+de\s+venta|pago\s*m[oó]vil|transferencia\w*|d[eé]bito)\b/i.test(txtM) && /\b(tienen|aceptan|reciben|manejan|trabajan\s+con|puedo\s+pagar)\b/i.test(txtM) && !/\b(cu[aá]nto|total|precio\w*|monto|datos?|correo|n[uú]mero|tel[eé]fono|p[aá]same|env[ií]ame|iva)\b/i.test(txtM)) {
+      return 'Sí, contamos con punto de venta en tienda (tarjetas de débito y crédito nacionales e internacionales), Pago Móvil y transferencias en bolívares 🙌'
+    }
     const pideComprarDivisas = !TIENE_MEDIDA_CAUCHO.test(txtM) && !tieneProductoDiv && (
       /\b(venden\s+(?:divisas?|d[o\u00f3]lares?|euros?|usdt|efectivo|verdes)|venta\s+de\s+(?:divisas?|d[o\u00f3]lares?)|(?:quiero|necesito|deseo|puedo)\s+comprar\s+(?:\d+\s*)?(?:divisas?|d[o\u00f3]lares?|euros?|usdt|verdes|\$)|comprar\s+(?:divisas?|d[o\u00f3]lares?|euros?|usdt)|(?:cambiar|cambio)\s+(?:de\s+)?(?:bol[ií]vares?|bs)\s+(?:a|por)\s+(?:divisas?|d[o\u00f3]lares?|euros?|usdt|efectivo))\b/i.test(txtM)
     )
@@ -1449,13 +1452,17 @@ async function conversar(payload, ctx, acum) {
       }
       if (ctxGrpBat.mensajeTotalCauchos) return ctxGrpBat.mensajeTotalCauchos
     }
+    // Consulta directa sobre si la instalación de la batería es gratis / tiene costo adicional (0 tokens)
+    if (/\bbater[ií]a\w*\b/i.test(txtTurnoCliente || '') && /\b(instalaci[oó]n|instalan|colocaci[oó]n|colocan|montan|montaje)\b/i.test(txtTurnoCliente || '') && /\b(gratis|incluida|incluido|costo|cobran|adicional|aparte|cu[aá]nto)\b/i.test(txtTurnoCliente || '')) {
+      return 'La instalación de la batería es totalmente gratis en nuestra tienda 🙌'
+    }
     // Consulta directa de batería con vehículo explícito (ej. "Batería para Toyota 4Runner 2016", "Batería para Honda CRV 2007" o respuesta a "¿Para qué marca y modelo... necesita la batería?") -> 0 tokens
     const respAPregVehBat = turnoBotPrevio.some(m => /Para qu[eé] (?:marca y modelo de )?veh[ií]culo[\s\S]{0,50}necesita la bater[ií]a/i.test(m.content || ''))
     if (
       !estadoBaterias.marca && !estadoBaterias.amperaje && !estadoBaterias.grupo && !estadoBaterias.cambioVersionEnTurno &&
       (/\b(bater[ií]as?|acumulador\w*)\b/i.test(txtTurnoCliente || '') || respAPregVehBat) &&
       !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
-      !/\b(cauch\w*|aceit\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|borne\w*|garant[ií]a|reclam\w*|zelle|binance|correo)\b/i.test(txtTurnoCliente || '')
+      !/\b(cauch\w*|aceit\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|borne\w*|garant[ií]a|reclam\w*|zelle|binance|correo|instalaci[oó]n|instalan|costo\s+adicional|punto\s+de\s+venta|tarjeta|factura|iva|env[ií]o|delivery|horario|direcci[oó]n|ubicaci[oó]n)\b/i.test(txtTurnoCliente || '')
     ) {
       let anioBat0 = null
       let txtVehB = String(txtTurnoCliente || '').trim()
@@ -1764,6 +1771,20 @@ async function conversar(payload, ctx, acum) {
   if (ctx?.tienda && ultimoCliente && /\biva\b/i.test(txtTurnoCliente || '') && /\b(bol[ií]vares|bs|pago\s*m[oó]vil)\b/i.test(txtTurnoCliente || '') && /\b(divisas?|d[oó]lares?|efectivo|zelle|binance|base(?:\s+imponible)?|puedo|se\s+puede|aceptan|reciben)\b/i.test(txtTurnoCliente || '')) {
     return 'Sí, puede cancelar la base imponible en divisas (efectivo, Zelle o Binance) y pagar el 16% del IVA en bolívares a la tasa oficial dólar BCV del día 🙌'
   }
+  // Pregunta directa sobre qué incluye el combo de cambio de aceite (0 tokens)
+  if (ctx?.tienda && ultimoCliente && /\bqu[eé]\s+incluye\b/i.test(txtTurnoCliente || '') && /\b(combo|cambio\s+de\s+aceite|aceite)\b/i.test(txtTurnoCliente || '') && !/\b(cauch\w*|bateri\w*|cup[oó]n)\b/i.test(txtTurnoCliente || '')) {
+    const esPrimIncAc = !mensajes.some(m => m.message_type === 1)
+    const prefIncAc = esPrimIncAc ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+    return `${prefIncAc}Nuestros combos promocionales de 4, 5, 6, 7 y 8 litros incluyen el aceite, el filtro de aceite y el servicio de cambio totalmente gratis en tienda 🔥\n\n¿Qué viscosidad necesita, si lo busca sintético, semi sintético o mineral, y de cuántos litros?`
+  }
+  // Pregunta de política sobre IVA o factura fiscal ("¿Entregan factura fiscal?", "¿Los precios incluyen IVA?") -> 0 tokens, conciso, sin activar conFactura
+  if (
+    ctx?.tienda && ultimoCliente &&
+    (/\b(entregan|dan|emiten|incluye\w*|lleva\w*|tienen)\b[\s\S]{0,30}\b(iva|factura(?:\s+fiscal)?)\b|\b(iva|factura(?:\s+fiscal)?)\b[\s\S]{0,20}\b(incluido|incluida|aparte)\b/i.test(txtTurnoCliente || '')) &&
+    !/\b(cu[aá]nto|total|precio\s+con|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|en\s+(?:bs|bol[ií]vares|divisas?))\b/i.test(txtTurnoCliente || '')
+  ) {
+    return 'Los precios publicados no incluyen IVA. Entregamos nota de entrega; si desea factura fiscal, debe cancelar el IVA correspondiente (16%) 🙌'
+  }
   // Cliente dice "Con factura" / "Con factura fiscal" tras recibir una lista multimarca sin haber elegido marca aún (0 tokens, conciso: no menciona pago mixto divisas+Bs ni enlace inexistente)
   if (
     ctx?.tienda && ultimoCliente &&
@@ -1940,7 +1961,7 @@ async function conversar(payload, ctx, acum) {
         return `Se ha asignado tu consulta a un asesor, quien te responderá dentro de nuestro horario laboral 🙌\n\n🕒 Horario de atención:\n${ctx.fueraDeHorarioHandoff}`
       }
       const ultPideAceite = /\b(aceit\w*|lubricant\w*|cambio|combo|viscosidad|litro\w*|galon|paila|sintetic\w*|mineral\w*)\b/i.test(norm(ctx?.ultimoTextoCliente || '')) && !/\b(caja|transmisi[oó]n|autom[aá]tic\w*|sincr[oó]nic\w*|hidr[aá]ulic\w*|atf|dexron|80\s*w?\s*[-/]?\s*90)\b/i.test(norm(ctx?.ultimoTextoCliente || ''))
-      const preguntaDifAceite = /\b(diferencia|entre|galon\s+y|vs)\b/i.test(norm(ctx?.ultimoTextoCliente || ''))
+      const preguntaDifAceite = /\b(diferencia|entre|galon\s+y|vs|que\s+incluye|incluye\s+el\s+combo)\b/i.test(norm(ctx?.ultimoTextoCliente || ''))
       if (!ctx?.listasCauchos?.length && ultPideAceite && !preguntaDifAceite && (/combos promocionales/i.test(texto) || (/\bviscosidad\b/i.test(texto) && !ctx?.clienteDioViscosidadAceite && !ctx?.clienteDioBaseAceite && !ctx?.clienteDioPresentacionAceite)) && !/\b(sint[eé]tico|semi|mineral|\d{1,2}\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)\d{2})\b/i.test(ctx?.ultimoTextoCliente || '')) {
         const esPrimero = !mensajes.some(m => m.message_type === 1)
         return (esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + PROTOCOLO_ACEITE

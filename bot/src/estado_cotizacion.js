@@ -710,6 +710,9 @@ export function construirEstadoCauchos(mensajes = []) {
           estado.esListaMultimarcaActiva = true
         } else {
           estado.esListaMultimarcaActiva = false
+          if (marcasLin.length === 1 && !/Monto total|Total monto/i.test(c)) {
+            estado.marcasDisponibles = [marcasLin[0]]
+          }
           const mMar = c.match(/MARCA:\s*([^\n]+)/i)
           if (mMar) estado.marca = limpiarEtiquetaMarcaCaucho(mMar[1])
           else if (marcasLin.length === 1) estado.marca = marcasLin[0]

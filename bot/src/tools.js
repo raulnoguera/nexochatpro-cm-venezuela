@@ -1294,7 +1294,12 @@ export async function ejecutar(nombre, input, ctx) {
         ctx.enlace = null
         ctx.mensajeTotalCauchos = bloqueAlternativas ? `${avisoDisp}\n---\n${bloqueAlternativas}` : avisoDisp
       }
-    } else if ((input.marca || input.codigo) && cantCauchos && disp.some(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida) && disp.filter(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida).length > 1 && ctx) {
+    } else if ((input.marca || input.codigo) && cantCauchos && disp.length > 1 && disp.every(x => x.stock_insuficiente_para_cantidad) && ctx) {
+      const qSol = disp[0].stock_insuficiente_para_cantidad.cantidad_solicitada
+      const detStock = disp.map(u => `-${nom(u)}: ${u.stock_insuficiente_para_cantidad.disponibles === 1 ? 'queda 1 unidad' : `quedan ${u.stock_insuficiente_para_cantidad.disponibles} unidades`}`).join('\n')
+      ctx.enlace = null
+      ctx.mensajeTotalCauchos = `No contamos con las ${qSol} unidades de ${nomBase(disp[0])} (${fmtMedSlash(disp[0].medida)}) en un mismo modelo; por los momentos disponemos de:\n\n${detStock}\n\nSi desea, puede llevar las unidades disponibles o combinar con otra marca de la lista 🙌`
+    } else if ((input.marca || input.codigo) && cantCauchos && disp.some(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida) && disp.filter(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida).length >= 1 && ctx) {
       const dispCant = disp.filter(x => x.disponibilidad_cantidad === 'confirmada' || x.cantidad_impar_no_permitida)
       const q = Math.floor(Number(cantCauchos))
       const tasaHoy = await tasaPara(t.moneda_bs)
