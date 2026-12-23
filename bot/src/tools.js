@@ -836,6 +836,7 @@ function canonCompatBat(s) {
 
 function canonTokensTipoAceite(s) {
   let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+  u = u.replace(/\b2\s*T\b/g, '2 TIEMPOS').replace(/\b4\s*T\b/g, '4 TIEMPOS')
   u = u.replace(/\bHIDAULIC([OA])\b/g, 'HIDRAULIC$1')
   u = u.replace(/\bSEMI\s*[-]?\s*SINTETICO\b/g, 'SEMISINTETICO')
   u = u.replace(/\bFULL\s*[-]?\s*SINTETICO\b/g, 'FULL SINTETICO')

@@ -1459,10 +1459,11 @@ async function conversar(payload, ctx, acum) {
         txtVehB = txtVehB.replace(mA4B[0], ' ')
       } else {
         const mA2B = txtVehB.match(/(?:\b(?:del?|a[nñ]o)\s+)([6-9]\d|0\d|1\d|2[0-6])\b/i)
+          || txtVehB.match(/\b(?!grupo\b|rin\b|rings?\b|cil\w*\b|amp\w*\b|precio\b|son\b|en\b|de\b|del\b|a[nñ]o\b)[a-záéíóúñ]{3,}\s+([6-9]\d|0\d|1\d|2[0-6])(?=\s*(?:$|[.,!?]))/i)
         if (mA2B) {
           const n2B = Number(mA2B[1])
           anioBat0 = n2B >= 50 ? 1900 + n2B : 2000 + n2B
-          txtVehB = txtVehB.replace(mA2B[0], ' ')
+          txtVehB = txtVehB.replace(new RegExp(`\\b(?:(?:del?|a[nñ]o)\\s+)?${mA2B[1]}\\b`, 'i'), ' ')
         }
       }
       const modBatLimpio = txtVehB
