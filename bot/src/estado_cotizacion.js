@@ -142,7 +142,8 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
       if (/🛢️/.test(c)) {
         estado.activo = true
         const esAjustada = /CON FILTRO\s+|Con factura fiscal/i.test(c)
-        const esDiv = /OFERTA EXCLUSIVA|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) && !/Monto en Bs|Precio en Bs|seg[uú]n la tasa BCV/i.test(c)
+        const tienePieBs = /Monto en Bs|Precio en Bs|seg[uú]n la tasa BCV|Para con el tipo de cambio|Para pagos en bol[ií]vares/i.test(c)
+        const esDiv = !tienePieBs && (/OFERTA EXCLUSIVA|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) || estado.moneda === 'divisas')
         const mPresLitros = c.match(/\b([4-8]\s*Litros)\b/i)
         const mPres = mPresLitros || c.match(/\b(Litro|Gal[oó]n|Paila)\b/i)
         const mCab = c.match(/🛢️\s*([^\n(]+)/)
@@ -250,12 +251,12 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
       if (cambioCli.base) estado.base = cambioCli.base
       if (cambioCli.litros) estado.presentacion = cambioCli.litros
 
-      if (!estado.activo) continue
-
       const pideBsCli = /\b(bs|bol[ií]vares|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)
       const pideDivCli = /\b(divisas?|d[oó]lares?|usd|zelle|binance|usdt)\b/i.test(c)
       if (pideBsCli && !pideDivCli) estado.moneda = 'bs'
       else if (pideDivCli && !pideBsCli) estado.moneda = 'divisas'
+
+      if (!estado.activo) continue
 
       if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
         estado.conFactura = false
