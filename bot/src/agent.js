@@ -1354,7 +1354,8 @@ async function conversar(payload, ctx, acum) {
       }
     }
     const modeloLimpio = txtSinAnio
-      .replace(/\b(para\s+un[oa]?|para\s+mi|es\s+un[oa]?|tengo\s+un[oa]?|veh[ií]culo|carro|camioneta|a[nñ]o|del|de|el|la|un|una)\b/gi, ' ')
+      .replace(/^\s*(?:hola|buenas|amigo|disculpa|mira|oye)?[,\s]*(?:es|ser[ií]a|son|tengo|tenemos|llevo|uso)?\s*(?:para|de)?\s*(?:mi|su|un|una|el|la)?\s*/i, '')
+      .replace(/\b(para|mi|su|tengo|veh[ií]culo|carro|camioneta|auto|a[nñ]o|del|de|el|la|un|una|por\s*favor|porfa|gracias)\b/gi, ' ')
       .replace(/[.,!?🙌✨🚗]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
