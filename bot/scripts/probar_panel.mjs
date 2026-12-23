@@ -1994,10 +1994,10 @@ try {
   })
 
   // 7) buscar_cauchos detecta marca + cantidad en primer mensaje aunque el LLM pase solo medida
-  const ctxCau1 = { tienda: 'maracay', marca: 'CM Maracay', ultimoTextoCliente: 'Necesito 2 cauchos 165/70/13 marca Firestone', listasCauchos: [], mensajeTotalCauchos: null }
-  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '165/70/13' }, ctxCau1)
-  ok('buscar_cauchos: detecta marca y cantidad en primer mensaje ("2 cauchos 165/70/13 marca Firestone")', () => {
-    assert.match(ctxCau1.mensajeTotalCauchos || '', /Firestone/i)
+  const ctxCau1 = { tienda: 'maracay', marca: 'CM Maracay', ultimoTextoCliente: 'Necesito 2 cauchos 165/65/13 marca Sportrak SP716', listasCauchos: [], mensajeTotalCauchos: null }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '165/65/13' }, ctxCau1)
+  ok('buscar_cauchos: detecta marca y cantidad en primer mensaje ("2 cauchos 165/65/13 marca Sportrak SP716")', () => {
+    assert.match(ctxCau1.mensajeTotalCauchos || '', /Sportrak SP716/i)
     assert.match(ctxCau1.mensajeTotalCauchos || '', /2 unidades|disponemos la cantidad requerida/i)
   })
 
