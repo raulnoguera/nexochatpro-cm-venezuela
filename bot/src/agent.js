@@ -469,7 +469,8 @@ export function quiereListaDivisas(textoCliente, mensajes = []) {
   const pideRepetirDiv = /\b(reenvi\w*|repite|repetir|otra vez|vuelve a enviar)\b/.test(n)
   if (!pideRepetirDiv && turnoBot.some(m => /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i.test(m.content || ''))) return false
   const ofrecioDivisas = turnoBot.some(m => /pagos\s+(?:en\s+)?divisas(?:\s+al\s+contado)?\?/i.test(m.content || ''))
-  if (/\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(n) && !/\bno\b/.test(n) && !/\b(bolivares?|bs)\b/.test(n) && !/\b\d+\s+(cauchos?|unidades?|litros?)\b/.test(n)) {
+  if (/\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(n) && !/\bno\b/.test(n) && !/\b(bolivares?|bs)\b/.test(n) && !/\b(\d+\s+(?:cauchos?|unidades?|litros?)|(?:un|el|ese|este)\s+par|(?:un|el|ese|este)\s+juego|juego\s+completo)\b/.test(n)) {
+    if (!/\blista\b/.test(n) && /\b(cuanto\s+(?:sale|salen|queda|quedan|cuesta|cuestan|vale|valen)|dos|tres|cuatro)\b/.test(n)) return false
     return ofrecioDivisas || turnoBot.some(m => /(?:🛞|🔋|🛢)/u.test(m.content || ''))
   }
   if (/\d/.test(txt) || /\b(no|bolivares?|bs|pago movil|punto)\b/.test(n) || !ofrecioDivisas) return false
@@ -546,7 +547,7 @@ const DICE_LISTA_SIN_TOOL = /(?:🛞|🔋|🛢)|(?:^|\n)\s*-[A-Za-zÁÉÍÓÚÑa
 const LISTA_MULTILINEA = /(?:^|\n)\s*(?:-[A-Za-zÁÉÍÓÚÑa-z0-9 ()./-]{2,35}=\s*\d+|🔋\s*\d{3,4}\s*AMP)/mu
 const sinMarkdown = s => String(s || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,4}\s+/gm, '')
 
-const SOLO_CANTIDAD_CAUCHOS = /^(?:(?:hola|buenas|amigo|ok|perfecto|fino|dale)[,\s]+)*(?:necesito|quiero|busco|ser[ií]an|son|dame|llevo|me llevo|para)?\s*([1-9]\d?|(?:un|el)\s+par|(?:un|el)\s+juego(?:\s+completo)?|juego\s+completo|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho)\s*(?:de\s+)?(?:cauchos?|unidades?|llantas?)?[.!?\s]*$/i
+const SOLO_CANTIDAD_CAUCHOS = /^(?:(?:hola|buenas|amigo|ok|perfecto|fino|dale|bueno)[,\s]+)*(?:necesito|quiero|busco|ser[ií]an|son|dame|llevo|me llevo|para)?\s*([1-9]\d?|(?:un|el|ese|este)\s+par|(?:un|el|ese|este)\s+juego(?:\s+completo)?|juego\s+completo|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho)\s*(?:de\s+)?(?:cauchos?|unidades?|llantas?)?[.!?\s]*$/i
 const aNumCantCaucho = s => {
   const n = String(s || '').toLowerCase().trim()
   if (/^\d+$/.test(n)) return Number(n)
@@ -630,9 +631,9 @@ function dioCantidadCauchosReal(texto, cantPrevMatch) {
     .replace(/\b\d+\s*(?:lonas?|pr|amp\w*|litros?|lts?|meses?|años?)\b/gi, ' ')
     .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
   if (tieneMedida) {
-    return /\b([2-9]|1\d|solo\s+1|solo\s+un[oa]?|un[oa]\s+sol[oa]|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|(?:un|el)\s+par|(?:un|el)\s+juego(?:\s+completo)?|juego\s+completo|dos|tres|cuatro|cinco|seis|siete|ocho|\d+\s*(?:unidades?|cauchos?|llantas?))\b/i.test(limpio)
+    return /\b([2-9]|1\d|solo\s+1|solo\s+un[oa]?|un[oa]\s+sol[oa]|ese\s+solo|esa\s+sola|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|(?:un|el|ese|este)\s+par|(?:un|el|ese|este)\s+juego(?:\s+completo)?|juego\s+completo|dos|tres|cuatro|cinco|seis|siete|ocho|\d+\s*(?:unidades?|cauchos?|llantas?))\b/i.test(limpio)
   }
-  return /\b([1-9]\d?|un\s+caucho|una\s+unidad|solo\s+un[oa]?|un[oa]\s+sol[oa]|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|(?:un|el)\s+par|(?:un|el)\s+juego(?:\s+completo)?|juego\s+completo|dos|tres|cuatro|cinco|seis|siete|ocho)\b/i.test(limpio) || /^\s*un[oa]\s*[.!?]*$/i.test(limpio)
+  return /\b([1-9]\d?|(?:un|ese|este)\s+caucho|(?:una|esa|esta)\s+unidad|solo\s+un[oa]?|un[oa]\s+sol[oa]|ese\s+solo|esa\s+sola|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|(?:un|el|ese|este)\s+par|(?:un|el|ese|este)\s+juego(?:\s+completo)?|juego\s+completo|dos|tres|cuatro|cinco|seis|siete|ocho)\b/i.test(limpio) || /^\s*un[oa]\s*[.!?]*$/i.test(limpio)
 }
 
 function detectarMonedaPreferida(clientesPrevios) {
@@ -696,8 +697,9 @@ async function conversar(payload, ctx, acum) {
     const tVer = String(ultimoCliente.content || '').trim(), nVer = norm(tVer)
     const pregQueVerif = turnoBotPrevio.some(m => /¿Qué desea verificar exactamente\?|revisar fotos ni archivos/i.test(m.content || ''))
     const hablaDePago = /\b(un\s+pago|pago\s*movil|pagomovil|binance|zelle|transferencia\w*|usdt|deposito\w*|voucher|comprobante\s+de\s+pago|pago)\b/.test(nVer)
-    const pideVerif = /\b(verific\w*|confirm\w*|chequ\w*|revis\w*|validar?)\b/.test(nVer)
-    const otroRubroVerif = /\b(cupon\w*|aceit\w*|filtr\w*|cauch\w*|llant\w*|bateri\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|mono\s*pat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*)\b/.test(nVer)
+    const esPasadoPropio = /\b(?:ya\s+)?(?:revis[eé]|cheque[eé]|verifiqu[eé])\b/i.test(tVer) && !hablaDePago
+    const pideVerif = !esPasadoPropio && /\b(verific\w*|confirm\w*|chequ\w*|revis\w*|validar?)\b/.test(nVer)
+    const otroRubroVerif = TIENE_MEDIDA_CAUCHO.test(tVer) || /\b(cupon\w*|aceit\w*|filtr\w*|cauch\w*|llant\w*|bateri\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|mono\s*pat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|\d{1,2}\s*w\s*-?\s*\d{2}|grupo\s*\w+|\d{3,4}\s*amp|19\d{2}|20[0-2]\d)\b/.test(nVer)
     if (!otroRubroVerif && ((pideVerif && hablaDePago) || (pregQueVerif && (hablaDePago || /^(por favor|xf|ayuda|si|eso)$/i.test(nVer))))) {
       return 'No verificamos pagos por esta vía, debe acercarse a caja para que le verifiquen 🙌'
     }
@@ -913,11 +915,27 @@ async function conversar(payload, ctx, acum) {
   if (ultimoCliente && /\btarjetas?\b/i.test(ultimoCliente.content) && !/\b(cashea|financiam\w*|cuotas?|krece|chollo|lysto)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
     return 'Sí, aceptamos tarjetas de crédito nacionales e internacionales a través de nuestro punto de venta en la tienda ✨\n\nNo contamos con financiamiento directo.'
   }
+  // En CM Maracay, bicicletas y monopatines/scooters eléctricos son exclusivos de Master Cauchos -> referir directo en 0 tokens
+  if (ctx?.tienda === 'maracay' && !/master/i.test(ctx?.marca || '') && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '')) {
+    const nBiciCm = norm(txtTurnoCliente || '')
+    const pideBiciOScooter = /\b(biciclet\w*|bicis?|mono\s*patin\w*|monopatin\w*|e?s+c+o+t+e+r\w*|e?scuter\w*|patineta\w*\s+electric\w*)\b/.test(nBiciCm)
+    const pideOtroProdCm = /\b(cauch\w*|llant\w*|bateri\w*|aceit\w*|filtr\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*)\b/.test(nBiciCm)
+    if (pideBiciOScooter && !pideOtroProdCm) {
+      const esPrimeroBici = !mensajes.some(m => m.message_type === 1)
+      const prefBici = esPrimeroBici ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+      const esAmbosOScooter = /\b(mono\s*patin\w*|monopatin\w*|e?s+c+o+t+e+r\w*|e?scuter\w*|patineta\w*)\b/.test(nBiciCm)
+      const cuerpoBici = esAmbosOScooter
+        ? 'Las bicicletas y los monopatines eléctricos están disponibles únicamente en nuestra tienda aliada Master Cauchos 🚲🛴\n\nPuede comunicarse directamente con ellos para consultar modelos y precios ✨\n\nhttps://wa.me/584144885724'
+        : 'Las bicicletas están disponibles únicamente en nuestra tienda aliada Master Cauchos 🚲\n\nPuede comunicarse directamente con ellos y con gusto le envían el catálogo y precios ✨\n\nhttps://wa.me/584144885724'
+      return `${prefBici}${cuerpoBici}`
+    }
+  }
   // Cashea por niveles (ej. "Nivel 6 que promocion tienen", "Nivel 6 cuanto paga de inicial") (0 tokens)
   if (ctx?.tienda === 'maracay' && ultimoCliente && /\bnivel\s*[1-9]\b/i.test(norm(ultimoCliente.content || '')) && /\b(cashea|inicial|cuotas?|promoci[oó]n\w*|paga|porcentaje)\b/i.test(norm(ultimoCliente.content || ''))) {
     const esMaster = /master/i.test(ctx?.marca || '')
     if (esMaster) {
-      return 'Con Cashea la inicial depende de tu nivel:\n• Nivel 1: desde 60% de inicial\n• Nivel 2: desde 50% de inicial\n• Niveles 3 al 6: desde 40% de inicial\nEl porcentaje restante se divide en 3 cuotas ✨\n\nPor los momentos no tenemos promociones especiales por nivel; los precios publicados aplican tanto para Cashea como al contado (solo presencial en tienda). ¿Qué producto desea cotizar? 🙌'
+      const yaCotizoAlgo = mensajes.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢|🚲)/u.test(m.content || ''))
+      return 'Con Cashea la inicial depende de tu nivel:\n• Nivel 1: desde 60% de inicial\n• Nivel 2: desde 50% de inicial\n• Niveles 3 al 6: desde 40% de inicial\nEl porcentaje restante se divide en 3 cuotas ✨\n\nPor los momentos no tenemos promociones especiales por nivel; los precios publicados aplican tanto para Cashea como al contado (solo presencial en tienda, y debe comprar el titular de la cuenta con su cédula laminada).' + (yaCotizoAlgo ? '' : ' ¿Qué producto desea cotizar? 🙌')
     }
     return 'No contamos con Cashea ni algún otro método de financiación en esta sede, sin embargo en nuestra tienda aliada Master Cauchos sí hay disponible Cashea.\n\nPuede comunicarse con ellos y con gusto le cotizan ✨\n\nhttps://wa.me/584144885724'
   }
@@ -1085,7 +1103,7 @@ async function conversar(payload, ctx, acum) {
       (!yaTieneMedidaActiva || pideOtraMedida) &&
       !PALABRAS_ELECCION_O_SERVICIO.test(nCau) &&
       !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|iva|factur\w*|fiscal|descuent\w*|rebaj\w*|negoci\w*|apart\w*|reserv\w*|citas?|agend\w*|horari\w*|direcci\w*|ubicaci\w*|divisas?|dolares?|zelle|binance|bolivares?|bs|cashea|bornes?|buji\w*|tuerc\w*|esparrag\w*|garanti\w*|reclam\w*|compre|dano|falla|oferta|vigencia|mantener|manana)\b/.test(nCau) &&
-      !/\b([1-9]\d?\s*(?:cauchos?|unidades?|llantas?)|solo\s+un\w*|un[oa]\s+sol[oa]|un\s+par|dos\s+cauchos|cuatro\s+cauchos)\b/.test(nCau) &&
+      !/\b([1-9]\d?\s*(?:cauchos?|unidades?|llantas?)|solo\s+un\w*|un[oa]\s+sol[oa]|(?:un|el|ese|este)\s+par|dos\s+cauchos|cuatro\s+cauchos)\b/.test(nCau) &&
       (noSabeMedida || /\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(nCau) || ((/^\s*(?:es\s+|de\s+|para\s+)?(?:rings?|rin)\s*\d{2}\b/i.test(tCau) || /^\s*(?:1[2-9]|2[0-2])\s*$/.test(tCau)) && yaPidioMedida))
     if (pideCauSinMedida) {
       const esPrimero = !mensajes.some(m => m.message_type === 1)
@@ -1178,8 +1196,9 @@ async function conversar(payload, ctx, acum) {
     }
   }
   // Respuesta directa en código (0 tokens, sin riesgo de error) cuando el cliente dice "Sí" o "No" a la oferta de lista en divisas
+  const eligioMarcaEnEstado = Boolean(estadoAceite.cambioMarcaEnTurno || estadoCauchos.cambioMarcaEnTurno || estadoBaterias.cambioMarcaEnTurno)
   const yaEnvioDivReciente = mensajes.slice(-6).some(m => m.message_type === 1 && /OFERTA EXCLUSIVA/i.test(m.content || '')) && !/\b(reenvi\w*|repite|repetir|otra vez)\b/i.test(ultimoCliente?.content || '')
-  if (ctx?.tienda && ultimoCliente && !yaEnvioDivReciente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && quiereListaDivisas(ultimoCliente.content, mensajes)) {
+  if (ctx?.tienda && ultimoCliente && !eligioMarcaEnEstado && !yaEnvioDivReciente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && quiereListaDivisas(ultimoCliente.content, mensajes)) {
     const pideListaExp = /\blista\b/i.test(ultimoCliente.content || '')
     const ultAcNarrow = turnoBotPrevio.find(m => /🛢️/.test(m.content || ''))
     const marcasNarrow = ultAcNarrow ? [...new Set(String(ultAcNarrow.content || '').split('\n').filter(l => /^-[^=]+=\s*\d+/.test(l.trim())).map(l => l.trim().slice(1).split('=')[0].split('(')[0].trim()).filter(Boolean))] : []
@@ -1256,6 +1275,19 @@ async function conversar(payload, ctx, acum) {
         await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: tipoCaja }, ctxCaja).catch(() => {})
       }
       if (ctxCaja.listasCauchos?.length) return formatearListasCauchos(ctxCaja.listasCauchos, false, payload)
+    }
+    // Fluidos y químicos automotrices alojados en aceites.json (elevador de octanaje, refrigerante, liga de frenos, limpia motor, aditivos) -> 0 tokens
+    const tipoQuimico = /\b(octanaje|elevador\w*\s+de\s+octanaje|octanol|super\s+octano)\b/.test(nCaja) ? 'Elevador de octanaje'
+      : /\b(refrigerant\w*|coolant)\b/.test(nCaja) ? 'Refrigerante (Galón)'
+      : /\b(ligas?\s+de\s+frenos?|liquido\s+de\s+frenos?|dot\s*[34])\b/.test(nCaja) ? 'Ligas de freno'
+      : /\b(limpia\s*motor\w*|flush\s+de\s+motor)\b/.test(nCaja) ? 'Limpia motor'
+      : /\baditivos?(?:\s+de\s+aceites?|\s+para\s+motor)?\b/.test(nCaja) ? 'Aditivos de aceites'
+      : null
+    if (tipoQuimico && !/\b(cauch\w*|bateri\w*|biciclet\w*|alinea\w*|balance\w*|montur\w*)\b/.test(nCaja) && !(estadoAceite.activo && norm(estadoAceite.viscosidad || '').includes(norm(tipoQuimico)))) {
+      const pideDivQuim = (/\b(divisas?|dolares?|dolar|usd|zelle|binance|efectivo)\b/.test(nCaja) || /\$/.test(tCaja)) && !/\b(bs|bolivares?)\b/.test(nCaja)
+      const ctxQuim = { ...ctx, listasCauchos: [], aceiteParcial: null, clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: tCaja }
+      await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: tipoQuimico }, ctxQuim).catch(() => {})
+      if (ctxQuim.listasCauchos?.length) return formatearListasCauchos(ctxQuim.listasCauchos, pideDivQuim, payload)
     }
   }
   // Pregunta aclaratoria sobre política de chatarra / batería vieja (sin marca activa cotizando) -> 0 tokens
@@ -1473,8 +1505,21 @@ async function conversar(payload, ctx, acum) {
     const etqTasaIva = !esMasterIva && tIva?.moneda_bs === 'EUR' ? 'tasa oficial BCV/€' : 'tasa oficial dólar BCV'
     return `Sí, puede cancelar la base imponible en divisas (efectivo, Zelle o Binance) y pagar el 16% del IVA en bolívares a la ${etqTasaIva} del día 🙌`
   }
-  // Consulta directa de financiamiento / Cashea / inicial por nivel (0 tokens)
-  if (ctx?.tienda && ultimoCliente && CASHEA_RE.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|alineacion|balanceo|montura)\b/.test(norm(txtTurnoCliente || ''))) {
+  // Seguimiento en CM Maracay sobre cuánto queda en divisas un servicio de taller recién cotizado (0 tokens: mismo monto nominal en Bs BCV/€ y divisas)
+  if (
+    ctx?.tienda && ultimoCliente &&
+    !/master/i.test(ctx.marca || '') &&
+    tiendas()[ctx.tienda]?.moneda_bs === 'EUR' &&
+    turnoBotPrevio.some(m => /Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN|EL TOTAL SERIA/i.test(m.content || '')) &&
+    /\b(divisas?|d[oó]lares?|d[oó]lar|usd|efectivo|zelle|binance)\b/i.test(txtTurnoCliente || '') &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|cashea|factura|iva)\b/i.test(txtTurnoCliente || '')
+  ) {
+    return 'En nuestros servicios de taller aplica exactamente el mismo monto tanto para pagos en bolívares (a tasa oficial BCV/€) como para pagos en divisas 🙌'
+  }
+  // Consulta directa de financiamiento / Cashea / inicial por nivel (0 tokens — no intercepta si ya hay cotización activa y piden cuánto queda en Bs con Cashea)
+  const hayCotizActivaParaCashea = Boolean((estadoAceite.activo && estadoAceite.marca) || (estadoCauchos.activo && estadoCauchos.marca) || (estadoBaterias.activo && estadoBaterias.marca)) && /\b(en\s+(?:bs|bol[ií]vares)|cu[aá]nto\s+(?:queda|sale|ser[ií]a|cuesta|es|vale))\b/i.test(txtTurnoCliente || '') && !/\b(inicial|nivel\s*\d|cuotas?)\b/i.test(txtTurnoCliente || '')
+  if (ctx?.tienda && ultimoCliente && !hayCotizActivaParaCashea && CASHEA_RE.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|alineacion|balanceo|montura)\b/.test(norm(txtTurnoCliente || ''))) {
     const esMaster = /master/i.test(ctx.marca || '')
     return esMaster
       ? 'Sí contamos con Cashea ✨ Nivel 1 desde 60% de inicial, Nivel 2 desde 50% y Niveles 3 al 6 desde 40% (el resto en 3 cuotas). Disponible únicamente de forma presencial en la tienda y debe comprar el titular de la cuenta con su cédula laminada.'
@@ -1488,14 +1533,14 @@ async function conversar(payload, ctx, acum) {
   // Total en Bs / divisas / factura fiscal / cambio de marca de aceite tras haber confirmado filtro (usando estado único de cotización) (0 tokens)
   const preguntaSoloPoliticaIva = /\b(incluye\w*\s+iva|lleva\s+iva|tiene\s+iva)\b/i.test(txtTurnoCliente || '') && !/\b(cu[aá]nto|total|bs|bol[ií]vares|divisas?|con\s+factura|factura\s+fiscal)\b/i.test(txtTurnoCliente || '')
   const cambioMarcaConComboArmado = estadoAceite.cambioMarcaEnTurno && (estadoAceite.vehiculoConfirmado || Boolean(estadoAceite.filtroMarca) || estadoAceite.conFactura)
-  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && !preguntaSoloPoliticaIva && (cambioMarcaConComboArmado || /\b(total|precio\w*|cu[aá]nto|bs|bol[ií]vares|divisas?|d[oó]lares?|zelle|binance|con\s+factura|factura\s+fiscal|sin\s+factura|nota\s+de\s+entrega|con\s+iva|m[aá]s\s+iva|sum[aá](?:le)?\s+el\s+iva)\b/i.test(txtTurnoCliente || '')) && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cashea|inicial|cuotas?|nivel\s*\d|nivel\s*(?:uno|dos|tres|cuatro|cinco|seis)|financiamiento|apartado|tarjeta)\b/i.test(txtTurnoCliente || '')) {
+  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && !preguntaSoloPoliticaIva && (cambioMarcaConComboArmado || /\b(total|precio\w*|cu[aá]nto|bs|bol[ií]vares|divisas?|d[oó]lares?|zelle|binance|con\s+factura|factura\s+fiscal|sin\s+factura|nota\s+de\s+entrega|con\s+iva|m[aá]s\s+iva|sum[aá](?:le)?\s+el\s+iva)\b/i.test(txtTurnoCliente || '')) && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(inicial|cuotas?|nivel\s*\d|nivel\s*(?:uno|dos|tres|cuatro|cinco|seis)|financiamiento|apartado|tarjeta)\b/i.test(txtTurnoCliente || '')) {
     const respEstado = await calcTotalComboAceite()
     if (respEstado) return respEstado
   }
   // Respuesta cordial cuando el cliente escribe algo sin especificar el producto/servicio (ej. respuesta a estado de WhatsApp: "Envíame la lista de precio porfa", "Tienes ese modelo disponible?")
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const tAmb = ultimoCliente.content || '', nAmb = norm(tAmb)
-    const tieneRubroOItem = /\b(cauch\w*|llant\w*|neumatic\w*|bateri\w*|aceit\w*|lubricant\w*|filtr\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|mono\s*pat[ií]n\w*|patineta\w*|alinea\w*|alienaci[oó]n|balance\w*|montur\w*|rotaci\w*|revisi\w*|tren\s+delantero|bornes?|buji\w*|tuerc\w*|esparrag\w*|rin\s*\d|grupo\s*\w+|\d{3,4}\s*amp|\d{1,2}w\d{2}|litros?|galon|paila|sintetic\w*|mineral\w*|cashea|tarjeta\w*|ubicacion|direccion|horario|envio\w*|delivery|garantia\w*|cupon\w*|divisas?|dolares?|bolivares?|bs|iva|factura)\b/.test(nAmb) || PALABRAS_ELECCION_O_SERVICIO.test(nAmb)
+    const tieneRubroOItem = /\b(cauch\w*|llant\w*|neumatic\w*|bateri\w*|aceit\w*|lubricant\w*|octanaje|elevador\w*|refrigerant\w*|coolant|frenos?|dot\s*[34]|aditiv\w*|limpia\s*motor\w*|filtr\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|mono\s*pat[ií]n\w*|patineta\w*|alinea\w*|alienaci[oó]n|balance\w*|montur\w*|rotaci\w*|revisi\w*|tren\s+delantero|bornes?|buji\w*|tuerc\w*|esparrag\w*|rin\s*\d|grupo\s*\w+|\d{3,4}\s*amp|\d{1,2}w\d{2}|litros?|galon|paila|sintetic\w*|mineral\w*|cashea|tarjeta\w*|ubicacion|direccion|horario|envio\w*|delivery|garantia\w*|cupon\w*|divisas?|dolares?|bolivares?|bs|iva|factura)\b/.test(nAmb) || PALABRAS_ELECCION_O_SERVICIO.test(nAmb)
     const yaEnConsulta = mensajes.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢|🚲|🛴)|Excelente elecci[oó]n|disponible en tienda|cat=|caucho|bater[ií]a|aceite|bicicleta|filtro|alineaci[oó]n|montura|balanceo|rotaci[oó]n|revisi[oó]n/iu.test(m.content || ''))
     const esAmbiguoSinRubro = !tieneRubroOItem && !yaEnConsulta && /\b(lista\s+de\s+precios?|ese\s+modelo|disponible|promoci[oó]n\w*|informaci[oó]n|cat[aá]logo|precios?)\b/.test(nAmb)
     if (esAmbiguoSinRubro) {
@@ -1572,10 +1617,11 @@ async function conversar(payload, ctx, acum) {
       return 'Anoté tu solicitud de cita. Un asesor te la confirma por este mismo chat en breve. 🙏'
     }
     const txtCliGuard = ctx?.ultimoTextoCliente || ''
-    const enHiloServicio = mensajes.slice(-4).some(m => m.message_type === 1 && /Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN/i.test(m.content || ''))
+    const enHiloServicio = mensajes.slice(-4).some(m => m.message_type === 1 && /Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN|EL TOTAL SERIA|MONTURAS?\s+VEH/i.test(m.content || ''))
     const faltoToolServicio = !ctx?.llamoServiciosEnTurno && (
       (/\b(revisi[oó]n|alineaci[oó]n|monturas?|balanceos?|rotaci[oó]n)\b/i.test(txtCliGuard) && /\b(asesor|confirmar[aá]|tarifa|no se alinea|no realizamos)\b/i.test(texto)) ||
-      (enHiloServicio && /\b(no se alinea|no realizamos|asesor le confirmar[aá])\b/i.test(texto))
+      (enHiloServicio && /\b(no se alinea|no realizamos|asesor le confirmar[aá])\b/i.test(texto)) ||
+      (/master/i.test(ctx?.marca || '') && enHiloServicio && /\b(divisas?|d[oó]lares?|efectivo|zelle|binance|contado)\b/i.test(txtCliGuard))
     )
     const negoSinBuscar = !ctx?.llamoBusquedaEnTurno && /\b(no tenemos|no contamos|no hay disponibilidad|sin disponibilidad|sin existencia|agotad[oa]s?|no disponemos)\b/i.test(texto) && !/\b(cashea|filtro de aire|filtro de gasolina|filtro de cabina)\b/i.test(texto)
     const dioDatoSinBuscar = !ctx?.llamoBusquedaEnTurno && (
@@ -1685,7 +1731,8 @@ async function conversar(payload, ctx, acum) {
         return conEnlace(`Artículos disponibles ✅\n\n${[...new Set(ctx.mensajeOtros)].join('\n')}\n\n${pie}`, payload, ctx)
       }
       if (ctx?.mensajeServicioOficial && ctx.soloServicios && !ctx.citaOk && !ctx.handoff) {
-        if (/\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(norm(ultimoCliente?.content))) {
+        const yaMostroServicioAntes = mensajes.slice(0, -1).some(m => m.message_type === 1 && /Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN|EL TOTAL SERIA/i.test(m.content || ''))
+        if (!/master/i.test(ctx?.marca || '') && tiendas()[ctx.tienda]?.moneda_bs === 'EUR' && yaMostroServicioAntes && /\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(norm(ultimoCliente?.content))) {
           return 'En nuestros servicios de taller aplica exactamente el mismo monto tanto para pagos en bolívares (a tasa oficial BCV/€) como para pagos en divisas 🙌'
         }
         const pregIncluyeAlin = /\b(?:incluye|trae|lleva|viene\s+con)\s+(?:la\s+)?alineaci[oó]n\b/i.test(ultimoCliente?.content || '')

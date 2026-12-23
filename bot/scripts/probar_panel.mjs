@@ -2222,5 +2222,43 @@ try {
     assert.match(rMarcaAcAusente, /no contamos con disponibilidad de aceite marca Castrol[\s\S]*Las marcas disponibles son: FC/i)
   })
 
+  // 19) Tanda 3 (Cauchos + CM + Master): "Ya revisé, dice 205/55R16" no dispara verificador de pagos, bicicletas/scooters en CM remiten en 0 tokens a Master y "en bolívares para pagar con Cashea cuánto queda?" cotiza Bs + explica Cashea
+  const rYaRevise = await responder([
+    { message_type: 0, content: 'Buenas precio cauchos rin 16' },
+    { message_type: 1, content: 'Puede ubicar la medida exacta que usa su vehículo en el lateral del caucho, tendrá un serial de tres partes como: 175/70/13\n\nIndíqueme la medida por favor 🙌' },
+    { message_type: 0, content: 'Ya revisé, dice 165/65R13' },
+  ], { conversationId: 1099, tienda: 'maracay', marca: 'CM Maracay' })
+  const rBiciScooterCm = await responder([
+    { message_type: 0, content: 'Buenas venden bicicletas o monopatines eléctricos?' },
+  ], { conversationId: 1100, tienda: 'maracay', marca: 'CM Maracay' })
+  const rBsConCashea = await responder([
+    { message_type: 1, content: '🛞 165/65/13\n✨Cashea y tasa dólar BCV✨\n\n-Sportrak SP716 = 45$\n\nOferta válida por 12 horas' },
+    { message_type: 0, content: 'Cuánto salen 2 Sportrak SP716 en divisas?' },
+    { message_type: 1, content: '🛞 165/65/13 (2 unidades)\n\n-Sportrak SP716 = 35$\nMonto total = 70$\n\nOferta válida para pagos en divisas al contado' },
+    { message_type: 0, content: 'Y en bolívares para pagar con Cashea cuánto queda?' },
+  ], { conversationId: 1101, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rSrvDivCm = await responder([
+    { message_type: 1, content: '4 MONTURAS VEHÍCULO RIN 15 (3 c/u) = 12\n4 BALANCEOS VEHÍCULO RIN 15 (4 c/u) = 16\n\nEL TOTAL SERIA = 28\n\nNO INCLUYE VÁLVULA' },
+    { message_type: 0, content: 'Y si te pago ese servicio en divisas cuánto queda?' },
+  ], { conversationId: 1102, tienda: 'maracay', marca: 'CM Maracay' })
+  await api('POST', '/aceites/items', { marca: 'Gonher', tipo: 'Elevador de octanaje', presentacion: 'Litro', usd: 5, bs: 6, cm: 10, mc: 10 })
+  const rElevOct = await responder([
+    { message_type: 0, content: 'Tienen elevador de octanaje?' },
+  ], { conversationId: 1103, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('tanda 3: "Ya revisé, dice 165/65R13" envía lista de cauchos, bicicletas/scooters en CM remite a Master, typo "dos zextor en divisas" no suelta lista completa, recálculo Bs con Cashea da monto + niveles, seguimiento de servicio en divisas en CM aclara mismo monto BCV/€ y químicos de aceites.json responden en 0 tokens', () => {
+    assert.equal(quiereListaDivisas('Cuánto salen dos zextor en divisas?', [
+      { message_type: 1, content: '🛞 175/70/13\n\n-Zextour = 35\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?' },
+      { message_type: 0, 'content': 'Cuánto salen dos zextor en divisas?' },
+    ]), false)
+    assert.match(rYaRevise, /🛞 165\/65\/13/)
+    assert.doesNotMatch(rYaRevise, /¿Qué desea verificar exactamente\?/)
+    assert.match(rBiciScooterCm, /Master Cauchos[\s\S]*https:\/\/wa\.me\/584144885724/)
+    assert.match(rBsConCashea, /Monto total en Bs =/)
+    assert.match(rBsConCashea, /Nivel 1 desde 60%/)
+    assert.match(rSrvDivCm, /mismo monto.*BCV\/€/i)
+    assert.equal(extraerCantidadCauchosTurno('Bueno dame ese par de Cotechoo en divisas'), 2)
+    assert.match(rElevOct, /ELEVADOR DE OCTANAJE[\s\S]*Gonher/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

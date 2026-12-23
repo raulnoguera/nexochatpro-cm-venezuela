@@ -940,10 +940,10 @@ function extraerCantidadCauchosTexto(texto) {
     .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
   const mNum = limpio.match(/\b([1-9]\d?)\s*(?:cauchos?|unidades?|llantas?)\b/i)
   if (mNum) return Number(mNum[1])
-  if (/\b(solo\s+1|solo\s+un[oa]?|un\s+solo|un[oa]\s+sol[oa]|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|un\s+caucho|una\s+unidad)\b/i.test(limpio) || /^\s*un[oa]\s*[.!?]*$/i.test(limpio)) return 1
-  if (/\b(?:(?:un|el)\s+par|dos)\b/i.test(limpio) || /^\s*par\s*[.!?]*$/i.test(limpio)) return 2
+  if (/\b(solo\s+1|solo\s+un[oa]?|un\s+solo|un[oa]\s+sol[oa]|ese\s+solo|esa\s+sola|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|(?:un|ese|este)\s+caucho|(?:una|esa|esta)\s+unidad)\b/i.test(limpio) || /^\s*un[oa]\s*[.!?]*$/i.test(limpio)) return 1
+  if (/\b(?:(?:un|el|ese|este)\s+par|dos)\b/i.test(limpio) || /^\s*par\s*[.!?]*$/i.test(limpio)) return 2
   if (/\btres\b/i.test(limpio)) return 3
-  if (/\b(?:cuatro|(?:un|el)\s+juego(?:\s+completo)?|juego\s+completo)\b/i.test(limpio)) return 4
+  if (/\b(?:cuatro|(?:un|el|ese|este)\s+juego(?:\s+completo)?|juego\s+completo)\b/i.test(limpio)) return 4
   if (/\bcinco\b/i.test(limpio)) return 5
   if (/\bseis\b/i.test(limpio)) return 6
   if (/\bsiete\b/i.test(limpio)) return 7
@@ -2291,6 +2291,18 @@ export async function ejecutar(nombre, input, ctx) {
     let r = otros().filter(x => enCiudad(x, tienda) && palabras.every(p => coincidePalabra(txtItemOtros(x), p)))
     if (!r.length && palabras.length > 1) {
       r = otros().filter(x => enCiudad(x, tienda) && palabras.some(p => raiz(p).length >= 3 && coincidePalabra(txtItemOtros(x), p)))
+    }
+    if (!r.length) {
+      const nEsp = norm(`${input.texto || ''} ${ctx?.ultimoTextoCliente || ''}`)
+      const tipoAcEsp = /\b(octanaje|elevador|octanol|super\s+octano)\b/.test(nEsp) ? 'Elevador de octanaje'
+        : /\b(refrigerant\w*|coolant)\b/.test(nEsp) ? 'Refrigerante (Galón)'
+        : /\b(ligas?\s+de\s+frenos?|liquido\s+de\s+frenos?|dot\s*[34])\b/.test(nEsp) ? 'Ligas de freno'
+        : /\b(limpia\s*motor\w*|flush)\b/.test(nEsp) ? 'Limpia motor'
+        : /\baditivos?\b/.test(nEsp) ? 'Aditivos de aceites'
+        : null
+      if (tipoAcEsp) {
+        return ejecutar('buscar_aceites', { tienda, tipo: tipoAcEsp }, Object.assign(ctx || {}, { clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true }))
+      }
     }
     const orden = { disponible: 0, pocas_unidades: 0, por_confirmar: 1, agotado: 2 }
     const todos = r.map(x => ({ x, d: disponibilidad(x.stock, tienda) })).sort((a, b) => orden[a.d.estado] - orden[b.d.estado] || sinPrecio(a.x, tienda) - sinPrecio(b.x, tienda) || usdDe(a.x, tienda) - usdDe(b.x, tienda))

@@ -490,9 +490,9 @@ export function extraerCantidadCauchosTurno(texto, tieneMedidaEnMsg = false) {
 
   const mExpl = limpio.match(/\b([1-9]|1\d|20)\s*(?:cauchos?|unidades?|llantas?|neum[aá]ticos?)\b/i)
   if (mExpl) return Number(mExpl[1])
-  if (/\b(?:(?:un|el)\s+juego(?:\s+completo)?|juego\s+completo|los\s+cuatro|las\s+cuatro|los\s+4|las\s+4)\b/i.test(limpio)) return 4
-  if (/\b(?:(?:un|el)\s+par|los\s+dos|las\s+dos|ambos\s+cauchos)\b/i.test(limpio) || /^\s*par\s*[.!?]*$/i.test(limpio)) return 2
-  if (/\b(?:solo\s+1|solo\s+un[oa]?|un\s+solo|un[oa]\s+sol[oa]|un\s+caucho|una\s+unidad|una\s+llanta)\b/i.test(limpio)) return 1
+  if (/\b(?:(?:un|el|ese|este)\s+juego(?:\s+completo)?|juego\s+completo|los\s+cuatro|las\s+cuatro|esos\s+cuatro|esas\s+cuatro|los\s+4|las\s+4)\b/i.test(limpio)) return 4
+  if (/\b(?:(?:un|el|ese|este)\s+par|los\s+dos|las\s+dos|esos\s+dos|esas\s+dos|ambos(?:\s+cauchos)?)\b/i.test(limpio) || /^\s*par\s*[.!?]*$/i.test(limpio)) return 2
+  if (/\b(?:solo\s+1|solo\s+un[oa]?|un\s+solo|un[oa]\s+sol[oa]|ese\s+solo|esa\s+sola|(?:un|ese|este)\s+caucho|(?:una|esa|esta)\s+unidad|(?:una|esa|esta)\s+llanta)\b/i.test(limpio)) return 1
 
   const palMap = { dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8 }
   for (const [pal, num] of Object.entries(palMap)) {
@@ -557,7 +557,8 @@ export function esPreguntaPoliticaOAislada(texto, rubroActual = 'cauchos') {
   if (/\b(incluye\w*\s+iva|lleva\s+iva|tiene\s+iva)\b/.test(n) && !/\b(con\s+factura|factura\s+fiscal)\b/.test(n)) return true
   if (/\biva\b/.test(n) && /\b(bolivares|bs)\b/.test(n) && /\b(divisas?|dolares?|base|puedo|se\s+puede)\b/.test(n)) return true
   // Políticas generales, ubicación, horario, servicios, garantías o explicación
-  if (/\b(cashea|cachea|caschea|kashea|financiamiento|financiacion|inicial|cuotas?|nivel\s*(?:\d|uno|dos|tres|cuatro|cinco|seis)|tarjeta\w*|apart\w*|reserv\w*|citas?|agend\w*|descuent\w*|rebaj\w*|negoci\w*|ubicad\w*|ubicacion|direccion(?!\s+(?:hidraulic\w*|automatic\w*|asistid\w*))|donde\s+(?:estan|quedan|queda)|mapa|horari\w*|envio\w*|delivery|mrw|zoom|tealca|garanti\w*|reclam\w*|que\s+significa|significa\s+con\s+set|diferencia)\b/.test(n)) return true
+  const pideRecalculoConCashea = /\b(cashea|cachea|caschea|kashea)\b/.test(n) && /\b(en\s+(?:bs|bolivares|divisas|dolares)|cuanto\s+(?:queda|sale|seria|cuesta|es|vale)|precio\s+en)\b/.test(n) && !/\b(inicial|nivel\s*\d|cuotas?)\b/.test(n)
+  if (!pideRecalculoConCashea && /\b(cashea|cachea|caschea|kashea|financiamiento|financiacion|inicial|cuotas?|nivel\s*(?:\d|uno|dos|tres|cuatro|cinco|seis)|tarjeta\w*|apart\w*|reserv\w*|citas?|agend\w*|descuent\w*|rebaj\w*|negoci\w*|ubicad\w*|ubicacion|direccion(?!\s+(?:hidraulic\w*|automatic\w*|asistid\w*))|donde\s+(?:estan|quedan|queda)|mapa|horari\w*|envio\w*|delivery|mrw|zoom|tealca|garanti\w*|reclam\w*|que\s+significa|significa\s+con\s+set|diferencia)\b/.test(n)) return true
   if (/\b(alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|tren\s+delantero|tren\s+trasero)\b/.test(n)) return true
   if (rubroActual !== 'aceites' && /\b(aceit\w*|lubricant\w*|viscosidad|\d{1,2}\s*w\s*-?\s*\d{2}|filtr\w*|millard)\b/.test(n)) return true
   if (rubroActual !== 'baterias' && /\b(bateri\w*|acumulador\w*|\d{3,4}\s*amp|grupo\s*[0-9a-z]+)\b/.test(n)) return true
