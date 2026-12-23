@@ -2187,5 +2187,40 @@ try {
     assert.match(rTerios.mensaje_lista_bs, /🔋BATERIAS PARA TERIOS \(2006\) NUEVAS🔋/)
   })
 
+  // 18) Tanda 2: filtro de aire/gasolina, condiciones de cupón aceite, diferencia galón/litro antes de selección, Master+Cashea con subtítulo, 4Runner -> 4-RUNNER y marca ausente en aceite/batería
+  const rFiltroAire = await responder([
+    { message_type: 0, content: 'Tienen filtro de aire y filtro de gasolina para un Aveo 2011?' },
+  ], { conversationId: 1094, tienda: 'maracay', marca: 'CM Maracay' })
+  const rCuponCond = await responder([
+    { message_type: 0, content: 'Quiero el cupón de aceite' },
+    { message_type: 1, content: '🛞 C⚡M MARACAY 🏁\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón para:\n1 SERVICIO DE CAMBIO DE ACEITE GRATIS\n❗SOLO MANO DE OBRA❗\n🛑 Válido por 60 días 🛑' },
+    { message_type: 0, content: 'Ese cupón incluye también el aceite y el filtro o solo la mano de obra?' },
+  ], { conversationId: 1095, tienda: 'maracay', marca: 'CM Maracay' })
+  const rDifTrasLista = await responder([
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 5 Litros + filtro + servicio de cambio gratis\n\n-Shell (galón) = 60\n-Shell = 62\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Cuál es la diferencia entre Shell (galón) y Shell normal?' },
+  ], { conversationId: 1096, tienda: 'maracay', marca: 'CM Maracay' })
+  const rMasterCasheaSub = completarRespuesta(
+    '🛢️ 20W-50 MINERAL\n✨Cashea y tasa dólar BCV✨\nIncluye: 4 Litros + filtro\n\n-Bitoil = 36$\n\nOferta válida por 12 horas',
+    [{ message_type: 0, content: 'Tienen combo de aceite 20w50 mineral 4 litros por Cashea?' }],
+    { tienda: 'maracay', marca: 'Master Cauchos' },
+  )
+  await api('POST', '/compatibilidad/items', { marca: 'TOYOTA', modelo: '4-RUNNER', desde: 2003, hasta: 2019, grupo: 'GRUPO 24' })
+  const ctx4Runner = { conversationId: 1097, tienda: 'maracay', marca: 'CM Maracay', listasCauchos: [], clienteDioAnio: true, ultimoTextoCliente: 'Batería para Toyota 4Runner 2015' }
+  const r4Runner = await ejecutar('buscar_baterias', { tienda: 'maracay', vehiculo_marca: 'Toyota', vehiculo_modelo: '4Runner', anio: 2015 }, ctx4Runner)
+  const rMarcaAcAusente = await responder([
+    { message_type: 1, content: '🛢️ 25W-50 MINERAL\nIncluye: 5 Litros + filtro + servicio de cambio gratis\n\n-FC = 55\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Quiero el Castrol' },
+  ], { conversationId: 1098, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('tanda 2: aclara solo filtros de aceite, explica condiciones de cupón, prioriza diferencia galón/litro, agrega niveles Cashea en Master, normaliza 4Runner->4-RUNNER y avisa marca de aceite no disponible', () => {
+    assert.match(rFiltroAire, /Únicamente vendemos filtros de aceite/i)
+    assert.match(rCuponCond, /60 días.*únicamente la mano de obra/i)
+    assert.doesNotMatch(rCuponCond, /viscosidad/i)
+    assert.match(rDifTrasLista, /mismo aceite.*presentación del envase/i)
+    assert.match(rMasterCasheaSub, /Nivel 1 desde 60%/)
+    assert.match(r4Runner.mensaje_lista_bs, /🔋BATERIAS PARA 4-RUNNER \(2015\) NUEVAS🔋/)
+    assert.match(rMarcaAcAusente, /no contamos con disponibilidad de aceite marca Castrol[\s\S]*Las marcas disponibles son: FC/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

@@ -354,8 +354,9 @@ const ALIAS_VEHICULO = [
   [/\bTUAREG\b/g, 'TOUAREG'], [/\bSENDERO\b/g, 'SANDERO'], [/\bGETS\b/g, 'GETZ'],
   [/\bCOW\s+IN\b/g, 'COWIN'], [/\bCHEVI\b/g, 'CHEVY'], [/\bFAYRMONT\b/g, 'FAIRMONT'],
   [/\bFAIRLINE\b/g, 'FAIRLANE'], [/\bMAVERIC\b/g, 'MAVERICK'], [/\bESPEROS\b/g, 'ESPERO'],
-  [/\bCOMANDER\b/g, 'COMMANDER'], [/\b4\s*-\s*RUNNER\b/g, '4RUNNER'], [/\bCR\s*-\s*V\b/g, 'CRV'],
-  [/\bRAV\s*-\s*4\b/g, 'RAV4'], [/\bF\s*-\s*(\d{3,4})\b/g, 'F$1'], [/\bF\s+(\d{3,4})\b/g, 'F$1'],
+  [/\bCOMANDER\b/g, 'COMMANDER'], [/\b4\s*-?\s*RUNNER\b/g, '4RUNNER'], [/\bCR\s*-?\s*V\b/g, 'CRV'],
+  [/\bRAV\s*-?\s*4\b/g, 'RAV4'], [/\bD\s*-?\s*MAX\b/g, 'DMAX'], [/\bBT\s*-?\s*50\b/g, 'BT50'],
+  [/\bX\s*-?\s*TRAIL\b/g, 'XTRAIL'], [/\bF\s*-\s*(\d{3,4})\b/g, 'F$1'], [/\bF\s+(\d{3,4})\b/g, 'F$1'],
 ]
 function canonVeh(s) {
   let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\([^)]*\)/g, ' ')
@@ -820,15 +821,18 @@ const ALIAS_COMPAT_BAT = [
   [/\bCILINDROS?\b/g, 'CIL'],
 ]
 function canonCompatBat(s) {
-  let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[().,/-]+/g, ' ')
+  let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[().,/]+/g, ' ')
   for (const [re, rep] of ALIAS_COMPAT_BAT) u = u.replace(re, rep)
   return u.replace(/[^A-Z0-9]+/g, ' ').trim()
 }
 
 function canonTokensTipoAceite(s) {
   let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+  u = u.replace(/\bHIDAULIC([OA])\b/g, 'HIDRAULIC$1')
   u = u.replace(/\bSEMI\s*[-]?\s*SINTETICO\b/g, 'SEMISINTETICO')
   u = u.replace(/\bFULL\s*[-]?\s*SINTETICO\b/g, 'FULL SINTETICO')
+  u = u.replace(/\bDEXRON\s*[-+]?\s*(?:6|VI)\b/g, 'DEXRON-VI')
+  u = u.replace(/\bMERCON\s*[-+]?\s*(?:5|V)\b/g, 'MERCON-V')
   u = u.replace(/\b(?:ATF\s*[-+]?\s*(?:3|III)|DEXRON\s*[-+]?\s*(?:3|III))\b/g, 'ATF-3')
   u = u.replace(/\b(?:ATF\s*[-+]?\s*(?:4|IV)|DEXRON\s*[-+]?\s*(?:4|IV))\b/g, 'ATF-4')
   u = u.replace(/\b(\d{1,2})W\s*[-/]?\s*(\d{2,3})\b/g, '$1W-$2')
@@ -1578,6 +1582,9 @@ export async function ejecutar(nombre, input, ctx) {
       if (!input.modelo_exacto && /\bgran(?:d)?\s+(?:cherokee|vitara|tiggo|tigger|blazer|caravan|wagoneer)\b/i.test(ctx?.ultimoTextoCliente || '') && !/\bGRAND\b/.test(qMod)) {
         qMod = `GRAND ${qMod}`.trim()
       }
+      if (!input.modelo_exacto && /\bbaby\s+camry\b/i.test(ctx?.ultimoTextoCliente || '') && !/\bBABY\b/.test(qMod)) {
+        qMod = 'BABY CAMRY'
+      }
       let toksMod = qMod.split(' ').filter(Boolean)
       if (toksMod.length > 1 && Array.isArray(ctx?.mensajesCliente) && ctx.mensajesCliente.length) {
         const histCli = canonCompatBat(ctx.mensajesCliente.join(' '))
@@ -1625,6 +1632,13 @@ export async function ejecutar(nombre, input, ctx) {
       } else if (toksMod.length && !toksMod.includes('GRAND')) {
         const sinGrand = filasSinAnio.filter(c => !canonCompatBat(c.modelo).split(' ').includes('GRAND'))
         if (sinGrand.length) filasSinAnio = sinGrand
+      }
+      if (toksMod.includes('BABY')) {
+        const conBaby = filasSinAnio.filter(c => canonCompatBat(c.modelo).split(' ').includes('BABY'))
+        if (conBaby.length) filasSinAnio = conBaby
+      } else if (toksMod.length && !toksMod.includes('BABY')) {
+        const sinBaby = filasSinAnio.filter(c => !canonCompatBat(c.modelo).split(' ').includes('BABY'))
+        if (sinBaby.length) filasSinAnio = sinBaby
       }
       let filas = anioBat ? filasSinAnio.filter(c => anioBat >= c.desde && anioBat <= c.hasta) : filasSinAnio
       if (!filas.length && /\bSENSACION\b/i.test(qMod)) {
@@ -2011,6 +2025,13 @@ export async function ejecutar(nombre, input, ctx) {
         ...(input.vehiculo_modelo ? { vehiculo_modelo: input.vehiculo_modelo } : {}),
         ...(input.anio ? { anio: input.anio } : {}),
       }, ctx)
+    }
+    const pideOtroFiltroNoAceite = /\bfiltros?\s+de\s+(aire|gasolina|combustible|cabina|polen|aire\s+acondicionado|gasoil|di[eé]sel)\b/i.test(ctx?.ultimoTextoCliente || '')
+    const pideTambienFiltroAceite = /\bfiltros?\s+de\s+aceite\b/i.test(ctx?.ultimoTextoCliente || '') || Boolean(ctx?.enComboAceite)
+    if (pideOtroFiltroNoAceite && !pideTambienFiltroAceite) {
+      const mensaje_oficial = 'Únicamente vendemos filtros de aceite para motor; no trabajamos con filtros de aire, gasolina ni de cabina 🙌'
+      if (ctx) ctx.mensajeTotalCauchos = mensaje_oficial
+      return { solo_filtros_de_aceite: true, mensaje_oficial, instruccion: `Responde exactamente con: «${mensaje_oficial}»` }
     }
     let r = filtros().filter(x => enCiudad(x, tienda))
     let compatFiltro = null

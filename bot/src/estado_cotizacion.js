@@ -98,8 +98,32 @@ function extraerCambioAceiteEnTexto(t) {
   return { viscosidad, base, litros }
 }
 
-const OTRO_RUBRO_BOT = /(?:🛞|🔋|🚲|🛴)|Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN/iu
+const OTRO_RUBRO_BOT = /🛞\s*[0-9]|medida exacta de cauchos|cat=cauchos|🔋\s*(?:BATERIAS|\d{3,4}\s*AMP|Si tenemos bater)|necesita la bater[ií]a|cat=baterias|🚲\s*BICICLETAS|🛴\s*MONOPATINES|cat=bicicletas|Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN/iu
 const OTRO_RUBRO_CLI = /\b(cauch\w*|llant\w*|neumatic\w*|bateri\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*\s+de\s+tren)\b|\b\d{3}\s*[/ -]\s*\d{2}\s*[/ rR-]\s*\d{2}\b/i
+
+const MARCAS_ACEITES_CONOCIDAS = [
+  'Sky Evolub', 'Lubrichampions', 'Lubrichampion', 'Motorcraft', 'Marketlub',
+  'Valvoline', 'Ultralub', 'Preston', 'Teamlub', 'Champion', 'Chronus',
+  'Proelf', 'Castrol', 'Chevron', 'Havoline', 'Pennzoil', 'Repsol',
+  'Venoco', 'Kendall', 'Amalie', 'Bitoil', 'Voltex', 'Oilven', 'Gonher',
+  'Mexlub', 'Dauer', 'Mobil', 'Shell', 'Motul', 'Total', 'Wolf', 'Inca',
+  'Sky', 'PDV', 'Elf',
+]
+
+function detectarMarcaAceiteAusente(texto, itemsAct = []) {
+  const n = norm(texto)
+  if (!n) return null
+  const palabras = n.split(/[^a-z0-9]+/).filter(Boolean)
+  const presentes = new Set(itemsAct.map(it => it.marcaBase).filter(Boolean))
+  const ordenadas = [...MARCAS_ACEITES_CONOCIDAS].sort((a, b) => b.length - a.length)
+  for (const m of ordenadas) {
+    const nm = norm(m)
+    if (presentes.has(nm)) continue
+    const toks = nm.split(/\s+/).filter(Boolean)
+    if (toks.length && toks.every(tk => palabras.includes(tk))) return m
+  }
+  return null
+}
 
 /**
  * Construye el estado único y cronológico de la cotización de aceite activa.
@@ -129,6 +153,7 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
     cambioMonedaEnTurno: false,
     cambioFacturaEnTurno: false,
     cambioFiltroEnTurno: false,
+    marcaNoDisponiblePedida: null,
   }
 
   const resetTurnFlags = () => {
@@ -137,6 +162,7 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
     estado.cambioMonedaEnTurno = false
     estado.cambioFacturaEnTurno = false
     estado.cambioFiltroEnTurno = false
+    estado.marcaNoDisponiblePedida = null
   }
 
   let ultBotFueListaFiltros = false
@@ -289,6 +315,9 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
         estado.marca = mCli
         estado.esListaMultimarcaActiva = false
         estado.cambioMarcaEnTurno = true
+      } else if (!mCli && itemsAct.length > 0 && !ultBotFueListaFiltros) {
+        const ausenteAc = detectarMarcaAceiteAusente(c, itemsAct)
+        if (ausenteAc) estado.marcaNoDisponiblePedida = ausenteAc
       }
 
       const esPreguntaDif = /\b(diferencia|es\s+lo\s+mismo|cambia)\b/i.test(c)
@@ -355,6 +384,13 @@ export async function cotizarDesdeEstadoAceite(estado, ctx, { tiendas, tasaPara,
   }
   if (!itemsFuente?.length) return null
 
+  if (estado.marcaNoDisponiblePedida) {
+    const marcasDisp = [...new Set(itemsFuente.map(it => it.marca.split('(')[0].trim()).filter(Boolean))]
+    const etqTipo = [estado.viscosidad, estado.base].filter(Boolean).join(' ')
+    const etqPres = estado.presentacion ? ` (${estado.presentacion})` : ''
+    return `Por los momentos no contamos con disponibilidad de aceite marca ${estado.marcaNoDisponiblePedida}${etqTipo ? ` en ${etqTipo}${etqPres}` : ''} 🛢️\n\nLas marcas disponibles son: ${marcasDisp.join(', ')}.\n\n¿Cuál de estas opciones prefiere? 🙌`
+  }
+
   let itemsMatch = []
   if (estado.marca) {
     // 1) Coincidencia exacta primero (evita que 'sky' arrastre 'sky evolub')
@@ -414,7 +450,7 @@ export async function cotizarDesdeEstadoAceite(estado, ctx, { tiendas, tasaPara,
 // MOTOR DE ESTADO CRONOLÓGICO PARA CAUCHOS (🛞)
 // ============================================================================
 
-const OTRO_RUBRO_SIN_CAUCHO_BOT = /(?:🛢️|🔋|🚲|🛴)|Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN/iu
+const OTRO_RUBRO_SIN_CAUCHO_BOT = /🛢️\s*[0-9A-Z]|combos promocionales para cambio de aceite|cat=aceites|🔋\s*(?:BATERIAS|\d{3,4}\s*AMP|Si tenemos bater)|necesita la bater[ií]a|cat=baterias|🚲\s*BICICLETAS|🛴\s*MONOPATINES|cat=bicicletas|Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN/iu
 const OTRO_RUBRO_SIN_CAUCHO_CLI = /\b(aceit\w*|lubricant\w*|viscosidad|\d{1,2}\s*w\s*-?\s*\d{2}|bateri\w*|acumulador\w*|chatarra|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*\s+de\s+tren)\b/i
 
 const MARCAS_CAUCHOS_CONOCIDAS = [
@@ -749,7 +785,7 @@ export async function cotizarDesdeEstadoCauchos(estado, ctx, { ejecutar } = {}) 
 // MOTOR DE ESTADO CRONOLÓGICO PARA BATERÍAS (🔋)
 // ============================================================================
 
-const OTRO_RUBRO_SIN_BAT_BOT = /(?:🛞|🛢️|🚲|🛴)|Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN/iu
+const OTRO_RUBRO_SIN_BAT_BOT = /🛞\s*[0-9]|medida exacta de cauchos|cat=cauchos|🛢️\s*[0-9A-Z]|combos promocionales para cambio de aceite|disponemos del aceite y del filtro|cat=aceites|🚲\s*BICICLETAS|🛴\s*MONOPATINES|cat=bicicletas|Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN/iu
 const OTRO_RUBRO_SIN_BAT_CLI = /\b(aceit\w*|lubricant\w*|viscosidad|\d{1,2}\s*w\s*-?\s*\d{2}|filtr\w*|millard|cauch\w*|llant\w*|neumatic\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*\s+de\s+tren)\b/i
 
 const MARCAS_BATERIAS_CONOCIDAS = [
@@ -843,6 +879,7 @@ export function construirEstadoBaterias(mensajes = []) {
     cambioMonedaEnTurno: false,
     cambioFacturaEnTurno: false,
     cambioChatarraEnTurno: false,
+    cambioGrupoEnTurno: false,
     esListaMultimarcaActiva: false,
   }
 
@@ -853,6 +890,7 @@ export function construirEstadoBaterias(mensajes = []) {
     estado.cambioMonedaEnTurno = false
     estado.cambioFacturaEnTurno = false
     estado.cambioChatarraEnTurno = false
+    estado.cambioGrupoEnTurno = false
   }
 
   const resetSeleccion = () => {
@@ -967,6 +1005,10 @@ export function construirEstadoBaterias(mensajes = []) {
           }
           if (opts.length) estado.opcionesDisponibles = opts
         } else {
+          if (/no contamos con disponibilidad de bater[ií]as marca/i.test(c)) {
+            estado.marca = null
+            estado.amperaje = null
+          }
           // Cotización o confirmación individual de batería
           const mMarS = c.match(/MARCA:\s*([^\n]+)/i)
           const mModS = c.match(/MODELO:\s*([^\n]+)/i)
@@ -990,7 +1032,9 @@ export function construirEstadoBaterias(mensajes = []) {
       }
     } else if (m.message_type === 0) {
       resetTurnFlags()
-      const mencionaBat = /\b(bateri\w*|acumulador\w*|chatarra|\d{3,4}\s*amp\w*|grupo\s*[0-9a-z]{2,6})\b/i.test(norm(c))
+      const mGrpExpl = c.match(/\bgrupo\s+([0-9a-z]{2,6})\b/i) ||
+        c.match(/\bbater[ií]as?\s+(?:modelo\s+|c[oó]digo\s+)?(30h(?:ct)?|[48]d|22nf|24r|27r|34r|36r|51r|58r|n40r?|ns40|ns60)\b/i)
+      const mencionaBat = Boolean(mGrpExpl) || /\b(bateri\w*|acumulador\w*|chatarra|\d{3,4}\s*amp\w*|grupo\s*[0-9a-z]{2,6})\b/i.test(norm(c))
       if (!mencionaBat && !estado.versionesPendientes.length && !estado.esperandoAnio && (TIENE_MEDIDA_CAUCHO.test(c) || OTRO_RUBRO_SIN_BAT_CLI.test(norm(c)))) {
         estado.activo = false
         continue
@@ -999,10 +1043,13 @@ export function construirEstadoBaterias(mensajes = []) {
       if (mencionaBat) estado.activo = true
       if (!estado.activo) continue
 
-      const mGrpCli = c.match(/\bgrupo\s+([0-9a-z]{2,6})\b/i)
+      const mGrpCli = mGrpExpl
       if (mGrpCli) {
         const gNuevo = mGrpCli[1].toUpperCase()
-        if (estado.grupo && norm(estado.grupo) !== norm(gNuevo)) resetSeleccion()
+        if (!estado.grupo || norm(estado.grupo) !== norm(gNuevo)) {
+          resetSeleccion()
+          estado.cambioGrupoEnTurno = true
+        }
         estado.grupo = gNuevo
         estado.vehiculoMarca = null
         estado.vehiculoModelo = null
@@ -1159,6 +1206,16 @@ export async function cotizarDesdeEstadoBaterias(estado, ctx, { tiendas, tasaPar
     ...(estado.marca ? { marca: estado.marca } : {}),
     ...(estado.amperaje ? { amperaje: estado.amperaje } : {}),
   }, ctxQuote).catch(() => null)
+
+  // Si la marca pedida no existe entre las opciones disponibles para ese vehículo/grupo, informar claramente las disponibles en 0 tokens
+  const resDispCheck = (res?.resultados || []).filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
+  if (!resDispCheck.length && estado.marca && estado.opcionesDisponibles.length > 0) {
+    const marcasDispBat = [...new Set(estado.opcionesDisponibles.map(o => o.marca).filter(Boolean))]
+    const etqVeh = estado.vehiculoModelo
+      ? `su ${estado.vehiculoModelo}${estado.anio ? ` (${estado.anio})` : ''}`
+      : (estado.grupo ? `el grupo ${estado.grupo}` : 'ese modelo')
+    return `Por los momentos no contamos con disponibilidad de baterías marca ${estado.marca} para ${etqVeh} 🔋\n\nLas marcas disponibles son: ${marcasDispBat.join(', ')}.\n\n¿Cuál de estas opciones desea cotizar? 🙌`
+  }
 
   // Si no hay recargo "sin chatarra", devolvemos el mensaje oficial generado por buscar_baterias
   if (!estado.sinChatarra) {

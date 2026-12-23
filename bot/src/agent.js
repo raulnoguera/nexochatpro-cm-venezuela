@@ -387,7 +387,7 @@ export function completarRespuesta(resp, payload, ctx) {
   if (!turno || ctx.handoff) return resp
   const esMaster = /master/i.test(ctx.marca || '')
   let out = resp
-  if (CASHEA_RE.test(turno) && !/cashea/i.test(out)) {
+  if (CASHEA_RE.test(turno) && !/Nivel 1.*60%|tienda aliada Master Cauchos|no contamos con (?:Cashea|alg[uú]n m[eé]todo de financi)/i.test(out)) {
     out += esMaster
       ? `${SEP}Sobre Cashea: s\u00ed contamos con Cashea \u2728 Nivel 1 desde 60% de inicial, Nivel 2 desde 50% y Niveles 3 al 6 desde 40% (el resto en 3 cuotas). Disponible \u00fanicamente de forma presencial en la tienda y debe comprar el titular de la cuenta con su c\u00e9dula laminada.`
       : `${SEP}Sobre Cashea: no contamos con Cashea ni otro m\u00e9todo de financiaci\u00f3n en esta sede; en nuestra tienda aliada Master Cauchos s\u00ed hay disponible Cashea, puede comunicarse con ellos para comparar precios \u2728\n\nhttps://wa.me/584144885724`
@@ -578,7 +578,7 @@ function analizarConsultaAceite(mensajes) {
     const mv = t.match(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)\b/i)
       || t.match(/\b(5|10|15|20|25)(20|30|40|50|60)\b/)
     const mg = !mv && t.match(/\b(75|80|85|90)\s*w?\s*[-/ ]?\s*(90|140)\b/i)
-    const me = !mv && !mg && t.match(/\b(atf(?:\s*[- ]?\d+)?|hidr[aá]ulic\w*|transmisi[oó]n|[24]\s*tiempos|[24]t|valvulina|(?:sae\s+|monogrado\s+)?(?:40|50))\b/i)
+    const me = !mv && !mg && t.match(/\b(dexron\s*[-+]?\s*(?:6|vi)|mercon\s*[-+]?\s*(?:5|v)|atf(?:\s*[- ]?\d+)?|hidr[aá]ulic\w*(?:\s*68)?|transmisi[oó]n|[24]\s*tiempos|[24]t|valvulina|(?:sae\s+|monogrado\s+)?(?:40|50|140))\b/i)
     if (mv && !/^20(2\d|30)$/.test(`${mv[1]}${mv[2]}`)) viscosidad = `${mv[1]}W-${mv[2]}`
     else if (mg) viscosidad = `${mg[1]}W-${mg[2]}`
     else if (me) viscosidad = me[1].toUpperCase().replace(/^(?:SAE|MONOGRADO)\s+/, '')
@@ -802,6 +802,13 @@ async function conversar(payload, ctx, acum) {
       return esMaster
         ? `🛞 EN MASTER CAUCHOS 🛞\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón:${sp}PARA 1 SERVICIO DE CAMBIO DE ACEITE GRATIS 🔥🔥🔥${sp}🛑 Válido por 60 días 🛑\n❗SOLO MANO DE OBRA❗${sp}¡Síguenos en Instagram!\n@MASTERCAUCHOS\n👉 https://goo.su/aU2Yj`
         : `🛞 C⚡M MARACAY 🏁${sp}Queremos cuidar de tu vehículo. Por eso, te damos un cupón para:${sp}1 SERVICIO DE CAMBIO DE ACEITE GRATIS\n❗SOLO MANO DE OBRA❗${sp}🛑 Válido por 60 días 🛑${sp}¡Síguenos en Instagram!\n@CMMARACAY\n👉 https://goo.su/1KUAK3`
+    }
+    const veniaDeCupon = turnoBotPrevio.some(m => /te damos un cup[oó]n/i.test(m.content || ''))
+    if ((/\bcup[oó]n\w*\b/i.test(txtM) || veniaDeCupon) && /\b(incluye\w*|cubre\w*|aplica\w*|condicion\w*|validez|vence|dura|mano\s+de\s+obra|alineaci[oó]n)\b/i.test(txtM)) {
+      const esCuponSrv = /20%\s*DE\s*DESCUENTO/i.test(turnoBotPrevio.map(m => m.content || '').join(' ')) || /\b(20%|servicios?|alineaci[oó]n|montura|balanceo)\b/i.test(txtM)
+      return esCuponSrv && !/\baceit\w*\b/i.test(txtM)
+        ? 'El cupón de 20% de descuento en servicios es válido por 60 días y aplica únicamente para montura, balanceo, calibración y rotación (no aplica para alineación ni para compra de productos) 🙌'
+        : 'El cupón de cambio de aceite gratis es válido por 60 días y cubre únicamente la mano de obra del servicio (no incluye el aceite ni el filtro) 🙌'
     }
     const idxUBd = mensajes.map(x => x.message_type).lastIndexOf(1)
     const txtTurnoDiv = mensajes.slice(idxUBd + 1).filter(x => x.message_type === 0).map(x => String(x.content || '')).join(' ')
@@ -1112,13 +1119,28 @@ async function conversar(payload, ctx, acum) {
       return `Solamente tenemos combos promocionales de 4 a 8 litros${sugCombo}:\n\n${formatearListasCauchos(ctxAlt.listasCauchos, false, payload)}`
     }
   }
+  // Filtros que NO trabajamos (aire, gasolina, cabina, polen, gasoil/diésel) sin pedir filtro de aceite (0 tokens)
+  if (ultimoCliente && /\bfiltros?\s+de\s+(aire|gasolina|combustible|cabina|polen|aire\s+acondicionado|gasoil|di[eé]sel)\b/i.test(txtTurnoCliente || '') && !/\bfiltros?\s+de\s+aceite\b/i.test(txtTurnoCliente || '') && !/\b(combo|cambio\s+de\s+aceite|\d{1,2}\s*w\s*-?\s*\d{2})\b/i.test(txtTurnoCliente || '')) {
+    const esPrimeroFilNo = !mensajes.some(m => m.message_type === 1)
+    const prefFilNo = esPrimeroFilNo ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+    return `${prefFilNo}Únicamente vendemos filtros de aceite para motor; no trabajamos con filtros de aire, gasolina ni de cabina 🙌`
+  }
+  // Diferencia entre aceite "(galón)" y presentación normal por litro (0 tokens — se evalúa antes de selección de marca de combo)
+  if (ultimoCliente && /\b(diferencia|es\s+lo\s+mismo|cambia)\b/i.test(norm(ultimoCliente.content || '')) && /\bgalon\b/i.test(norm(ultimoCliente.content || '')) && (/\b(aceite|valvoline|shell|inca|dauer|wolf|sky|fc|litro|botella)\b/i.test(norm(ultimoCliente.content || '')) || mensajes.some(m => m.message_type === 1 && /🛢️|aceite/i.test(m.content || '')))) {
+    return 'Es exactamente el mismo aceite y la misma marca; la única diferencia es la presentación del envase: el de (galón) viene en envase de galón y el otro en botellas individuales por litro 🙌'
+  }
   // Estado único y cronológico de cotización de aceite (fuente de verdad para marca, moneda, factura y filtro)
   const estadoAceite = construirEstadoAceite(mensajes, ctx)
   const calcTotalComboAceite = async (marcaFiltro = null, adic = null) =>
     cotizarDesdeEstadoAceite(estadoAceite, ctx, { tiendas, tasaPara, ejecutar, marcaFiltroOverride: marcaFiltro, adicOverride: adic })
+  // Si el cliente pidió una marca conocida de aceite que NO está en la lista mostrada, avisarle en 0 tokens con las disponibles
+  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marcaNoDisponiblePedida && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !esPreguntaPoliticaOAislada(txtTurnoCliente, 'aceites')) {
+    const respNoDispAc = await calcTotalComboAceite()
+    if (respNoDispAc) return respNoDispAc
+  }
   // Respuesta directa en 0 tokens cuando el cliente elige una marca de aceite tras recibir una lista de combo (4-8 litros) y aún no indica su vehículo
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
-    const ultListaCombo = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && /\b[4-8]\s*litros\b|combo/i.test(m.content || ''))
+    const ultListaCombo = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && !/CON FILTRO\s+/i.test(m.content || '') && /\b[4-8]\s*litros\b|combo/i.test(m.content || ''))
     if (ultListaCombo && turnoBotPrevio.some(m => /🛢️|pagos\s+(?:en\s+)?divisas(?:\s+al\s+contado)?\?|cu[aá]l\s+opci[oó]n\s+le\s+interesa|De esa marca tenemos disponible|cu[aá]l\s+prefiere/i.test(m.content || ''))) {
       const tEl = ultimoCliente.content || '', nEl = norm(tEl)
       const marcasLista = [...String(ultListaCombo.content).matchAll(/^\s*-?\s*([^\n=]{2,45}?)\s*=\s*\d/gm)]
@@ -1130,7 +1152,7 @@ async function conversar(payload, ctx, acum) {
         return b && new RegExp(`\\b${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(nEl)
       })
       const dioVehiculo = /\b(19\d{2}|20[0-2]\d|aveo|optra|corolla|fiesta|spark|corsa|chevrolet|toyota|ford|hyundai|kia|nissan|honda|mitsubishi|mazda|jeep|renault|peugeot|volkswagen|chery|orinoco|arauca|turpial|centauro|silverado|fortuner|hilux|yaris|accent|elantra|tucson|explorer|ecosport|focus|fusion|civic|accord|lancer|signo|crv|rav4|prado|4runner|camry|sentra|tiida|versa|rio|picanto|cerato|sportage|sorento|grand\s+vitara|vitara|swift|celerio|baleno|alto|d-?max|luv|blazer|tahoe|trailblazer|cruze|sonic|cobalt|malibu|impala|cavalier|sunfire|monte\s+carlo|neon|caliber|journey|cherokee|compass|wrangler|ram|f-?150|f-?250|f-?350|super\s+duty|triton|fx4|ka|laser|festiva|bronco|ranger|expedition|escape|edge)\b/i.test(tEl)
-      const otraCosa = /\b(cauch\w*|bateri\w*|biciclet\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|horari\w*|direcci\w*|ubicaci\w*|si\b|no\b)\b/.test(nEl)
+      const otraCosa = estadoAceite.cambioFiltroEnTurno || /\b(filtr\w*|millard|wix|marussi|vega|qualid|keystone|cauch\w*|bateri\w*|biciclet\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|horari\w*|direcci\w*|ubicaci\w*|diferencia|si\b|no\b)\b/.test(nEl)
       if (marcaElegida && !dioVehiculo && !otraCosa) {
         const baseElegida = marcaElegida.split('(')[0].trim()
         const presLista = ctx.aceiteParcial?.presentacion || (String(ultListaCombo.content).match(/\b([4-8]\s*Litros)\b/i) || [])[1]
@@ -1207,21 +1229,24 @@ async function conversar(payload, ctx, acum) {
         : '¡Perfecto! 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál opción le interesa.'
     }
   }
-  // Aceite para caja (automática -> ATF-3, sincrónica -> 80W-90, ATF-4 específico) y dirección automática/hidráulica -> ATF-3
+  // Aceite para caja (automática -> ATF-3, sincrónica -> 80W-90, ATF-4, Dexron VI, Mercon V) y dirección automática/hidráulica -> ATF-3 (excepto Paila / Hidráulico 68)
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const tCaja = ultimoCliente.content || '', nCaja = norm(tCaja)
+    const esPailaOHid68 = /\b(pailas?|68)\b/.test(nCaja)
     const yaPregCaja = turnoBotPrevio.some(m => /tipo de caja.*autom[aá]tica o sincr[oó]nica/i.test(m.content || ''))
+    const esDexron6 = /\bdexron\s*[-+]?\s*(?:6|vi)\b/.test(nCaja)
+    const esMercon5 = /\bmercon\s*[-+]?\s*(?:5|v)\b/.test(nCaja)
     const esAtf4 = /\batf\s*[-+]?\s*(?:4|iv)\b|\bdexron\s*[-+]?\s*(?:4|iv)\b/.test(nCaja)
-    const esAtf3 = /\b(automatic\w*|hidraulic\w*|atf(?:\s*[-+]?\s*(?:3|iii))?|dexron(?:\s*[-+]?\s*(?:3|iii))?)\b/.test(nCaja)
+    const esAtf3 = !esDexron6 && !esMercon5 && /\b(automatic\w*|hidraulic\w*|atf(?:\s*[-+]?\s*(?:3|iii))?|dexron(?:\s*[-+]?\s*(?:3|iii))?)\b/.test(nCaja)
     const esSinc = /\b(sincronic\w*|manual|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
-    const yaHablabaCaja = mensajes.slice(-4).some(m => m.message_type === 1 && /ATF-[34]|80W-90|tipo de caja/i.test(m.content || ''))
-    const hablaDeCajaODir = /\b(caja|transmisi[oó]n|sincronic\w*|hidraulic\w*|direcci[oó]n\s+(?:automatic\w*|hidraulic\w*)|atf(?:\s*[-+]?\s*[34]|i{2,3}|iv)?|dexron|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja) || (yaHablabaCaja && (esAtf4 || esAtf3 || esSinc))
+    const yaHablabaCaja = mensajes.slice(-4).some(m => m.message_type === 1 && /ATF-[34]|Dexron VI|Mercon V|80W-90|tipo de caja/i.test(m.content || ''))
+    const hablaDeCajaODir = /\b(caja|transmisi[oó]n|sincronic\w*|hidraulic\w*|direcci[oó]n\s+(?:automatic\w*|hidraulic\w*)|atf(?:\s*[-+]?\s*[34]|i{2,3}|iv)?|dexron|mercon|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja) || (yaHablabaCaja && (esDexron6 || esMercon5 || esAtf4 || esAtf3 || esSinc))
     const yaHablabaAceite = mensajes.slice(-4).some(m => m.message_type === 1 && /🛢️|aceite|tipo de caja/i.test(m.content || ''))
-    const tieneAceiteCaja = /\b(aceit\w*|lubricant\w*)\b/.test(nCaja) || yaPregCaja || yaHablabaAceite || /\b(atf(?:\s*[-+]?\s*[34]|i{2,3}|iv)?|dexron|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
-    if (tieneAceiteCaja && (hablaDeCajaODir || (yaPregCaja && (esAtf4 || esAtf3 || esSinc)))) {
+    const tieneAceiteCaja = /\b(aceit\w*|lubricant\w*)\b/.test(nCaja) || yaPregCaja || yaHablabaAceite || /\b(atf(?:\s*[-+]?\s*[34]|i{2,3}|iv)?|dexron|mercon|80\s*w?\s*[-/]?\s*90)\b/.test(nCaja)
+    if (!esPailaOHid68 && tieneAceiteCaja && (hablaDeCajaODir || (yaPregCaja && (esDexron6 || esMercon5 || esAtf4 || esAtf3 || esSinc)))) {
       const esPrimero = !mensajes.some(m => m.message_type === 1)
       const pref = esPrimero ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
-      const tipoCaja = esAtf4 ? 'ATF-4' : esAtf3 ? 'ATF-3' : esSinc ? '80W-90' : null
+      const tipoCaja = esDexron6 ? 'Dexron VI' : esMercon5 ? 'Mercon V' : esAtf4 ? 'ATF-4' : esAtf3 ? 'ATF-3' : esSinc ? '80W-90' : null
       if (!tipoCaja) {
         return `${pref}¿Para qué tipo de caja lo necesita: automática o sincrónica? 🛢️`
       }
@@ -1232,6 +1257,21 @@ async function conversar(payload, ctx, acum) {
       }
       if (ctxCaja.listasCauchos?.length) return formatearListasCauchos(ctxCaja.listasCauchos, false, payload)
     }
+  }
+  // Pregunta aclaratoria sobre política de chatarra / batería vieja (sin pedir cotización de una marca específica) -> 0 tokens
+  if (
+    ctx?.tienda && ultimoCliente && estadoBaterias.activo &&
+    /\b(chatarra|bater[ií]a\s+(?:vieja|usada|anterior|da[nñ]ada))\b/i.test(txtTurnoCliente || '') &&
+    (/\?/.test(txtTurnoCliente || '') || /\b(obligatorio|qu[eé]\s+pasa|si\s+no\s+(?:tengo|llevo|entrego)|ya\s+son\s+entregando|son\s+entregando|incluye\w*|descuent\w*|reciben|aceptan)\b/i.test(txtTurnoCliente || '')) &&
+    !estadoBaterias.cambioMarcaEnTurno &&
+    !/\b(cu[aá]nto\s+(?:sale|queda|ser[ií]a|cuesta|vale|es)|precio\s+sin\s+chatarra)\b/i.test(txtTurnoCliente || '')
+  ) {
+    const esMasterChat = /master/i.test(ctx.marca || '')
+    const sufCh = esMasterChat ? '$' : ''
+    const recargoCh = estadoBaterias.moneda === 'divisas'
+      ? (estadoBaterias.chatarraDiv > 0 ? ` (+${estadoBaterias.chatarraDiv}${sufCh} en divisas)` : '')
+      : (estadoBaterias.chatarraBs > 0 ? ` (+${estadoBaterias.chatarraBs}${sufCh})` : '')
+    return `Sí, los precios publicados en la lista aplican entregando su batería usada (chatarra) al momento de la compra 🔋\n\nSi no entrega la batería vieja (sin chatarra), únicamente se suma el recargo adicional indicado en la lista${recargoCh}. ¿Cuál marca desea cotizar? 🙌`
   }
   // Motor unificado de estado de BATERÍAS (año solo, resolución de versión + selección/cambio de marca, amperaje, moneda, factura y chatarra en 0 tokens)
   if (ctx?.tienda && ultimoCliente && estadoBaterias.activo && !esPreguntaPoliticaOAislada(txtTurnoCliente, 'baterias')) {
@@ -1245,6 +1285,15 @@ async function conversar(payload, ctx, acum) {
       const esPrimeroBatAnio = !mensajes.some(m => m.message_type === 1)
       const prefBatAnio = esPrimeroBatAnio ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
       return `${prefBatAnio}¿Para qué marca y modelo de vehículo del año ${estadoBaterias.anio} necesita la batería? 🔋`
+    }
+    if (estadoBaterias.cambioGrupoEnTurno && estadoBaterias.grupo && !estadoBaterias.marca) {
+      const ctxGrpBat = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null }
+      await ejecutar('buscar_baterias', { tienda: ctx.tienda, grupo: estadoBaterias.grupo }, ctxGrpBat).catch(() => {})
+      if (ctxGrpBat.listasCauchos?.length) {
+        guardarUltimasListas(ctx.conversationId, ctxGrpBat.listasCauchos)
+        return formatearListasCauchos(ctxGrpBat.listasCauchos, estadoBaterias.moneda === 'divisas', payload)
+      }
+      if (ctxGrpBat.mensajeTotalCauchos) return ctxGrpBat.mensajeTotalCauchos
     }
     if (estadoBaterias.cambioVersionEnTurno && estadoBaterias.vehiculoModelo) {
       const ctxVerBat = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, clienteDioAnio: Boolean(estadoBaterias.anio) }
@@ -1347,10 +1396,11 @@ async function conversar(payload, ctx, acum) {
       }
     }
   }
-  // Respuesta con vehículo y año tras preguntar "¿Para qué vehículo y año es el cambio de aceite?" -> buscar_filtros directo (0 tokens, evita que el LLM reenvíe buscar_aceites)
+  // Respuesta con vehículo y año tras preguntar "¿Para qué vehículo y año es el cambio de aceite?" -> buscar_filtros directo (0 tokens, evita que el LLM reenvíe buscar_aceites y nunca intercepta flujos de baterías 🔋)
   if (
     ctx?.tienda && ultimoCliente &&
-    turnoBotPrevio.some(m => /veh[ií]culo(?:\s+y\s+a[nñ]o)?\s+es\s+el\s+cambio\s+de\s+aceite|marca,\s*modelo\s+y\s+a[nñ]o\s+de\s+su\s+veh[ií]culo|confirmar\s+el\s+filtro\s+incluido/i.test(m.content || '')) &&
+    !turnoBotPrevio.some(m => /🔋|bater[ií]a/i.test(m.content || '')) &&
+    turnoBotPrevio.some(m => /veh[ií]culo(?:\s+y\s+a[nñ]o)?\s+es\s+el\s+cambio\s+de\s+aceite|(?:filtro|combo)[\s\S]{0,90}marca,\s*modelo\s+y\s+a[nñ]o\s+de\s+su\s+veh[ií]culo|confirmar\s+el\s+filtro\s+incluido/i.test(m.content || '')) &&
     !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
     !/\b(precio\w*|cu[aá]nto|bs|bol[ií]vares|divisas?|factura|iva|gal[oó]n|litro|bater[ií]a|caucho|alineaci[oó]n|balanceo|direcci[oó]n|horario)\b/i.test(txtTurnoCliente || '')
   ) {
@@ -1370,7 +1420,7 @@ async function conversar(payload, ctx, acum) {
     }
     const modeloLimpio = txtSinAnio
       .replace(/^\s*(?:hola|buenas|amigo|disculpa|mira|oye)?[,\s]*(?:es|ser[ií]a|son|tengo|tenemos|llevo|uso)?\s*(?:para|de)?\s*(?:mi|su|un|una|el|la)?\s*/i, '')
-      .replace(/\b(para|mi|su|tengo|veh[ií]culo|carro|camioneta|auto|a[nñ]o|del|de|el|la|un|una|por\s*favor|porfa|gracias)\b/gi, ' ')
+      .replace(/\b(es|son|ser[ií]a|para|mi|su|tengo|veh[ií]culo|carro|camioneta|auto|a[nñ]o|del|de|el|la|un|una|por\s*favor|porfa|gracias)\b/gi, ' ')
       .replace(/[.,!?🙌✨🚗]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
@@ -1430,14 +1480,15 @@ async function conversar(payload, ctx, acum) {
       ? 'Sí contamos con Cashea ✨ Nivel 1 desde 60% de inicial, Nivel 2 desde 50% y Niveles 3 al 6 desde 40% (el resto en 3 cuotas). Disponible únicamente de forma presencial en la tienda y debe comprar el titular de la cuenta con su cédula laminada.'
       : 'En esta sede no contamos con Cashea ni otro método de financiamiento; en nuestra tienda aliada Master Cauchos sí hay disponible Cashea, puede comunicarse con ellos para comparar precios ✨\n\nhttps://wa.me/584144885724'
   }
-  // Cambio de filtro posterior ("Mejor con filtro FC" tras CON FILTRO MILLARD, o viceversa) (0 tokens)
-  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && estadoAceite.vehiculoConfirmado && /\b(?:filtro|con|marca|cambia\w*|mejor)\s+(millard|wix|fc|marussi|vega|qualid|xyaisin|keystone|a1)\b/i.test(txtTurnoCliente || '') && turnoBotPrevio.some(m => /CON FILTRO\s+|combo con filtro\s+/i.test(m.content || ''))) {
+  // Cambio de filtro posterior ("Mejor con filtro FC" / "Mejor ponle filtro FC" tras CON FILTRO MILLARD, o viceversa) (0 tokens)
+  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && estadoAceite.vehiculoConfirmado && (estadoAceite.cambioFiltroEnTurno || /\b(?:filtro|con|marca|cambia\w*|mejor)\s+(millard|wix|fc|marussi|vega|qualid|xyaisin|keystone|a1)\b/i.test(txtTurnoCliente || '')) && turnoBotPrevio.some(m => /CON FILTRO\s+|combo con filtro\s+/i.test(m.content || ''))) {
     const respCambioFil = await calcTotalComboAceite()
     if (respCambioFil) return respCambioFil
   }
-  // Total en Bs / divisas / factura fiscal tras elegir aceite (usando estado único de cotización) (0 tokens)
+  // Total en Bs / divisas / factura fiscal / cambio de marca de aceite tras haber confirmado filtro (usando estado único de cotización) (0 tokens)
   const preguntaSoloPoliticaIva = /\b(incluye\w*\s+iva|lleva\s+iva|tiene\s+iva)\b/i.test(txtTurnoCliente || '') && !/\b(cu[aá]nto|total|bs|bol[ií]vares|divisas?|con\s+factura|factura\s+fiscal)\b/i.test(txtTurnoCliente || '')
-  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && !preguntaSoloPoliticaIva && /\b(total|precio\w*|cu[aá]nto|bs|bol[ií]vares|divisas?|d[oó]lares?|zelle|binance|con\s+factura|factura\s+fiscal|sin\s+factura|nota\s+de\s+entrega|con\s+iva|m[aá]s\s+iva|sum[aá](?:le)?\s+el\s+iva)\b/i.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cashea|inicial|cuotas?|nivel\s*\d|nivel\s*(?:uno|dos|tres|cuatro|cinco|seis)|financiamiento|apartado|tarjeta)\b/i.test(txtTurnoCliente || '')) {
+  const cambioMarcaConComboArmado = estadoAceite.cambioMarcaEnTurno && (estadoAceite.vehiculoConfirmado || Boolean(estadoAceite.filtroMarca) || estadoAceite.conFactura)
+  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && !preguntaSoloPoliticaIva && (cambioMarcaConComboArmado || /\b(total|precio\w*|cu[aá]nto|bs|bol[ií]vares|divisas?|d[oó]lares?|zelle|binance|con\s+factura|factura\s+fiscal|sin\s+factura|nota\s+de\s+entrega|con\s+iva|m[aá]s\s+iva|sum[aá](?:le)?\s+el\s+iva)\b/i.test(txtTurnoCliente || '')) && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cashea|inicial|cuotas?|nivel\s*\d|nivel\s*(?:uno|dos|tres|cuatro|cinco|seis)|financiamiento|apartado|tarjeta)\b/i.test(txtTurnoCliente || '')) {
     const respEstado = await calcTotalComboAceite()
     if (respEstado) return respEstado
   }
