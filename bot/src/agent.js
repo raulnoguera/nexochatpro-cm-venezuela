@@ -1273,6 +1273,11 @@ async function conversar(payload, ctx, acum) {
   }
   // Seguimiento de opciones de marca de aceite ("De esa marca tenemos disponible X (galón) o X (20W-50)..." o lista previa con 2 opciones -> "Dame precio de los dos") (0 tokens)
   if (ctx?.tienda && ultimoCliente && (turnoBotPrevio.some(m => /De esa marca tenemos disponible/i.test(m.content || '')) || /\b(?:precio|monto|cu[aá]nto)\s+de\s+los\s+dos\b/i.test(ultimoCliente.content || '')) && /\b(precio\w*|cu[aá]nto|los\s+dos|ambos|bs|bol[ií]vares|divisas?)\b/i.test(ultimoCliente.content || '')) {
+    if (estadoAceite.activo && estadoAceite.marca) {
+      estadoAceite.variante = null
+      const rEstAmbos = await calcTotalComboAceite()
+      if (rEstAmbos) return rEstAmbos
+    }
     const mBotOp = turnoBotPrevio.find(m => /De esa marca tenemos disponible/i.test(m.content || ''))
     const ultAcList = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || ''))
     let mMarcaOp = mBotOp && String(mBotOp.content || '').match(/disponible\s+([A-Za-z0-9ÁÉÍÓÚÑ]+)/i)?.[1]
