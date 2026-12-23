@@ -103,10 +103,10 @@ const OTRO_RUBRO_CLI = /\b(cauch\w*|llant\w*|neumatic\w*|bateri\w*|biciclet\w*|b
 
 const MARCAS_ACEITES_CONOCIDAS = [
   'Sky Evolub', 'Lubrichampions', 'Lubrichampion', 'Motorcraft', 'Marketlub',
-  'Valvoline', 'Ultralub', 'Preston', 'Teamlub', 'Champion', 'Chronus',
+  'Valvoline', 'Ultralub', 'Preston', 'Teamlub', 'Chronus',
   'Proelf', 'Castrol', 'Chevron', 'Havoline', 'Pennzoil', 'Repsol',
   'Venoco', 'Kendall', 'Amalie', 'Bitoil', 'Voltex', 'Oilven', 'Gonher',
-  'Mexlub', 'Dauer', 'Mobil', 'Shell', 'Motul', 'Total', 'Wolf', 'Inca',
+  'Mexlub', 'Dauer', 'Mobil', 'Shell', 'Motul', 'Wolf', 'Inca',
   'Sky', 'PDV', 'Elf',
 ]
 
@@ -1209,7 +1209,8 @@ export async function cotizarDesdeEstadoBaterias(estado, ctx, { tiendas, tasaPar
 
   // Si la marca pedida no existe entre las opciones disponibles para ese vehículo/grupo, informar claramente las disponibles en 0 tokens
   const resDispCheck = (res?.resultados || []).filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
-  if (!resDispCheck.length && estado.marca && estado.opcionesDisponibles.length > 0) {
+  const marcaEstaEnLista = estado.marca && estado.opcionesDisponibles.some(o => norm(o.marca) === norm(estado.marca) || norm(o.etiqueta).includes(norm(estado.marca)))
+  if (!resDispCheck.length && estado.marca && !marcaEstaEnLista && estado.opcionesDisponibles.length > 0) {
     const marcasDispBat = [...new Set(estado.opcionesDisponibles.map(o => o.marca).filter(Boolean))]
     const etqVeh = estado.vehiculoModelo
       ? `su ${estado.vehiculoModelo}${estado.anio ? ` (${estado.anio})` : ''}`

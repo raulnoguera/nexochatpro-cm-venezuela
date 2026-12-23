@@ -1258,12 +1258,12 @@ async function conversar(payload, ctx, acum) {
       if (ctxCaja.listasCauchos?.length) return formatearListasCauchos(ctxCaja.listasCauchos, false, payload)
     }
   }
-  // Pregunta aclaratoria sobre política de chatarra / batería vieja (sin pedir cotización de una marca específica) -> 0 tokens
+  // Pregunta aclaratoria sobre política de chatarra / batería vieja (sin marca activa cotizando) -> 0 tokens
   if (
     ctx?.tienda && ultimoCliente && estadoBaterias.activo &&
+    !estadoBaterias.marca && !estadoBaterias.cambioMarcaEnTurno &&
     /\b(chatarra|bater[ií]a\s+(?:vieja|usada|anterior|da[nñ]ada))\b/i.test(txtTurnoCliente || '') &&
     (/\?/.test(txtTurnoCliente || '') || /\b(obligatorio|qu[eé]\s+pasa|si\s+no\s+(?:tengo|llevo|entrego)|ya\s+son\s+entregando|son\s+entregando|incluye\w*|descuent\w*|reciben|aceptan)\b/i.test(txtTurnoCliente || '')) &&
-    !estadoBaterias.cambioMarcaEnTurno &&
     !/\b(cu[aá]nto\s+(?:sale|queda|ser[ií]a|cuesta|vale|es)|precio\s+sin\s+chatarra)\b/i.test(txtTurnoCliente || '')
   ) {
     const esMasterChat = /master/i.test(ctx.marca || '')

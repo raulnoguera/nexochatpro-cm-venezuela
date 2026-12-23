@@ -1547,7 +1547,7 @@ export async function ejecutar(nombre, input, ctx) {
         return toksM.every(tk => norm(textoItem).includes(tk))
       })
       if (bat) {
-        const exactasM = sub.filter(x => norm(x.marca) === norm(mTxt) || norm(`${x.marca} ${codigoCortoBateria(x)}`) === norm(mTxt))
+        const exactasM = sub.filter(x => (!input.amperaje || x.amp === input.amperaje) && (norm(x.marca) === norm(mTxt) || norm(`${x.marca} ${codigoCortoBateria(x)}`) === norm(mTxt)))
         if (exactasM.length) sub = exactasM
       }
       return sub
