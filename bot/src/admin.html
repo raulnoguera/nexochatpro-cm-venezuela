@@ -120,6 +120,15 @@ button.del{background:transparent;border:1.5px solid var(--bad);color:var(--bad)
 .cel span{display:block;font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
 .cel input{min-height:36px;padding:0 8px;font-weight:700;text-align:right}
 .acc{display:flex;gap:6px;justify-content:flex-end}.acc button{min-height:36px;padding:0 12px}
+.disp-cel{grid-column:span 2;display:flex;flex-direction:column;justify-content:flex-end}
+.fila.ccs .disp-cel{grid-column:auto}
+.disp-cel span{display:block;font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.btn-disp{min-height:36px;padding:0 12px;border-radius:10px;font-size:13px;font-weight:800;white-space:nowrap;border:1.5px solid transparent}
+.btn-disp.on{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+.btn-disp.on:hover{filter:brightness(1.06)}
+.btn-disp.off{background:var(--badbg);color:var(--bad);border-color:var(--bad)}
+.btn-disp.off:hover{filter:brightness(1.06)}
+.xl td.ac .btn-disp{min-height:26px;padding:0 10px;font-size:12px;border-radius:8px;margin-right:4px}
 .pg{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
 .aviso{background:var(--s2);border:1px dashed var(--line);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--muted);margin-bottom:10px}
 @media(max-width:1020px){.fila{grid-template-columns:repeat(5,minmax(0,1fr));row-gap:8px}.fila .th{grid-column:1;grid-row:1}.fila .nm{grid-column:2/5;grid-row:1}.fila .acc{grid-column:5;grid-row:1;flex-direction:column}.fila.sinx{grid-template-columns:minmax(0,1fr) auto}.fila.sinx .nm,.fila.sinx .acc{grid-row:auto;grid-column:auto}}
@@ -588,8 +597,14 @@ const filtrados = () => {
   return ordenar(itemsCiudad().filter(i => (!m || i.marca === m) && (!FILTRO || FILTROS[FILTRO].fn(i)) && tok.every(x => norm(CFG[CAT].buscar(i)).includes(x))))
 }
 const num = v => (v === '' || v == null ? '' : v)
+const esOtroSinCodigo = i => CAT === 'otros' && !i.codigo_cm && !i.codigo_mc && !i.codigo_ccs
+const btnDispOtro = i => {
+  const ok = stockCiudad(i) > 0
+  return `<button type="button" class="btn-disp ${ok ? 'on' : 'off'}" data-disp="${i.sku}" aria-pressed="${ok}" title="${ok ? 'Toca para marcar como no disponible' : 'Toca para marcar como disponible'}">${ok ? '✓ Disponible' : '✕ No disponible'}</button>`
+}
 function fila(i, c) {
   const esCcs = CIUDAD === 'caracas'
+  const sinCodOtro = esOtroSinCodigo(i)
   const etiq = i.etiqueta ? ` <span class="tag">${esc(i.etiqueta)}</span>` : '', det = c.detalle(i)
   const vi = valeryInfo(i), codTip = esCcs
     ? (i.codigo_ccs ? `CCS: ${i.codigo_ccs}` : '')
@@ -599,12 +614,13 @@ function fila(i, c) {
     ? (i.bs_fijo_c ? '<span class="tag a" title="Precio en Bs CCS fijado manualmente">Bs CCS fijo</span>' : (i.pct_bs_c !== '' && i.pct_bs_c != null ? `<span class="tag a">% CCS: ${esc(i.pct_bs_c)}%</span>` : ''))
     : (i.bs_fijo ? '<span class="tag a" title="Bs CM fijado manualmente">Bs CM fijo</span>' : (i.pct_bs !== '' && i.pct_bs != null ? `<span class="tag a">% CM: ${esc(i.pct_bs)}%</span>` : '')) +
       (i.bs_fijo_mc ? '<span class="tag a" title="Bs Master fijado manualmente">Bs MC fijo</span>' : (i.pct_bs_mc !== '' && i.pct_bs_mc != null ? `<span class="tag a">% MC: ${esc(i.pct_bs_mc)}%</span>` : ''))
-  const avisos = tagVal + tagBs + (precioCiudad(i) > 0 ? '' : '<span class="tag a">Consultar precio</span>') + (stockCiudad(i) <= 0 ? '<span class="tag r">Agotado</span>' : '') + (i.manual ? '<span class="tag">a mano</span>' : '')
+  const avisos = tagVal + tagBs + (precioCiudad(i) > 0 ? '' : '<span class="tag a">Consultar precio</span>') + (!sinCodOtro && stockCiudad(i) <= 0 ? '<span class="tag r">Agotado</span>' : '') + (i.manual ? '<span class="tag">a mano</span>' : '')
   const cel = (f, t, v, step, ph = '') => `<label class="cel"><span>${t}</span><input data-f="${f}" type="number"${['cm', 'mc', 'cc'].includes(f) ? '' : ' min="0"'} step="${step}" inputmode="decimal" value="${esc(num(v))}" placeholder="${ph}" aria-label="${t} de ${esc(i.marca)}"></label>`
   const pctPh = `${pctGenActual(CAT, esCcs ? 'caracas' : 'maracay')}%`, pctMcPh = `${pctGenActual(CAT, 'master')}%`
+  const dispCel = `<div class="disp-cel"><span>Estado</span>${btnDispOtro(i)}</div>`
   const celdas = esCcs
-    ? `${cel('usd_c', 'Precio Caracas $', i.usd_c, '0.01', '—')}${cel('pct_bs_c', '% Bs', i.pct_bs_c, '0.5', pctPh)}${cel('usd_bs_c', 'Equiv. Bs Ccs', i.usd_bs_c, '0.01', '—')}${cel('cc', 'Caracas', i.cc, '1', '—')}`
-    : `${cel('usd', 'Precio $', i.usd, '0.01')}${cel('pct_bs', '% CM', i.pct_bs, '0.5', pctPh)}${cel('usd_bs', 'Bs CM', i.usd_bs, '0.01')}${cel('pct_bs_mc', '% Master', i.pct_bs_mc, '0.5', pctMcPh)}${cel('usd_bs_mc', 'Bs Master', i.usd_bs_mc, '0.01')}${cel('cm', 'CM', i.cm, '1')}${cel('mc', 'Master', i.mc, '1')}`
+    ? `${cel('usd_c', 'Precio Caracas $', i.usd_c, '0.01', '—')}${cel('pct_bs_c', '% Bs', i.pct_bs_c, '0.5', pctPh)}${cel('usd_bs_c', 'Equiv. Bs Ccs', i.usd_bs_c, '0.01', '—')}${sinCodOtro ? dispCel : cel('cc', 'Caracas', i.cc, '1', '—')}`
+    : `${cel('usd', 'Precio $', i.usd, '0.01')}${cel('pct_bs', '% CM', i.pct_bs, '0.5', pctPh)}${cel('usd_bs', 'Bs CM', i.usd_bs, '0.01')}${cel('pct_bs_mc', '% Master', i.pct_bs_mc, '0.5', pctMcPh)}${cel('usd_bs_mc', 'Bs Master', i.usd_bs_mc, '0.01')}${sinCodOtro ? dispCel : `${cel('cm', 'CM', i.cm, '1')}${cel('mc', 'Master', i.mc, '1')}`}`
   return `<div class="fila ${esCcs ? 'ccs' : 'mcy'}" data-sku="${i.sku}">
     ${i.imagen ? `<img class="th" src="${IMG}${i.imagen}" alt="" loading="lazy">` : '<div class="th">Sin foto</div>'}
     <div class="nm"><b>${esc(i.marca)} · ${esc(c.titulo(i))}</b><small>${esc(det)}${etiq}</small> ${avisos}</div>
@@ -633,7 +649,7 @@ const celdaTabla = (c, i) => {
   const ph = typeof c.ph === 'function' ? c.ph(i) : (c.ph || '')
   return c.f ? `<td class="ed num${(c.f === 'usd' || c.f === 'usd_c') && !(Number(c.v(i)) > 0) ? ' falta' : ''}"><input data-f="${c.f}" type="number"${['cm', 'mc', 'cc'].includes(c.f) ? '' : ' min="0"'} step="${c.step}" inputmode="decimal" value="${esc(num(c.v(i)))}" placeholder="${esc(ph)}" aria-label="${c.t} de ${esc(i.marca)}"></td>` : `<td class="${c.n ? 'num' : ''}" title="${esc(c.v(i) ?? '')}">${esc(c.v(i) ?? '')}</td>`
 }
-const filaTabla = (i, cols, n) => `<tr data-sku="${i.sku}" data-n="${n}"${!esTablaEspecial() && total(i) <= 0 ? ' class="ago"' : ''}><td class="rn">${n}</td>${cols.map(c => celdaTabla(c, i)).join('')}<td class="ac"><button class="sec" data-e="${i.sku}">Editar</button><button class="del" data-d="${i.sku}">Eliminar</button></td></tr>`
+const filaTabla = (i, cols, n) => `<tr data-sku="${i.sku}" data-n="${n}"${!esTablaEspecial() && total(i) <= 0 ? ' class="ago"' : ''}><td class="rn">${n}</td>${cols.map(c => celdaTabla(c, i)).join('')}<td class="ac">${esOtroSinCodigo(i) ? btnDispOtro(i) : ''}<button class="sec" data-e="${i.sku}">Editar</button><button class="del" data-d="${i.sku}">Eliminar</button></td></tr>`
 // columnas que el usuario quiere ver (se recuerdan por categoría) y orden por columna (se toca el título)
 const ocultas = () => { try { return JSON.parse(localStorage.getItem('cols_ocultas_' + CAT) || '[]') } catch (_) { return [] } }
 const guardarOcultas = l => { try { localStorage.setItem('cols_ocultas_' + CAT, JSON.stringify(l)) } catch (_) {} }
@@ -912,6 +928,22 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape') { inp.value = ITEMS.find(x => x.sku === inp.closest('[data-sku]').dataset.sku)?.[inp.dataset.f] ?? ''; inp.blur() }
 })
 document.addEventListener('focusin', e => { if (e.target.matches?.('.xl td input')) e.target.select() })
+document.addEventListener('click', async e => {
+  const bDisp = e.target.closest('button[data-disp]'); if (!bDisp) return
+  const row = bDisp.closest('[data-sku]'), it = ITEMS.find(x => x.sku === bDisp.dataset.disp); if (!row || !it) return
+  const activar = stockCiudad(it) <= 0
+  const body = CIUDAD === 'caracas' ? { cc: activar ? 5 : 0 } : { cm: activar ? 5 : 0, mc: activar ? 5 : 0 }
+  bDisp.disabled = true; row.classList.add('pr')
+  try {
+    const nuevo = await api('PATCH', `/${CAT}/item?sku=${encodeURIComponent(it.sku)}`, body)
+    Object.assign(it, { cm: nuevo.cm, mc: nuevo.mc, cc: nuevo.cc })
+    row.outerHTML = row.tagName === 'TR' ? filaTabla(it, colsVisibles(), Number(row.dataset.n)) : fila(it, CFG[CAT])
+    const nf = $$('[data-sku]').find(x => x.dataset.sku === it.sku); nf?.classList.add('gu'); setTimeout(() => nf?.classList.remove('gu'), 1200)
+    const baseC = itemsCiudad()
+    $$('#chips .chip').forEach(b => { const k = b.dataset.fl; b.querySelector('small').textContent = k ? baseC.filter(FILTROS[k].fn).length : baseC.length })
+    toast(`${it.marca} · ${it.descripcion}: marcado como ${activar ? 'Disponible' : 'No disponible'}`)
+  } catch (er) { row.classList.remove('pr'); bDisp.disabled = false; toast(er.message) }
+})
 document.addEventListener('change', async e => {
   const inp = e.target.closest('[data-sku] input[data-f]'); if (!inp) return
   const row = inp.closest('[data-sku]'), it = ITEMS.find(x => x.sku === row.dataset.sku), campo = inp.dataset.f
