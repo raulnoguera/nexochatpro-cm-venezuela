@@ -378,7 +378,7 @@ const DIV_CAMBIO_RE = /\b(comprando\s+(?:divisas?|d[o\u00f3]lares?|euros?|efecti
 // 1) Cashea (aunque lo escriban mal) junto a una consulta de producto: primero el precio y luego lo de Cashea (en CM remite a Master).
 // 2) Ubicaci\u00f3n/direcci\u00f3n pedida junto a otra consulta: se agrega el cierre oficial (direcci\u00f3n, horario y mapa) despu\u00e9s de resolver lo dem\u00e1s.
 const CASHEA_RE = /\b(?:cashea|cachea|caschea|cahsea|cashe|kashea|casheo|cacheas?|financiamiento|financiaci[oó]n|inicial\b[\s\S]{0,30}\b(?:nivel|cuotas?)|nivel\s*(?:\d|uno|dos|tres|cuatro|cinco|seis)\b[\s\S]{0,20}\b(?:inicial|cuotas?)|en\s+cuotas)\b/i
-const UBICACION_RE = /\b(?:d[o\u00f3]nde\s+(?:est[a\u00e1]n|se\s+(?:encuentran|ubican)|quedan|los\s+ubico|est[a\u00e1]\s+ubicad)|ubicad[oa]s?|ubicaci[o\u00f3]n|direcci[o\u00f3]n|d[o\u00f3]nde\s+queda)\b/i
+const UBICACION_RE = /\b(?:d[o\u00f3]nde\s+(?:est[a\u00e1]n|se\s+(?:encuentran|ubican)|quedan|los\s+ubico|est[a\u00e1]\s+ubicad)|ubicad[oa]s?|ubicaci[o\u00f3]n|direcci[o\u00f3]n(?!\s+(?:hidr[aá]ulic\w*|autom[aá]tic\w*|asistid\w*|mec[aá]nic\w*|electrohidr[aá]ulic\w*))|d[o\u00f3]nde\s+queda)\b/i
 const OTRA_CIUDAD = /\b(valencia|barquisimeto|maturin|puerto\s+ordaz|los\s+teques|san\s+felipe|cagua|turmero|la\s+victoria|san\s+juan|el\s+lim[o\u00f3]n)\b/i
 export function completarRespuesta(resp, payload, ctx) {
   if (typeof resp !== 'string' || !resp || ctx?.tienda !== 'maracay' || !Array.isArray(payload)) return resp
@@ -950,8 +950,8 @@ async function conversar(payload, ctx, acum) {
     const veniaDeRefMaster = !esMasterChat && ctx.tienda === 'maracay' && turnoBotPrevio.some(m => /Master Cauchos|584144885724/i.test(m.content || ''))
     const pideDirTrasPreg = (veniaDeRefMaster || turnoBotPrevio.some(m => /desea nuestra direcci[oó]n y horario/i.test(m.content || ''))) &&
       /^(si|si por favor|por favor|claro|dale|ok|okay|si gracias|direccion|ubicacion|horario|si direccion|si ubicacion|si la direccion|si pasame la direccion|si enviame la direccion|si enviamela|si pasamela|si porfa)$/.test(tDir)
-    const pideDirDirecta = /\b(ubicacion|direccion|mapa|donde\s+(?:estan|quedan|queda\s+la\s+tienda)|como\s+llego)\b/.test(tDir) &&
-      !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|mono\s*pat[ií]n\w*|patineta\w*|precio|cuanto|cuesta|vale|cotiz\w*|alineacion|montura|balanceo|garantia|caracas)\b/.test(tDir) &&
+    const pideDirDirecta = /\b(ubicacion|direccion(?!\s+(?:hidraulic\w*|automatic\w*|asistid\w*|mecanic\w*|electrohidraulic\w*))|mapa|donde\s+(?:estan|quedan|queda\s+la\s+tienda)|como\s+llego)\b/.test(tDir) &&
+      !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|mono\s*pat[ií]n\w*|patineta\w*|precio|cuanto|cuesta|vale|cotiz\w*|alineacion|montura|balanceo|garantia|caracas|hidraulic\w*|caja|transmisi\w*|sincronic\w*|atf)\b/.test(tDir) &&
       !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')
     if (veniaDeRefMaster && (pideDirTrasPreg || pideDirDirecta)) {
       return 'Nuestra tienda aliada Master Cauchos está ubicada en:\n\nLa Pirelli de Parque Aragua. Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay Edo. Aragua.\n🕒 Lunes a Sábado: 8:00 am - 5:30 pm\n📲 WhatsApp: https://wa.me/584144885724\n📍 https://maps.app.goo.gl/R27ovfXRWT6QmL5W7'
