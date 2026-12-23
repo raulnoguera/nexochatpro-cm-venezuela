@@ -2349,5 +2349,28 @@ try {
     assert.equal(estKumhoParcial.marcaNoDisponiblePedida, null)
   })
 
+  // 22) Chat Engel #10865 (23/12/2026): buscar_filtros sin vehículo pide marca/modelo/año, "Cuánto sería con el IVA?" suma 16% (111 -> 128,76) y pago de IVA en Bs usa SIEMPRE tasa dólar BCV (incluso en CM Maracay)
+  const ctxFilSinVeh = { conversationId: 1116, tienda: 'maracay', marca: 'CM Maracay', enComboAceite: true, mensajeTotalCauchos: null }
+  const rFilSinVeh = await ejecutar('buscar_filtros', { tienda: 'maracay', marca: 'Millard' }, ctxFilSinVeh)
+  const rConElIva = await responder([
+    { message_type: 1, content: '🛢️ 5W-30 FULL SINTÉTICO\nIncluye: 6 Litros + filtro + servicio de cambio gratis\n\n-Chronus = 79\n-Valvoline = 109\n\nOferta válida por 12 horas.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.' },
+    { message_type: 0, content: 'Quiero el Valvoline' },
+    { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su FORD 750 - ML-8 / ML-2 / ML-2C en las siguientes marcas ✅\n\n-FC\n-MILLARD\n\nSi desea marca Millard debe cancelar 2 adicionales.' },
+    { message_type: 0, content: 'Perfecto, quiero con marca Millard' },
+    { message_type: 1, content: '🛢️ 5W-30 FULL SINTÉTICO (6 Litros)\n\n-Valvoline = 111\n\nCON FILTRO MILLARD\n\nOferta válida por 12 horas.\n\nOferta válida para pagos en divisas al contado' },
+    { message_type: 0, content: 'Cuánto sería con el IVA?' },
+  ], { conversationId: 1117, tienda: 'maracay', marca: 'CM Maracay' })
+  const rIvaEnBsCm = await responder([
+    { message_type: 0, content: 'Puedo cancelar el IVA en Bs?' },
+  ], { conversationId: 1118, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('chat Engel #10865: buscar_filtros sin vehículo pide marca/modelo/año, "Cuánto sería con el IVA?" recalcula +16% (128,76) y el IVA en Bs en CM Maracay indica tasa oficial dólar BCV', () => {
+    assert.equal(rFilSinVeh.requiere_vehiculo, true)
+    assert.match(rFilSinVeh.mensaje_oficial, /marca, modelo y a[nñ]o/i)
+    assert.match(rConElIva, /-Valvoline = 128,76\b/)
+    assert.match(rConElIva, /Con factura fiscal \(incluye 16% de IVA\)/i)
+    assert.match(rIvaEnBsCm, /tasa oficial d[oó]lar BCV/i)
+    assert.doesNotMatch(rIvaEnBsCm, /BCV\/€/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

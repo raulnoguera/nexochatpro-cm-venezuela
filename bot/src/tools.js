@@ -2079,6 +2079,16 @@ export async function ejecutar(nombre, input, ctx) {
       if (ctx) ctx.mensajeTotalCauchos = mensaje_oficial
       return { solo_filtros_de_aceite: true, mensaje_oficial, instruccion: `Responde exactamente con: «${mensaje_oficial}»` }
     }
+    if (!input.vehiculo_marca && !input.vehiculo_modelo && !input.referencia) {
+      const msgSinVeh = 'Para verificar la disponibilidad del filtro para su vehículo, ¿me indica por favor la marca, modelo y año de su vehículo? 🚗'
+      if (ctx) ctx.mensajeTotalCauchos = msgSinVeh
+      return {
+        tienda: nombreTienda(tienda),
+        requiere_vehiculo: true,
+        mensaje_oficial: msgSinVeh,
+        instruccion: `No se indicó vehículo ni código de filtro. Responde exactamente con: «${msgSinVeh}»`,
+      }
+    }
     let r = filtros().filter(x => enCiudad(x, tienda))
     let compatFiltro = null
     if (input.vehiculo_marca || input.vehiculo_modelo) {
