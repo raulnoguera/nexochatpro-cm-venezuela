@@ -2391,5 +2391,28 @@ try {
     assert.match(rAvila86, /COROLLA \(1986\)/i)
   })
 
+  // 24) Chats Engel #10947 y #10953 (23/12/2026): medida invertida 13/165/70, "palio 1.8" sin romper por el punto, pregunta "¿Cómo es eso de sin chatarra?" NO activa recargo sinChatarra, y "Con factura" tras lista de aceites responde conciso sin hablar de divisas+Bs ni "del enlace"
+  await api('POST', '/compatibilidad/items', { marca: 'FIAT', modelo: 'PALIO', desde: 2005, hasta: 2012, grupo: 'GRUPO 24' })
+  const rPalio18 = await responder([{ message_type: 0, content: 'Y Batería para un palio 1.8' }], { conversationId: 1122, tienda: 'maracay', marca: 'CM Maracay' })
+  const estPregChat = construirEstadoBaterias([
+    { message_type: 1, content: '🔋BATERIAS PARA PALIO (2010) NUEVAS🔋\n\n🔋 800 AMP\n⚡Duncan 36D = 74\n\nSin chatarra + 13\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Cómo es eso de sin chatarra?' },
+    { message_type: 1, content: 'Sí, los precios publicados en la lista aplican entregando su batería usada (chatarra) al momento de la compra 🔋\n\nSi no entrega la batería vieja (sin chatarra), únicamente se suma el recargo adicional indicado en la lista (+13). ¿Cuál marca desea cotizar? 🙌' },
+    { message_type: 0, content: 'Quiero la Duncan de 800 amperios' },
+  ])
+  const rConFactConciso = await responder([
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 7 Litros + filtro + servicio de cambio gratis\n\n-Voltex = 65\n-Shell = 97\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Con factura' },
+  ], { conversationId: 1123, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('chats Engel #10947 y #10953: reconoce 13/165/70, resuelve "palio 1.8", "¿Cómo es eso de sin chatarra?" no activa sinChatarra, y "Con factura" sin marca responde conciso sin pago mixto ni "del enlace"', () => {
+    assert.equal(TIENE_MEDIDA_CAUCHO.test('13/165/70'), true)
+    assert.equal(normMed('13/165/70'), '16570R13')
+    assert.match(rPalio18, /a[nñ]o/i)
+    assert.doesNotMatch(rPalio18, /no contamos con el registro exacto/i)
+    assert.equal(estPregChat.sinChatarra, false)
+    assert.match(rConFactConciso, /16%/i)
+    assert.doesNotMatch(rConFactConciso, /base imponible|Zelle|Binance|del enlace/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

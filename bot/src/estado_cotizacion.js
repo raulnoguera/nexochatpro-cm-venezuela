@@ -1182,10 +1182,11 @@ export function construirEstadoBaterias(mensajes = []) {
       }
 
       const NOM_CHATARRA = '(?:chatarra|bater[ií]a\\s+(?:vieja|usada|anterior|da[nñ]ada))'
-      if (new RegExp(`\\b(sin\\s+(?:la\\s+|mi\\s+|entregar\\s+(?:la\\s+|mi\\s+)?|dejar\\s+(?:la\\s+|mi\\s+)?|llevar\\s+(?:la\\s+|mi\\s+)?)?${NOM_CHATARRA}|no\\s+(?:tengo|entrego|llevo|dejo)\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA})\\b`, 'i').test(c)) {
+      const esPregAclaratoriaChatarra = /\b(c[oó]mo\s+es\s+eso|qu[eé]\s+(?:es|significa|quiere\s+decir)|a\s+qu[eé]\s+se\s+refiere|es\s+obligatori[oa]|qu[eé]\s+pasa\s+si)\b/i.test(c) && !/\b(cu[aá]nto\s+(?:sale|queda|ser[ií]a|cuesta|es)|precio\s+sin|no\s+tengo\s+(?:la\s+|mi\s+)?(?:chatarra|bater[ií]a))\b/i.test(c)
+      if (!esPregAclaratoriaChatarra && new RegExp(`\\b(sin\\s+(?:la\\s+|mi\\s+|entregar\\s+(?:la\\s+|mi\\s+)?|dejar\\s+(?:la\\s+|mi\\s+)?|llevar\\s+(?:la\\s+|mi\\s+)?)?${NOM_CHATARRA}|no\\s+(?:tengo|entrego|llevo|dejo)\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA})\\b`, 'i').test(c)) {
         estado.sinChatarra = true
         estado.cambioChatarraEnTurno = true
-      } else if (new RegExp(`\\b(con\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA}|(?:entrego|entregando|llevo|llevando|dejo|dejando)\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA}|s[ií]\\s+(?:tengo|entrego|llevo)\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA})\\b`, 'i').test(c)) {
+      } else if (!esPregAclaratoriaChatarra && new RegExp(`\\b(con\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA}|(?:entrego|entregando|llevo|llevando|dejo|dejando)\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA}|s[ií]\\s+(?:tengo|entrego|llevo)\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA})\\b`, 'i').test(c)) {
         estado.sinChatarra = false
         estado.cambioChatarraEnTurno = true
       }
