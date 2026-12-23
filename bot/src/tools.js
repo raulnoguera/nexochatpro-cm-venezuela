@@ -1019,9 +1019,13 @@ export async function ejecutar(nombre, input, ctx) {
     // Si el cliente dio una medida nueva (ej. "Necesito también caucho 235/75/15") sin elegir marca ni indicar cantidad real, ignorar cantidad inventada por el LLM y no arrastrar marca de otra medida
     const medPedidaNorm = input.medida ? normMed(input.medida) : ''
     const esMismaMedidaActiva = Boolean(ctx?.ultimaMedidaCauchos && (!medPedidaNorm || normMed(ctx.ultimaMedidaCauchos) === medPedidaNorm))
-    if (!input.marca && !input.codigo && esMismaMedidaActiva && ctx?.ultimoTextoCliente) {
+    if (!input.marca && !input.codigo && ctx?.ultimoTextoCliente && (esMismaMedidaActiva || medPedidaNorm)) {
       const mAuto = detectarMarcaEnTexto(ctx.ultimoTextoCliente, r.flatMap(x => [x.modelo ? `${x.marca} ${x.modelo}` : '', x.marca]))
       if (mAuto) input = { ...input, marca: mAuto }
+    }
+    if (input.marca && !input.cantidad && ctx?.ultimoTextoCliente) {
+      const cAuto = extraerCantidadCauchosTexto(ctx.ultimoTextoCliente)
+      if (cAuto > 0) input = { ...input, cantidad: cAuto }
     }
     if (!input.marca && !input.codigo && ctx?.clienteDioCantidadCauchos === false) {
       input = { ...input, cantidad: undefined }

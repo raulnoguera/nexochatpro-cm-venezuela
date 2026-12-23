@@ -871,7 +871,7 @@ async function conversar(payload, ctx, acum) {
     const pidioMarcaGarBat = turnoBotPrevio.some(m => /qu[eé] marca de bater[ií]a compr[oó]|reclamos por garant[ií]a de bater[ií]a/i.test(m.content || ''))
     const mencionaCau = /\b(cauch\w*|llant\w*|neum[aá]tic\w*)\b/i.test(txtGar)
     const mencionaBat = /\bbater[ií]a\w*\b/i.test(txtGar)
-    const preguntaTiempoGar = /\b(cu[aá]nt[oa]s?\s+(?:tiempo|a[nñ]os?|meses?)?\s*(?:de\s+)?garant[ií]a|tiene\s+garant[ií]a|trae\s+garant[ií]a|qu[eé]\s+garant[ií]a\s+(?:tiene|trae|ofrecen|dan))\b/i.test(txtGar)
+    const preguntaTiempoGar = /\b(cu[aá]nt[oa]s?\s+(?:tiempo|a[nñ]os?|meses?)?\s*(?:de\s+)?garant[ií]a|tienen?\s+garant[ií]a|traen?\s+garant[ií]a|qu[eé]\s+garant[ií]a\s+(?:tienen?|traen?|ofrecen|dan)|cubre\s+la\s+garant[ií]a)\b/i.test(txtGar)
     const esIntencionGar = /\bgarant[ií]a\b/i.test(txtGar) && !preguntaTiempoGar
     const pideOtraCiudadGar = esIntencionGar && (
       /\b(otra\s+(?:ciudad|ubicaci[oó]n|parte|estado)|valencia|barquisimeto|maracaibo|puerto\s+la\s+cruz|barcelona|matur[ií]n|san\s+crist[oó]bal|m[eé]rida|puerto\s+ordaz|ciudad\s+bol[ií]var|coro|punto\s+fijo|charallave|los\s+teques|guarenas|guatire|acarigua|barinas|valera|trujillo|san\s+juan|calabozo|el\s+tigre|anaco|cuman[aá]|porlamar|margarita|carabobo|miranda|zulia|lara|t[aá]chira|anzo[aá]tegui|bol[ií]var|monagas|falc[oó]n|gu[aá]rico|portuguesa|cojedes|yaracuy|apure)\b/i.test(txtGar) ||

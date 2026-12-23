@@ -1993,5 +1993,23 @@ try {
     assert.doesNotMatch(resVisc.mensaje_lista_bs || '', /15W-40/)
   })
 
+  // 7) buscar_cauchos detecta marca + cantidad en primer mensaje aunque el LLM pase solo medida
+  const ctxCau1 = { tienda: 'maracay', marca: 'CM Maracay', ultimoTextoCliente: 'Necesito 2 cauchos 165/70/13 marca Firestone', listasCauchos: [], mensajeTotalCauchos: null }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '165/70/13' }, ctxCau1)
+  ok('buscar_cauchos: detecta marca y cantidad en primer mensaje ("2 cauchos 165/70/13 marca Firestone")', () => {
+    assert.match(ctxCau1.mensajeTotalCauchos || '', /Firestone/i)
+    assert.match(ctxCau1.mensajeTotalCauchos || '', /2 unidades|disponemos la cantidad requerida/i)
+  })
+
+  // 8) Preguntar "Qué garantía tienen esos cauchos?" tras lista NO dispara plantilla de reclamo de garantía
+  const rGarantiaConsulta = await responder([
+    { message_type: 0, content: 'Precio cauchos 165/70/13' },
+    { message_type: 1, content: '🛞 165/70/13\n\n-Firestone = 66\n\n✅ INCLUYE: Montura + Balanceo + válvulas + Calibración + 5 años de garantía.\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Qué garantía tienen esos cauchos?' },
+  ], { conversationId: 1082, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('garantía: "Qué garantía tienen esos cauchos?" responde duración y NO plantilla de reclamo', () => {
+    assert.doesNotMatch(rGarantiaConsulta, /Para reclamos por garant[ií]a/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
