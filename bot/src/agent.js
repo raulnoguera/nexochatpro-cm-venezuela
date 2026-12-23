@@ -1275,6 +1275,56 @@ async function conversar(payload, ctx, acum) {
     const respNoDispAc = await calcTotalComboAceite()
     if (respNoDispAc) return respNoDispAc
   }
+  // Helper: si el cliente ya indicó su vehículo en el hilo de aceite (ej. "Precio 20/50 mineral 7 litros para Toyota Autana"), buscar el filtro directo en 0 tokens en vez de volver a preguntar el vehículo
+  const confirmarFiltroDeVehiculoPrevio = async () => {
+    const cliRecientesAc = mensajes.slice(-8).filter(m => m.message_type === 0)
+    for (const mc of [...cliRecientesAc].reverse()) {
+      const rawC = String(mc.content || '').replace(/#prueba\b/gi, '').trim()
+      if (!rawC || TIENE_MEDIDA_CAUCHO.test(rawC) || /\b(cauch\w*|bater[ií]a\w*|biciclet\w*)\b/i.test(rawC)) continue
+      const mPara = rawC.match(/\bpara\s+(?:un[oa]?\s+|el\s+|la\s+|mi\s+|su\s+)?(?:veh[ií]culo\s+|carro\s+|camioneta\s+)?([^\n,?.!]{3,55})/i)
+      if (!mPara) continue
+      let frag = mPara[1].trim()
+      let anioPrev = null
+      const mA4P = frag.match(/\b(19[6-9]\d|20[0-2]\d)\b/)
+      if (mA4P) { anioPrev = Number(mA4P[1]); frag = frag.replace(mA4P[0], ' ') }
+      else {
+        const mA2P = frag.match(/(?:\b(?:del?|a[nñ]o)\s+)([6-9]\d|0\d|1\d|2[0-6])\b/i)
+          || frag.match(/\b(?!grupo\b|rin\b|cil\w*\b|litros?\b|lts?\b)[a-záéíóúñ]{3,}\s+([6-9]\d|0\d|1\d|2[0-6])(?=\s*(?:$|[.,!?]))/i)
+        if (mA2P) {
+          const n2P = Number(mA2P[1])
+          anioPrev = n2P >= 50 ? 1900 + n2P : 2000 + n2P
+          frag = frag.replace(new RegExp(`\\b(?:(?:del?|a[nñ]o)\\s+)?${mA2P[1]}\\b`, 'i'), ' ')
+        }
+      }
+      const modPrev = frag
+        .replace(/\b\d[.,]\d\s*(?:l|lts?|litros?)?\b/gi, ' ')
+        .replace(/\b(0|5|10|15|20|25)\s*w?\s*[-/ ]?\s*(20|30|40|50|60)\b/gi, ' ')
+        .replace(/\b(por\s*favor|porfa|gracias|con\s+factura(?:\s+fiscal)?|factura\s+fiscal|sin\s+factura|con\s+(?:el\s+)?iva|en\s+(?:divisas?|d[oó]lares?|bs|bol[ií]vares)|divisas?|d[oó]lares?|bol[ií]vares|bs|efectivo|zelle|binance|cambio\s+de\s+aceite|aceite|combo|mineral|semi\s*sint[eé]tic\w*|sint[eé]tic\w*|litros?|lts?|filtro\w*|millard|wix|marussi|vega|fc|veh[ií]culo|carro|camioneta|auto|a[nñ]o|del|de|el|la|un|una|mi|su|pagar|cancelar|llevar|llevo|recargar)\b/gi, ' ')
+        .replace(/[.,!?¿¡🙌✨🚗🛢️]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+      if (modPrev.length < 3 || /^\d+$/.test(modPrev)) continue
+      const ctxFilPrev = { ...ctx, ultimoTextoCliente: rawC }
+      const resFilPrev = await ejecutar('buscar_filtros', {
+        tienda: ctx.tienda,
+        vehiculo_modelo: modPrev,
+        ...(anioPrev ? { anio: anioPrev } : {}),
+      }, ctxFilPrev).catch(() => null)
+      if (resFilPrev?.mensaje_oficial && !resFilPrev?.no_encontrado) return resFilPrev.mensaje_oficial
+    }
+    return null
+  }
+  const adjuntarFiltroOVehiculo = async (msg, yaConfirmado = false) => {
+    const RE_PREG_VEH = /\n*---\n*¿Para qu[eé] veh[ií]culo y a[nñ]o es el cambio de aceite\?[^\n]*/i
+    const tienePreg = RE_PREG_VEH.test(msg)
+    if (yaConfirmado || ctx.filtroYaConfirmado || estadoAceite.vehiculoConfirmado || Boolean(estadoAceite.filtroMarca)) {
+      return msg
+    }
+    const base = tienePreg ? msg.replace(RE_PREG_VEH, '').trimEnd() : msg
+    const filPrev = await confirmarFiltroDeVehiculoPrevio()
+    if (filPrev) return `${base}\n---\n${filPrev}`
+    return tienePreg ? msg : `${base}\n---\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌`
+  }
   // Respuesta directa en 0 tokens cuando el cliente elige una marca de aceite tras recibir una lista de combo (4-8 litros) y aún no indica su vehículo
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const ultListaCombo = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && !/CON FILTRO\s+/i.test(m.content || '') && !/no contamos con disponibilidad/i.test(m.content || '') && (/\b[4-8]\s*litros\b|combo/i.test(m.content || '')))
@@ -1305,9 +1355,8 @@ async function conversar(payload, ctx, acum) {
           ...(tipoLista ? { tipo: tipoLista } : {}),
           ...(presLista ? { presentacion: presLista } : {}),
         }, ctxM).catch(() => {})
-        const pregVeh = ctx.filtroYaConfirmado ? '' : '\n---\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌'
         if (ctxM.mensajeTotalCauchos) {
-          return /veh[ií]culo y año/i.test(ctxM.mensajeTotalCauchos) ? ctxM.mensajeTotalCauchos : `${ctxM.mensajeTotalCauchos}${pregVeh}`
+          return await adjuntarFiltroOVehiculo(ctxM.mensajeTotalCauchos)
         }
         const nomMostrar = marcaElegida.split('(')[0].trim()
         return ctx.filtroYaConfirmado
@@ -1328,8 +1377,7 @@ async function conversar(payload, ctx, acum) {
         estadoAceite.moneda = 'divisas'
         const cotDivEst = await calcTotalComboAceite()
         if (cotDivEst) {
-          const pregVehN = (ctx.filtroYaConfirmado || estadoAceite.vehiculoConfirmado) ? '' : '\n---\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌'
-          return `${cotDivEst}${pregVehN}`
+          return await adjuntarFiltroOVehiculo(cotDivEst)
         }
       }
       const mCabN = String(ultAcNarrow.content || '').match(/🛢️\s*([^\n(]+)/)
@@ -1342,8 +1390,7 @@ async function conversar(payload, ctx, acum) {
         ...(mPresN?.[1] ? { presentacion: mPresN[1].trim() } : {}),
       }, ctxDiv1).catch(() => {})
       if (ctxDiv1.mensajeTotalCauchos) {
-        const pregVehN = ctx.filtroYaConfirmado ? '' : '\n---\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌'
-        return /veh[ií]culo y año/i.test(ctxDiv1.mensajeTotalCauchos) ? ctxDiv1.mensajeTotalCauchos : `${ctxDiv1.mensajeTotalCauchos}${pregVehN}`
+        return await adjuntarFiltroOVehiculo(ctxDiv1.mensajeTotalCauchos)
       }
     }
     if (!pideListaExp && estadoCauchos.activo && estadoCauchos.marca && !estadoCauchos.esListaMultimarcaActiva) {
@@ -1458,8 +1505,13 @@ async function conversar(payload, ctx, acum) {
     }
     // Consulta directa de batería con vehículo explícito (ej. "Batería para Toyota 4Runner 2016", "Batería para Honda CRV 2007" o respuesta a "¿Para qué marca y modelo... necesita la batería?") -> 0 tokens
     const respAPregVehBat = turnoBotPrevio.some(m => /Para qu[eé] (?:marca y modelo de )?veh[ií]culo[\s\S]{0,50}necesita la bater[ií]a/i.test(m.content || ''))
+    const pideEspBatEnTurno =
+      /\b(fulgor|duncan|marussi|aokly|pgt|velko|durfen|energon|tit[aá]n|ac\s*power|ac\s*delco|new\s*earth|moura|supremo|everlite|navigator)\b/i.test(txtTurnoCliente || '') ||
+      /\b\d{3,4}\s*amp\w*\b/i.test(txtTurnoCliente || '') ||
+      /\bsin\s+(?:entregar\s+(?:la\s+|mi\s+)?)?(?:chatarra|bater[ií]a\s+vieja|la\s+vieja|usada)\b|\bno\s+(?:tengo|llevo|entrego)\s+(?:la\s+)?(?:chatarra|bater[ií]a\s+vieja|vieja)\b/i.test(txtTurnoCliente || '')
     if (
       !estadoBaterias.marca && !estadoBaterias.amperaje && !estadoBaterias.grupo && !estadoBaterias.cambioVersionEnTurno &&
+      !pideEspBatEnTurno &&
       (/\b(bater[ií]as?|acumulador\w*)\b/i.test(txtTurnoCliente || '') || respAPregVehBat) &&
       !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
       !/\b(cauch\w*|aceit\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|borne\w*|garant[ií]a|reclam\w*|zelle|binance|correo|instalaci[oó]n|instalan|costo\s+adicional|punto\s+de\s+venta|tarjeta|factura|iva|env[ií]o|delivery|horario|direcci[oó]n|ubicaci[oó]n)\b/i.test(txtTurnoCliente || '')
@@ -1742,7 +1794,7 @@ async function conversar(payload, ctx, acum) {
       return `¡Perfecto! Queda anotado su combo con filtro ${elegidaFil} (incluido en el combo sin costo adicional) 🙌\n\nAtendemos por orden de llegada. ¿Desea nuestra dirección y horario o consultar el total en bolívares?`
     }
   }
-  // Selección directa de marca de aceite tras lista de combo (ej. "Quiero el Valvoline, tiene filtro millard?") sin haber confirmado vehículo -> cotiza la marca y pide marca, modelo y año para el filtro en 0 tokens
+  // Selección directa de marca de aceite tras lista de combo (ej. "Quiero el Valvoline, tiene filtro millard?") sin haber confirmado vehículo -> cotiza la marca y confirma filtro si ya dijo vehículo o pide marca, modelo y año en 0 tokens
   if (
     ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && estadoAceite.cambioMarcaEnTurno &&
     !estadoAceite.vehiculoConfirmado && !estadoAceite.marcaNoDisponiblePedida &&
@@ -1753,18 +1805,15 @@ async function conversar(payload, ctx, acum) {
   ) {
     const respSelAc = await calcTotalComboAceite()
     if (respSelAc) {
-      const pregVehSel = '\n---\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌'
-      return /veh[ií]culo y año/i.test(respSelAc) ? respSelAc : `${respSelAc}${pregVehSel}`
+      if (/gal[oó]n o por litro/i.test(respSelAc)) return respSelAc
+      return await adjuntarFiltroOVehiculo(respSelAc)
     }
   }
   // Elección o cambio de presentación ("Galón" / "Litro" / "Normal" / "En botella por litro") sobre marca de aceite activa -> recalcular total en 0 tokens desde estadoAceite
   if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && estadoAceite.cambioVarianteEnTurno && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cauch\w*|bateri\w*|biciclet\w*|alinea\w*|balance\w*|montur\w*|horari\w*|direcci[oó]n|ubicaci[oó]n)\b/i.test(txtTurnoCliente || '')) {
     const respFinalPres = await calcTotalComboAceite()
     if (respFinalPres) {
-      const pregVehVar = (ctx.filtroYaConfirmado || estadoAceite.vehiculoConfirmado || Boolean(estadoAceite.filtroMarca))
-        ? ''
-        : '\n---\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌'
-      return /veh[ií]culo y año/i.test(respFinalPres) ? respFinalPres : `${respFinalPres}${pregVehVar}`
+      return await adjuntarFiltroOVehiculo(respFinalPres)
     }
   }
   // Consulta directa sobre pagar base imponible en divisas e IVA en bolívares (0 tokens: solo cuando el cliente lo pregunta expresamente)
@@ -2037,7 +2086,10 @@ async function conversar(payload, ctx, acum) {
         if (/\b(iva|factur\w*|fiscal|nota\s+de\s+entrega|impuest\w*)\b/i.test(tPol) && !/Con factura fiscal/i.test(ctx.mensajeTotalCauchos)) {
           notasPol.push('Los precios no incluyen IVA. Entregamos nota de entrega, si desea factura fiscal debe cancelar el IVA correspondiente (16%).')
         }
-        return notasPol.length ? `${notasPol.join('\n\n')}\n---\n${ctx.mensajeTotalCauchos}` : ctx.mensajeTotalCauchos
+        const msgFinalTot = /¿Para qu[eé] veh[ií]culo y a[nñ]o es el cambio de aceite\?/i.test(ctx.mensajeTotalCauchos)
+          ? await adjuntarFiltroOVehiculo(ctx.mensajeTotalCauchos)
+          : ctx.mensajeTotalCauchos
+        return notasPol.length ? `${notasPol.join('\n\n')}\n---\n${msgFinalTot}` : msgFinalTot
       }
       if (ctx?.mensajeOtros?.length && ctx.soloOtros && !ctx.citaOk && !ctx.handoff) {
         const t = tiendas()[ctx.tienda]

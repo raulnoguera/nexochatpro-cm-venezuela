@@ -2242,7 +2242,9 @@ export async function ejecutar(nombre, input, ctx) {
       const pStd = dispFil.filter(x => !/millard/i.test(x.marca)).map(x => x.pagando_en_dolares_usd)
       const difMill = pMill.length && pStd.length ? Math.round((Math.min(...pMill) - Math.min(...pStd)) * 100) / 100 : 0
       const sufDFil = esMasterFil ? '$' : ''
-      if (ctx?.enComboAceite) {
+      const yaCotizoAceiteEnTurno = Boolean(ctx?.mensajeTotalCauchos && /🛢️/.test(ctx.mensajeTotalCauchos))
+      const esComboFiltro = Boolean(ctx?.enComboAceite) || yaCotizoAceiteEnTurno
+      if (esComboFiltro) {
         const marcasUnicas = [...new Set(dispFil.map(x => x.marca))]
         const hayMillard = marcasUnicas.some(m => /millard/i.test(m))
         const cabCombo = etiqVehConFiltro
@@ -2262,7 +2264,14 @@ export async function ejecutar(nombre, input, ctx) {
           : '(Con nuestros combos de cambio de aceite el filtro estándar ya viene incluido).'
         mensajeFiltro = `${cabF}\n\n${linF}${notaMotor}\n\n${notaCombo}\n\n${esMasterFil ? '✨Tasa dólar BCV✨' : pieListaBs(t)}`
       }
-      if (ctx) ctx.mensajeTotalCauchos = mensajeFiltro
+      if (ctx) {
+        if (yaCotizoAceiteEnTurno) {
+          const baseAc = ctx.mensajeTotalCauchos.replace(/\n*---\n*¿Para qu[eé] veh[ií]culo y a[nñ]o es el cambio de aceite\?[^\n]*/i, '').trimEnd()
+          ctx.mensajeTotalCauchos = `${baseAc}\n---\n${mensajeFiltro}`
+        } else {
+          ctx.mensajeTotalCauchos = mensajeFiltro
+        }
+      }
     }
     return {
       tienda: nombreTienda(tienda),
