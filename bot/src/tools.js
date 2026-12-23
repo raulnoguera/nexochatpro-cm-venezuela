@@ -1232,7 +1232,7 @@ export async function ejecutar(nombre, input, ctx) {
       const bloquePrecio1 = q > 1 && modoCau === 'bs' && tasaHoy?.rate > 0
         ? `-${nom(u)} = ${refUnit}${esMaster ? '$' : ''}\n\nMonto total en Bs = ${fmtBsHoy(totBs * mult1 * tasaHoy.rate)} Bs\n\nPrecio calculado según la ${etqTasa} de hoy`
         : q > 1 && modoCau === 'divisas'
-          ? `-${nom(u)} = ${u.pagando_en_dolares_usd}${esMaster ? '$' : ''}\n\nMonto total = ${totUsd}${esMaster ? '$' : ''}\n\nOferta válida para pagos en divisas al contado`
+          ? `-${nom(u)} = ${u.pagando_en_dolares_usd}${esMaster ? '$' : ''}\n\nMonto total = ${fmtUsdIva(totUsd * mult1)}${esMaster ? '$' : ''}\n\nOferta válida para pagos en divisas al contado`
           : `${q > 1 && modoCau !== 'divisas' ? `Precio unitario = ${refUnit}${esMaster ? '$' : ''} (${etqTasa})\n` : ''}${bloquePrecioCotizacion({ modo: modoCau, montoUsd: totUsd, refBs: totBs, tasaHoy, t, conFactura })}`
       if (ctx) {
         ctx.enlace = null

@@ -1919,8 +1919,8 @@ try {
     { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Preston = 31' },
     { message_type: 0, content: 'Quiero Preston' },
     { message_type: 1, content: 'Excelente elección (Preston) 🙌' },
-    { message_type: 0, content: 'También busco cauchos 165/70/13' },
-    { message_type: 1, content: '🛞 165/70/13\n\n-Sportrak SP716 = 37\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'También busco cauchos 165/65/13' },
+    { message_type: 1, content: '🛞 165/65/13\n\n-Sportrak SP716 = 37\n\nOferta válida por 12 horas.' },
     { message_type: 0, content: 'Cuánto sería el total en bolívares por 2 Sportrak SP716?' },
   ], { conversationId: 1077, tienda: 'maracay', marca: 'CM Maracay' })
   ok('estado_cotizacion: cambiar de aceite a cauchos desactiva estadoAceite y nunca devuelve Preston', () => {
@@ -2003,12 +2003,65 @@ try {
 
   // 8) Preguntar "Qué garantía tienen esos cauchos?" tras lista NO dispara plantilla de reclamo de garantía
   const rGarantiaConsulta = await responder([
-    { message_type: 0, content: 'Precio cauchos 165/70/13' },
-    { message_type: 1, content: '🛞 165/70/13\n\n-Firestone = 66\n\n✅ INCLUYE: Montura + Balanceo + válvulas + Calibración + 5 años de garantía.\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Precio cauchos 165/65/13' },
+    { message_type: 1, content: '🛞 165/65/13\n\n-Sportrak SP716 = 37\n\n✅ INCLUYE: Montura + Balanceo + válvulas + Calibración + 5 años de garantía.\n\nOferta válida por 12 horas.' },
     { message_type: 0, content: 'Qué garantía tienen esos cauchos?' },
   ], { conversationId: 1082, tienda: 'maracay', marca: 'CM Maracay' })
   ok('garantía: "Qué garantía tienen esos cauchos?" responde duración y NO plantilla de reclamo', () => {
     assert.doesNotMatch(rGarantiaConsulta, /Para reclamos por garant[ií]a/i)
+  })
+
+  // 9) estadoCauchos: flujo completo Bs -> Divisas -> Con factura (+16% IVA) -> Sin factura y cambio de cantidad (4 unidades en Bs)
+  const histCauEst = [
+    { message_type: 0, content: 'Precio cauchos 165/65/13' },
+    { message_type: 1, content: '🛞 165/65/13\n\n-Sportrak SP716 = 37\n-Sportrak SP778 = 37\n\nOferta válida por 12 horas.\n\nPara con el tipo de cambio oficial de la moneda extranjera de mayor valor publicada por el BCV/€.\n---\n¿Desea que le enviemos la lista con precios para pagos en divisas?' },
+    { message_type: 0, content: 'Quiero 2 Sportrak SP716 en bolívares' },
+  ]
+  const rCauEst1 = await responder(histCauEst, { conversationId: 1083, tienda: 'maracay', marca: 'CM Maracay' })
+  histCauEst.push({ message_type: 1, content: rCauEst1 }, { message_type: 0, content: 'Y si lo pago en divisas cuánto me queda?' })
+  const rCauEst2 = await responder(histCauEst, { conversationId: 1083, tienda: 'maracay', marca: 'CM Maracay' })
+  histCauEst.push({ message_type: 1, content: rCauEst2 }, { message_type: 0, content: 'Cuánto sería con factura fiscal?' })
+  const rCauEst3 = await responder(histCauEst, { conversationId: 1083, tienda: 'maracay', marca: 'CM Maracay' })
+  histCauEst.push({ message_type: 1, content: rCauEst3 }, { message_type: 0, content: 'Mejor sin factura y dame un juego completo en bolívares' })
+  const rCauEst4 = await responder(histCauEst, { conversationId: 1083, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('estadoCauchos: cambia limpio Bs -> Divisas (35*2=70) -> Factura (+16%=81,20) -> Sin factura + 4 unidades en Bs', () => {
+    assert.match(rCauEst1, /Monto total en Bs =/)
+    assert.match(rCauEst2, /Monto total = 70\b/)
+    assert.doesNotMatch(rCauEst2, /Sportrak SP778/)
+    assert.match(rCauEst3, /Monto total = 81,20\b/)
+    assert.match(rCauEst3, /Con factura fiscal \(incluye 16% de IVA\)/)
+    assert.match(rCauEst4, /\(4 unidades\)/)
+    assert.match(rCauEst4, /Monto total en Bs =/)
+    assert.doesNotMatch(rCauEst4, /16% de IVA/)
+  })
+
+  // 10) estadoBaterias: resolución de versión Optra 2011 ("Limited") -> Fulgor en Bs -> Divisas -> Con factura -> Sin chatarra -> Con chatarra y sin factura
+  const histBatEst = [
+    { message_type: 0, content: 'Batería para Optra 2011' },
+    { message_type: 1, content: 'Para ese vehículo del año 2011 tenemos estas versiones: OPTRA DESING, OPTRA LIMITED. ¿Cuál versión específica tiene para confirmarle la batería exacta? 🔋' },
+    { message_type: 0, content: 'El Limited' },
+  ]
+  const rBatEst1 = await responder(histBatEst, { conversationId: 1084, tienda: 'maracay', marca: 'CM Maracay' })
+  histBatEst.push({ message_type: 1, content: rBatEst1 }, { message_type: 0, content: 'Cuánto sale la Fulgor de 850 amp en bolívares?' })
+  const rBatEst2 = await responder(histBatEst, { conversationId: 1084, tienda: 'maracay', marca: 'CM Maracay' })
+  histBatEst.push({ message_type: 1, content: rBatEst2 }, { message_type: 0, content: 'Y si la pago en divisas cuánto queda?' })
+  const rBatEst3 = await responder(histBatEst, { conversationId: 1084, tienda: 'maracay', marca: 'CM Maracay' })
+  histBatEst.push({ message_type: 1, content: rBatEst3 }, { message_type: 0, content: 'Con factura fiscal cuánto sería?' })
+  const rBatEst4 = await responder(histBatEst, { conversationId: 1084, tienda: 'maracay', marca: 'CM Maracay' })
+  histBatEst.push({ message_type: 1, content: rBatEst4 }, { message_type: 0, content: 'No tengo la chatarra, cuánto sale sin chatarra?' })
+  const rBatEst5 = await responder(histBatEst, { conversationId: 1084, tienda: 'maracay', marca: 'CM Maracay' })
+  histBatEst.push({ message_type: 1, content: rBatEst5 }, { message_type: 0, content: 'Mejor sí entrego la chatarra y sin factura' })
+  const rBatEst6 = await responder(histBatEst, { conversationId: 1084, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('estadoBaterias: resuelve versión heredando año (2011) y alterna Bs -> Divisas (75) -> Factura (87) -> Sin chatarra ((75+10)*1.16=98,60) -> Con chatarra sin factura (75)', () => {
+    assert.match(rBatEst1, /🔋BATERIAS PARA OPTRA LIMITED \(2011\) NUEVAS🔋/)
+    assert.match(rBatEst2, /Monto en Bs =/)
+    assert.match(rBatEst3, /Precio = 75 \(oferta para pagos en divisas\)/)
+    assert.match(rBatEst4, /Precio = 87 \(oferta para pagos en divisas\)/)
+    assert.match(rBatEst4, /Con factura fiscal \(incluye 16% de IVA\)/)
+    assert.match(rBatEst5, /Precio = 98,60/)
+    assert.match(rBatEst5, /Sin entregar chatarra \(\+10 incluido\)/)
+    assert.match(rBatEst6, /Precio = 75 \(oferta para pagos en divisas\)/)
+    assert.doesNotMatch(rBatEst6, /16% de IVA|Sin entregar chatarra/)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

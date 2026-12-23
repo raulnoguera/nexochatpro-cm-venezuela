@@ -1,7 +1,10 @@
-// Estado único y determinista de cotización de aceite por conversación (forward pass cronológico).
-// Evita arrastrar marcas viejas al cambiar de aceite, mezclar precios de divisas con Bs,
-// contaminar otros rubros (cauchos/baterías/servicios), doble-sumar recargos (+2 Millard)
-// o perder la bandera de factura fiscal (+16% IVA).
+// Estado único y determinista de cotización por conversación (forward pass cronológico)
+// para los 3 rubros principales con seguimiento multi-turno: ACEITES, CAUCHOS y BATERÍAS.
+// Evita arrastrar marcas/cantidades viejas al cambiar de producto o medida, mezclar precios
+// de divisas con Bs, contaminar otros rubros, doble-sumar recargos (+2 Millard / sin chatarra)
+// o perder/dejar pegada la bandera de factura fiscal (+16% IVA).
+
+import { TIENE_MEDIDA_CAUCHO, normMed, expandirMedidasCompartidas } from './tools.js'
 
 const norm = s => String(s || '')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -373,4 +376,765 @@ export async function cotizarDesdeEstadoAceite(estado, ctx, { tiendas, tasaPara,
     : (tasa?.rate > 0 ? `\n\nPrecio en Bs según la ${etqTasa} de hoy` : '')
   const pregOpt = itemsMatch.length >= 2 ? '\n\n¿Cuál opción prefiere: galón o por litro? 🙌' : ''
   return `${cabList}${presList}\n\n${bloques}${linFiltro}${linFact}\n\nOferta válida por 12 horas.${pieTasa}${pregOpt}`
+}
+
+// ============================================================================
+// MOTOR DE ESTADO CRONOLÓGICO PARA CAUCHOS (🛞)
+// ============================================================================
+
+const OTRO_RUBRO_SIN_CAUCHO_BOT = /(?:🛢️|🔋|🚲|🛴)|Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN/iu
+const OTRO_RUBRO_SIN_CAUCHO_CLI = /\b(aceit\w*|lubricant\w*|viscosidad|\d{1,2}\s*w\s*-?\s*\d{2}|bateri\w*|acumulador\w*|chatarra|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*\s+de\s+tren)\b/i
+
+const MARCAS_CAUCHOS_CONOCIDAS = [
+  'Sportrak', 'Haida', 'Milemax', 'Bearway', 'Vinmax', 'Habilead', 'Triangle', 'Kumho',
+  'Pirelli', 'Pneus Pirelli', 'Pneus', 'Alix Firestone', 'Alix Vendetta', 'Alix', 'Firestone',
+  'Maxtrek', 'Cotechoo', 'Rockblade', 'Duringon', 'Roatiger', 'Sonix', 'Charmhoo', 'Timax',
+  'Zextour', 'Dovroad', 'Goddard', 'Arietis', 'Aurunze', 'Olivine', 'Linglong', 'Sailun',
+  'Westlake', 'Goodride', 'Joyroad', 'Kenda', 'Fujisaki', 'Austone', 'Double Coin', 'Goodyear',
+  'Bridgestone', 'Michelin', 'Continental', 'Dunlop', 'Yokohama', 'Hankook', 'Toyo', 'Falken', 'Nexen',
+]
+
+function limpiarEtiquetaMarcaCaucho(s) {
+  return String(s || '')
+    .replace(/^\s*-\s*/, '')
+    .replace(/\s*\((?:\d+\s*a[nñ]os?[^)]*|venta en pares[^)]*|solo [^)]*|por unidad)\)\s*$/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function extraerMedidasTexto(texto) {
+  const exp = expandirMedidasCompartidas(String(texto || ''))
+  return [...exp.matchAll(new RegExp(TIENE_MEDIDA_CAUCHO.source, 'gi'))].map(m => m[0].trim())
+}
+
+export function extraerCantidadCauchosTurno(texto, tieneMedidaEnMsg = false) {
+  const raw = String(texto || '')
+  const limpio = expandirMedidasCompartidas(raw)
+    .replace(new RegExp(TIENE_MEDIDA_CAUCHO.source, 'gi'), ' ')
+    .replace(/\b\d{2,3}\s*[/ -]\s*\d{2}\b/g, ' ')
+    .replace(/\b(0|5|10|15|20|25)\s*w?\s*[-/ ]\s*(20|30|40|50|60)\b/gi, ' ')
+    .replace(/\brings?\s*\d+(?:[.,]\d)?\b|\brin\s*\d+(?:[.,]\d)?\b/gi, ' ')
+    .replace(/\b\d+\s*(?:lonas?|pr|amp\w*|litros?|lts?|meses?|a[nñ]os?|%|horas?|cuotas?|niveles?)\b/gi, ' ')
+    .replace(/\bnivel\s*\d+\b/gi, ' ')
+    .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
+    .replace(/(?:=|\$)\s*\d+(?:[.,]\d+)?/g, ' ')
+
+  const mExpl = limpio.match(/\b([1-9]|1\d|20)\s*(?:cauchos?|unidades?|llantas?|neum[aá]ticos?)\b/i)
+  if (mExpl) return Number(mExpl[1])
+  if (/\b(?:(?:un|el)\s+juego(?:\s+completo)?|juego\s+completo|los\s+cuatro|las\s+cuatro|los\s+4|las\s+4)\b/i.test(limpio)) return 4
+  if (/\b(?:(?:un|el)\s+par|los\s+dos|las\s+dos|ambos\s+cauchos)\b/i.test(limpio) || /^\s*par\s*[.!?]*$/i.test(limpio)) return 2
+  if (/\b(?:solo\s+1|solo\s+un[oa]?|un\s+solo|un[oa]\s+sol[oa]|un\s+caucho|una\s+unidad|una\s+llanta)\b/i.test(limpio)) return 1
+
+  const palMap = { dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8 }
+  for (const [pal, num] of Object.entries(palMap)) {
+    if (new RegExp(`\\b${pal}\\b`, 'i').test(limpio)) return num
+  }
+  if (!tieneMedidaEnMsg) {
+    const mVerb = limpio.match(/\b(?:quiero|necesito|dame|llevo|me\s+llevo|ser[ií]an?|son|mejor|solo|cot[ií]zame|precio\s+de)\s+([1-8])\b/i)
+    if (mVerb) return Number(mVerb[1])
+    const mSolo = limpio.trim().match(/^(?:(?:hola|buenas|ok|perfecto|fino|dale|mejor)[,\s]+)*(?:de\s+|para\s+)?([1-8]|uno|una)\s*(?:por\s*favor|porfa|gracias|en\s+(?:bs|bol[ií]vares|divisas?|d[oó]lares?))?[.!?🙌✨\s]*$/i)
+    if (mSolo) return /^un[oa]$/i.test(mSolo[1]) ? 1 : Number(mSolo[1])
+  }
+  return null
+}
+
+function detectarMarcaCauchoEnLista(texto, marcasDisponibles = []) {
+  const rawNorm = norm(String(texto || '').replace(/\bsportrack\b/gi, 'Sportrak'))
+  if (!rawNorm || /\b(que\s+marcas|cuales\s+marcas|todas\s+las\s+marcas)\b/.test(rawNorm)) return null
+  const palabras = rawNorm.split(/[^a-z0-9]+/).filter(Boolean)
+
+  const cands = marcasDisponibles.length ? marcasDisponibles : MARCAS_CAUCHOS_CONOCIDAS
+  const limpios = [...new Set(cands.map(limpiarEtiquetaMarcaCaucho).filter(Boolean))]
+    .sort((a, b) => b.length - a.length)
+
+  // 1) Coincidencia completa de marca + modelo (ej. "Sportrak SP716", "Haida HT", "Alix Firestone")
+  for (const c of limpios) {
+    const toks = norm(c).split(/[^a-z0-9]+/).filter(Boolean)
+    if (toks.length && toks.every(tk => palabras.includes(tk))) return c
+  }
+
+  // 2) Coincidencia por marca base (primera palabra, ej. "Sportrak", "Haida", "Zextour")
+  const bases = [...new Set(limpios.map(c => c.split(/\s+/)[0]).filter(b => b.length >= 3))]
+    .sort((a, b) => b.length - a.length)
+  for (const b of bases) {
+    const nb = norm(b)
+    if (palabras.includes(nb)) {
+      const delMismoBase = limpios.filter(c => norm(c.split(/\s+/)[0]) === nb)
+      return delMismoBase.length === 1 ? delMismoBase[0] : b
+    }
+  }
+
+  // 3) Tolerancia a typo de 1 letra en marcas >= 5 letras (ej. "zextor" -> "Zextour", "habiled" -> "Habilead")
+  const toksLargos = palabras.filter(w => w.length >= 5)
+  for (const b of bases) {
+    const nb = norm(b)
+    if (nb.length >= 5 && toksLargos.some(tk => dist1(tk, nb))) {
+      const delMismoBase = limpios.filter(c => norm(c.split(/\s+/)[0]) === nb)
+      return delMismoBase.length === 1 ? delMismoBase[0] : b
+    }
+  }
+  return null
+}
+
+export function esPreguntaPoliticaOAislada(texto, rubroActual = 'cauchos') {
+  const n = norm(texto)
+  if (!n) return false
+  // Preguntas aclaratorias sobre tasa/moneda de la lista ("Esos precios son a BCV o en $?", "¿A qué tasa trabajan?")
+  if (/\b(esos\s+precios\s+son|son\s+a\s+bcv|a\s+que\s+tasa|que\s+tasa\s+(?:usan|manejan|trabajan)|tasa\s+del\s+dia)\b/.test(n)) return true
+  // Pregunta sobre IVA general o pago mixto de IVA en Bs
+  if (/\b(incluye\w*\s+iva|lleva\s+iva|tiene\s+iva)\b/.test(n) && !/\b(con\s+factura|factura\s+fiscal)\b/.test(n)) return true
+  if (/\biva\b/.test(n) && /\b(bolivares|bs)\b/.test(n) && /\b(divisas?|dolares?|base|puedo|se\s+puede)\b/.test(n)) return true
+  // Políticas generales, ubicación, horario, servicios, garantías o explicación
+  if (/\b(cashea|cachea|caschea|kashea|financiamiento|financiacion|inicial|cuotas?|nivel\s*(?:\d|uno|dos|tres|cuatro|cinco|seis)|tarjeta\w*|apart\w*|reserv\w*|citas?|agend\w*|descuent\w*|rebaj\w*|negoci\w*|ubicad\w*|ubicacion|direccion|donde\s+(?:estan|quedan|queda)|mapa|horari\w*|envio\w*|delivery|mrw|zoom|tealca|garanti\w*|reclam\w*|que\s+significa|significa\s+con\s+set|diferencia)\b/.test(n)) return true
+  if (/\b(alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|tren\s+delantero|tren\s+trasero)\b/.test(n)) return true
+  if (rubroActual !== 'aceites' && /\b(aceit\w*|lubricant\w*|viscosidad|\d{1,2}\s*w\s*-?\s*\d{2}|filtr\w*|millard)\b/.test(n)) return true
+  if (rubroActual !== 'baterias' && /\b(bateri\w*|acumulador\w*|\d{3,4}\s*amp|grupo\s*[0-9a-z]+)\b/.test(n)) return true
+  if (rubroActual !== 'cauchos' && (/\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(n) || TIENE_MEDIDA_CAUCHO.test(texto))) return true
+  if (/\b(biciclet\w*|bicis?|mono\s*patin\w*|scooter\w*)\b/.test(n)) return true
+  return false
+}
+
+export function construirEstadoCauchos(mensajes = []) {
+  const estado = {
+    activo: false,
+    medida: null,
+    medidaNorm: null,
+    marca: null,
+    cantidad: null,
+    tipoSet: null,          // 'con_set' | 'sin_set' | null
+    moneda: null,           // null | 'bs' | 'divisas' | 'ambos'
+    vioListaDivisas: false,
+    conFactura: false,
+    marcasDisponibles: [],
+    medidasValidas: new Set(),
+    // Banderas del último turno del cliente
+    cambioMedidaEnTurno: false,
+    cambioMarcaEnTurno: false,
+    cambioCantidadEnTurno: false,
+    cambioMonedaEnTurno: false,
+    cambioFacturaEnTurno: false,
+    cambioSetEnTurno: false,
+    esListaMultimarcaActiva: false,
+  }
+
+  const resetTurnFlags = () => {
+    estado.cambioMedidaEnTurno = false
+    estado.cambioMarcaEnTurno = false
+    estado.cambioCantidadEnTurno = false
+    estado.cambioMonedaEnTurno = false
+    estado.cambioFacturaEnTurno = false
+    estado.cambioSetEnTurno = false
+  }
+
+  const fijarMedida = (medRaw, desdeCliente = false) => {
+    const mLim = String(medRaw || '').replace(/\s+(?:SIN\s+SET|CON\s+SET).*$/i, '').replace(/\s*\(.*$/, '').trim()
+    if (!mLim || !TIENE_MEDIDA_CAUCHO.test(mLim)) return false
+    const nMed = normMed(mLim)
+    estado.medidasValidas.add(nMed)
+    if (estado.medidaNorm && estado.medidaNorm !== nMed) {
+      estado.marca = null
+      estado.cantidad = null
+      estado.tipoSet = null
+      estado.marcasDisponibles = []
+      estado.vioListaDivisas = false
+      if (desdeCliente) estado.moneda = null
+    }
+    estado.medida = mLim
+    estado.medidaNorm = nMed
+    return true
+  }
+
+  for (const m of mensajes) {
+    if (!m || m.private || !m.content) continue
+    const c = String(m.content)
+
+    if (m.message_type === 1) {
+      if (!/🛞/.test(c) && !/cat=cauchos/i.test(c) && OTRO_RUBRO_SIN_CAUCHO_BOT.test(c)) {
+        estado.activo = false
+        estado.esListaMultimarcaActiva = false
+        continue
+      }
+      const um = c.match(/https?:\/\/\S*catalogo\.html\?(\S+)/)
+      if (um) {
+        const p = new URLSearchParams(um[1])
+        if (p.get('cat') === 'cauchos' && p.get('medida')) {
+          estado.activo = true
+          fijarMedida(p.get('medida'), false)
+        }
+      }
+      if (/🛞/.test(c)) {
+        estado.activo = true
+        const mh = c.match(/🛞\s*([0-9][^\n—(]*)/)
+        if (mh?.[1]) fijarMedida(mh[1], false)
+
+        const esDiv = /OFERTA EXCLUSIVA|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) &&
+          !/Monto (?:total )?en Bs|Total monto en Bs|Precio (?:calculado |en Bs )?seg[uú]n la tasa BCV|Para con el tipo de cambio oficial|Para pagos en bol[ií]vares|seg[uú]n la tasa (?:d[oó]lar )?BCV/i.test(c)
+        if (esDiv) {
+          estado.moneda = 'divisas'
+          if (/OFERTA EXCLUSIVA/i.test(c)) estado.vioListaDivisas = true
+        }
+
+        const marcasLin = [...c.matchAll(/^\s*-([A-Za-z0-9ÁÉÍÓÚÑ .()/\-]+?)\s*=\s*\d/gm)]
+          .map(x => limpiarEtiquetaMarcaCaucho(x[1]))
+          .filter(Boolean)
+
+        if (marcasLin.length > 1) {
+          estado.marcasDisponibles = [...new Set(marcasLin)]
+          estado.esListaMultimarcaActiva = true
+        } else {
+          estado.esListaMultimarcaActiva = false
+          const mMar = c.match(/MARCA:\s*([^\n]+)/i)
+          if (mMar) estado.marca = limpiarEtiquetaMarcaCaucho(mMar[1])
+          else if (marcasLin.length === 1) estado.marca = marcasLin[0]
+          const mCantB = c.match(/🛞\s*[^\n]+\((\d+)\s+unidad/i)
+          if (mCantB) estado.cantidad = Number(mCantB[1])
+          if (/Con factura fiscal/i.test(c)) estado.conFactura = true
+        }
+      } else {
+        const mElec = c.match(/Excelente elecci[oó]n:\s*caucho\s+([^\n(]+?)\s*\(([0-9][^)]+)\)/i)
+        if (mElec) {
+          estado.activo = true
+          estado.esListaMultimarcaActiva = false
+          fijarMedida(mElec[2], false)
+          estado.marca = limpiarEtiquetaMarcaCaucho(mElec[1])
+        }
+      }
+    } else if (m.message_type === 0) {
+      resetTurnFlags()
+      const medsCli = extraerMedidasTexto(c)
+      for (const mc of medsCli) estado.medidasValidas.add(normMed(mc))
+
+      const mencionaCaucho = /\b(cauch\w*|llant\w*|neumatic\w*)\b/i.test(c) || medsCli.length > 0
+      if (!mencionaCaucho && OTRO_RUBRO_SIN_CAUCHO_CLI.test(norm(c))) {
+        estado.activo = false
+        continue
+      }
+
+      if (medsCli.length === 1) {
+        const prevNorm = estado.medidaNorm
+        if (fijarMedida(medsCli[0], true)) {
+          estado.activo = true
+          if (prevNorm !== estado.medidaNorm) estado.cambioMedidaEnTurno = true
+        }
+      } else if (medsCli.length > 1) {
+        estado.activo = true
+        estado.cambioMedidaEnTurno = true
+      }
+
+      if (!estado.activo) continue
+
+      const esIvaMixto = /\biva\b/i.test(c) && /\b(bol[ií]vares|bs)\b/i.test(c) && /\b(divisas?|d[oó]lares?|base)\b/i.test(c)
+      if (!esIvaMixto) {
+        const pideBs = /\b(bs|bol[ií]vares|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)
+        const pideDiv = /\$/.test(c) || /\b(divisas?|d[oó]lares?|usd|zelle|binance|usdt|efectivo)\b/i.test(c)
+        const pideAmbos = (pideBs && pideDiv) || /\b(las\s+dos\s+monedas|ambas\s+monedas)\b/i.test(c)
+        if (pideAmbos) { estado.moneda = 'ambos'; estado.cambioMonedaEnTurno = true }
+        else if (pideBs && !pideDiv) { estado.moneda = 'bs'; estado.cambioMonedaEnTurno = true }
+        else if (pideDiv && !pideBs) { estado.moneda = 'divisas'; estado.cambioMonedaEnTurno = true }
+      }
+
+      if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
+        estado.conFactura = false
+        estado.cambioFacturaEnTurno = true
+      } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|con\s+iva|m[aá]s\s+iva|sum[aá](?:le)?\s+el\s+iva)\b/i.test(c)) {
+        estado.conFactura = true
+        estado.cambioFacturaEnTurno = true
+      }
+
+      if (/\bcon\s+set\b/i.test(c) && !/\bsin\s+set\b/i.test(c)) {
+        estado.tipoSet = 'con_set'
+        estado.cambioSetEnTurno = true
+      } else if (/\bsin\s+set\b/i.test(c) && !/\bcon\s+set\b/i.test(c)) {
+        estado.tipoSet = 'sin_set'
+        estado.cambioSetEnTurno = true
+      }
+
+      const qTurno = extraerCantidadCauchosTurno(c, medsCli.length > 0)
+      if (qTurno > 0) {
+        estado.cantidad = qTurno
+        estado.cambioCantidadEnTurno = true
+      }
+
+      const mDet = detectarMarcaCauchoEnLista(c, estado.marcasDisponibles)
+      if (mDet) {
+        estado.marca = mDet
+        estado.cambioMarcaEnTurno = true
+      }
+    }
+  }
+
+  return estado
+}
+
+/**
+ * Recalcula o cotiza determinísticamente en 0 tokens desde el estado único de cauchos
+ * delegando en `ejecutar('buscar_cauchos', ...)` para respetar `solo_en_par`, stock real,
+ * alternativas, `CON SET`/`SIN SET`, `INCLUYE`, tasa BCV/€ vs USD y +16% IVA.
+ */
+export async function cotizarDesdeEstadoCauchos(estado, ctx, { ejecutar } = {}) {
+  if (!estado?.activo || !estado.medida || !estado.marca || !ejecutar || !ctx?.tienda) return null
+  const partesSint = [estado.marca]
+  if (estado.cantidad > 0) partesSint.push(`${estado.cantidad} unidades`)
+  if (estado.moneda === 'bs') partesSint.push('precio en bolívares')
+  else if (estado.moneda === 'divisas') partesSint.push('precio en divisas')
+  else if (estado.moneda === 'ambos') partesSint.push('precio en las dos monedas')
+  else if (estado.cambioFacturaEnTurno) partesSint.push('precio')
+  if (estado.conFactura) partesSint.push('con factura fiscal')
+  if (estado.tipoSet === 'con_set') partesSint.push('con set')
+  else if (estado.tipoSet === 'sin_set') partesSint.push('sin set')
+
+  const ctxQuote = {
+    ...ctx,
+    listasCauchos: [],
+    mensajeTotalCauchos: null,
+    ultimaMedidaCauchos: estado.medida,
+    monedaPreferidaCliente: estado.moneda === 'bs' || estado.moneda === 'divisas' ? estado.moneda : null,
+    ultimoTextoCliente: partesSint.join(' '),
+    // Limpiar mensajesCliente/mensajesBot sintéticos para que "mejor sin factura" no herede factura vieja
+    // y un cambio de moneda/factura/cantidad no sea suprimido por `yaCotizoEsaOpcion`.
+    mensajesCliente: estado.conFactura ? ['con factura fiscal'] : [],
+    mensajesBot: [],
+  }
+  await ejecutar('buscar_cauchos', {
+    tienda: ctx.tienda,
+    medida: estado.medida,
+    marca: estado.marca,
+    ...(estado.cantidad > 0 ? { cantidad: estado.cantidad } : {}),
+  }, ctxQuote).catch(() => null)
+  return ctxQuote.mensajeTotalCauchos || null
+}
+
+// ============================================================================
+// MOTOR DE ESTADO CRONOLÓGICO PARA BATERÍAS (🔋)
+// ============================================================================
+
+const OTRO_RUBRO_SIN_BAT_BOT = /(?:🛞|🛢️|🚲|🛴)|Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN/iu
+const OTRO_RUBRO_SIN_BAT_CLI = /\b(aceit\w*|lubricant\w*|viscosidad|\d{1,2}\s*w\s*-?\s*\d{2}|filtr\w*|millard|cauch\w*|llant\w*|neumatic\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*\s+de\s+tren)\b/i
+
+const MARCAS_BATERIAS_CONOCIDAS = [
+  'AC Power', 'AC Delco', 'New Earth', 'Marussi', 'Fulgor', 'Duncan', 'Moura',
+  'Titan', 'Velko', 'Durfen', 'Energon', 'PGT', 'Aokly', 'Supremo', 'Everlite', 'Navigator', 'Quattro',
+]
+
+function limpiarLineaMarcaBat(s) {
+  return String(s || '')
+    .replace(/^[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+/u, '')
+    .trim()
+}
+
+function detectarMarcaBateriaEnTexto(texto, opcionesDisponibles = []) {
+  const raw = String(texto || '')
+  const n = norm(raw)
+  if (!n || /\b(reclam\w*|da[nñ]\w*|fall\w*|no\s+(?:carga|sirve|prende|funciona)|compr[eé])\b/.test(n)) return null
+  const palabras = n.split(/[^a-z0-9/]+/).filter(Boolean)
+
+  // 1) Coincidencia por etiqueta completa de la lista (ej. "Marussi 34M", "Fulgor 24MR")
+  const etiqs = [...new Set(opcionesDisponibles.map(o => o.etiqueta).filter(Boolean))].sort((a, b) => b.length - a.length)
+  for (const e of etiqs) {
+    const toks = norm(e).split(/[^a-z0-9/]+/).filter(Boolean)
+    if (toks.length && toks.every(tk => palabras.includes(tk))) return e
+  }
+
+  // 2) Coincidencia por nombre de marca (en opcionesDisponibles primero, luego conocidas)
+  const marcasBase = [...new Set([
+    ...opcionesDisponibles.map(o => o.marca).filter(Boolean),
+    ...MARCAS_BATERIAS_CONOCIDAS,
+  ])].sort((a, b) => b.length - a.length)
+
+  for (const m of marcasBase) {
+    const toks = norm(m).split(/\s+/).filter(Boolean)
+    if (toks.length && toks.every(tk => palabras.includes(tk))) return m
+  }
+
+  // 3) Tolerancia a typo de 1 letra en marcas >= 5 letras (ej. "marusi" -> "Marussi", "dunkan" -> "Duncan", "fulgur" -> "Fulgor")
+  const toksLargos = palabras.filter(w => w.length >= 5)
+  for (const m of marcasBase) {
+    const nm = norm(m)
+    if (!nm.includes(' ') && nm.length >= 5 && toksLargos.some(tk => dist1(tk, nm))) return m
+  }
+  return null
+}
+
+function resolverVersionPendiente(texto, versiones = []) {
+  if (!versiones?.length) return null
+  const limpio = String(texto || '')
+    .replace(/\b(es|el|la|un|una|version|versión|modelo|mi|carro|vehiculo|vehículo|camioneta|por\s*favor|porfa|gracias)\b/gi, ' ')
+    .replace(/\bdesign\b/gi, 'desing')
+  const nCli = norm(limpio)
+  const toksCli = nCli.split(/[^a-z0-9.]+/).filter(tk => tk.length >= 2)
+  if (!toksCli.length) return null
+  const puntuadas = versiones.map(v => {
+    const nv = norm(String(v).replace(/\bdesign\b/gi, 'desing'))
+    const toksV = nv.split(/[^a-z0-9.]+/).filter(Boolean)
+    const hits = toksCli.filter(tk => toksV.some(w => w === tk || (tk.length >= 4 && dist1(tk, w))))
+    return { v, hits: hits.length, exact: nv === nCli, len: toksV.length }
+  }).filter(x => x.hits > 0).sort((a, b) => Number(b.exact) - Number(a.exact) || b.hits - a.hits || a.len - b.len)
+
+  if (puntuadas.length === 1) return puntuadas[0].v
+  if (puntuadas.length > 1 && (puntuadas[0].exact || puntuadas[0].hits > puntuadas[1].hits || puntuadas[0].len < puntuadas[1].len)) {
+    return puntuadas[0].v
+  }
+  return null
+}
+
+export function construirEstadoBaterias(mensajes = []) {
+  const estado = {
+    activo: false,
+    vehiculoMarca: null,
+    vehiculoModelo: null,
+    modeloExacto: false,
+    anio: null,
+    grupo: null,
+    versionesPendientes: [],
+    esperandoAnio: false,
+    marca: null,
+    amperaje: null,
+    moneda: null,             // null | 'bs' | 'divisas' | 'ambos'
+    conFactura: false,
+    sinChatarra: false,
+    chatarraBs: 0,
+    chatarraDiv: 0,
+    opcionesDisponibles: [],  // [{ etiqueta, marca, amp, precio }]
+    // Banderas del último turno del cliente
+    cambioVersionEnTurno: false,
+    cambioMarcaEnTurno: false,
+    cambioAmperajeEnTurno: false,
+    cambioMonedaEnTurno: false,
+    cambioFacturaEnTurno: false,
+    cambioChatarraEnTurno: false,
+    esListaMultimarcaActiva: false,
+  }
+
+  const resetTurnFlags = () => {
+    estado.cambioVersionEnTurno = false
+    estado.cambioMarcaEnTurno = false
+    estado.cambioAmperajeEnTurno = false
+    estado.cambioMonedaEnTurno = false
+    estado.cambioFacturaEnTurno = false
+    estado.cambioChatarraEnTurno = false
+  }
+
+  const resetSeleccion = () => {
+    estado.marca = null
+    estado.amperaje = null
+    estado.opcionesDisponibles = []
+    estado.chatarraBs = 0
+    estado.chatarraDiv = 0
+  }
+
+  for (const m of mensajes) {
+    if (!m || m.private || !m.content) continue
+    const c = String(m.content)
+
+    if (m.message_type === 1) {
+      if (!/🔋/.test(c) && !/cat=baterias/i.test(c) && OTRO_RUBRO_SIN_BAT_BOT.test(c)) {
+        estado.activo = false
+        estado.versionesPendientes = []
+        estado.esperandoAnio = false
+        estado.esListaMultimarcaActiva = false
+        continue
+      }
+
+      const um = c.match(/https?:\/\/\S*catalogo\.html\?(\S+)/)
+      if (um) {
+        const p = new URLSearchParams(um[1])
+        if (p.get('cat') === 'baterias') {
+          estado.activo = true
+          if (p.get('vm')) estado.vehiculoMarca = p.get('vm')
+          if (p.get('vd')) { estado.vehiculoModelo = p.get('vd'); estado.modeloExacto = true }
+          if (p.get('va')) estado.anio = Number(p.get('va'))
+          if (p.get('grupo')) estado.grupo = p.get('grupo')
+        }
+      }
+
+      const mVer = c.match(/Para ese veh[ií]culo(?:\s+del a[nñ]o\s+(\d{4}))?\s+tenemos estas versiones:\s*([^\n.?]+)\./i)
+      if (mVer) {
+        estado.activo = true
+        estado.esListaMultimarcaActiva = false
+        if (mVer[1]) estado.anio = Number(mVer[1])
+        estado.versionesPendientes = mVer[2].split(',').map(s => s.trim()).filter(Boolean)
+        continue
+      }
+
+      if (/de qu[eé] a[nñ]o es tu veh[ií]culo|A[nñ]o de su veh[ií]culo/i.test(c)) {
+        estado.activo = true
+        estado.esperandoAnio = true
+        const mVerAnio = c.match(/cu[aá]l versi[oó]n tiene\s*\(([^)]+)\)/i)
+        if (mVerAnio) estado.versionesPendientes = mVerAnio[1].split(',').map(s => s.trim()).filter(Boolean)
+      }
+
+      if (/🔋/.test(c)) {
+        estado.activo = true
+        const esDiv = /OFERTA EXCLUSIVA|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) &&
+          !/Monto en Bs|Precio en Bs|seg[uú]n la tasa BCV|Para con el tipo de cambio oficial|Para pagos en bol[ií]vares|seg[uú]n la tasa (?:d[oó]lar )?BCV/i.test(c)
+        if (esDiv) estado.moneda = 'divisas'
+
+        const mHdrVeh = c.match(/🔋\s*BATERIAS\s+PARA\s+(.+?)(?:\s*\((\d{4})\))?\s+NUEVAS\s*🔋/i)
+        const mHdrGrp = !mHdrVeh && c.match(/🔋\s*BATERIAS\s+GRUPO\s+([A-Z0-9-]+)\s+NUEVAS\s*🔋/i)
+        if (mHdrVeh || mHdrGrp) {
+          estado.versionesPendientes = []
+          estado.esperandoAnio = false
+          estado.esListaMultimarcaActiva = true
+          if (mHdrVeh) {
+            const nuevoMod = mHdrVeh[1].trim()
+            const nuevoAnio = mHdrVeh[2] ? Number(mHdrVeh[2]) : estado.anio
+            if ((estado.vehiculoModelo && norm(estado.vehiculoModelo) !== norm(nuevoMod)) || (nuevoAnio && estado.anio && nuevoAnio !== estado.anio)) {
+              resetSeleccion()
+            }
+            estado.vehiculoModelo = nuevoMod
+            estado.modeloExacto = true
+            if (nuevoAnio) estado.anio = nuevoAnio
+            estado.grupo = null
+          } else if (mHdrGrp) {
+            const nuevoGrp = mHdrGrp[1].trim()
+            if (estado.grupo && norm(estado.grupo) !== norm(nuevoGrp)) resetSeleccion()
+            estado.grupo = nuevoGrp
+            estado.vehiculoMarca = null
+            estado.vehiculoModelo = null
+          }
+
+          const mChat = c.match(/Sin\s+chatarra\s*\+\s*(\d+(?:[.,]\d+)?)/i)
+          if (mChat) {
+            const valChat = Number(mChat[1].replace(',', '.'))
+            if (esDiv) estado.chatarraDiv = valChat
+            else estado.chatarraBs = valChat
+          }
+
+          let ampAct = null
+          const opts = []
+          for (const rawLin of c.split('\n')) {
+            const lin = rawLin.trim()
+            const mAmpH = lin.match(/^🔋\s*(\d{3,4})\s*AMP\b/i)
+            if (mAmpH) { ampAct = Number(mAmpH[1]); continue }
+            const mIt = lin.match(/^([^=\n]+?)=\s*(\d+(?:[.,]\d+)?)/)
+            if (mIt && !/Monto|Precio|Total/i.test(mIt[1])) {
+              const etiq = limpiarLineaMarcaBat(mIt[1])
+              if (!etiq) continue
+              const mBase = MARCAS_BATERIAS_CONOCIDAS.find(mb => norm(etiq).startsWith(norm(mb))) || etiq.split(/\s+/)[0]
+              opts.push({ etiqueta: etiq, marca: mBase, amp: ampAct, precio: Number(mIt[2].replace(',', '.')) })
+            }
+          }
+          if (opts.length) estado.opcionesDisponibles = opts
+        } else {
+          // Cotización o confirmación individual de batería
+          const mMarS = c.match(/MARCA:\s*([^\n]+)/i)
+          const mModS = c.match(/MODELO:\s*([^\n]+)/i)
+          const mAmpS = c.match(/🔋\s*(\d{3,4})\s*AMP\b/i)
+          if (mMarS) {
+            estado.esListaMultimarcaActiva = false
+            const mLim = limpiarLineaMarcaBat(mMarS[1])
+            estado.marca = mModS ? `${mLim} ${mModS[1].trim()}`.trim() : mLim
+            if (mAmpS) estado.amperaje = Number(mAmpS[1])
+            if (/Con factura fiscal/i.test(c)) estado.conFactura = true
+          }
+        }
+      } else {
+        const mElB = c.match(/Excelente elecci[oó]n:\s*bater[ií]a\s+([^\n,(]+)(?:\s*\((\d{3,4})\s*AMP\))?/i)
+        if (mElB) {
+          estado.activo = true
+          estado.esListaMultimarcaActiva = false
+          estado.marca = limpiarLineaMarcaBat(mElB[1])
+          if (mElB[2]) estado.amperaje = Number(mElB[2])
+        }
+      }
+    } else if (m.message_type === 0) {
+      resetTurnFlags()
+      const mencionaBat = /\b(bateri\w*|acumulador\w*|chatarra|\d{3,4}\s*amp\w*|grupo\s*[0-9a-z]{2,6})\b/i.test(c)
+      if (!mencionaBat && !estado.versionesPendientes.length && !estado.esperandoAnio && (TIENE_MEDIDA_CAUCHO.test(c) || OTRO_RUBRO_SIN_BAT_CLI.test(norm(c)))) {
+        estado.activo = false
+        continue
+      }
+
+      if (mencionaBat) estado.activo = true
+      if (!estado.activo) continue
+
+      const mGrpCli = c.match(/\bgrupo\s+([0-9a-z]{2,6})\b/i)
+      if (mGrpCli) {
+        const gNuevo = mGrpCli[1].toUpperCase()
+        if (estado.grupo && norm(estado.grupo) !== norm(gNuevo)) resetSeleccion()
+        estado.grupo = gNuevo
+        estado.vehiculoMarca = null
+        estado.vehiculoModelo = null
+      }
+
+      // Año del vehículo (aislado estrictamente dentro del flujo activo de baterías)
+      const mAnio4 = c.match(/\b(19[6-9]\d|20[0-2]\d)\b/)
+      const mAnio2 = !mAnio4 && (
+        c.match(/\b(?:a[nñ]o|del?)\s+([6-9]\d|0\d|1\d|2[0-6])\b/i) ||
+        (estado.esperandoAnio && c.trim().match(/^(?:del?\s+|a[nñ]o\s+)?([6-9]\d|0\d|1\d|2[0-6])[.!?🙌✨\s]*$/i)) ||
+        c.match(/\b(?:uno|aveo|optra|corolla|spark|fiesta|corsa|hilux|fortuner|yaris|accent|elantra|tucson|explorer|lancer|signo|orinoco|centauro|arauca|turpial|camry|civic|accord|sentra|tiida|rio|cerato|sportage|vitara|swift|blazer|tahoe|silverado|f-?150|f-?350)\s+([6-9]\d|0\d|1\d|2[0-6])\b/i)
+      )
+      const anioDetectado = mAnio4
+        ? Number(mAnio4[1])
+        : (mAnio2 ? ((Number(mAnio2[1]) >= 50 ? 1900 : 2000) + Number(mAnio2[1])) : null)
+
+      // Detectar si el cliente cambió a OTRO vehículo distinto del ya listado (ej. tras AVEO 2012 pregunta "Y batería para Corolla 2015?")
+      if (estado.vehiculoModelo && !estado.versionesPendientes.length) {
+        const vehActualNorm = norm(`${estado.vehiculoMarca || ''} ${estado.vehiculoModelo}`)
+        const mOtroVeh = c.match(/\b(aveo|optra|corolla|spark|fiesta|corsa|hilux|fortuner|yaris|accent|elantra|tucson|explorer|ecosport|focus|fusion|lancer|signo|orinoco|centauro|arauca|turpial|camry|civic|accord|crv|rav4|prado|4runner|sentra|tiida|versa|rio|picanto|cerato|sportage|sorento|vitara|swift|celerio|d-?max|luv|blazer|tahoe|silverado|cruze|malibu|impala|cavalier|neon|caliber|cherokee|wrangler|ram|f-?150|f-?250|f-?350|super\s+duty|triton|ranger|ka|festiva|bronco|gol|fox|polo|jetta|clio|logan|symbol|megane|twingo|206|207|307|uno|palio|siena|terios|meru|autana|machito|burbuja|wagoneer|century|caprice|monza|chevette|getz|matrix|santa\s+fe|sonata|optima)\b/i)
+        const pideOtroModelo = mOtroVeh && !vehActualNorm.includes(norm(mOtroVeh[1]))
+        const pideOtroAnio = Boolean(anioDetectado && estado.anio && anioDetectado !== estado.anio && !estado.esperandoAnio)
+        if (pideOtroModelo || pideOtroAnio) {
+          estado.vehiculoMarca = null
+          estado.vehiculoModelo = null
+          estado.modeloExacto = false
+          estado.grupo = null
+          estado.anio = null
+          resetSeleccion()
+        }
+      }
+
+      if (anioDetectado) {
+        estado.anio = anioDetectado
+        estado.esperandoAnio = false
+      }
+
+      if (estado.versionesPendientes.length) {
+        const verRes = resolverVersionPendiente(c, estado.versionesPendientes)
+        if (verRes) {
+          resetSeleccion()
+          estado.vehiculoModelo = verRes
+          estado.modeloExacto = true
+          estado.versionesPendientes = []
+          estado.cambioVersionEnTurno = true
+        }
+      }
+
+      const esIvaMixto = /\biva\b/i.test(c) && /\b(bol[ií]vares|bs)\b/i.test(c) && /\b(divisas?|d[oó]lares?|base)\b/i.test(c)
+      if (!esIvaMixto) {
+        const pideBs = /\b(bs|bol[ií]vares|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)
+        const pideDiv = /\$/.test(c) || /\b(divisas?|d[oó]lares?|usd|zelle|binance|usdt|efectivo)\b/i.test(c)
+        const pideAmbos = (pideBs && pideDiv) || /\b(las\s+dos\s+monedas|ambas\s+monedas)\b/i.test(c)
+        if (pideAmbos) { estado.moneda = 'ambos'; estado.cambioMonedaEnTurno = true }
+        else if (pideBs && !pideDiv) { estado.moneda = 'bs'; estado.cambioMonedaEnTurno = true }
+        else if (pideDiv && !pideBs) { estado.moneda = 'divisas'; estado.cambioMonedaEnTurno = true }
+      }
+
+      if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
+        estado.conFactura = false
+        estado.cambioFacturaEnTurno = true
+      } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|con\s+iva|m[aá]s\s+iva|sum[aá](?:le)?\s+el\s+iva)\b/i.test(c)) {
+        estado.conFactura = true
+        estado.cambioFacturaEnTurno = true
+      }
+
+      if (/\b(sin\s+(?:la\s+|entregar\s+)?chatarra|no\s+tengo\s+(?:la\s+)?chatarra|no\s+entrego\s+(?:la\s+)?chatarra|sin\s+bater[ií]a\s+vieja)\b/i.test(c)) {
+        estado.sinChatarra = true
+        estado.cambioChatarraEnTurno = true
+      } else if (/\b(con\s+(?:la\s+)?chatarra|entrego\s+(?:la\s+)?chatarra|entregando\s+(?:la\s+)?chatarra|s[ií]\s+tengo\s+(?:la\s+)?chatarra)\b/i.test(c)) {
+        estado.sinChatarra = false
+        estado.cambioChatarraEnTurno = true
+      }
+
+      const mAmpCli = c.match(/\b(\d{3,4})\s*amp\w*\b/i)
+      if (mAmpCli) {
+        estado.amperaje = Number(mAmpCli[1])
+        estado.cambioAmperajeEnTurno = true
+      }
+
+      const mBatCli = detectarMarcaBateriaEnTexto(c, estado.opcionesDisponibles)
+      if (mBatCli) {
+        if (estado.marca && norm(estado.marca) !== norm(mBatCli) && !mAmpCli) estado.amperaje = null
+        estado.marca = mBatCli
+        estado.cambioMarcaEnTurno = true
+      }
+    }
+  }
+
+  return estado
+}
+
+/**
+ * Recalcula o cotiza determinísticamente en 0 tokens desde el estado único de baterías
+ * (incluyendo selección de marca/amperaje, cambio Bs <-> divisas, factura fiscal +16% IVA
+ * y recargo opcional cuando el cliente indica que NO tiene/entrega la chatarra).
+ */
+export async function cotizarDesdeEstadoBaterias(estado, ctx, { tiendas, tasaPara, ejecutar } = {}) {
+  if (!estado?.activo || (!estado.vehiculoModelo && !estado.grupo) || (!estado.marca && !estado.amperaje) || !ejecutar || !ctx?.tienda) {
+    return null
+  }
+
+  const pidioPrecioExplicito = Boolean(
+    estado.moneda || estado.conFactura || estado.sinChatarra ||
+    estado.cambioMonedaEnTurno || estado.cambioFacturaEnTurno || estado.cambioChatarraEnTurno ||
+    /\b(precio\w*|cu[aá]nto|total|monto|sale|vale|cuesta|queda|cotiz\w*)\b/i.test(ctx?.ultimoTextoCliente || '')
+  )
+
+  const partesSint = [estado.marca || `${estado.amperaje} amp`]
+  if (pidioPrecioExplicito) {
+    if (estado.moneda === 'bs') partesSint.push('precio en bolívares')
+    else if (estado.moneda === 'divisas') partesSint.push('precio en divisas')
+    else if (estado.moneda === 'ambos') partesSint.push('precio en las dos monedas')
+    else partesSint.push('precio en bolívares')
+  }
+  if (estado.conFactura) partesSint.push('con factura fiscal')
+
+  const ctxQuote = {
+    ...ctx,
+    listasCauchos: [],
+    mensajeTotalCauchos: null,
+    clienteDioAnio: Boolean(estado.anio),
+    ultimoContextoBat: {
+      ...(estado.vehiculoMarca && { vm: estado.vehiculoMarca }),
+      ...(estado.vehiculoModelo && { vd: estado.vehiculoModelo }),
+      ...(estado.anio && { va: estado.anio }),
+      ...(estado.grupo && { grupo: estado.grupo }),
+    },
+    monedaPreferidaCliente: estado.moneda === 'bs' || estado.moneda === 'divisas' ? estado.moneda : null,
+    ultimoTextoCliente: partesSint.join(' '),
+    mensajesCliente: estado.conFactura ? ['con factura fiscal'] : [],
+    mensajesBot: [],
+  }
+
+  const res = await ejecutar('buscar_baterias', {
+    tienda: ctx.tienda,
+    ...(estado.vehiculoMarca ? { vehiculo_marca: estado.vehiculoMarca } : {}),
+    ...(estado.vehiculoModelo ? { vehiculo_modelo: estado.vehiculoModelo, modelo_exacto: Boolean(estado.modeloExacto) } : {}),
+    ...(estado.anio ? { anio: estado.anio } : {}),
+    ...(estado.grupo ? { grupo: estado.grupo } : {}),
+    ...(estado.marca ? { marca: estado.marca } : {}),
+    ...(estado.amperaje ? { amperaje: estado.amperaje } : {}),
+  }, ctxQuote).catch(() => null)
+
+  // Si no hay recargo "sin chatarra", devolvemos el mensaje oficial generado por buscar_baterias
+  if (!estado.sinChatarra) {
+    return ctxQuote.mensajeTotalCauchos || null
+  }
+
+  // Cálculo determinista con recargo "Sin entregar chatarra" (+chatarra antes de IVA)
+  const dispRes = (res?.resultados || []).filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd > 0)
+  if (!dispRes.length || !tiendas || !tasaPara) return ctxQuote.mensajeTotalCauchos || null
+
+  const t = tiendas()[ctx.tienda]
+  const esMaster = /master/i.test(ctx.marca || '')
+  const monTasa = esMaster || t?.moneda_bs !== 'EUR' ? 'USD' : 'EUR'
+  const esDiv = estado.moneda === 'divisas'
+  const tasa = !esDiv ? await tasaPara(monTasa).catch(() => null) : null
+  const etqTasa = monTasa === 'EUR' ? 'tasa BCV/€' : (esMaster ? 'tasa dólar BCV' : 'tasa BCV')
+  const multFact = estado.conFactura ? 1.16 : 1
+  const sufD = esMaster ? '$' : ''
+  const fmtBs = n => (Math.trunc(n * 100) / 100).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const fmtRef = n => { const r = Math.round(n * 100) / 100; return Number.isInteger(r) ? String(r) : r.toFixed(2).replace('.', ',') }
+
+  const sufVeh = estado.vehiculoModelo ? ` PARA ${estado.vehiculoModelo}${estado.anio ? ` (${estado.anio})` : ''}` : (estado.grupo ? ` GRUPO ${estado.grupo}` : '')
+  const lineas = dispRes.slice(0, 4).map(u => {
+    const addDiv = Number(u.chatarra?.usd ?? estado.chatarraDiv ?? 0)
+    const addBs = Number((esMaster ? (u.chatarra?.bs_mc ?? u.chatarra?.bs) : u.chatarra?.bs) ?? estado.chatarraBs ?? addDiv)
+    const baseDiv = (Number(u.pagando_en_dolares_usd) || 0) + addDiv
+    const baseBs = (Number(u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd) || 0) + addBs
+    const totDiv = baseDiv * multFact
+    const totBsRef = baseBs * multFact
+    const cab = `🔋 ${u.amperaje ? `${u.amperaje} AMP` : 'BATERIA'}${sufVeh}\n\nMARCA: ${u.marca}`
+    const notaChat = (esDiv ? addDiv : addBs) > 0 ? `\nSin entregar chatarra (+${esDiv ? addDiv : addBs}${sufD} incluido)` : ''
+    const linPrecio = esDiv
+      ? `Precio = ${fmtRef(totDiv)}${sufD} (oferta para pagos en divisas${esMaster ? ' al contado' : ''})${notaChat}`
+      : (tasa?.rate > 0
+          ? `Referencia = ${fmtRef(totBsRef)}${sufD}${notaChat}\nMonto en Bs = ${fmtBs(totBsRef * tasa.rate)} Bs según la ${etqTasa} de hoy`
+          : `Referencia = ${fmtRef(totBsRef)}${sufD}${notaChat}`)
+    const gar = u.garantia_meses ? `\n\nGarantía: ${u.garantia_meses} Meses ${u.marca}` : ''
+    return `${cab}\n\n${linPrecio}${gar}`
+  }).join('\n\n')
+
+  const pieFis = estado.conFactura ? 'Con factura fiscal (incluye 16% de IVA)' : 'Con nota de entrega\nNo incluye IVA'
+  return `${lineas}\n\nOferta válida por 12 horas.\n\n${pieFis}`
 }

@@ -3,7 +3,12 @@ import { definiciones, ejecutar, TIENE_MEDIDA_CAUCHO, normMed, expandirMedidasCo
 import { registrarUso, registrarConversacion, costo } from './uso.js'
 import { tiendas, citas } from './store.js'
 import { tasaPara } from './tasa.js'
-import { construirEstadoAceite, cotizarDesdeEstadoAceite } from './estado_cotizacion.js'
+import {
+  construirEstadoAceite, cotizarDesdeEstadoAceite,
+  construirEstadoCauchos, cotizarDesdeEstadoCauchos,
+  construirEstadoBaterias, cotizarDesdeEstadoBaterias,
+  esPreguntaPoliticaOAislada,
+} from './estado_cotizacion.js'
 
 const BASE = () => process.env.LLM_NATIVE_URL || 'https://generativelanguage.googleapis.com/v1beta'
 const BASE_OR = () => (process.env.OPENROUTER_URL || 'https://openrouter.ai/api/v1').replace(/\/$/, '')
@@ -612,28 +617,6 @@ function analizarConsultaAceite(mensajes) {
   }
 }
 
-function analizarConsultaBateria(mensajes) {
-  let inicio = 0
-  for (let k = mensajes.length - 1; k >= 0; k--) {
-    const m = mensajes[k], c = String(m.content || '')
-    if (m.message_type === 1 && /Si tenemos bater[ií]as disponibles, ind[ií]queme/i.test(c)) {
-      inicio = k > 0 && mensajes[k - 1]?.message_type === 0 ? k - 1 : k
-      break
-    }
-    if (m.message_type === 1 && (/(?:🛞|🛢)/u.test(c) || /cat=(?:cauchos|aceites|bicicletas)|Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN/i.test(c))) {
-      inicio = k + 1
-      break
-    }
-  }
-  const textosUser = mensajes.slice(inicio).filter(m => m.message_type === 0).map(m => String(m.content || ''))
-  const preguntoAnio = mensajes.slice(inicio).some(m => m.message_type === 1 && /de qu[eé] a[ñn]o es tu veh[ií]culo|a[ñn]o de su veh[ií]culo/i.test(m.content || ''))
-  const tieneAnio = t => /\b(19[6-9]\d|20[0-2]\d)\b/.test(t) ||
-    /\b(?:a[ñn]o|del?)\s+(?:[6-9]\d|0\d|1\d|2[0-6])\b/i.test(t) ||
-    (preguntoAnio && /^\s*(?:del?\s+|a[ñn]o\s+)?(?:[6-9]\d|0\d|1\d|2[0-6])\s*[.!?]*\s*$/i.test(t)) ||
-    /\b(?:uno|aveo|optra|corolla|spark|fiesta|corsa|hilux|fortuner|yaris|accent|elantra|tucson|explorer|lancer|signo|orinoco|centauro|arauca|turpial|camry|civic|accord|sentra|tiida|rio|cerato|sportage|vitara|swift|blazer|tahoe|silverado|f-?150|f-?350)\s+(?:[6-9]\d|0\d|1\d|2[0-6])\b/i.test(t)
-  return { dioAnio: textosUser.some(tieneAnio) }
-}
-
 function dioCantidadCauchosReal(texto, cantPrevMatch) {
   if (cantPrevMatch) return true
   const raw = String(texto || '')
@@ -703,13 +686,9 @@ async function conversar(payload, ctx, acum) {
   const previosAntesUlt = idxUltC > 0 ? mensajes.slice(0, idxUltC) : []
   const idxPrevC = previosAntesUlt.map(m => m.message_type).lastIndexOf(0)
   const turnoBotPrevio = previosAntesUlt.slice(idxPrevC + 1).filter(m => m.message_type === 1)
-  const cantPrevMatch = clientesPrevios.length >= 2 ? String(clientesPrevios.at(-2).content || '').trim().match(SOLO_CANTIDAD_CAUCHOS) : null
-  const cantPrevNum = cantPrevMatch ? aNumCantCaucho(cantPrevMatch[1]) : null
-  const txtUltCauCli = [...clientesPrevios.slice(0, -1)].reverse().slice(0, 4).find(m => /\b([1-9]\d?)\s*(?:cauchos?|unidades?|llantas?|neum[aá]ticos?)\b|\b(?:(?:un|el)\s+(?:par|juego(?:\s+completo)?)|juego\s+completo)\b/i.test(m.content || ''))?.content || ''
-  const cantPrevTexto = txtUltCauCli.match(/\b([1-9]\d?)\s*(?:cauchos?|unidades?|llantas?|neum[aá]ticos?)\b/i)
-  const cantPrevPal = /\b(?:(?:un|el)\s+juego(?:\s+completo)?|juego\s+completo)\b/i.test(txtUltCauCli) ? 4 : /\b(?:un|el)\s+par\b/i.test(txtUltCauCli) ? 2 : null
-  const cantBotPrevMatch = turnoBotPrevio.map(m => String(m.content || '').match(/🛞\s*[^\n]+\((\d+)\s+unidad/i)).find(Boolean)
-  const cantPendienteCau = cantPrevNum || cantPrevTexto?.[1] || cantPrevPal || cantBotPrevMatch?.[1]
+  // Motores cronológicos de estado único para cauchos y baterías (fuente de verdad aislada por rubro)
+  const estadoCauchos = construirEstadoCauchos(mensajes)
+  const estadoBaterias = construirEstadoBaterias(mensajes)
   // Verificación de pagos / comprobantes (0 tokens): si dice solo "para verificar" preguntamos qué desea verificar; si dice pago/binance/zelle/pago móvil -> remitir a caja
   if (ultimoCliente) {
     const tVer = String(ultimoCliente.content || '').trim(), nVer = norm(tVer)
@@ -739,41 +718,29 @@ async function conversar(payload, ctx, acum) {
     ctx.guardoClienteEnTurno = false
     ctx.soloServicios = true
     ctx.soloOtros = true
-    ctx.ultimoContextoBat = null
     ctx.ultimoContextoAceite = null
-    ctx.ultimaMedidaCauchos = null
-    ctx.medidasValidasChat = new Set()
-    for (const m of mensajes) {
-      if (!m.content) continue
-      if (m.message_type === 0) {
-        for (const mm of expandirMedidasCompartidas(m.content).matchAll(new RegExp(TIENE_MEDIDA_CAUCHO.source, 'gi'))) {
-          ctx.medidasValidasChat.add(normMed(mm[0]))
+    ctx.medidasValidasChat = estadoCauchos.medidasValidas
+    ctx.ultimaMedidaCauchos = estadoCauchos.activo ? estadoCauchos.medida : null
+    ctx.ultimoContextoBat = estadoBaterias.activo && (estadoBaterias.vehiculoModelo || estadoBaterias.grupo)
+      ? {
+          ...(estadoBaterias.vehiculoMarca && { vm: estadoBaterias.vehiculoMarca }),
+          ...(estadoBaterias.vehiculoModelo && { vd: estadoBaterias.vehiculoModelo }),
+          ...(estadoBaterias.anio && { va: estadoBaterias.anio }),
+          ...(estadoBaterias.grupo && { grupo: estadoBaterias.grupo }),
         }
-      } else if (m.message_type === 1) {
-        const mh = String(m.content).match(/🛞\s*([0-9][^\n—(]*)/)
-        if (mh?.[1]) {
-          ctx.medidasValidasChat.add(normMed(mh[1]))
-          ctx.ultimaMedidaCauchos = mh[1].trim()
-        }
-      }
-    }
+      : null
     ctx.mensajesBot = mensajes.filter(x => x.message_type === 1).map(x => String(x.content || ''))
     ctx.mensajesCliente = mensajes.filter(x => x.message_type === 0).map(x => String(x.content || ''))
     for (const m of [...mensajes].reverse().filter(x => x.message_type === 1 && x.content)) {
       const um = m.content.match(/https?:\/\/\S*catalogo\.html\?(\S+)/)
       if (!um) continue
-      const p = new URLSearchParams(um[1]), cat = p.get('cat')
-      if (cat === 'baterias' && !ctx.ultimoContextoBat && (p.get('vd') || p.get('grupo'))) {
-        ctx.ultimoContextoBat = { ...(p.get('vm') && { vm: p.get('vm') }), ...(p.get('vd') && { vd: p.get('vd') }), ...(p.get('va') && { va: Number(p.get('va')) }), ...(p.get('grupo') && { grupo: p.get('grupo') }) }
-      } else if (cat === 'aceites' && !ctx.ultimoContextoAceite && p.get('tipo')) {
+      const p = new URLSearchParams(um[1])
+      if (p.get('cat') === 'aceites' && !ctx.ultimoContextoAceite && p.get('tipo')) {
         ctx.ultimoContextoAceite = { tipo: p.get('tipo'), ...(p.get('presentacion') && { presentacion: p.get('presentacion') }) }
-      } else if (cat === 'cauchos' && p.get('medida')) {
-        ctx.medidasValidasChat.add(normMed(p.get('medida')))
-        if (!ctx.ultimaMedidaCauchos) ctx.ultimaMedidaCauchos = p.get('medida')
+        break
       }
     }
     const infoAc = analizarConsultaAceite(mensajes)
-    const infoBat = analizarConsultaBateria(mensajes)
     const yaMostroListaAceite = quiereListaDivisas(ultimoCliente?.content, mensajes) && mensajes.some(m => m.message_type === 1 && /🛢️/.test(m.content || ''))
     const msgOpcionesMarcaAc = [...mensajes].reverse().find(m => m.message_type === 1 && /De esa marca tenemos disponible/i.test(m.content || ''))
     const pidePrecioLosDos = /\b(?:precio|monto|cu[aá]nto)\s+de\s+los\s+dos\b/i.test(ultimoCliente?.content || '')
@@ -794,13 +761,13 @@ async function conversar(payload, ctx, acum) {
       if (mPresL && !infoAc.parcial?.presentacion) infoAc.parcial.presentacion = mPresL[1].trim()
     }
     ctx.aceiteParcial = infoAc.parcial
-    ctx.cantidadCauchosPendiente = cantPendienteCau ? Number(cantPendienteCau) : undefined
-    ctx.clienteDioCantidadCauchos = dioCantidadCauchosReal(ultimoCliente?.content, cantPrevMatch || cantBotPrevMatch)
+    ctx.cantidadCauchosPendiente = estadoCauchos.activo && estadoCauchos.cantidad ? estadoCauchos.cantidad : undefined
+    ctx.clienteDioCantidadCauchos = Boolean(estadoCauchos.activo && estadoCauchos.cantidad) || dioCantidadCauchosReal(ultimoCliente?.content, false)
     ctx.monedaPreferidaCliente = detectarMonedaPreferida(clientesPrevios)
     ctx.ultimoTextoCliente = ultimoCliente?.content || ''
     ctx.yaMostroAlineacion = mensajes.some(m => m.message_type === 1 && /Alineaci[oó]n computarizada 3D/i.test(m.content || ''))
-    ctx.clienteDioMedida = Boolean(ctx.ultimaMedidaCauchos) || mensajes.some(m => m.message_type === 0 && TIENE_MEDIDA_CAUCHO.test(m.content))
-    ctx.clienteDioAnio = infoBat.dioAnio
+    ctx.clienteDioMedida = estadoCauchos.medidasValidas.size > 0
+    ctx.clienteDioAnio = Boolean(estadoBaterias.anio)
     // Detectar si estamos en el seguimiento de un combo de aceite (4-8L) verificando disponibilidad del filtro incluido
     const ultBotRecientes = [...mensajes].reverse().filter(m => m.message_type === 1).slice(0, 4)
     let enCombo = false
@@ -1186,9 +1153,10 @@ async function conversar(payload, ctx, acum) {
   // Respuesta directa en código (0 tokens, sin riesgo de error) cuando el cliente dice "Sí" o "No" a la oferta de lista en divisas
   const yaEnvioDivReciente = mensajes.slice(-6).some(m => m.message_type === 1 && /OFERTA EXCLUSIVA/i.test(m.content || '')) && !/\b(reenvi\w*|repite|repetir|otra vez)\b/i.test(ultimoCliente?.content || '')
   if (ctx?.tienda && ultimoCliente && !yaEnvioDivReciente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && quiereListaDivisas(ultimoCliente.content, mensajes)) {
+    const pideListaExp = /\blista\b/i.test(ultimoCliente.content || '')
     const ultAcNarrow = turnoBotPrevio.find(m => /🛢️/.test(m.content || ''))
     const marcasNarrow = ultAcNarrow ? [...new Set(String(ultAcNarrow.content || '').split('\n').filter(l => /^-[^=]+=\s*\d+/.test(l.trim())).map(l => l.trim().slice(1).split('=')[0].split('(')[0].trim()).filter(Boolean))] : []
-    if (marcasNarrow.length === 1 && !/\blista\b/i.test(ultimoCliente.content || '')) {
+    if (marcasNarrow.length === 1 && !pideListaExp) {
       if (estadoAceite.activo && estadoAceite.marca) {
         estadoAceite.moneda = 'divisas'
         const cotDivEst = await calcTotalComboAceite()
@@ -1210,6 +1178,18 @@ async function conversar(payload, ctx, acum) {
         const pregVehN = ctx.filtroYaConfirmado ? '' : '\n---\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌'
         return /veh[ií]culo y año/i.test(ctxDiv1.mensajeTotalCauchos) ? ctxDiv1.mensajeTotalCauchos : `${ctxDiv1.mensajeTotalCauchos}${pregVehN}`
       }
+    }
+    if (!pideListaExp && estadoCauchos.activo && estadoCauchos.marca && !estadoCauchos.esListaMultimarcaActiva) {
+      estadoCauchos.moneda = 'divisas'
+      estadoCauchos.cambioMonedaEnTurno = true
+      const cotDivCau = await cotizarDesdeEstadoCauchos(estadoCauchos, ctx, { ejecutar })
+      if (cotDivCau) return cotDivCau
+    }
+    if (!pideListaExp && estadoBaterias.activo && (estadoBaterias.marca || estadoBaterias.amperaje) && !estadoBaterias.esListaMultimarcaActiva) {
+      estadoBaterias.moneda = 'divisas'
+      estadoBaterias.cambioMonedaEnTurno = true
+      const cotDivBat = await cotizarDesdeEstadoBaterias(estadoBaterias, ctx, { tiendas, tasaPara, ejecutar })
+      if (cotDivBat) return cotDivBat
     }
     const listasPrev = await recuperarListaDivisas(mensajes, ctx)
     if (listasPrev?.length) return formatearListasCauchos(listasPrev, true, payload)
@@ -1247,18 +1227,39 @@ async function conversar(payload, ctx, acum) {
       if (ctxCaja.listasCauchos?.length) return formatearListasCauchos(ctxCaja.listasCauchos, false, payload)
     }
   }
-  // Marca de caucho con pago en Bs sin cantidad tras lista 🛞 ("quiero pagar en Bs, en Sportrak") (0 tokens)
-  if (ctx?.tienda && ultimoCliente && ctx.ultimaMedidaCauchos && /\b(bs|bol[ií]vares)\b/i.test(ultimoCliente.content || '') && !/\b([1-9]\d?|un\s+caucho|un\s+par|dos|tres|cuatro)\b/i.test(ultimoCliente.content || '') && !ctx.cantidadCauchosPendiente) {
-    const ultListaC = [...mensajes].reverse().find(m => m.message_type === 1 && /🛞/.test(m.content || ''))
-    if (ultListaC) {
-      const marcasC = [...String(ultListaC.content || '').matchAll(/^\s*-([A-Za-z0-9ÁÉÍÓÚÑ .\-]+?)\s*=/gm)].map(m => m[1].trim())
-      const nUltC = norm(ultimoCliente.content || '')
-      const mElC = marcasC.find(m => nUltC.includes(norm(m.split(' ')[0])))
-      if (mElC) {
-        const ctxC = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null }
-        await ejecutar('buscar_cauchos', { tienda: ctx.tienda, medida: ctx.ultimaMedidaCauchos, marca: mElC.split(' ')[0] }, ctxC).catch(() => {})
-        if (ctxC.mensajeTotalCauchos) return ctxC.mensajeTotalCauchos
+  // Motor unificado de estado de BATERÍAS (resolución de versión + selección/cambio de marca, amperaje, moneda, factura y chatarra en 0 tokens)
+  if (ctx?.tienda && ultimoCliente && estadoBaterias.activo && !esPreguntaPoliticaOAislada(txtTurnoCliente, 'baterias')) {
+    if (estadoBaterias.cambioVersionEnTurno && estadoBaterias.vehiculoModelo) {
+      const ctxVerBat = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, clienteDioAnio: Boolean(estadoBaterias.anio) }
+      await ejecutar('buscar_baterias', {
+        tienda: ctx.tienda,
+        ...(estadoBaterias.vehiculoMarca ? { vehiculo_marca: estadoBaterias.vehiculoMarca } : {}),
+        vehiculo_modelo: estadoBaterias.vehiculoModelo,
+        modelo_exacto: true,
+        ...(estadoBaterias.anio ? { anio: estadoBaterias.anio } : {}),
+      }, ctxVerBat).catch(() => {})
+      if (ctxVerBat.listasCauchos?.length) {
+        guardarUltimasListas(ctx.conversationId, ctxVerBat.listasCauchos)
+        return formatearListasCauchos(ctxVerBat.listasCauchos, estadoBaterias.moneda === 'divisas', payload)
       }
+      if (ctxVerBat.mensajeTotalCauchos) return ctxVerBat.mensajeTotalCauchos
+    }
+    const mutacionBat = estadoBaterias.cambioMarcaEnTurno || estadoBaterias.cambioAmperajeEnTurno || estadoBaterias.cambioMonedaEnTurno || estadoBaterias.cambioFacturaEnTurno || estadoBaterias.cambioChatarraEnTurno
+    if (mutacionBat && (estadoBaterias.vehiculoModelo || estadoBaterias.grupo) && (estadoBaterias.marca || estadoBaterias.amperaje)) {
+      const respEstBat = await cotizarDesdeEstadoBaterias(estadoBaterias, ctx, { tiendas, tasaPara, ejecutar })
+      if (respEstBat) return respEstBat
+    }
+  }
+  // Motor unificado de estado de CAUCHOS (selección/cambio de marca, cantidad, moneda Bs <-> divisas, factura fiscal +16% y CON/SIN SET en 0 tokens)
+  if (
+    ctx?.tienda && ultimoCliente && estadoCauchos.activo && estadoCauchos.medida && estadoCauchos.marca &&
+    !(estadoCauchos.cambioMedidaEnTurno && !estadoCauchos.cambioMarcaEnTurno) &&
+    !esPreguntaPoliticaOAislada(txtTurnoCliente, 'cauchos')
+  ) {
+    const mutacionCau = estadoCauchos.cambioMarcaEnTurno || estadoCauchos.cambioCantidadEnTurno || estadoCauchos.cambioMonedaEnTurno || estadoCauchos.cambioFacturaEnTurno || estadoCauchos.cambioSetEnTurno
+    if (mutacionCau) {
+      const respEstCau = await cotizarDesdeEstadoCauchos(estadoCauchos, ctx, { ejecutar })
+      if (respEstCau) return respEstCau
     }
   }
   // Cliente no sabe qué viscosidad usa su vehículo tras preguntarle (0 tokens)
