@@ -427,7 +427,8 @@ export function extraerCantidadCauchosTurno(texto, tieneMedidaEnMsg = false) {
     .replace(/\b(0|5|10|15|20|25)\s*w?\s*[-/ ]\s*(20|30|40|50|60)\b/gi, ' ')
     .replace(/\brings?\s*\d+(?:[.,]\d)?\b|\brin\s*\d+(?:[.,]\d)?\b/gi, ' ')
     .replace(/\b\d+\s*(?:lonas?|pr|amp\w*|litros?|lts?|meses?|a[nñ]os?|%|horas?|cuotas?|niveles?)\b/gi, ' ')
-    .replace(/\bnivel\s*\d+\b/gi, ' ')
+    .replace(/\b(?:nivel|sport|primacy|maximus|pilot|contact|eagle)\s*\d+\b/gi, ' ')
+    .replace(/\b\d+[.,]\d+\b/g, ' ')
     .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
     .replace(/(?:=|\$)\s*\d+(?:[.,]\d+)?/g, ' ')
 
@@ -441,11 +442,14 @@ export function extraerCantidadCauchosTurno(texto, tieneMedidaEnMsg = false) {
   for (const [pal, num] of Object.entries(palMap)) {
     if (new RegExp(`\\b${pal}\\b`, 'i').test(limpio)) return num
   }
-  if (!tieneMedidaEnMsg) {
-    const mVerb = limpio.match(/\b(?:quiero|necesito|dame|llevo|me\s+llevo|ser[ií]an?|son|mejor|solo|cot[ií]zame|precio\s+de)\s+([1-8])\b/i)
-    if (mVerb) return Number(mVerb[1])
-    const mSolo = limpio.trim().match(/^(?:(?:hola|buenas|ok|perfecto|fino|dale|mejor)[,\s]+)*(?:de\s+|para\s+)?([1-8]|uno|una)\s*(?:por\s*favor|porfa|gracias|en\s+(?:bs|bol[ií]vares|divisas?|d[oó]lares?))?[.!?🙌✨\s]*$/i)
-    if (mSolo) return /^un[oa]$/i.test(mSolo[1]) ? 1 : Number(mSolo[1])
+  if (tieneMedidaEnMsg) {
+    const mConMed = limpio.match(/\b([2-8])\b/)
+    if (mConMed) return Number(mConMed[1])
+  } else {
+    const mSinMed = limpio.match(/\b([1-8])\b/)
+    if (mSinMed) return Number(mSinMed[1])
+    const mUno = limpio.trim().match(/^(?:(?:hola|buenas|ok|perfecto|fino|dale|mejor)[,\s]+)*(?:de\s+|para\s+|quiero\s+|dame\s+|necesito\s+)?(uno|una)\s*(?:por\s*favor|porfa|gracias|en\s+(?:bs|bol[ií]vares|divisas?|d[oó]lares?))?[.!?🙌✨\s]*$/i)
+    if (mUno) return 1
   }
   return null
 }

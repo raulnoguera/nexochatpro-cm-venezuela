@@ -17,7 +17,8 @@ fs.copyFileSync(path.join(aqui, '../data/emojis_baterias.json'), path.join(tmp, 
 process.chdir(tmp)
 process.env.LISTA_CLAVE = 'clave-de-prueba'
 const { montarLista, aCatalogo, leerExcel } = await import(pathToFileURL(path.join(aqui, '../src/lista.js')).href)
-const { ejecutar, normMed, TIENE_MEDIDA_CAUCHO } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
+const { ejecutar, normMed, TIENE_MEDIDA_CAUCHO, expandirMedidasCompartidas } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
+const { extraerCantidadCauchosTurno } = await import(pathToFileURL(path.join(aqui, '../src/estado_cotizacion.js')).href)
 const { conEnlace, formatearListasCauchos, quiereListaDivisas, responder, postProcesar, completarRespuesta } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
 const app = express(); app.use(express.json()); montarLista(app)
 const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`
@@ -2062,6 +2063,31 @@ try {
     assert.match(rBatEst5, /Sin entregar chatarra \(\+10 incluido\)/)
     assert.match(rBatEst6, /Precio = 75 \(oferta para pagos en divisas\)/)
     assert.doesNotMatch(rBatEst6, /16% de IVA|Sin entregar chatarra/)
+  })
+
+  // 11) Millard elegido DESPUÉS de advertir filtro ausente ("Qualid") sigue sumando +2 adicionales (nunca gratis)
+  const histFilAusente = [
+    { message_type: 1, content: '🛢️ 20W-50 MINERAL\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Preston = 31\n\nOferta válida por 12 horas.\n\nPrecio en Bs según la tasa BCV/€ de hoy' },
+    { message_type: 0, content: 'Preston' },
+    { message_type: 1, content: 'Perfecto, sí disponemos del aceite y del filtro para su AVEO (2007) en las siguientes marcas ✅\n\n-FC\n-MILLARD\n\nSi desea marca Millard debe cancelar 2 adicionales.' },
+    { message_type: 0, content: 'Quiero con filtro Qualid' },
+  ]
+  const rFilAus1 = await responder(histFilAusente, { conversationId: 1085, tienda: 'maracay', marca: 'CM Maracay' })
+  histFilAusente.push({ message_type: 1, content: rFilAus1 }, { message_type: 0, content: 'Entonces con Millard' })
+  const rFilAus2 = await responder(histFilAusente, { conversationId: 1085, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceites: elegir Millard después de pedir un filtro ausente conserva el +2 adicional (31 + 2 = 33)', () => {
+    assert.match(rFilAus1, /no contamos con filtro marca QUALID/i)
+    assert.match(rFilAus2, /-Preston = 33\b/)
+    assert.match(rFilAus2, /CON FILTRO MILLARD/i)
+    assert.doesNotMatch(rFilAus2, /sin costo adicional/i)
+  })
+
+  // 12) expandirMedidasCompartidas soporta "175/65 y 185/65 rin 14" + extraerCantidadCauchosTurno reconoce "2 Sportrak SP716" sin confundir "1.8"
+  ok('cauchos: expande "175/65 y 185/65 rin 14" y reconoce "<N> <Marca>" sin confundir cilindrada "1.8"', () => {
+    assert.match(expandirMedidasCompartidas('Tienen 175/65 y 185/65 rin 14?'), /175\/65R14 y 185\/65R14/i)
+    assert.equal(extraerCantidadCauchosTurno('2 Sportrak SP716 en bolívares', false), 2)
+    assert.equal(extraerCantidadCauchosTurno('Cuánto salen 2 Alix Firestone en divisas?', false), 2)
+    assert.equal(extraerCantidadCauchosTurno('Cauchos para Corolla 1.8', false), null)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

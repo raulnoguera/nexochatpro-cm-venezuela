@@ -465,7 +465,8 @@ export function quiereListaDivisas(textoCliente, mensajes = []) {
   const previos = idxUltCliente > 0 ? mensajes.slice(0, idxUltCliente) : []
   const idxPrevCliente = previos.map(m => m.message_type).lastIndexOf(0)
   const turnoBot = previos.slice(idxPrevCliente + 1).filter(m => m.message_type === 1)
-  if (turnoBot.some(m => /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i.test(m.content || ''))) return false
+  const pideRepetirDiv = /\b(reenvi\w*|repite|repetir|otra vez|vuelve a enviar)\b/.test(n)
+  if (!pideRepetirDiv && turnoBot.some(m => /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i.test(m.content || ''))) return false
   const ofrecioDivisas = turnoBot.some(m => /pagos\s+(?:en\s+)?divisas(?:\s+al\s+contado)?\?/i.test(m.content || ''))
   if (/\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(n) && !/\bno\b/.test(n) && !/\b(bolivares?|bs)\b/.test(n) && !/\b\d+\s+(cauchos?|unidades?|litros?)\b/.test(n)) {
     return ofrecioDivisas || turnoBot.some(m => /(?:🛞|🔋|🛢)/u.test(m.content || ''))
@@ -1373,13 +1374,17 @@ async function conversar(payload, ctx, acum) {
     const marcasConocidasFil = ['MILLARD', 'WIX', 'FC', 'MARUSSI', 'VEGA', 'QUALID', 'XYAISIN', 'KEYSTONE', 'A1']
     const pedidaAusente = marcasConocidasFil.find(mk => new RegExp(`\\b${mk}\\b`, 'i').test(txtTurnoCliente) && !marcasFil.some(mf => norm(mf) === norm(mk)))
     if (pedidaAusente && marcasFil.length) {
-      return `En este momento no contamos con filtro marca ${pedidaAusente} disponible para su vehículo; las marcas de filtro disponibles para su modelo son:\n\n${marcasFil.map(m => `-${m}`).join('\n')}\n\n¿Cuál de estas prefiere? 🙌`
+      const notaMil = marcasFil.some(mf => /^millard$/i.test(mf))
+        ? `\n\nSi desea marca Millard debe cancelar ${estadoAceite.adicPorMarca?.millard ?? 2} adicionales.`
+        : ''
+      return `En este momento no contamos con filtro marca ${pedidaAusente} disponible para su vehículo; las marcas de filtro disponibles para su modelo son:\n\n${marcasFil.map(m => `-${m}`).join('\n')}${notaMil}\n\n¿Cuál de estas prefiere? 🙌`
     }
     const elegidaFil = marcasFil.find(m => new RegExp(`\\b${m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(txtTurnoCliente))
     if (elegidaFil) {
       const mAd = String(msgFil?.content || '').match(new RegExp(`si desea marca\\s+${elegidaFil}\\s+debe cancelar\\s+(\\d+)\\s+adicional`, 'i'))
-      if (mAd) {
-        const respTot = await calcTotalComboAceite(elegidaFil, Number(mAd[1]))
+      const adicFil = mAd ? Number(mAd[1]) : (estadoAceite.adicPorMarca?.[norm(elegidaFil)] ?? (/^millard$/i.test(elegidaFil) ? 2 : 0))
+      if (adicFil > 0) {
+        const respTot = await calcTotalComboAceite(elegidaFil, adicFil)
         if (respTot) return respTot
       }
       return `¡Perfecto! Queda anotado su combo con filtro ${elegidaFil} (incluido en el combo sin costo adicional) 🙌\n\nAtendemos por orden de llegada. ¿Desea nuestra dirección y horario o consultar el total en bolívares?`
