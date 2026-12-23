@@ -1174,6 +1174,10 @@ async function conversar(payload, ctx, acum) {
       const esPrimV = !mensajes.some(m => m.message_type === 1)
       return (esPrimV ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + 'No realizamos reparación de cauchos espichados ni vulcanizado; en nuestro taller ofrecemos servicios de montura, balanceo, rotación, alineación computarizada 3D y revisión de tren 🙌'
     }
+    if (/\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(nEspCau) && /\b(usad[oa]s?|reencauchad\w*|segunda\s+mano)\b/.test(nEspCau) && !/\b(garanti\w*|reclam\w*)\b/.test(nEspCau)) {
+      const esPrimU = !mensajes.some(m => m.message_type === 1)
+      return (esPrimU ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + 'No trabajamos con cauchos usados ni reencauchados; todos nuestros cauchos son totalmente nuevos con garantía contra defectos de fábrica 🛞✅ ¿Qué medida exacta necesita cotizar?'
+    }
   }
   // Aclaración en 0 tokens cuando el cliente pregunta si el precio de los cauchos recién listados incluye montura, balanceo o válvulas
   if (
@@ -1391,6 +1395,7 @@ async function conversar(payload, ctx, acum) {
         await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: tipoCaja }, ctxCaja).catch(() => {})
       }
       if (ctxCaja.listasCauchos?.length) return formatearListasCauchos(ctxCaja.listasCauchos, false, payload)
+      return `${pref}Por los momentos no contamos con disponibilidad de aceite ${tipoCaja} en nuestro inventario 🛢️ ¿Desea consultar algún otro tipo de aceite? 🙌`
     }
     // Fluidos y químicos automotrices alojados en aceites.json (elevador de octanaje, refrigerante, liga de frenos, limpia motor, aditivos) -> 0 tokens
     const tipoQuimico = /\b(octanaje|elevador\w*\s+de\s+octanaje|octanol|super\s+octano)\b/.test(nCaja) ? 'Elevador de octanaje'
@@ -1692,6 +1697,7 @@ async function conversar(payload, ctx, acum) {
       }
     }
     const modeloLimpio = txtSinAnio
+      .replace(/\b\d[.,]\d\s*(?:l|lts?|litros?)?\b/gi, ' ')
       .replace(/^\s*(?:hola|buenas|amigo|disculpa|mira|oye)?[,\s]*(?:es|ser[ií]a|son|tengo|tenemos|llevo|uso)?\s*(?:para|de)?\s*(?:mi|su|un|una|el|la)?\s*/i, '')
       .replace(/\b(es|son|ser[ií]a|para|mi|su|tengo|veh[ií]culo|carro|camioneta|auto|a[nñ]o|del|de|el|la|un|una|por\s*favor|porfa|gracias)\b/gi, ' ')
       .replace(/[.,!?🙌✨🚗]+/g, ' ')
