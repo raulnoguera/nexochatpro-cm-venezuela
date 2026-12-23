@@ -533,9 +533,11 @@ async function ejecutarServicios(input, tienda, ctx) {
         instruccion: 'Envía EXACTAMENTE mensaje_oficial tal cual, sin agregar REF ni $.',
       }
     }
-    if (input.eje === 'trasero' && !tieneDosTrenes) {
+    if ((ejeEfectivo === 'trasero' || ejeEfectivo === 'ambos') && !tieneDosTrenes) {
+      const msgSoloDel = `Este vehículo (${tituloVeh}) solo aplica para alineación en el tren delantero (no lleva alineación en el tren trasero) 🙌`
+      const mensaje_oficial = ctx.yaMostroAlineacion ? msgSoloDel : `${msgSoloDel}\n---\n${msgInicial}`
       ctx.yaMostroAlineacion = true
-      ctx.mensajeServicioOficial = msgInicial
+      ctx.mensajeServicioOficial = mensaje_oficial
       return {
         tienda: nombreTienda(tienda),
         tipo_consulta: 'alineacion',
@@ -543,8 +545,8 @@ async function ejecutarServicios(input, tienda, ctx) {
         solo_un_tren: true,
         delantera: f.delantera,
         regla_divisas: reglaDivisas,
-        mensaje_oficial: msgInicial,
-        instruccion: `Este vehículo (${tituloVeh}) solo lleva alineación en tren delantero (${fmtMontoSrv(f.delantera)}). Acláralo brevemente o envía mensaje_oficial.`,
+        mensaje_oficial,
+        instruccion: 'Envía EXACTAMENTE mensaje_oficial tal cual, sin agregar REF ni $.',
       }
     }
     ctx.yaMostroAlineacion = true

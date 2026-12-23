@@ -583,6 +583,11 @@ export function construirEstadoCauchos(mensajes = []) {
         estado.activo = true
         const mh = c.match(/🛞\s*([0-9][^\n—(]*)/)
         if (mh?.[1]) fijarMedida(mh[1], false)
+        const mSug = c.match(/¿La medida que usted necesita es ([0-9/]+)\?/i)
+        if (mSug?.[1] && TIENE_MEDIDA_CAUCHO.test(mSug[1])) estado.medidasValidas.add(normMed(mSug[1]))
+        for (const ms of c.matchAll(/•\s*([0-9/]{7,12})/g)) {
+          if (TIENE_MEDIDA_CAUCHO.test(ms[1])) estado.medidasValidas.add(normMed(ms[1]))
+        }
 
         const esDiv = /OFERTA EXCLUSIVA|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) &&
           !/Monto (?:total )?en Bs|Total monto en Bs|Precio (?:calculado |en Bs )?seg[uú]n la tasa BCV|Para con el tipo de cambio oficial|Para pagos en bol[ií]vares|seg[uú]n la tasa (?:d[oó]lar )?BCV/i.test(c)

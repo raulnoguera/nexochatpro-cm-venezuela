@@ -1022,7 +1022,7 @@ async function conversar(payload, ctx, acum) {
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const tMal = String(ultimoCliente.content || '').trim(), nMal = norm(tMal)
     const pregMed = turnoBotPrevio.map(m => m.content?.match(/¿La medida que usted necesita es ([0-9/]+)\?/i)?.[1]).find(Boolean)
-    if (pregMed && /^(si|sip|claro|esa|esa misma|correcto|exacto|si esa|si por favor|por favor|dale|ok|okay)$/.test(nMal)) {
+    if (pregMed && !/\bno\b/.test(nMal) && nMal.split(' ').length <= 8 && /\b(si|sip|claro|esa|misma|correcto|exacto|dale|ok|okay|por\s*favor|porfa|afirmativo|asi\s+es)\b/.test(nMal)) {
       const ctxConf = { ...ctx, listasCauchos: [], clienteDioMedida: true, ultimaMedidaCauchos: pregMed.replace('/', '/').replace(/\/(\d{2})$/, 'R$1'), medidasValidasChat: new Set([normMed(pregMed)]), ultimoTextoCliente: pregMed }
       await ejecutar('buscar_cauchos', { tienda: ctx.tienda, medida: pregMed }, ctxConf).catch(() => {})
       if (ctxConf.listasCauchos?.length) return formatearListasCauchos(ctxConf.listasCauchos, false, payload)

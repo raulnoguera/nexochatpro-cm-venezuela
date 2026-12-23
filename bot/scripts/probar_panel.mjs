@@ -2090,5 +2090,16 @@ try {
     assert.equal(extraerCantidadCauchosTurno('Cauchos para Corolla 1.8', false), null)
   })
 
+  // 13) Confirmación natural "Sí esa misma" tras medida sugerida "¿La medida que usted necesita es 165/65/13? 🛞" envía lista oficial
+  const rConfMedSug = await responder([
+    { message_type: 0, content: 'Tienen 1655/65 R 13?' },
+    { message_type: 1, content: '¿La medida que usted necesita es 165/65/13? 🛞' },
+    { message_type: 0, content: 'Sí esa misma' },
+  ], { conversationId: 1086, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('cauchos: confirmar "Sí esa misma" tras sugerencia de medida mal escrita envía la lista oficial', () => {
+    assert.match(rConfMedSug, /🛞 165\/65\/13/)
+    assert.doesNotMatch(rConfMedSug, /¿Qué medida exacta/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
