@@ -12,7 +12,7 @@ const norm = s => String(s || '')
 
 // Evita que preguntas aclaratorias o de política muten banderas de cobro (moneda / +16% IVA)
 const esPreguntaPoliticaMoneda = c =>
-  (/\biva\b/i.test(c) && /\b(bol[ií]vares|bs|pago\s*m[oó]vil)\b/i.test(c)) ||
+  (/\biva\b/i.test(c) && /\b(bol[ií]vares|bs|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)) ||
   (/\b(aceptan|reciben|tienen|trabajan\s+con|manejan)\b/i.test(c) && !/\b(cu[aá]nto|precio|queda|sale|ser[ií]a|dame|quiero|cotiz\w*)\b/i.test(c))
 
 const esPreguntaPoliticaFactura = c =>
@@ -159,6 +159,7 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
     esListaMultimarcaActiva: false,
     cambioMarcaEnTurno: false,
     cambioVarianteEnTurno: false,
+    cambioLitrosEnTurno: false,
     cambioMonedaEnTurno: false,
     cambioFacturaEnTurno: false,
     cambioFiltroEnTurno: false,
@@ -168,6 +169,7 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
   const resetTurnFlags = () => {
     estado.cambioMarcaEnTurno = false
     estado.cambioVarianteEnTurno = false
+    estado.cambioLitrosEnTurno = false
     estado.cambioMonedaEnTurno = false
     estado.cambioFacturaEnTurno = false
     estado.cambioFiltroEnTurno = false
@@ -282,12 +284,12 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
       }
 
       const cambioCli = extraerCambioAceiteEnTexto(c)
-      const cambioAceiteReal = (
+      const cambioViscOBase = (
         (cambioCli.viscosidad && estado.viscosidad && cambioCli.viscosidad !== estado.viscosidad) ||
-        (cambioCli.base && estado.base && cambioCli.base !== estado.base && !(estado.base === 'SINTETICO' && cambioCli.base === 'FULL SINTETICO')) ||
-        (cambioCli.litros && estado.presentacion && norm(cambioCli.litros) !== norm(estado.presentacion))
+        (cambioCli.base && estado.base && cambioCli.base !== estado.base && !(estado.base === 'SINTETICO' && cambioCli.base === 'FULL SINTETICO'))
       )
-      if (cambioAceiteReal) {
+      const cambioLitros = Boolean(cambioCli.litros && estado.presentacion && norm(cambioCli.litros) !== norm(estado.presentacion))
+      if (cambioViscOBase || (cambioLitros && !estado.marca)) {
         estado.marca = null
         estado.variante = null
         estado.listaBs = null
@@ -295,6 +297,12 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
         estado.itemsBs = []
         estado.itemsDiv = []
         estado.moneda = 'bs'
+      } else if (cambioLitros && estado.marca) {
+        estado.listaBs = null
+        estado.listaDiv = null
+        estado.itemsBs = []
+        estado.itemsDiv = []
+        estado.cambioLitrosEnTurno = true
       }
       if (cambioCli.viscosidad) { estado.activo = true; estado.viscosidad = cambioCli.viscosidad }
       if (cambioCli.base) estado.base = cambioCli.base
@@ -482,6 +490,9 @@ const MARCAS_CAUCHOS_CONOCIDAS = [
   'Copartner', 'Pirelli', 'Pneus Pirelli', 'Pneus', 'Alix Firestone', 'Alix Vendetta', 'Alix', 'Firestone',
   'Maxtrek', 'Cotechoo', 'Rockblade', 'Duringon', 'Roatiger', 'Sonix', 'Charmhoo', 'Timax',
   'Zextour', 'Dovroad', 'Goddard', 'Arietis', 'Aurunze', 'Olivine', 'Linglong', 'Sailun',
+  'Novamaxx', 'Roadcruza', 'Mileking', 'Suretrac', 'Powertrac', 'Roadiamond', 'Kapsen', 'Nereus',
+  'Compasal', 'TDI', 'Zelda', 'Greatway', 'Longway', 'Saferun', 'Roadshine', 'Roadking',
+  'Frideric', 'Bossway', 'Taitong', 'Black Eagle', 'Aoqishi', 'ILINK', 'Yusta', 'Yeada', 'Durun',
   'Westlake', 'Goodride', 'Joyroad', 'Kenda', 'Fujisaki', 'Austone', 'Double Coin', 'Goodyear',
   'Bridgestone', 'Michelin', 'Continental', 'Dunlop', 'Yokohama', 'Hankook', 'Toyo', 'Falken', 'Nexen',
 ]
@@ -616,7 +627,8 @@ export function esPreguntaPoliticaOAislada(texto, rubroActual = 'cauchos') {
   if (/\b(esos\s+precios\s+son|son\s+a\s+bcv|a\s+que\s+tasa|que\s+tasa\s+(?:usan|manejan|trabajan)|tasa\s+del\s+dia)\b/.test(n)) return true
   // Pregunta sobre IVA general o pago mixto de IVA en Bs
   if (/\b(incluye\w*\s+iva|lleva\s+iva|tiene\s+iva)\b/.test(n) && !/\b(con\s+factura|factura\s+fiscal)\b/.test(n)) return true
-  if (/\biva\b/.test(n) && /\b(bolivares|bs)\b/.test(n) && /\b(divisas?|dolares?|base|puedo|se\s+puede)\b/.test(n)) return true
+  if (/\biva\b/.test(n) && /\b(bolivares|bs|pago\s*movil|transferencia|punto)\b/.test(n) && /\b(divisas?|dolares?|efectivo|zelle|binance|usdt|base|puedo|se\s+puede)\b/.test(n)) return true
+  if (rubroActual === 'baterias' && !/\bbornes?\b/.test(n) && /\b(instalaci\w*|instalan|colocaci\w*|montaje)\b/.test(n)) return true
   // Políticas generales, ubicación, horario, servicios, garantías o explicación
   const pideRecalculoConCashea = /\b(cashea|cachea|caschea|kashea)\b/.test(n) && /\b(en\s+(?:bs|bolivares|divisas|dolares)|cuanto\s+(?:queda|sale|seria|cuesta|es|vale)|precio\s+en)\b/.test(n) && !/\b(inicial|nivel\s*\d|cuotas?)\b/.test(n)
   if (!pideRecalculoConCashea && /\b(cashea|cachea|caschea|kashea|financiamiento|financiacion|inicial|cuotas?|nivel\s*(?:\d|uno|dos|tres|cuatro|cinco|seis)|tarjeta\w*|apart\w*|reserv\w*|citas?|agend\w*|descuent\w*|rebaj\w*|negoci\w*|ubicad\w*|ubicacion|direccion(?!\s+(?:hidraulic\w*|automatic\w*|asistid\w*))|donde\s+(?:estan|quedan|queda)|mapa|horari\w*|envio\w*|delivery|mrw|zoom|tealca|garanti\w*|reclam\w*|que\s+significa|significa\s+con\s+set|diferencia)\b/.test(n)) return true
@@ -876,7 +888,7 @@ export async function cotizarDesdeEstadoCauchos(estado, ctx, { ejecutar } = {}) 
 // ============================================================================
 
 const OTRO_RUBRO_SIN_BAT_BOT = /🛞\s*[0-9]|medida exacta de cauchos|cat=cauchos|🛢️\s*[0-9A-Z]|combos promocionales para cambio de aceite|disponemos del aceite y del filtro|cat=aceites|🚲\s*BICICLETAS|🛴\s*MONOPATINES|cat=bicicletas|Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN/iu
-const OTRO_RUBRO_SIN_BAT_CLI = /\b(aceit\w*|lubricant\w*|viscosidad|\d{1,2}\s*w\s*-?\s*\d{2}|filtr\w*|millard|cauch\w*|llant\w*|neumatic\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*\s+de\s+tren)\b/i
+const OTRO_RUBRO_SIN_BAT_CLI = /\b(aceit\w*|lubricant\w*|viscosidad|\d{1,2}\s*w\s*-?\s*\d{2}|filtr\w*|millard|cauch\w*|llant\w*|neumatic\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*\s+de\s+tren|bornes?|buji\w*|tuerc\w*|esparrag\w*)\b/i
 
 const MARCAS_BATERIAS_CONOCIDAS = [
   'AC Power', 'AC Delco', 'New Earth', 'Marussi', 'Fulgor', 'Duncan', 'Moura',

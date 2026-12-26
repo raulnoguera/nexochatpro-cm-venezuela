@@ -181,7 +181,7 @@ async function llmOpenRouter(marca, ctxTexto, contents, acum) {
         ultimo = `LLM: token corrupto en salida (${textoMsg.slice(0, 80)})`
         continue
       }
-      if (!llamadas && /(?:Canvas failed|error could not be parsed|Expected array for [`'"]?tools|Provider returned error)/i.test(textoMsg)) {
+      if (!llamadas && /(?:Canvas failed|error could not be parsed|Expected array for [`'"]?tools|Provider returned error|Powered by Zoom AI)/i.test(textoMsg)) {
         registrarUso(model, null, 'error')
         ultimo = `OpenRouter upstream: ${textoMsg.slice(0, 160)}`
         continue
@@ -490,7 +490,7 @@ export function quiereListaDivisas(textoCliente, mensajes = []) {
   if (!txt) return false
   const n = norm(txt)
   if (TIENE_MEDIDA_CAUCHO.test(txt) || PALABRAS_ELECCION_O_SERVICIO.test(n)) return false
-  if (/\b(ubicacion|direccion|mapa|horario|donde\s+(?:estan|quedan|queda)|enlace|link|cashea|tarjeta\w*|garanti\w*|envio\w*|delivery)\b/.test(n)) return false
+  if (/\b(ubicacion|direccion|mapa|horario|donde\s+(?:estan|quedan|queda)|enlace|link|cashea|tarjeta\w*|garanti\w*|envio\w*|delivery|iva|pago\s*movil|transferencia|punto)\b/.test(n)) return false
   const idxUltCliente = mensajes.map(m => m.message_type).lastIndexOf(0)
   const previos = idxUltCliente > 0 ? mensajes.slice(0, idxUltCliente) : []
   const idxPrevCliente = previos.map(m => m.message_type).lastIndexOf(0)
@@ -962,14 +962,17 @@ async function conversar(payload, ctx, acum) {
   }
   // No trabajamos por cita: atención estrictamente por orden de llegada (0 tokens)
   if (ultimoCliente && /\b(atienden por cita|trabajan por cita|es por cita|agend(?:ar(?:me)?|ame|arme|emos)\s+(?:una\s+)?cita|pedir(?:\s+una)?\s+cita|sacar(?:\s+una)?\s+cita|reservar(?:\s+una)?\s+cita|hacer(?:\s+una)?\s+cita|orden de llegada|por cita)\b/i.test(norm(ultimoCliente.content || '')) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
-    return 'Atendemos por orden de llegada, debe llegar al menos 20 min antes de nuestra hora de cierre para poder ser atendido (a) ✨'
+    const avisoDomCita = /\bdomingos?\b/i.test(ultimoCliente.content || '')
+      ? '\n\nTenga en cuenta que los domingos estamos cerrados; nuestro horario de atención es de lunes a sábado 🙌'
+      : ''
+    return `Atendemos por orden de llegada, debe llegar al menos 20 min antes de nuestra hora de cierre para poder ser atendido (a) ✨${avisoDomCita}`
   }
   // Aclaración directa sobre qué significa «CON SET» en cauchos de camión (0 tokens)
   if (ultimoCliente && /\bcon\s+set\b/i.test(ultimoCliente.content || '') && /\b(qu[eé]\s+(?:incluye|significa|trae|es|quiere\s+decir)|c[oó]mo\s+es|diferencia)\b/i.test(ultimoCliente.content || '') && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     return 'En cauchos de camión, «CON SET» significa que cada caucho incluye su tripa y protector (es decir, no se refiere a 4 cauchos) 🛞🙌'
   }
   // Vigencia de oferta (12 horas) / si pasa mañana u otro día (0 tokens, combinando aviso de no apartado si también lo pidió)
-  if (ultimoCliente && /\b(oferta\s+(?:es\s+)?por\s+hoy|12\s*horas?|mantener(?:me|nos|le)?\s+(?:el\s+)?precio|mismo\s+precio\s+(?:para\s+)?ma[nñ]ana|vale\s+(?:para\s+)?ma[nñ]ana|vigencia|hasta\s+cu[aá]ndo\s+(?:dura|es|aplica|vale)\s+la\s+oferta|paso\s+(?:el\s+dia\s+de\s+)?ma[nñ]ana[\s\S]{0,40}\bprecio)\b/i.test(norm(ultimoCliente.content || '')) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
+  if (ultimoCliente && /\b(oferta\s+(?:es\s+)?por\s+hoy|12\s*horas?|mantener(?:me|nos|le)?\s+(?:el\s+)?precio|mismo\s+precio\s+(?:para\s+)?ma[nñ]ana|vale\s+(?:para\s+)?ma[nñ]ana|vigencia|(?:hasta\s+cu[aá]ndo|cu[aá]nto(?:\s+tiempo)?)\s+(?:dura|es|aplica|vale|se\s+mantiene)\s+(?:la\s+oferta|el\s+presupuesto|la\s+cotizaci[oó]n|el\s+precio|ese\s+precio)|paso\s+(?:el\s+dia\s+de\s+)?ma[nñ]ana[\s\S]{0,40}\bprecio)\b/i.test(norm(ultimoCliente.content || '')) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const notaNoApart = /\b(apart\w*|reserv\w*)\b/i.test(ultimoCliente.content || '')
       ? 'No realizamos reservaciones ni apartado de mercancía; la venta e instalación se atiende por orden de llegada directamente al acercarse a la tienda 🙌\n\n'
       : ''
@@ -1307,6 +1310,12 @@ async function conversar(payload, ctx, acum) {
       return `Solamente tenemos combos promocionales de 4 a 8 litros${sugCombo}:\n\n${formatearListasCauchos(ctxAlt.listasCauchos, false, payload)}`
     }
   }
+  // Pregunta si el combo de cambio de aceite incluye filtro de aire / gasolina / cabina (0 tokens)
+  if (ultimoCliente && /\bfiltros?\s+(?:de\s+)?(aire|gasolina|combustible|cabina|polen|aire\s+acondicionado|gasoil|di[eé]sel)\b/i.test(txtTurnoCliente || '') && /\b(combo|cambio\s+de\s+aceite)\b/i.test(txtTurnoCliente || '') && /\b(incluy\w*|trae\w*|viene\w*)\b/i.test(txtTurnoCliente || '') && !/\b\d{1,2}\s*w\s*-?\s*\d{2}\b/i.test(txtTurnoCliente || '')) {
+    const esPrimComboFil = !mensajes.some(m => m.message_type === 1)
+    const prefComboFil = esPrimComboFil ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+    return `${prefComboFil}Nuestros combos promocionales de 4, 5, 6, 7 y 8 litros incluyen únicamente el aceite, el filtro de aceite para motor y la mano de obra del cambio gratis en tienda (no trabajamos con filtros de aire, gasolina ni de cabina) 🙌`
+  }
   // Filtros que NO trabajamos (aire, gasolina, cabina, polen, gasoil/diésel) sin pedir filtro de aceite (0 tokens)
   if (ultimoCliente && /\bfiltros?\s+de\s+(aire|gasolina|combustible|cabina|polen|aire\s+acondicionado|gasoil|di[eé]sel)\b/i.test(txtTurnoCliente || '') && !/\bfiltros?\s+de\s+aceite\b/i.test(txtTurnoCliente || '') && !/\b(combo|cambio\s+de\s+aceite|\d{1,2}\s*w\s*-?\s*\d{2})\b/i.test(txtTurnoCliente || '')) {
     const esPrimeroFilNo = !mensajes.some(m => m.message_type === 1)
@@ -1597,6 +1606,18 @@ async function conversar(payload, ctx, acum) {
       : (estadoBaterias.chatarraBs > 0 ? ` (+${estadoBaterias.chatarraBs}${sufCh})` : '')
     return `Sí, los precios publicados en la lista aplican entregando su batería usada (chatarra) al momento de la compra 🔋\n\nSi no entrega la batería vieja (sin chatarra), únicamente se suma el recargo adicional indicado en la lista${recargoCh}. ¿Cuál marca desea cotizar? 🙌`
   }
+  // Consulta directa sobre si la instalación de la batería es gratis / está incluida (0 tokens; nunca intercepta bornes)
+  if (
+    ctx?.tienda && ultimoCliente &&
+    (estadoBaterias.activo || /\bbater[ií]a\w*\b/i.test(txtTurnoCliente || '')) &&
+    !/\bbornes?\b/i.test(txtTurnoCliente || '') &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    !/\b(cauch\w*|aceit\w*|filtr\w*|biciclet\w*)\b/i.test(txtTurnoCliente || '') &&
+    /\b(instalaci[oó]n|instalan|instalar\w*|colocaci[oó]n|colocan|montan|montaje)\b/i.test(txtTurnoCliente || '') &&
+    /\b(gratis|incluy\w*|incluid[oa]|trae\w*|viene\w*|costo|cobran|adicional|aparte|cu[aá]nto)\b/i.test(txtTurnoCliente || '')
+  ) {
+    return 'La instalación de la batería es totalmente gratis en nuestra tienda 🙌'
+  }
   // Motor unificado de estado de BATERÍAS (año solo, resolución de versión + selección/cambio de marca, amperaje, moneda, factura y chatarra en 0 tokens)
   const pideBatConCashea = /\b(bater[ií]as?|acumulador\w*)\b/i.test(txtTurnoCliente || '') && CASHEA_RE.test(txtTurnoCliente || '') && !/\b(inicial|cuotas?|nivel\s*\d)\b/i.test(txtTurnoCliente || '')
   if (ctx?.tienda && ultimoCliente && estadoBaterias.activo && (!esPreguntaPoliticaOAislada(txtTurnoCliente, 'baterias') || pideBatConCashea)) {
@@ -1620,9 +1641,9 @@ async function conversar(payload, ctx, acum) {
       }
       if (ctxGrpBat.mensajeTotalCauchos) return ctxGrpBat.mensajeTotalCauchos
     }
-    // Consulta directa sobre si la instalación de la batería es gratis / tiene costo adicional (0 tokens)
-    if (/\bbater[ií]a\w*\b/i.test(txtTurnoCliente || '') && /\b(instalaci[oó]n|instalan|colocaci[oó]n|colocan|montan|montaje)\b/i.test(txtTurnoCliente || '') && /\b(gratis|incluida|incluido|costo|cobran|adicional|aparte|cu[aá]nto)\b/i.test(txtTurnoCliente || '')) {
-      return 'La instalación de la batería es totalmente gratis en nuestra tienda 🙌'
+    // Si el vehículo tiene versiones pendientes (ej. FORTUNER / FORTUNER DIESEL) y el cliente pide lista/precios/divisas sin indicar versión aún -> recordar elegir versión en 0 tokens
+    if (estadoBaterias.versionesPendientes.length > 0 && !estadoBaterias.cambioVersionEnTurno && !estadoBaterias.grupo && /\b(lista|precios?|divisas?|d[oó]lares?|bol[ií]vares?|bs|env[ií]am\w*|m[aá]ndam\w*|p[aá]sam\w*)\b/i.test(txtTurnoCliente || '')) {
+      return `Con gusto le enviamos la lista${estadoBaterias.moneda === 'divisas' ? ' con descuento en divisas' : ''} 🙌 Primero confírmeme cuál de estas versiones tiene su vehículo (${estadoBaterias.versionesPendientes.join(', ')}) para mostrarle la batería exacta 🔋`
     }
     // Consulta directa de batería con vehículo explícito (ej. "Batería para Toyota 4Runner 2016", "Chevrolet Optra" tras pedir vehículo, o "2009" tras pedir año) -> 0 tokens
     const respAPregVehBat = turnoBotPrevio.some(m => /Para qu[eé] (?:marca y modelo de )?veh[ií]culo(?:\s+la\s+necesita|[\s\S]{0,50}necesita la bater[ií]a)|¿de qu[eé] a[nñ]o es tu veh[ií]culo/i.test(m.content || ''))
@@ -1656,7 +1677,7 @@ async function conversar(payload, ctx, acum) {
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
         .replace(/\b\d[.,]\d\s*(?:l|lts?|litros?)?\b/gi, ' ')
         .replace(/\b(?:con|por|en|mediante)\s+cashea\b/gi, ' ')
-        .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|disculpa|disculpe|mejor|dime|digame|dame|indica\w*|primero|antes|luego|despues|aparte|ademas|veamos|ver|saber|tengo|tenemos|compre|uso|manejo|poseo|seria|era|necesit\w*|busc\w*|quier\w*|quisier\w*|tien\w*|tendr\w*|vend\w*|hay|acept\w*|recib\w*|trabaj\w*|manej\w*|pued\w*|podr\w*|recomiend\w*|pagar|cancelar|financiam\w*|cuotas?|credito|zelle|binance|usdt|ubicad\w*|ubicacion|direccion|quedan|donde|horario|precio\w*|cotiz\w*|cuanto|que|cual(?:es)?|sale|vale|cuesta|baterias?|acumulador\w*|para|de|del|mi|tu|su|un|una|el|la|los|las|ese|esa|esos|esas|este|esta|estos|estas|otro|otra|mismo|misma|me|te|se|le|nos|les|carro|vehiculo|camioneta|auto|automovil|ano|modelo|marca|aqui|alla|por\s*favor|porfa|gracias|cashea|divisas?|dolares?|bolivares?|bs|ah|ok|si|no|claro|bueno|entonces|pero|como|con|por|en|al|lo|perdon|es|tambien|ahora|y|chatarra|entreg\w*|llev\w*|dej\w*|sin|viej\w*|usad\w*|danad\w*|anterior|mas|economic\w*|barat\w*|disponible\w*|factura|fiscal|iva|efectivo|pago|movil|transferencia|punto|contado|pa)\b/gi, ' ')
+        .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|disculpa|disculpe|mejor|dime|digame|dame|indica\w*|primero|antes|luego|despues|aparte|ademas|veamos|ver|saber|tengo|tenemos|compr\w*|poner\w*|montar\w*|cambiar\w*|conseguir\w*|averiguar\w*|uso|manejo|poseo|seria|era|necesit\w*|busc\w*|quier\w*|quisier\w*|tien\w*|tendr\w*|vend\w*|hay|acept\w*|recib\w*|trabaj\w*|manej\w*|pued\w*|podr\w*|recomiend\w*|pagar|cancelar|financiam\w*|cuotas?|credito|zelle|binance|usdt|ubicad\w*|ubicacion|direccion|quedan|donde|horario|precio\w*|cotiz\w*|cuanto|que|cual(?:es)?|sale|vale|cuesta|baterias?|acumulador\w*|para|de|del|mi|tu|su|un|una|el|la|los|las|ese|esa|esos|esas|este|esta|estos|estas|otro|otra|mismo|misma|me|te|se|le|nos|les|carro|vehiculo|camioneta|auto|automovil|ano|modelo|marca|aqui|alla|por\s*favor|porfa|gracias|cashea|divisas?|dolares?|bolivares?|bs|ah|ok|si|no|claro|bueno|entonces|pero|como|con|por|en|al|lo|perdon|es|tambien|ahora|y|chatarra|entreg\w*|llev\w*|dej\w*|sin|viej\w*|usad\w*|danad\w*|anterior|mas|economic\w*|barat\w*|disponible\w*|factura|fiscal|iva|efectivo|pago|movil|transferencia|punto|contado|pa)\b/gi, ' ')
         .replace(/[.,!?¿¡🙌✨🔋]+/g, ' ')
         .replace(/\s+/g, ' ')
         .trim()
@@ -1672,7 +1693,7 @@ async function conversar(payload, ctx, acum) {
           const candPrev = pClean
             .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
             .replace(/\b(?:con|por|en|mediante)\s+cashea\b/gi, ' ')
-            .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|disculpa|disculpe|mejor|dime|digame|dame|indica\w*|primero|antes|luego|despues|aparte|ademas|veamos|ver|saber|tengo|tenemos|compre|uso|manejo|poseo|seria|era|necesit\w*|busc\w*|quier\w*|quisier\w*|tien\w*|tendr\w*|vend\w*|hay|acept\w*|recib\w*|trabaj\w*|manej\w*|pued\w*|podr\w*|recomiend\w*|pagar|cancelar|financiam\w*|cuotas?|credito|zelle|binance|usdt|ubicad\w*|ubicacion|direccion|quedan|donde|horario|precio\w*|cotiz\w*|cuanto|que|cual(?:es)?|sale|vale|cuesta|baterias?|acumulador\w*|para|de|del|mi|tu|su|un|una|el|la|los|las|ese|esa|esos|esas|este|esta|estos|estas|otro|otra|mismo|misma|me|te|se|le|nos|les|carro|vehiculo|camioneta|auto|automovil|ano|modelo|marca|aqui|alla|por\s*favor|porfa|gracias|cashea|divisas?|dolares?|bolivares?|bs|ah|ok|si|no|claro|bueno|entonces|pero|como|con|por|en|al|lo|perdon|es|tambien|ahora|y|chatarra|entreg\w*|llev\w*|dej\w*|sin|viej\w*|usad\w*|danad\w*|anterior|mas|economic\w*|barat\w*|disponible\w*|factura|fiscal|iva|efectivo|pago|movil|transferencia|punto|contado|pa)\b/gi, ' ')
+            .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|disculpa|disculpe|mejor|dime|digame|dame|indica\w*|primero|antes|luego|despues|aparte|ademas|veamos|ver|saber|tengo|tenemos|compr\w*|poner\w*|montar\w*|cambiar\w*|conseguir\w*|averiguar\w*|uso|manejo|poseo|seria|era|necesit\w*|busc\w*|quier\w*|quisier\w*|tien\w*|tendr\w*|vend\w*|hay|acept\w*|recib\w*|trabaj\w*|manej\w*|pued\w*|podr\w*|recomiend\w*|pagar|cancelar|financiam\w*|cuotas?|credito|zelle|binance|usdt|ubicad\w*|ubicacion|direccion|quedan|donde|horario|precio\w*|cotiz\w*|cuanto|que|cual(?:es)?|sale|vale|cuesta|baterias?|acumulador\w*|para|de|del|mi|tu|su|un|una|el|la|los|las|ese|esa|esos|esas|este|esta|estos|estas|otro|otra|mismo|misma|me|te|se|le|nos|les|carro|vehiculo|camioneta|auto|automovil|ano|modelo|marca|aqui|alla|por\s*favor|porfa|gracias|cashea|divisas?|dolares?|bolivares?|bs|ah|ok|si|no|claro|bueno|entonces|pero|como|con|por|en|al|lo|perdon|es|tambien|ahora|y|chatarra|entreg\w*|llev\w*|dej\w*|sin|viej\w*|usad\w*|danad\w*|anterior|mas|economic\w*|barat\w*|disponible\w*|factura|fiscal|iva|efectivo|pago|movil|transferencia|punto|contado|pa)\b/gi, ' ')
             .replace(/[.,!?¿¡🙌✨🔋]+/g, ' ')
             .replace(/\s+/g, ' ')
             .trim()
@@ -1782,6 +1803,50 @@ async function conversar(payload, ctx, acum) {
     if (rSp0?.mensaje_oficial) {
       const esPrimSp0 = !mensajes.some(m => m.message_type === 1)
       return (esPrimSp0 ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + rSp0.mensaje_oficial
+    }
+  }
+  // Seguimiento sobre cuánto queda en divisas (o si tiene descuento en divisas) un servicio de taller recién cotizado -> 0 tokens (antes de listar_servicios directo)
+  if (
+    ctx?.tienda && ultimoCliente &&
+    turnoBotPrevio.some(m => /Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN|EL TOTAL SERIA/i.test(m.content || '')) &&
+    /\b(divisas?|d[oó]lares?|d[oó]lar|usd|efectivo|zelle|binance)\b/i.test(txtTurnoCliente || '') &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|cashea|factura|iva)\b/i.test(txtTurnoCliente || '') &&
+    !(
+      /\b(aveo|corolla|fiesta|optra|corsa|spark|hilux|fortuner|yaris|explorer|silverado|accent|elantra|getz|picanto|rio|cerato|sportage|tucson|palio|siena|logan|twingo|gol|civic|lancer|montero|terios|orinoco|arauca|cherokee)\b/i.test(txtTurnoCliente || '')
+    )
+  ) {
+    if (!/master/i.test(ctx.marca || '') && tiendas()[ctx.tienda]?.moneda_bs === 'EUR') {
+      return 'En nuestros servicios de taller aplica exactamente el mismo monto tanto para pagos en bolívares (a tasa oficial BCV/€) como para pagos en divisas 🙌'
+    }
+    if (/master/i.test(ctx.marca || '')) {
+      const msgSrvP = String(turnoBotPrevio.find(m => /Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN|EL TOTAL SERIA/i.test(m.content || ''))?.content || '')
+      const mRinS = msgSrvP.match(/\bRIN\s+(\d+(?:[.,]\d)?)\b/i)
+      const mTipoS = msgSrvP.match(/\b(CAMIONETA\s+BLINDADA|CAMIONETA|CAMI[OÓ]N|VEH[IÍ]CULO)\b/i)
+      const mMontS = msgSrvP.match(/(\d+)\s+MONTURAS?\b/i)
+      const mBalS = msgSrvP.match(/(\d+)\s+BALANCEOS?\b/i)
+      const mRotS = msgSrvP.match(/(\d+)\s+ROTACI[OÓ]N(?:ES)?\b/i)
+      const esRevS = /REVISION DE TREN/i.test(msgSrvP)
+      const mAliS = msgSrvP.match(/Alineaci[oó]n computarizada 3D[^\n]*\n+([A-Z0-9ÁÉÍÓÚÑ ./-]+?)\s*=/i)
+      const argsSrv = mRinS
+        ? {
+            tipo_consulta: 'ruedas',
+            rin: mRinS[1].replace(',', '.'),
+            tipo_carro: mTipoS ? norm(mTipoS[1]).replace(/\s+/g, '_') : 'vehiculo',
+            ...(mMontS ? { cant_montura: Number(mMontS[1]) } : {}),
+            ...(mBalS ? { cant_balanceo: Number(mBalS[1]) } : {}),
+            ...(mRotS ? { cant_rotacion: Number(mRotS[1]) } : {}),
+          }
+        : esRevS
+          ? { tipo_consulta: 'revision', eje: /TRASERO/i.test(msgSrvP) ? 'trasero' : 'delantero' }
+          : mAliS
+            ? { tipo_consulta: 'alineacion', vehiculo_modelo: mAliS[1].trim() }
+            : null
+      if (argsSrv) {
+        const ctxSrvDiv = { ...ctx, mensajeServicioOficial: null, ultimoTextoCliente: txtTurnoCliente }
+        await ejecutar('listar_servicios', { tienda: ctx.tienda, ...argsSrv }, ctxSrvDiv).catch(() => null)
+        if (ctxSrvDiv.mensajeServicioOficial) return ctxSrvDiv.mensajeServicioOficial
+      }
     }
   }
   // Consulta directa de alineación por vehículo (o sin vehículo) -> listar_servicios en 0 tokens
@@ -1923,7 +1988,7 @@ async function conversar(payload, ctx, acum) {
     !turnoBotPrevio.some(m => /🔋|bater[ií]a/i.test(m.content || '')) &&
     turnoBotPrevio.some(m => /veh[ií]culo(?:\s+y\s+a[nñ]o)?\s+es\s+el\s+cambio\s+de\s+aceite|(?:filtro|combo)[\s\S]{0,90}marca,\s*modelo\s+y\s+a[nñ]o\s+de\s+su\s+veh[ií]culo|confirmar\s+el\s+filtro\s+incluido/i.test(m.content || '')) &&
     !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
-    !/\b(precio\w*|cu[aá]nto|bs|bol[ií]vares|divisas?|factura|iva|gal[oó]n|litro|bater[ií]a|caucho|alineaci[oó]n|balanceo|direcci[oó]n|horario)\b/i.test(txtTurnoCliente || '')
+    !/\b(precio\w*|cu[aá]nto|bs|bol[ií]vares|divisas?|factura|iva|gal[oó]n|litros?|lts?|p[oó]nmelo|c[aá]mbial\w*|bater[ií]a|caucho|alineaci[oó]n|balanceo|direcci[oó]n|horario)\b/i.test(txtTurnoCliente || '')
   ) {
     let anioFil = null
     let txtSinAnio = String(txtTurnoCliente || '').trim()
@@ -1993,8 +2058,8 @@ async function conversar(payload, ctx, acum) {
       return await adjuntarFiltroOVehiculo(respSelAc)
     }
   }
-  // Elección o cambio de presentación ("Galón" / "Litro" / "Normal" / "En botella por litro") sobre marca de aceite activa -> recalcular total en 0 tokens desde estadoAceite
-  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && estadoAceite.cambioVarianteEnTurno && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cauch\w*|bateri\w*|biciclet\w*|alinea\w*|balance\w*|montur\w*|horari\w*|direcci[oó]n|ubicaci[oó]n)\b/i.test(txtTurnoCliente || '')) {
+  // Elección o cambio de presentación ("Galón" / "Litro" / "Normal" / "En botella por litro") o cambio de cantidad de litros ("Mejor pónmelo de 5 litros") sobre marca de aceite activa -> recalcular total en 0 tokens desde estadoAceite
+  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && (estadoAceite.cambioVarianteEnTurno || estadoAceite.cambioLitrosEnTurno) && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cauch\w*|bateri\w*|biciclet\w*|alinea\w*|balance\w*|montur\w*|horari\w*|direcci[oó]n|ubicaci[oó]n)\b/i.test(txtTurnoCliente || '')) {
     const respFinalPres = await calcTotalComboAceite()
     if (respFinalPres) {
       return await adjuntarFiltroOVehiculo(respFinalPres)
