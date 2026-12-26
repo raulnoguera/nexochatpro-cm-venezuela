@@ -8,7 +8,7 @@ import { traspasar } from './equipos.js'
 import { gruposDe, serviciosDe, marcasConGrupos, gruposParaBateria, sirvePolaridad, soloEnPar, stockTotalCiudad, calcUsdBs, pctGeneralBs, descuentoDivisas } from './lista.js'
 
 const MAX_RESULTADOS = 6
-const MAX_CAUCHOS = 14        // el protocolo de la tienda lista TODAS las opciones de una medida
+const MAX_CAUCHOS = 30        // el protocolo de la tienda lista TODAS las opciones de una medida
 const WEB = (process.env.WEB_URL || 'https://cmvenezuela.com').replace(/\/$/, '')
 // Enlace a la web con esos mismos productos: se agrega después del mensaje con precios (ver agent.js)
 const enlaceWeb = (cat, params, tienda) => `${WEB}/catalogo.html?${new URLSearchParams({ ciudad: tienda, cat, ...params })}`

@@ -487,14 +487,14 @@ const MARCAS_CAUCHOS_CONOCIDAS = [
 ]
 
 function detectarMarcaCauchoAusente(texto, marcasDisponibles = []) {
-  const rawNorm = norm(String(texto || '').replace(/\bsportrack\b/gi, 'Sportrak'))
+  const rawNorm = norm(String(texto || '').replace(/\bsportrack\b/gi, 'Sportrak').replace(/\bgood\s+year\b/gi, 'Goodyear'))
   if (!rawNorm || /\b(que\s+marcas|cuales\s+marcas|todas\s+las\s+marcas)\b/.test(rawNorm)) return null
   const palabras = rawNorm.split(/[^a-z0-9]+/).filter(Boolean)
   const presentes = new Set(
     marcasDisponibles
       .flatMap(m => {
-        const l = limpiarEtiquetaMarcaCaucho(m)
-        return [norm(l), norm(l.split(/\s+/)[0])]
+        const l = limpiarEtiquetaMarcaCaucho(m).replace(/\bgood\s+year\b/gi, 'Goodyear')
+        return [norm(l), norm(l.split(/\s+/)[0]), ...l.split(/[^A-Za-z0-9]+/).filter(w => w.length >= 4).map(norm)]
       })
       .filter(Boolean)
   )
@@ -558,7 +558,7 @@ export function extraerCantidadCauchosTurno(texto, tieneMedidaEnMsg = false) {
 }
 
 function detectarMarcaCauchoEnLista(texto, marcasDisponibles = []) {
-  const rawNorm = norm(String(texto || '').replace(/\bsportrack\b/gi, 'Sportrak'))
+  const rawNorm = norm(String(texto || '').replace(/\bsportrack\b/gi, 'Sportrak').replace(/\bgood\s+year\b/gi, 'Goodyear'))
   if (!rawNorm || /\b(que\s+marcas|cuales\s+marcas|todas\s+las\s+marcas)\b/.test(rawNorm)) return null
   const palabras = rawNorm.split(/[^a-z0-9]+/).filter(Boolean)
 
@@ -568,7 +568,7 @@ function detectarMarcaCauchoEnLista(texto, marcasDisponibles = []) {
 
   // 1) Coincidencia completa de marca + modelo (ej. "Sportrak SP716", "Haida HT", "Alix Firestone")
   for (const c of limpios) {
-    const toks = norm(c).split(/[^a-z0-9]+/).filter(Boolean)
+    const toks = norm(c.replace(/\bgood\s+year\b/gi, 'Goodyear')).split(/[^a-z0-9]+/).filter(Boolean)
     if (toks.length && toks.every(tk => palabras.includes(tk))) return c
   }
 
@@ -580,6 +580,20 @@ function detectarMarcaCauchoEnLista(texto, marcasDisponibles = []) {
     if (palabras.includes(nb)) {
       const delMismoBase = limpios.filter(c => norm(c.split(/\s+/)[0]) === nb)
       return delMismoBase.length === 1 ? delMismoBase[0] : b
+    }
+  }
+
+  // 2b) Coincidencia por submarca distintiva en nombres compuestos (ej. "Pirelli" -> "Pneus Pirelli", "Goodyear" -> "Black Eagle (Good Year)")
+  const TOKENS_GENERICOS_CAUCHO = new Set(['pneus', 'tire', 'tires', 'plus', 'taco', 'mixto', 'direccional', 'urban', 'ranch', 'warrior', 'terra', 'prime'])
+  for (const c of limpios) {
+    const subToks = norm(c.replace(/\bgood\s+year\b/gi, 'Goodyear'))
+      .split(/[^a-z0-9]+/)
+      .filter(tk => tk.length >= 5 && !/^(?:sp|hd|rs|mk|ct|dp|tc|xr|fa|da|df|cp)\d/i.test(tk) && !TOKENS_GENERICOS_CAUCHO.has(tk))
+    for (const st of subToks) {
+      if (palabras.includes(st)) {
+        const coinc = limpios.filter(x => norm(x.replace(/\bgood\s+year\b/gi, 'Goodyear')).split(/[^a-z0-9]+/).includes(st))
+        return coinc.length === 1 ? coinc[0] : st
+      }
     }
   }
 
