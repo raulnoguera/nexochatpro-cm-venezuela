@@ -176,7 +176,7 @@ async function llmOpenRouter(marca, ctxTexto, contents, acum) {
       }
       if (msg.reasoning_details && parts.length) parts[0]._reasoning_details = msg.reasoning_details
       const llamadas = parts.some(p => p.functionCall)
-      if (!llamadas && (/<[|｜][^|｜]{1,40}[|｜]>/u.test(textoMsg) || (textoMsg && !/[A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/.test(textoMsg)))) {
+      if (!llamadas && (/<[|｜][^|｜]{1,40}[|｜]>/u.test(textoMsg) || /^\s*(?:<\/?\s*(?:br|p|div|hr)\s*\/?>|br)\s*$/i.test(textoMsg) || (textoMsg && !/[A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/.test(textoMsg)))) {
         registrarUso(model, null, 'error')
         ultimo = `LLM: token corrupto en salida (${textoMsg.slice(0, 80)})`
         continue
@@ -665,6 +665,34 @@ function dioCantidadCauchosReal(texto, cantPrevMatch) {
   return /\b([1-9]\d?|(?:un|ese|este)\s+caucho|(?:una|esa|esta)\s+unidad|solo\s+un[oa]?|un[oa]\s+sol[oa]|ese\s+solo|esa\s+sola|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|(?:un|el|ese|este)\s+par|(?:un|el|ese|este)\s+juego(?:\s+completo)?|juego\s+completo|dos|tres|cuatro|cinco|seis|siete|ocho)\b/i.test(limpio) || /^\s*un[oa]\s*[.!?]*$/i.test(limpio)
 }
 
+function rubroDeMensajeBot(c) {
+  const s = String(c || '')
+  if (/🛞\s*[0-9]|medida exacta de cauchos|cat=cauchos/iu.test(s)) return 'cauchos'
+  if (/🔋\s*(?:BATERIAS|\d{3,4}\s*AMP|Si tenemos bater)|necesita la bater[ií]a|cat=baterias/iu.test(s)) return 'baterias'
+  if (/🛢️|combos promocionales para cambio de aceite|disponemos del aceite y del filtro|cat=aceites/iu.test(s)) return 'aceites'
+  if (/🚲|🛴|cat=bicicletas/iu.test(s)) return 'bicicletas'
+  if (/Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN|EL TOTAL SERIA/i.test(s)) return 'servicios'
+  return null
+}
+
+function clientesDelRubroActivo(mensajes = []) {
+  let rubroUlt = null
+  let idxInicio = 0
+  for (let i = mensajes.length - 1; i >= 0; i--) {
+    const m = mensajes[i]
+    if (m?.message_type !== 1) continue
+    const r = rubroDeMensajeBot(m.content)
+    if (!r) continue
+    if (!rubroUlt) {
+      rubroUlt = r
+    } else if (r !== rubroUlt) {
+      idxInicio = i + 1
+      break
+    }
+  }
+  return mensajes.slice(idxInicio).filter(m => m.message_type === 0)
+}
+
 function detectarMonedaPreferida(clientesPrevios) {
   let pref = null
   for (const m of (clientesPrevios || []).slice(-4)) {
@@ -765,6 +793,8 @@ async function conversar(payload, ctx, acum) {
       : null
     ctx.mensajesBot = mensajes.filter(x => x.message_type === 1).map(x => String(x.content || ''))
     ctx.mensajesCliente = mensajes.filter(x => x.message_type === 0).map(x => String(x.content || ''))
+    const cliRubroAct = clientesDelRubroActivo(mensajes)
+    ctx.mensajesClienteRubro = cliRubroAct.map(x => String(x.content || ''))
     for (const m of [...mensajes].reverse().filter(x => x.message_type === 1 && x.content)) {
       const um = m.content.match(/https?:\/\/\S*catalogo\.html\?(\S+)/)
       if (!um) continue
@@ -797,7 +827,7 @@ async function conversar(payload, ctx, acum) {
     ctx.aceiteParcial = infoAc.parcial
     ctx.cantidadCauchosPendiente = estadoCauchos.activo && estadoCauchos.cantidad ? estadoCauchos.cantidad : undefined
     ctx.clienteDioCantidadCauchos = Boolean(estadoCauchos.activo && estadoCauchos.cantidad) || dioCantidadCauchosReal(ultimoCliente?.content, false)
-    ctx.monedaPreferidaCliente = detectarMonedaPreferida(clientesPrevios)
+    ctx.monedaPreferidaCliente = detectarMonedaPreferida(cliRubroAct)
     ctx.ultimoTextoCliente = ultimoCliente?.content || ''
     ctx.yaMostroAlineacion = mensajes.some(m => m.message_type === 1 && /Alineaci[oó]n computarizada 3D/i.test(m.content || ''))
     ctx.clienteDioMedida = estadoCauchos.medidasValidas.size > 0
@@ -808,7 +838,7 @@ async function conversar(payload, ctx, acum) {
     let enCombo = false
     for (const mb of ultBotRecientes) {
       const c = String(mb.content || '')
-      if (/disponibilidad del filtro incluido|combo\b[\s\S]{0,80}\+\s*filtro|🛢️[^\n]*\n\s*Incluye:\s*[4-8]\s*Litros/i.test(c)) { enCombo = true; break }
+      if (/disponibilidad del filtro incluido|combo\b[\s\S]{0,80}\+\s*filtro|🛢️[\s\S]{0,120}?\bIncluye:\s*[4-8]\s*Litros/i.test(c)) { enCombo = true; break }
       if (/🛞\s*[0-9]|🔋\s*BATERIAS|Alineaci[oó]n computarizada 3D/i.test(c)) break
     }
     const pideFiltroSeparado = /\b(por separado|solo (?:el )?filtro|cu[aá]nto (?:cuesta|vale|sale) (?:el )?filtro|precio del filtro)\b/i.test(ctx.ultimoTextoCliente || '')
@@ -1788,7 +1818,7 @@ async function conversar(payload, ctx, acum) {
   }
   if (ctx?.tienda && ultimoCliente && turnoBotPrevio.some(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible|marcas de filtro disponibles para su modelo/i.test(m.content || ''))) {
     const msgFil = turnoBotPrevio.find(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible|marcas de filtro disponibles para su modelo/i.test(m.content || ''))
-    const marcasFil = [...String(msgFil?.content || '').matchAll(/^\s*-\s*([A-Z0-9ÁÉÍÓÚÑ .\-]+)$/gm)].map(m => m[1].trim()).filter(Boolean)
+    const marcasFil = [...String(msgFil?.content || '').matchAll(/^\s*-\s*([A-Za-zÁÉÍÓÚÑ][A-Za-z0-9ÁÉÍÓÚÑ .\-]*)$/gm)].map(m => m[1].trim()).filter(Boolean)
     const marcasConocidasFil = ['MILLARD', 'WIX', 'FC', 'MARUSSI', 'VEGA', 'QUALID', 'XYAISIN', 'KEYSTONE', 'A1']
     const pedidaAusente = marcasConocidasFil.find(mk => new RegExp(`\\b${mk}\\b`, 'i').test(txtTurnoCliente) && !marcasFil.some(mf => norm(mf) === norm(mk)))
     if (pedidaAusente && marcasFil.length) {
@@ -1870,6 +1900,7 @@ async function conversar(payload, ctx, acum) {
     if (/master/i.test(ctx.marca || '')) {
       const msgSrvP = String(turnoBotPrevio.find(m => /Alineaci[oó]n computarizada 3D|CADA MONTURA|REVISION DE TREN|EL TOTAL SERIA/i.test(m.content || ''))?.content || '')
       const mRinS = msgSrvP.match(/\bRIN\s+(\d+(?:[.,]\d)?)\b/i)
+      const mTipoS = msgSrvP.match(/\b(CAMIONETA\s+BLINDADA|CAMIONETA|CAMI[OÓ]N|VEH[IÍ]CULO)\b/i)
       const mMontS = msgSrvP.match(/(\d+)\s+MONTURAS?\b/i)
       const mBalS = msgSrvP.match(/(\d+)\s+BALANCEOS?\b/i)
       const mRotS = msgSrvP.match(/(\d+)\s+ROTACI[OÓ]N(?:ES)?\b/i)
@@ -1879,6 +1910,7 @@ async function conversar(payload, ctx, acum) {
         ? {
             tipo_consulta: 'ruedas',
             rin: mRinS[1].replace(',', '.'),
+            tipo_carro: mTipoS ? norm(mTipoS[1]).replace(/\s+/g, '_') : 'vehiculo',
             ...(mMontS ? { cant_montura: Number(mMontS[1]) } : {}),
             ...(mBalS ? { cant_balanceo: Number(mBalS[1]) } : {}),
             ...(mRotS ? { cant_rotacion: Number(mRotS[1]) } : {}),

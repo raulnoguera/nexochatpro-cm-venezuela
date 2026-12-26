@@ -266,7 +266,7 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
       if (/disponemos del aceite y del filtro para su|filtro de aceite disponible|marcas de filtro disponibles/i.test(c)) {
         estado.vehiculoConfirmado = true
         ultBotFueListaFiltros = true
-        const mFilList = [...c.matchAll(/^\s*-\s*([A-Z0-9ÁÉÍÓÚÑ .\-]+)$/gm)].map(x => x[1].trim().toUpperCase()).filter(Boolean)
+        const mFilList = [...c.matchAll(/^\s*-\s*([A-Za-zÁÉÍÓÚÑ][A-Za-z0-9ÁÉÍÓÚÑ .\-]*)$/gm)].map(x => x[1].trim().toUpperCase()).filter(Boolean)
         if (mFilList.length) estado.marcasFiltroDisponibles = mFilList
         for (const mAd of c.matchAll(/si desea marca\s+([a-z0-9]+)\s+debe cancelar\s+(\d+)\s+adicional/gi)) {
           estado.adicPorMarca[norm(mAd[1])] = Number(mAd[2])

@@ -914,8 +914,21 @@ function modoCotizacionPedido(textoCliente, { esCauchoConCantidad = false, moned
 }
 
 function pideFacturaFiscal(ctx) {
-  const textos = [ctx?.ultimoTextoCliente, ...(Array.isArray(ctx?.mensajesCliente) ? ctx.mensajesCliente.slice(-4) : [])].filter(Boolean).join(' ')
-  return /\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|sum[aá](?:le)?\s+el\s+iva|incluy\w*\s+(?:el\s+)?iva|con\s+iva)\b/i.test(textos)
+  const fuente = Array.isArray(ctx?.mensajesClienteRubro) && ctx.mensajesClienteRubro.length
+    ? ctx.mensajesClienteRubro
+    : (Array.isArray(ctx?.mensajesCliente) ? ctx.mensajesCliente.slice(-4) : [])
+  const lista = [...fuente, ...(ctx?.ultimoTextoCliente && fuente.at(-1) !== ctx.ultimoTextoCliente ? [ctx.ultimoTextoCliente] : [])]
+  let fac = false
+  for (const raw of lista) {
+    const t = String(raw || '')
+    if (!t) continue
+    const esPregPol = /\b(incluye\w*|entregan|dan|emiten|manejan|trabajan\s+con|c[oó]mo\s+es\s+lo\s+de)\b/i.test(t) &&
+      !/\b(cu[aá]nto|precio|queda|sale|ser[ií]a|dame|quiero|necesito|cotiz\w*|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva)\b/i.test(t)
+    if (esPregPol) continue
+    if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(t)) fac = false
+    else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva|incluy\w*\s+(?:el\s+)?iva|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva)\b/i.test(t)) fac = true
+  }
+  return fac
 }
 const pieFiscal = conFactura => (conFactura ? 'Con factura fiscal (incluye 16% de IVA)' : 'Con nota de entrega\nNo incluye IVA')
 const fmtUsdIva = n => {
