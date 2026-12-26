@@ -189,6 +189,16 @@ def main() -> int:
     cambios_totales = 0
     resumen = {}
     no_encontrados = {"cm": set(), "mc": set(), "ccs": set()}
+    ruta_crudo = DATA_DIR / "stock_valery_crudo.json"
+    try:
+        stock_crudo = json.loads(ruta_crudo.read_text(encoding="utf-8"))
+        if not isinstance(stock_crudo, dict):
+            stock_crudo = {}
+    except Exception:
+        stock_crudo = {}
+    for k_s in ("cm", "mc", "ccs"):
+        if mapas[k_s] is not None or not isinstance(stock_crudo.get(k_s), dict):
+            stock_crudo[k_s] = {} if mapas[k_s] is not None else (stock_crudo.get(k_s) or {})
 
     for cat, nombre_archivo in archivos:
         ruta = DATA_DIR / nombre_archivo
@@ -330,6 +340,22 @@ def main() -> int:
                 elif cat != "bicicletas":
                     st_new["caracas"] = ccs_raw
 
+            if cod_cm and mapas["cm"] is not None:
+                for p_cod in (p.strip() for p in cod_cm.split(";") if p.strip()):
+                    v_cr, ok_cr = buscar_stock(mapas["cm"], p_cod)
+                    if ok_cr:
+                        stock_crudo["cm"][p_cod.upper()] = v_cr
+            if cod_mc and mapas["mc"] is not None:
+                for p_cod in (p.strip() for p in cod_mc.split(";") if p.strip()):
+                    v_cr, ok_cr = buscar_stock(mapas["mc"], p_cod)
+                    if ok_cr:
+                        stock_crudo["mc"][p_cod.upper()] = v_cr
+            if cod_ccs and mapas["ccs"] is not None:
+                for p_cod in (p.strip() for p in cod_ccs.split(";") if p.strip()):
+                    v_cr, ok_cr = buscar_stock(mapas["ccs"], p_cod)
+                    if ok_cr:
+                        stock_crudo["ccs"][p_cod.upper()] = v_cr
+
             if mapas["cm"] is not None:
                 val_new["cm"] = ok_cm if cod_cm else None
             if mapas["mc"] is not None:
@@ -357,6 +383,11 @@ def main() -> int:
             cambios_totales += cambiados_cat
 
         resumen[cat] = {"total": len(items), "disp_mcy": disponibles_mcy, "cambiados": cambiados_cat}
+
+    stock_crudo["actualizado"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    tmp_cr = ruta_crudo.with_suffix(".json.tmp")
+    tmp_cr.write_text(json.dumps(stock_crudo, ensure_ascii=False), encoding="utf-8")
+    tmp_cr.replace(ruta_crudo)
 
     if cambios_totales > 0 or forzar_cat:
         subprocess.run(

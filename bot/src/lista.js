@@ -1332,20 +1332,55 @@ export function montarLista(app) {
   api.get('/exportar-inventario/:sistema', async (req, res) => {
     try {
       const SIS = {
-        cm: { nombre: 'CM Maracay', cod: 'codigo_cm', st: 'tienda_1' },
-        master: { nombre: 'Master Cauchos', cod: 'codigo_mc', st: 'tienda_2' },
-        caracas: { nombre: 'CM Caracas', cod: 'codigo_ccs', st: 'caracas' },
+        cm: { nombre: 'CM Maracay', cod: 'codigo_cm', st: 'tienda_1', crudoKey: 'cm' },
+        master: { nombre: 'Master Cauchos', cod: 'codigo_mc', st: 'tienda_2', crudoKey: 'mc' },
+        caracas: { nombre: 'CM Caracas', cod: 'codigo_ccs', st: 'caracas', crudoKey: 'ccs' },
       }[req.params.sistema]
       if (!SIS) return res.status(404).json({ error: 'Sistema desconocido (cm, master o caracas).' })
+      let stockCrudoSede = {}
+      try {
+        const cr = JSON.parse(fs.readFileSync(path.join(dir, 'stock_valery_crudo.json'), 'utf8'))
+        stockCrudoSede = cr?.[SIS.crudoKey] || {}
+      } catch {}
       const wb = new ExcelJS.Workbook()
       for (const [c, def] of Object.entries(CATS)) {
         if (def.sinProductos) continue
-        const filas = leer(c).filter(i => i[SIS.cod]).map(i => [String(i[SIS.cod]), def.nombre(i), Number(i.stock?.[SIS.st] ?? 0), (i.stock?.[SIS.st] ?? 0) > 0 ? 'Disponible' : 'Agotado'])
+        let filas = []
+        if (c === 'aceites') {
+          // En aceites, los combos (4..8 Litros) comparten el mismo código Valery: deduplicar por código único y exportar existencia real por unidad (directo de Valery)
+          const porCod = new Map()
+          const esUnid = p => /^(?:litro|gal[oó]n|paila)$/i.test(String(p || '').trim())
+          const litDe = p => { const m = String(p || '').trim().match(/^(\d+)\s*litros?$/i); return m ? Math.max(1, Number(m[1])) : 1 }
+          for (const i of leer(c)) {
+            const rawCod = String(i[SIS.cod] || '').trim()
+            if (!rawCod) continue
+            const partes = rawCod.split(';').map(s => s.trim()).filter(Boolean)
+            const esDual = partes.length >= 2
+            for (let idxP = 0; idxP < partes.length; idxP++) {
+              const codU = partes[idxP]
+              const keyU = codU.toUpperCase()
+              const stVal = stockCrudoSede[keyU]
+              const esGalCod = /\b(GAL|GALON|3[.,]78|4L)\b|G$/i.test(codU)
+              const nomBase = `${i.marca}${i.linea ? ' ' + i.linea : ''} · ${i.tipo}`.replace(/\s*\(gal[oó]n\)/gi, '').trim()
+              const sufEnv = esDual ? (esGalCod ? ' (Galón)' : ' (Litro)') : (esUnid(i.presentacion) ? ` (${i.presentacion})` : (/\bgal[oó]n\b/i.test(i.marca || '') ? ' (Galón)' : ' (Unidad/Litro)'))
+              const cantFallback = esUnid(i.presentacion) ? Number(i.stock?.[SIS.st] ?? 0) : Number(i.stock?.[SIS.st] ?? 0) * litDe(i.presentacion)
+              const cantReal = typeof stVal === 'number' && Number.isFinite(stVal) ? stVal : cantFallback
+              const prev = porCod.get(keyU)
+              const prioActual = (typeof stVal === 'number' ? 4 : 0) + (esUnid(i.presentacion) ? 2 : 0)
+              if (!prev || prioActual > prev.prio) {
+                porCod.set(keyU, { cod: codU, nombre: `${nomBase}${sufEnv}`, cant: cantReal, prio: prioActual })
+              }
+            }
+          }
+          filas = [...porCod.values()].map(x => [x.cod, x.nombre, x.cant, x.cant > 0 ? 'Disponible' : 'Agotado'])
+        } else {
+          filas = leer(c).filter(i => i[SIS.cod]).map(i => [String(i[SIS.cod]), def.nombre(i), Number(i.stock?.[SIS.st] ?? 0), (i.stock?.[SIS.st] ?? 0) > 0 ? 'Disponible' : 'Agotado'])
+        }
         if (!filas.length) continue
         const ws = wb.addWorksheet(NOMBRE_HOJA_EXPORT[c] || c)
         ws.addRow(['Código', 'Producto', 'Cantidad', 'Disponibilidad']).font = { bold: true }
         filas.sort((a, b) => a[1].localeCompare(b[1], 'es', { numeric: true })).forEach(f => ws.addRow(f))
-        ws.columns = [{ width: 18 }, { width: 55 }, { width: 12 }, { width: 16 }]
+        ws.columns = [{ width: 22 }, { width: 55 }, { width: 12 }, { width: 16 }]
       }
       if (!wb.worksheets.length) return res.status(404).json({ error: `No hay productos con código de ${SIS.nombre}.` })
       const fecha = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Caracas' })
