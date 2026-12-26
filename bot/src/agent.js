@@ -1985,6 +1985,7 @@ async function conversar(payload, ctx, acum) {
   // Respuesta con vehículo y año tras preguntar "¿Para qué vehículo y año es el cambio de aceite?" -> buscar_filtros directo (0 tokens, evita que el LLM reenvíe buscar_aceites y nunca intercepta flujos de baterías 🔋)
   if (
     ctx?.tienda && ultimoCliente &&
+    !estadoAceite.cambioMarcaEnTurno && !estadoAceite.marcaNoDisponiblePedida && !estadoAceite.cambioLitrosEnTurno && !estadoAceite.cambioVarianteEnTurno &&
     !turnoBotPrevio.some(m => /🔋|bater[ií]a/i.test(m.content || '')) &&
     (
       turnoBotPrevio.some(m => /veh[ií]culo(?:\s+y\s+a[nñ]o)?\s+es\s+el\s+cambio\s+de\s+aceite|(?:filtro|combo)[\s\S]{0,90}marca,\s*modelo\s+y\s+a[nñ]o\s+de\s+su\s+veh[ií]culo|confirmar\s+el\s+filtro\s+incluido/i.test(m.content || '')) ||
