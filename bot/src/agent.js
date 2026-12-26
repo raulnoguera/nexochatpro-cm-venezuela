@@ -176,7 +176,7 @@ async function llmOpenRouter(marca, ctxTexto, contents, acum) {
       }
       if (msg.reasoning_details && parts.length) parts[0]._reasoning_details = msg.reasoning_details
       const llamadas = parts.some(p => p.functionCall)
-      if (!llamadas && (/<[|｜][^|｜]{1,40}[|｜]>/u.test(textoMsg) || /^\s*(?:<\/?\s*(?:br|p|div|hr)\s*\/?>|br)\s*$/i.test(textoMsg) || (textoMsg && !/[A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/.test(textoMsg)))) {
+      if (!llamadas && (/<[|｜][^|｜]{1,40}[|｜]>/u.test(textoMsg) || /^\s*(?:<\/?\s*(?:br|p|div|hr)\s*\/?>|[a-z]{1,12})\s*$/i.test(textoMsg) || (textoMsg && !/[A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/.test(textoMsg)))) {
         registrarUso(model, null, 'error')
         ultimo = `LLM: token corrupto en salida (${textoMsg.slice(0, 80)})`
         continue
@@ -500,7 +500,7 @@ export function quiereListaDivisas(textoCliente, mensajes = []) {
   const ofrecioDivisas = turnoBot.some(m => /pagos\s+(?:en\s+)?divisas(?:\s+al\s+contado)?\?/i.test(m.content || ''))
   if (/\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(n) && !/\bno\b/.test(n) && !/\b(bolivares?|bs)\b/.test(n) && !/\b(\d+\s+(?:cauchos?|unidades?|litros?)|(?:un|el|ese|este)\s+par|(?:un|el|ese|este)\s+juego|juego\s+completo)\b/.test(n)) {
     if (!/\blista\b/.test(n) && /\b(cuanto\s+(?:sale|salen|queda|quedan|cuesta|cuestan|vale|valen)|dos|tres|cuatro)\b/.test(n)) return false
-    return ofrecioDivisas || turnoBot.some(m => /(?:🛞|🔋|🛢)/u.test(m.content || ''))
+    return ofrecioDivisas || turnoBot.some(m => /(?:🛞|🔋|🛢|🚲)/u.test(m.content || '')) || ((/\blista\b/.test(n) || pideRepetirDiv) && previos.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢|🚲)/u.test(m.content || '')))
   }
   if (/\d/.test(txt) || /\b(no|bolivares?|bs|pago movil|punto)\b/.test(n) || !ofrecioDivisas) return false
   return n.split(' ').length <= 12 && /\b(si|sip|claro|dale|ok|okay|vale|perfecto|excelente|fino|chevere|listo|bueno|correcto|afirmativo|aja|de una|como no|por favor|porfa|envi[ae]\w*|mand[ae]\w*|muestr[ae]\w*|pas[ae]\w*|dig[ae]\w*|dam[ae]\w*|ver\w*|descuento)\b/.test(n)
@@ -608,10 +608,10 @@ function analizarConsultaAceite(mensajes) {
     const mv = t.match(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)\b/i)
       || t.match(/\b(5|10|15|20|25)(20|30|40|50|60)\b/)
     const mg = !mv && t.match(/\b(75|80|85|90)\s*w?\s*[-/ ]?\s*(90|140)\b/i)
-    const me = !mv && !mg && t.match(/\b(dexron\s*[-+]?\s*(?:6|vi)|mercon\s*[-+]?\s*(?:5|v)|atf(?:\s*[- ]?\d+)?|hidr[aá]ulic\w*(?:\s*68)?|transmisi[oó]n|[24]\s*tiempos|[24]t|valvulina|(?:sae\s+|monogrado\s+)?(?:40|50|140))\b/i)
+    const me = !mv && !mg && t.match(/\b(dexron\s*[-+]?\s*(?:6|vi)|mercon\s*[-+]?\s*(?:5|v)|atf(?:\s*[- ]?\d+)?|hidr[aá]ulic\w*(?:\s*68)?|transmisi[oó]n|[24]\s*tiempos|[24]t|valvulina|(?:(?:sae|monogrado)\s+)*(?:40|50|140))\b/i)
     if (mv && !/^20(2\d|30)$/.test(`${mv[1]}${mv[2]}`)) viscosidad = `${mv[1]}W-${mv[2]}`
     else if (mg) viscosidad = `${mg[1]}W-${mg[2]}`
-    else if (me) viscosidad = me[1].toUpperCase().replace(/^(?:SAE|MONOGRADO)\s+/, '')
+    else if (me) viscosidad = me[1].toUpperCase().replace(/^(?:(?:SAE|MONOGRADO)\s+)+/, '')
 
     if (/\b(semi\s*sint[eé]tic\w*|semisint[eé]tic\w*|semisintet\w*|semisntetic\w*|semi)\b/i.test(t)) base = 'SEMISINTETICO'
     else if (/\b(sint[eé]tic\w*|sintetco|sinteico|sintetcio|sintetio|syntetic\w*)\b/i.test(t)) base = 'SINTETICO'
@@ -876,7 +876,7 @@ async function conversar(payload, ctx, acum) {
     const idxUBd = mensajes.map(x => x.message_type).lastIndexOf(1)
     const txtTurnoDiv = mensajes.slice(idxUBd + 1).filter(x => x.message_type === 0).map(x => String(x.content || '')).join(' ')
     const tieneProductoDiv = /\b(cauch\w*|llant\w*|bateri\w*|aceit\w*|biciclet\w*|e?s+c+o+t+e+r\w*|alinea\w*|montur\w*|balance\w*)\b/i.test(txtTurnoDiv)
-    const esConsultaMetodoPago = /\b(pagar|pago|cancelar|aceptan|reciben|trabajan\s+con|puedo\s+pagar|m[eé]todos?\s+de\s+pago)\b/i.test(txtM) && /\b(zelle|binance|efectivo|usdt|m[eé]todos?\s+de\s+pago)\b/i.test(txtM) && !/\b(cu[aá]nto|queda|sale|cuesta|vale|total|precio\w*|monto|cambi\w*|venden\s+(?:divisas?|d[oó]lares?|zelle|usdt)|compr\w*\s+(?:divisas?|d[oó]lares?|zelle|usdt)|por\s+(?:bs|bol[ií]vares))\b/i.test(txtM)
+    const esConsultaMetodoPago = !DIV_CAMBIO_RE.test(txtM) && /\b(pagar|pago|cancelar|aceptan|reciben|trabajan\s+con|puedo\s+pagar|m[eé]todos?\s+de\s+pago)\b/i.test(txtM) && /\b(zelle|binance|efectivo|usdt|m[eé]todos?\s+de\s+pago)\b/i.test(txtM) && !/\b(cu[aá]nto|queda|sale|cuesta|vale|total|precio\w*|monto|cambi\w*|vend(?:o|en|er|iendo)|a\s+c[oó]mo|en\s+c[oó]mo|venden\s+(?:divisas?|d[oó]lares?|zelle|usdt)|compr\w*\s+(?:divisas?|d[oó]lares?|zelle|usdt)|por\s+(?:bs|bol[ií]vares))\b/i.test(txtM)
     const noCambiamosEso = !TIENE_MEDIDA_CAUCHO.test(txtM) && !tieneProductoDiv && !esConsultaMetodoPago && (
       /\b(paypal)\b/i.test(txtM) ||
       (/\b(zelle|usdt)\b/i.test(txtM) && /\b(cambi\w*|compr\w*\s+(?:zelle|usdt|divisas?|d[oó]lares?)|venden\s+(?:zelle|usdt)|por\s+(?:bs|bol[ií]vares|efectivo|f[ií]sico|divisas?))\b/i.test(txtM))
@@ -1164,7 +1164,7 @@ async function conversar(payload, ctx, acum) {
     const enHiloBici = turnoBotPrevio.some(m => /🚲|biciclet/i.test(m.content || ''))
     const pideSinRin = pregRinBici && !mRinBici && /\b(no\s+s[eé]|opciones|cuales|las\s+que\s+teng\w*|mu[eé]stram\w*|env[ií]am\w*|todas|disponibles)\b/.test(nBiciM)
     const hablaBiciDirecto = /\b(biciclet\w*|bicis?)\b/.test(nBiciM) && !enHiloBici && !/\b(cashea|garant[ií]a|reclam\w*|direcci[oó]n|ubicaci[oó]n|horario|modelo\s+\d)\b/.test(nBiciM)
-    const hablaBiciM = (/\b(biciclet\w*|bicis?)\b/.test(nBiciM) && Boolean(mRinBici)) || (enHiloBici && Boolean(mRinBici)) || pideSinRin || hablaBiciDirecto
+    const hablaBiciM = (/\b(biciclet\w*|bicis?|nin[oa]s?|infantil\w*)\b/.test(nBiciM) && Boolean(mRinBici)) || (enHiloBici && Boolean(mRinBici)) || pideSinRin || hablaBiciDirecto
     const otroRubroBici = /\b(cauch\w*|llant\w*|bateri\w*|aceit\w*|filtr\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|monopatin\w*|e?s+c+o+t+e+r\w*)\b/.test(nBiciM)
     if (hablaBiciM && !otroRubroBici) {
       const pideDivBici = (/\b(divisas?|dolares?|dolar|usd|zelle|binance|efectivo)\b/.test(nBiciM) || /\$/.test(tBiciM)) && !/\b(bs|bolivares?|cashea)\b/.test(nBiciM)
@@ -1681,7 +1681,33 @@ async function conversar(payload, ctx, acum) {
       }
     }
   }
-  // Consulta directa de alineación por vehículo (sin otros productos ni horario) -> listar_servicios en 0 tokens
+  // Consulta directa de aceite especial / monogrado / moto / valvulina (SAE 40/50/140, 2T, 4T, 80W-90, 85W-140) -> buscar_aceites en 0 tokens
+  if (
+    ctx?.tienda && ultimoCliente &&
+    /^(?:40|50|140|[24]\s*TIEMPOS|[24]T|(?:75|80|85|90)W-(?:90|140))$/i.test(ctx.aceiteParcial?.viscosidad || '') &&
+    (/\b(aceit\w*|lubricant\w*|sae|monogrado|valvulina|[24]t|[24]\s*tiempos|(?:75|80|85|90)\s*w?\s*[-/ ]\s*(?:90|140)|litro|gal[oó]n|paila)\b/i.test(txtTurnoCliente || '')) &&
+    !estadoAceite.marca && !estadoAceite.cambioMarcaEnTurno &&
+    !PALABRAS_ELECCION_O_SERVICIO.test(norm(txtTurnoCliente || '')) &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    !/\b(cauch\w*|llant\w*|bateri\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|diferencia|factura|iva|correo|zelle|binance|pdf|empresa)\b/i.test(txtTurnoCliente || '')
+  ) {
+    const ctxSp0 = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, clienteDioViscosidadAceite: true, ultimoTextoCliente: txtTurnoCliente }
+    const rSp0 = await ejecutar('buscar_aceites', {
+      tienda: ctx.tienda,
+      tipo: ctx.aceiteParcial.viscosidad,
+      ...(ctx.aceiteParcial.presentacion ? { presentacion: ctx.aceiteParcial.presentacion } : {}),
+    }, ctxSp0).catch(() => null)
+    if (ctxSp0.listasCauchos?.length) {
+      guardarUltimasListas(ctx.conversationId, ctxSp0.listasCauchos)
+      const pideDivSp0 = (/\b(divisas?|d[oó]lares?|usd)\b/i.test(txtTurnoCliente || '') || /\$/.test(txtTurnoCliente || '')) && !/\b(bs|bol[ií]vares?|cashea)\b/i.test(txtTurnoCliente || '')
+      return formatearListasCauchos(ctxSp0.listasCauchos, pideDivSp0, payload)
+    }
+    if (rSp0?.mensaje_oficial) {
+      const esPrimSp0 = !mensajes.some(m => m.message_type === 1)
+      return (esPrimSp0 ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + rSp0.mensaje_oficial
+    }
+  }
+  // Consulta directa de alineación por vehículo (o sin vehículo) -> listar_servicios en 0 tokens
   if (
     ctx?.tienda && ultimoCliente &&
     /\balineaci[oó]n|\balinear\b/i.test(txtTurnoCliente || '') &&
@@ -1694,24 +1720,61 @@ async function conversar(payload, ctx, acum) {
     const vehAliLimpio = String(txtTurnoCliente || '')
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
-      .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|disculpa|precio\w*|cuanto|cuesta|sale|vale|seria|servicio|de|del|la|el|los|las|un|una|mi|su|para|por|con|en|tambien|si|alineacion|alinear|computarizada|3d|tren|eje|delantero|delantera|trasero|trasera|ambos|trenes|pagando|divisas?|dolares?|al|contado|bolivares?|bs|carro|vehiculo|camioneta)\b/gi, ' ')
+      .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|disculpa|precio\w*|cuanto|cuesta|cobran|sale|vale|seria|servicio|de|del|la|el|los|las|un|una|mi|su|para|por|con|en|tambien|si|alineacion|alinear|computarizada|3d|tren|eje|delantero|delantera|trasero|trasera|ambos|trenes|pagando|divisas?|dolares?|al|contado|bolivares?|bs|carro|vehiculo|camioneta|por\s*favor|porfa|gracias)\b/gi, ' ')
       .replace(/[^a-zA-Z0-9 -]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
-    if (vehAliLimpio.length >= 2 || (ctx.yaMostroAlineacion && (ejeAli0 === 'trasero' || ejeAli0 === 'ambos'))) {
-      const ctxAli0 = { ...ctx, mensajeServicioOficial: null, ultimoTextoCliente: txtTurnoCliente }
-      await ejecutar('listar_servicios', {
-        tienda: ctx.tienda,
-        tipo_consulta: 'alineacion',
-        eje: ejeAli0,
-        ...(vehAliLimpio.length >= 2 ? { vehiculo_modelo: vehAliLimpio } : {}),
-      }, ctxAli0).catch(() => null)
-      if (ctxAli0.mensajeServicioOficial) return ctxAli0.mensajeServicioOficial
+    const ctxAli0 = { ...ctx, mensajeServicioOficial: null, ultimoTextoCliente: txtTurnoCliente }
+    await ejecutar('listar_servicios', {
+      tienda: ctx.tienda,
+      tipo_consulta: 'alineacion',
+      eje: ejeAli0,
+      ...(vehAliLimpio.length >= 2 ? { vehiculo_modelo: vehAliLimpio } : {}),
+    }, ctxAli0).catch(() => null)
+    if (ctxAli0.mensajeServicioOficial) {
+      const esPrimAli0 = !mensajes.some(m => m.message_type === 1)
+      return (esPrimAli0 && /^Si contamos con alineaci/i.test(ctxAli0.mensajeServicioOficial) ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + ctxAli0.mensajeServicioOficial
     }
   }
-  // Cliente no sabe qué viscosidad usa su vehículo tras preguntarle (0 tokens)
-  if (ultimoCliente && turnoBotPrevio.some(m => /viscosidad|mineral,\s*semi/i.test(m.content || '')) && /\b(no\s+(?:s[eé]|conozco|recuerdo|tengo\s+idea)|ni\s+idea|desconozco|cu[aá]l\s+(?:usa|lleva|recomienda)|qu[eé]\s+viscosidad\s+(?:usa|lleva))\b/i.test(norm(ultimoCliente.content || ''))) {
+  // Consulta directa de montura, balanceo o rotación sin indicar número de rin -> pide modelo de vehículo y rin en 0 tokens
+  if (
+    ctx?.tienda && ultimoCliente &&
+    /\b(monturas?|balanceos?|rotaci[oó]n(?:es)?)\b/i.test(txtTurnoCliente || '') &&
+    !/(?:\brin(?:gs?)?\s*\d|\b1[2-9](?:[.,]5)?\b|\b2[0-4](?:[.,]5)?\b)/i.test(txtTurnoCliente || '') &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    !/\b(cauch\w*|llant\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|alinea\w*|revisi\w*|cup[oó]n\w*|incluye\w*|trae\w*|viene\w*|gratis|divisas?|d[oó]lares?|bs|bol[ií]vares|cashea|factura|iva|horario|cita)\b/i.test(txtTurnoCliente || '')
+  ) {
+    const esPrimRued0 = !mensajes.some(m => m.message_type === 1)
+    const prefRued0 = esPrimRued0 ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+    return `${prefRued0}¿Qué modelo de vehículo tiene?\n¿Qué número de rin usa?`
+  }
+  // Cliente no sabe qué viscosidad usa su vehículo tras preguntarle o desde el primer mensaje ("¿Qué aceite lleva un Aveo?") (0 tokens)
+  if (ultimoCliente && (turnoBotPrevio.some(m => /viscosidad|mineral,\s*semi/i.test(m.content || '')) || /\b(qu[eé]\s+(?:aceite|viscosidad)\s+(?:usa|lleva|recomienda\w*)|cu[aá]l\s+(?:aceite|viscosidad)\s+(?:usa|lleva|recomienda\w*))\b/i.test(norm(ultimoCliente.content || ''))) && /\b(no\s+(?:s[eé]|conozco|recuerdo|tengo\s+idea)|ni\s+idea|desconozco|cu[aá]l\s+(?:aceite\s+|viscosidad\s+)?(?:usa|lleva|recomienda\w*)|qu[eé]\s+(?:aceite|viscosidad)\s+(?:usa|lleva|recomienda\w*))\b/i.test(norm(ultimoCliente.content || ''))) {
     return 'La viscosidad recomendada aparece en la tapa del aceite del motor o en el manual de su vehículo 🙌\n\nEn cuanto la verifique, me indica por favor la viscosidad, si lo busca mineral, semi sintético o sintético y de cuántos litros necesita el cambio para enviarle las opciones.'
+  }
+  // Flujo "con cucharilla" de aceite en 0 tokens (cuando faltan viscosidad, base o litros en consulta estándar de cambio de aceite, sin marcas ni fluidos especiales)
+  if (
+    ctx?.tienda && ultimoCliente &&
+    !estadoAceite.marca && !estadoAceite.cambioMarcaEnTurno && !estadoAceite.marcaNoDisponiblePedida &&
+    !PALABRAS_ELECCION_O_SERVICIO.test(norm(txtTurnoCliente || '')) &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    !/\b(cauch\w*|llant\w*|bateri\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|caja|sincr[oó]nic\w*|autom[aá]tic\w*|hidr[aá]ulic\w*|transmisi[oó]n|atf|dexron|mercon|valvulina|75w|80w|85w|90w|140\b|[24]t\b|[24]\s*tiempos|motos?|sae\b|monogrado|\b(?:40|50)\b(?!\s*litros)|\boctanaje|refrigerant\w*|coolant|frenos?|dot\s*[34]|limpia\s*motor|aditiv\w*|paila|gal[oó]n|litro\s+suelto|por\s+litro|un\s+litro|cup[oó]n\w*|mano\s+de\s+obra|mi\s+(?:propio\s+)?aceite|llevo\s+(?:el\s+|mi\s+)?aceite|incluye\w*|diferencia|factura|iva|correo|zelle|binance|pdf|empresa|no\s+s[eé]|ni\s+idea|desconozco|recomienda\w*|usa\b|lleva\b)\b/i.test(txtTurnoCliente || '')
+  ) {
+    const enHiloProtocoloAc = turnoBotPrevio.some(m => /combos promocionales para cambio de aceite|¿Qué viscosidad necesita|¿Lo necesita (?:mineral|semi)|¿De cuántos litros necesita el cambio/i.test(m.content || ''))
+    const iniciaAceiteGen = /\b(cambio\s+de\s+aceite|combos?\s+de\s+aceite|(?:precio\w*|cu[aá]nto|tienen|hay|busco|necesito|quiero)\s+(?:de\s+|un\s+|el\s+)?(?:cambio\s+de\s+)?aceites?)\b/i.test(txtTurnoCliente || '')
+    const vp = ctx.aceiteParcial?.viscosidad, bp = ctx.aceiteParcial?.base, pp = ctx.aceiteParcial?.presentacion
+    const viscMultigrado = !vp || /^\d{1,2}W-\d{2}$/i.test(vp)
+    if ((enHiloProtocoloAc || iniciaAceiteGen || /^\s*\d{1,2}\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)?(?:20|30|40|50|60)\s*[.!?🙌✨]*$/i.test(txtTurnoCliente || '')) && viscMultigrado && !(vp && bp && pp)) {
+      const esPrimAcP = !mensajes.some(m => m.message_type === 1)
+      const prefAcP = esPrimAcP ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+      if (!vp && !bp && !pp) return `${prefAcP}${PROTOCOLO_ACEITE}`
+      if (vp && !bp && !pp) return `${prefAcP}¿Lo necesita mineral, semi sintético o sintético, y de cuántos litros necesita el cambio de aceite? (tenemos combos promocionales de 4, 5, 6, 7 y 8 litros + filtro 🔥)`
+      if (vp && bp && !pp) return `${prefAcP}¿De cuántos litros necesita el cambio de aceite? Tenemos combos promocionales de 4, 5, 6, 7 y 8 litros + filtro 🔥`
+      if (!vp && bp && !pp) return `${prefAcP}¿Qué viscosidad necesita (por ejemplo 20W-50, 15W-40 o 5W-30) y de cuántos litros necesita el cambio de aceite?`
+      if (!vp && !bp && pp) return `${prefAcP}¿Qué viscosidad necesita (por ejemplo 20W-50, 15W-40 o 5W-30) y si lo busca mineral, semi sintético o sintético?`
+      if (!vp && bp && pp) return `${prefAcP}¿Qué viscosidad necesita? (por ejemplo 20W-50, 15W-40 o 5W-30)`
+      if (vp && !bp && pp) return `${prefAcP}¿Lo necesita mineral, semi sintético o sintético?`
+    }
   }
   // Diferencia entre aceite "(galón)" y presentación normal por litro (0 tokens)
   if (ultimoCliente && /\b(diferencia|es\s+lo\s+mismo|cambia)\b/i.test(norm(ultimoCliente.content || '')) && /\bgalon\b/i.test(norm(ultimoCliente.content || '')) && (/\b(aceite|valvoline|shell|inca|dauer|wolf|sky|litro|botella)\b/i.test(norm(ultimoCliente.content || '')) || mensajes.some(m => m.message_type === 1 && /🛢️|aceite/i.test(m.content || '')))) {

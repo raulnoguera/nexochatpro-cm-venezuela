@@ -576,9 +576,11 @@ async function ejecutarServicios(input, tienda, ctx) {
   if (modo === 'ruedas') {
     const rin = String(input.rin || '').trim().replace(',', '.').replace(/^R(IN)?\s*/i, '')
     if (!rin) {
+      const mensaje_oficial = '¿Qué modelo de vehículo tiene?\n¿Qué número de rin usa?'
+      if (ctx) ctx.mensajeServicioOficial = mensaje_oficial
       return {
         falta_rin_o_vehiculo: true,
-        mensaje_oficial: '¿Qué modelo de vehículo tiene?\n¿Qué número de rin usa?',
+        mensaje_oficial,
         instruccion: 'Pídele al cliente el modelo de vehículo y el número de rin tal como indica mensaje_oficial; no des precios todavía.',
       }
     }
@@ -593,11 +595,13 @@ async function ejecutarServicios(input, tienda, ctx) {
       if (tiposUnicos.every(t => /^VEHICULO/.test(t))) tipoPedido = 'vehiculo'
       else if (tiposUnicos.length === 1 && tiposUnicos[0] === 'CAMION') tipoPedido = 'camion'
       else {
+        const mensaje_oficial = '¿Qué modelo de vehículo tiene?'
+        if (ctx) ctx.mensajeServicioOficial = mensaje_oficial
         return {
           falta_tipo_vehiculo: true,
           rin,
           tipos_disponibles: [...new Set(delRin.map(x => x.tipo_carro))],
-          mensaje_oficial: '¿Qué modelo de vehículo tiene?',
+          mensaje_oficial,
           instruccion: `Para rin ${rin} la tarifa varía según el tipo de vehículo (${[...new Set(delRin.map(x => x.tipo_carro))].join(', ')}). Pregúntale qué modelo o tipo de vehículo tiene antes de dar precios.`,
         }
       }
@@ -1553,6 +1557,13 @@ export async function ejecutar(nombre, input, ctx) {
         instruccion: `PROHIBIDO mostrar baterías sin conocer el vehículo o el grupo, y PROHIBIDO ofrecer asesor. Responde únicamente con: «${mensaje_oficial}»`,
       }
     }
+    if (!bat && !input.tipo && ctx?.aceiteParcial?.viscosidad) {
+      input = {
+        ...input,
+        tipo: [ctx.aceiteParcial.viscosidad, ctx.aceiteParcial.base].filter(Boolean).join(' '),
+        ...(ctx.aceiteParcial.presentacion && !input.presentacion ? { presentacion: ctx.aceiteParcial.presentacion } : {}),
+      }
+    }
     if (!bat && !input.tipo && !input.marca && !input.presentacion) {
       const txtUltAc = norm(ctx?.ultimoTextoCliente || '')
       if (txtUltAc && !/\b(aceit\w*|lubricant\w*|cambio|combo|viscosidad|litro\w*|galon|paila|sintetic\w*|mineral\w*)\b/i.test(txtUltAc)) {
@@ -1919,9 +1930,11 @@ export async function ejecutar(nombre, input, ctx) {
             ? '¿Qué viscosidad necesita? (por ejemplo 20W-50 o 15W-40)'
             : '¿Qué viscosidad necesita (por ejemplo 20W-50, 15W-40 o 5W-30) y si lo busca mineral, semi sintético o sintético?'
         } else if (tiposDisp.length > 1 && presDisp.length > 1) {
-          mensaje_oficial = combosDisp.length
+          mensaje_oficial = combosDisp.length && basesTxt
             ? `¿Lo necesita ${basesTxt}, y de cuántos litros necesita el cambio de aceite? (tenemos combos de ${rangoCombos} litros + filtro 🔥${sufGalon})`
-            : `¿Lo necesita ${basesTxt} y en qué presentación (${presDisp.join(', ')})?`
+            : basesTxt
+              ? `¿Lo necesita ${basesTxt} y en qué presentación (${presDisp.join(', ')})?`
+              : `¿En qué presentación necesita el aceite ${input.tipo || ''} (${presDisp.join(', ')})?`.replace(/\s+/g, ' ')
         } else if (tiposDisp.length > 1) {
           mensaje_oficial = basesSet.length > 1 ? `¿Lo necesita ${basesTxt}?` : `¿Cuál tipo necesita: ${tiposDisp.join(' o ')}?`
         } else {
@@ -2193,9 +2206,13 @@ export async function ejecutar(nombre, input, ctx) {
         if (porMotor.length) filas = porMotor
       }
       if (!filas.length) {
+        const msgSinCompFil = 'Para ese vehículo y año no contamos con el registro exacto en nuestra tabla de compatibilidad de filtros de aceite 🙌\n\nPor favor, indíqueme el código o modelo del filtro que tiene instalado actualmente (ejemplo: ML-3387, PH-3614) para verificar disponibilidad.'
+        if (ctx && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'filtros')) ctx.mensajeTotalCauchos = msgSinCompFil
         return {
           tienda: nombreTienda(tienda),
           sin_datos_compatibilidad: true,
+          no_encontrado: true,
+          mensaje_oficial: msgSinCompFil,
           instruccion: 'Ese vehículo/año no aparece en el catálogo Millard Venezuela de filtros de aceite. NUNCA adivines el filtro ni ofrezcas asesor de entrada: pídele al cliente el código o modelo del filtro que tiene puesto actualmente.',
         }
       }
