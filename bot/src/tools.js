@@ -12,7 +12,9 @@ const MAX_CAUCHOS = 14        // el protocolo de la tienda lista TODAS las opcio
 const WEB = (process.env.WEB_URL || 'https://cmvenezuela.com').replace(/\/$/, '')
 // Enlace a la web con esos mismos productos: se agrega después del mensaje con precios (ver agent.js)
 const enlaceWeb = (cat, params, tienda) => `${WEB}/catalogo.html?${new URLSearchParams({ ciudad: tienda, cat, ...params })}`
-const fmtMedSlash = s => String(s || "").replace(/(\d)R(?=\d)/i, "$1/")
+const fmtMedSlash = s => String(s || '')
+  .replace(/(\b[123]\d{2})\s*[*,]\s*(\d{2})\s*[*,]\s*(?:R\s*)?(\d{2}(?:[.,]5)?\b)/gi, '$1/$2/$3')
+  .replace(/(\d)R(?=\d)/i, '$1/')
 const unico = (rs, campo) => { const v = [...new Set(rs.map(r => r[campo]).filter(Boolean))]; return v.length === 1 ? v[0] : null }
 // Años de garantía de un caucho según la columna GARANTIA del inventario («5», «3 Años»); null si no hay dato o está en meses
 const garantiaAnios = x => {
@@ -30,10 +32,12 @@ export const TIENE_MEDIDA_CAUCHO = /\b(?:LT)?[123]\d5[3-8][05]R?(?:1[2-9]|2[0-2]
 
 // Sugiere medidas disponibles más cercanas en el mismo rin cuando el cliente escribe una medida mal o agotada (ej. 170/13 o 170/65/13)
 export function sugerirMedidasCercanas(medidaTexto, tienda, max = 2) {
-  const s = String(medidaTexto || '').toUpperCase().replace(/,/g, '.')
+  const s = String(medidaTexto || '').toUpperCase()
+    .replace(/(\b[123]\d{2})\s*[*,]\s*(\d{2})\s*[*,]\s*(?:RIN\b|R)?\s*(\d{2}(?:[.,]5)?)/g, '$1/$2/$3')
+    .replace(/,/g, '.')
   let ancho = null, perfil = null, rin = null
-  const m3 = s.match(/\b([123]\d{2})\s*[\/\-R\s]+\s*(\d{2})\s*[\/\-R\s]*(?:RIN\b|R)?\s*(\d{2}(?:\.5)?)\b/)
-  const m2 = !m3 && s.match(/\b([123]\d{2})\s*[\/\-R\s]+\s*(?:RIN\b|R)?\s*(1[2-9]|2[0-2](?:\.5)?)\b/)
+  const m3 = s.match(/\b([123]\d{2})\s*[\/\-*R\s]+\s*(\d{2})\s*[\/\-*R\s]*(?:RIN\b|R)?\s*(\d{2}(?:\.5)?)\b/)
+  const m2 = !m3 && s.match(/\b([123]\d{2})\s*[\/\-*R\s]+\s*(?:RIN\b|R)?\s*(1[2-9]|2[0-2](?:\.5)?)\b/)
   const mr = !m3 && !m2 && s.match(/\b(?:RIN\b|R)\s*(1[2-9]|2[0-2](?:\.5)?)\b/)
   if (m3) { ancho = Number(m3[1]); perfil = Number(m3[2]); rin = Number(m3[3]) }
   else if (m2) { ancho = Number(m2[1]); rin = Number(m2[2]) }
