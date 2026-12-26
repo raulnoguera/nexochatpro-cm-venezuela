@@ -735,7 +735,8 @@ export function construirEstadoCauchos(mensajes = []) {
       for (const mc of medsCli) estado.medidasValidas.add(normMed(mc))
 
       const mencionaCaucho = /\b(cauch\w*|llant\w*|neumatic\w*)\b/i.test(c) || medsCli.length > 0
-      if (!mencionaCaucho && OTRO_RUBRO_SIN_CAUCHO_CLI.test(norm(c))) {
+      const preguntaSiCauchoIncluye = estado.activo && /\b(incluye\w*|trae\w*|viene\w*\s+con|con\s+instalaci[oó]n)\b/i.test(c) && /\b(montur\w*|balance\w*|v[aá]lvul\w*|instalaci[oó]n|calibraci[oó]n|alineaci[oó]n)\b/i.test(c)
+      if (!mencionaCaucho && !preguntaSiCauchoIncluye && OTRO_RUBRO_SIN_CAUCHO_CLI.test(norm(c))) {
         estado.activo = false
         continue
       }

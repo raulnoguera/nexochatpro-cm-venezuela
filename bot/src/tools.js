@@ -2135,6 +2135,10 @@ export async function ejecutar(nombre, input, ctx) {
       if (ctx) ctx.mensajeTotalCauchos = mensaje_oficial
       return { solo_filtros_de_aceite: true, mensaje_oficial, instruccion: `Responde exactamente con: «${mensaje_oficial}»` }
     }
+    if (!input.referencia && ctx?.ultimoTextoCliente) {
+      const mRefAuto = String(ctx.ultimoTextoCliente).match(/\b((?:ML|PH|WL|FC|MF|KL|VL|QL|AL|BL|LF|GP)\s*-\s*\d{1,6}[A-Z]?|(?:ML|PH|WL|MF|KL|VL|QL|AL|BL|LF|GP)\d{2,6}[A-Z]?)\b/i)
+      if (mRefAuto) input = { ...input, referencia: mRefAuto[1].replace(/\s+/g, '').toUpperCase() }
+    }
     if (!input.vehiculo_marca && !input.vehiculo_modelo && !input.referencia) {
       const msgSinVeh = 'Para verificar la disponibilidad del filtro para su vehículo, ¿me indica por favor la marca, modelo y año de su vehículo? 🚗'
       if (ctx) ctx.mensajeTotalCauchos = msgSinVeh
@@ -2157,6 +2161,16 @@ export async function ejecutar(nombre, input, ctx) {
       }
       const marcasCF = new Set(marcasCFMap.keys())
       let marcaEff = input.vehiculo_marca ? norm(input.vehiculo_marca) : ''
+      const modCanonFil = String(input.vehiculo_modelo || '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/\b(?:corolla\s+)?(?:avila|araya|sapito|pantallita|new\s+sensation|baby\s+camry)\b/gi, 'COROLLA')
+        .replace(/\bfiesta\s+(?:power|max|move|titanium)\b/gi, 'FIESTA')
+        .replace(/\bcorsa\s+(?:speed|evolution)\b/gi, 'CORSA')
+        .replace(/\b4\s*-\s*runner\b/gi, '4RUNNER')
+        .trim()
+      if (modCanonFil && modCanonFil !== input.vehiculo_modelo) {
+        input = { ...input, vehiculo_modelo: modCanonFil }
+      }
       let toksMod = String(input.vehiculo_modelo || '').split(/\s+/).map(norm).filter(Boolean)
       if (!marcaEff && toksMod.length > 1 && marcasCF.has(toksMod[0])) {
         marcaEff = toksMod[0]
@@ -2206,6 +2220,10 @@ export async function ejecutar(nombre, input, ctx) {
         const filasTol = buscarCompat(toksMod, true, 1)
         const refsTol = new Set(filasTol.map(c => norm(c.referencia)).filter(Boolean))
         if (refsTol.size === 1) filas = filasTol
+      }
+      // Toyota Corolla Ávila (1986-1989, motor 4A 1.6L): cubrir brecha 1986-1989 de la tabla Millard (COROLLA 1.6 4A -> ML-4967)
+      if (!filas.length && input.anio >= 1986 && input.anio <= 1989 && toksMod.includes('COROLLA')) {
+        filas = tablaCF.filter(c => norm(c.marca) === 'TOYOTA' && /^COROLLA\b/.test(norm(c.modelo)) && norm(c.referencia) === 'ML4967').slice(0, 1)
       }
       if (input.motor && filas.length) {
         const porMotor = filas.filter(c => norm(c.motor).includes(norm(input.motor)))
