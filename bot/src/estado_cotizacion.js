@@ -319,7 +319,9 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
         }
       }
 
-      const itemsAct = estado.moneda === 'divisas' && estado.itemsDiv.length ? estado.itemsDiv : (estado.itemsBs.length ? estado.itemsBs : estado.itemsDiv)
+      const itemsAct = estado.itemsBs.length >= estado.itemsDiv.length
+        ? [...estado.itemsBs, ...estado.itemsDiv]
+        : [...estado.itemsDiv, ...estado.itemsBs]
       const mCli = detectarMarcaEnLista(c, itemsAct)
       // Evitar confundir "filtro FC" con aceite marca "FC"
       const pideExplicitoFiltro = /\b(filtro|marca\s+de\s+filtro)\s+(millard|wix|fc|marussi|vega|qualid|xyaisin|keystone|a1)\b/i.test(c)
@@ -372,8 +374,15 @@ export async function cotizarDesdeEstadoAceite(estado, ctx, { tiendas, tasaPara,
   const esDiv = estado.moneda === 'divisas'
   let itemsFuente = esDiv ? estado.itemsDiv : estado.itemsBs
 
-  // Si el cliente cambió a una moneda cuya lista nunca se mostró en el chat, consultarla en vivo del inventario
-  if (!itemsFuente?.length && ejecutar && ctx?.tienda && (estado.viscosidad || estado.marca)) {
+  const faltaMarcaEnFuente = Boolean(
+    estado.marca &&
+    itemsFuente?.length &&
+    !itemsFuente.some(it => it.marcaBase === estado.marca || (it.marcaBase && (it.marcaBase.startsWith(`${estado.marca} `) || estado.marca.startsWith(`${it.marcaBase} `))))
+  )
+  const fuenteIncompletaAusente = Boolean(estado.marcaNoDisponiblePedida && (itemsFuente?.length || 0) <= 1)
+
+  // Si el cliente cambió a una moneda cuya lista completa nunca se mostró en el chat (o solo tenía 1 marca cacheada), consultarla en vivo del inventario
+  if ((!itemsFuente?.length || faltaMarcaEnFuente || fuenteIncompletaAusente) && ejecutar && ctx?.tienda && (estado.viscosidad || estado.marca)) {
     const tipoQ = [estado.viscosidad, estado.base].filter(Boolean).join(' ')
     const ctxFetch = {
       ...ctx,
