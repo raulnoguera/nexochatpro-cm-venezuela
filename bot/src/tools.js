@@ -645,20 +645,24 @@ async function ejecutarServicios(input, tienda, ctx) {
           desglose.push(`${q} ${q === 1 ? etiqU : etiqP} ${etiquetaTipoCarro(f.tipo_carro)} RIN ${rin} (${fmtMontoSrv(uMost)}${sufD} c/u) = ${fmtMontoSrv(subMost)}${sufD}`)
         }
       }
-      if (noDisp.length) {
+      if (noDisp.length && !desglose.length) {
         return {
           servicio_no_disponible: noDisp,
           rin,
           instruccion: `En la tienda figura N/A (no se realiza) el servicio de ${noDisp.join(' y ')} para ese tipo de vehículo en rin ${rin}. Acláraselo cordialmente al cliente.`,
         }
       }
+      const notaNoDisp = noDisp.length
+        ? `\n\nNota: el servicio de ${noDisp.join(' y ')} no se realiza en tienda para este tipo de vehículo en rin ${rin}.`
+        : ''
       const lineaTot = `EL TOTAL SERIA = ${fmtMontoSrv(totalBs)}${sufD}`
-      const mensaje_oficial = `${desglose.join('\n')}\n\n${lineaTot}\n\nNO INCLUYE VÁLVULA\n\n${pie}`
+      const mensaje_oficial = `${desglose.join('\n')}\n\n${lineaTot}\n\nNO INCLUYE VÁLVULA${notaNoDisp}\n\n${pie}`
       ctx.mensajeServicioOficial = mensaje_oficial
       return {
         tienda: nombreTienda(tienda),
         tipo_consulta: 'ruedas_total',
         total,
+        ...(noDisp.length && { servicio_no_disponible: noDisp }),
         regla_divisas: reglaDivisas,
         mensaje_oficial,
         instruccion: 'Envía EXACTAMENTE mensaje_oficial tal cual, sin agregar REF ni $.',

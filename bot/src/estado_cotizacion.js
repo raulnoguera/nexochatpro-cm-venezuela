@@ -385,7 +385,7 @@ export async function cotizarDesdeEstadoAceite(estado, ctx, { tiendas, tasaPara,
   const faltaMarcaEnFuente = Boolean(
     estado.marca &&
     itemsFuente?.length &&
-    !itemsFuente.some(it => it.marcaBase === estado.marca || (it.marcaBase && (it.marcaBase.startsWith(`${estado.marca} `) || estado.marca.startsWith(`${it.marcaBase} `))))
+    !itemsFuente.some(it => it.marcaBase === estado.marca)
   )
   const fuenteIncompletaAusente = Boolean(estado.marcaNoDisponiblePedida && (itemsFuente?.length || 0) <= 1)
 

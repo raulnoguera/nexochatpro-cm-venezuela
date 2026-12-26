@@ -1025,8 +1025,13 @@ async function conversar(payload, ctx, acum) {
     return 'No contamos con Cashea ni algún otro método de financiación en esta sede, sin embargo en nuestra tienda aliada Master Cauchos sí hay disponible Cashea.\n\nPuede comunicarse con ellos y con gusto le cotizan ✨\n\nhttps://wa.me/584144885724'
   }
   // Cashea / financiamiento en Maracay (0 tokens): Master Cauchos SÍ tiene Cashea (N1 60%, N2 50%, N3-6 40% + 3 cuotas); CM Maracay refiere a Master Cauchos
-  if (ctx?.tienda === 'maracay' && ultimoCliente && /\b(casc?hea|financiam\w*|cuotas?|cr[eé]dito|krece|chollo|lysto|pagar por partes|titular)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content) && !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|alineacion|balanceo|montura)\b/.test(norm(ultimoCliente.content))) {
-    const esMaster = /master/i.test(ctx?.marca || '')
+  const esMasterCasheaEarly = /master/i.test(ctx?.marca || '')
+  const pideRecalculoCotizMaster = esMasterCasheaEarly &&
+    mensajes.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢|🚲)/u.test(m.content || '')) &&
+    /\b(en\s+(?:bs|bol[ií]vares|divisas|d[oó]lares)|cu[aá]nto|precio|cuesta|vale|cotiz|queda|sale|ser[ií]a)\b/i.test(ultimoCliente?.content || '') &&
+    !/\b(inicial|cuotas?|nivel\s*\d|titular|c[eé]dul\w*|laminad\w*|otra\s+persona|tercero)\b/i.test(ultimoCliente?.content || '')
+  if (ctx?.tienda === 'maracay' && ultimoCliente && !pideRecalculoCotizMaster && /\b(casc?hea|financiam\w*|cuotas?|cr[eé]dito|krece|chollo|lysto|pagar por partes|titular)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content) && !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|alineacion|balanceo|montura)\b/.test(norm(ultimoCliente.content))) {
+    const esMaster = esMasterCasheaEarly
     if (esMaster) {
       if (/\b(titular|c[eé]dul\w*|laminad\w*|otra\s+persona|tercero|espos[oa]|familiar|amigo|prest\w*|a\s+nombre\s+de|abierto\s+en\s+mi\s+(?:tlf|tel[eé]fono))\b/i.test(ultimoCliente.content)) {
         return 'Por términos y condiciones de Cashea, la compra debe realizarla obligatoriamente el titular de la cuenta directamente en la tienda, presentando su cédula de identidad laminada vigente 🙌'
@@ -1457,7 +1462,7 @@ async function conversar(payload, ctx, acum) {
   }
   // Respuesta directa en 0 tokens cuando el cliente elige una marca de aceite tras recibir una lista de combo (4-8 litros) y aún no indica su vehículo
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
-    const ultListaCombo = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && !/CON FILTRO\s+/i.test(m.content || '') && !/no contamos con disponibilidad/i.test(m.content || '') && (/\b[4-8]\s*litros\b|combo/i.test(m.content || '')))
+    const ultListaCombo = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && /^\s*-[^=\n]+=\s*\d/m.test(m.content || '') && !/CON FILTRO\s+/i.test(m.content || '') && !/no contamos con disponibilidad/i.test(m.content || '') && (/\b[4-8]\s*litros\b|combo/i.test(m.content || '')))
     if (ultListaCombo && turnoBotPrevio.some(m => /🛢️|pagos\s+(?:en\s+)?divisas(?:\s+al\s+contado)?\?|cu[aá]l\s+opci[oó]n\s+le\s+interesa|De esa marca tenemos disponible|cu[aá]l\s+prefiere/i.test(m.content || ''))) {
       const tEl = ultimoCliente.content || '', nEl = norm(tEl)
       const marcasLista = [...String(ultListaCombo.content).matchAll(/^\s*-?\s*([^\n=]{2,45}?)\s*=\s*\d/gm)]
@@ -2136,8 +2141,8 @@ async function conversar(payload, ctx, acum) {
       }
     }
   }
-  // Consulta directa de financiamiento / Cashea / inicial por nivel (0 tokens — no intercepta si ya hay cotización activa y piden cuánto queda en Bs con Cashea)
-  const hayCotizActivaParaCashea = Boolean((estadoAceite.activo && estadoAceite.marca) || (estadoCauchos.activo && estadoCauchos.marca) || (estadoBaterias.activo && estadoBaterias.marca)) && /\b(en\s+(?:bs|bol[ií]vares)|cu[aá]nto\s+(?:queda|sale|ser[ií]a|cuesta|es|vale))\b/i.test(txtTurnoCliente || '') && !/\b(inicial|nivel\s*\d|cuotas?)\b/i.test(txtTurnoCliente || '')
+  // Consulta directa de financiamiento / Cashea / inicial por nivel (0 tokens — no intercepta en Master Cauchos si ya hay cotización activa y piden cuánto queda en Bs con Cashea)
+  const hayCotizActivaParaCashea = /master/i.test(ctx?.marca || '') && Boolean((estadoAceite.activo && estadoAceite.marca) || (estadoCauchos.activo && estadoCauchos.marca) || (estadoBaterias.activo && estadoBaterias.marca)) && /\b(en\s+(?:bs|bol[ií]vares)|cu[aá]nto\s+(?:queda|sale|ser[ií]a|cuesta|es|vale))\b/i.test(txtTurnoCliente || '') && !/\b(inicial|nivel\s*\d|cuotas?)\b/i.test(txtTurnoCliente || '')
   if (ctx?.tienda && ultimoCliente && !hayCotizActivaParaCashea && CASHEA_RE.test(txtTurnoCliente || '') && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|alineacion|balanceo|montura)\b/.test(norm(txtTurnoCliente || ''))) {
     const esMaster = /master/i.test(ctx.marca || '')
     return esMaster

@@ -19,6 +19,7 @@ const PUBLICO = process.env.PUBLIC_URL || 'https://crm.nexochatpro.cloud'
 const SIN_CANTIDAD = 5          // «hay» sin cantidad conocida (el bot nunca dice números exactos)
 
 const celda = v => {
+  if (v instanceof Date) return `${v.getUTCDate()}.${v.getUTCMonth() + 1}`
   if (v && typeof v === 'object') return v.result ?? v.text ?? (v.richText ? v.richText.map(t => t.text).join('') : null)
   return v
 }
