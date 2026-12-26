@@ -1877,6 +1877,12 @@ export async function ejecutar(nombre, input, ctx) {
       if (ctx) ctx.mensajeTotalCauchos = msgSinGrp
       return { tienda: nombreTienda(tienda), sin_disponibilidad_grupo: true, ...(gSinSt && { grupo: gSinSt }), resultados: [], mensaje_oficial: msgSinGrp, instruccion: `Responde exactamente con: «${msgSinGrp}»` }
     }
+    if (!bat && !dispItems.length && !input.marca && (input.tipo || input.presentacion)) {
+      const detAc = [input.tipo, input.presentacion ? `(${input.presentacion})` : ''].filter(Boolean).join(' ')
+      const msgSinAc = `Por los momentos no contamos con disponibilidad en stock de aceite ${detAc} en nuestra sede 🛢️\n\n¿Desea consultar otra presentación, viscosidad o algún otro producto? 🙌`
+      if (ctx && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'aceites')) ctx.mensajeTotalCauchos = msgSinAc
+      return { tienda: nombreTienda(tienda), sin_disponibilidad_aceite: true, resultados: [], mensaje_oficial: msgSinAc, instruccion: `Responde exactamente con: «${msgSinAc}»` }
+    }
     if (bat && !cantEfectiva && !input.marca && dispItems.length && (filasCompatBat.length || input.grupo)) {
       const modUnico = unico(filasCompatBat.map(c => ({ d: c.modelo })), 'd') || (filasCompatBat[0]?.modelo || '')
       const sufAnio = anioBat ? ` (${anioBat})` : ''

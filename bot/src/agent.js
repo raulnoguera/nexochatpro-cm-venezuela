@@ -960,7 +960,7 @@ async function conversar(payload, ctx, acum) {
     }
   }
   // No trabajamos por cita: atención estrictamente por orden de llegada (0 tokens)
-  if (ultimoCliente && /\b(atienden por cita|trabajan por cita|es por cita|agendar(?:me)? una cita|pedir una cita|sacar una cita|reservar una cita|orden de llegada|por cita)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
+  if (ultimoCliente && /\b(atienden por cita|trabajan por cita|es por cita|agend(?:ar(?:me)?|ame|arme|emos)\s+(?:una\s+)?cita|pedir(?:\s+una)?\s+cita|sacar(?:\s+una)?\s+cita|reservar(?:\s+una)?\s+cita|hacer(?:\s+una)?\s+cita|orden de llegada|por cita)\b/i.test(norm(ultimoCliente.content || '')) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
     return 'Atendemos por orden de llegada, debe llegar al menos 20 min antes de nuestra hora de cierre para poder ser atendido (a) ✨'
   }
   // Aclaración directa sobre qué significa «CON SET» en cauchos de camión (0 tokens)
@@ -1579,7 +1579,7 @@ async function conversar(payload, ctx, acum) {
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
         .replace(/\b\d[.,]\d\s*(?:l|lts?|litros?)?\b/gi, ' ')
         .replace(/\b(?:con|por|en|mediante)\s+cashea\b/gi, ' ')
-        .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|disculpa|disculpe|necesito|busco|quiero|quisiera|tienen|tiene|hay|precio\w*|cotiz\w*|cuanto|que|cual(?:es)?|sale|vale|cuesta|baterias?|acumulador\w*|para|de|del|mi|su|un|una|el|la|los|las|ese|esa|esos|esas|este|esta|estos|estas|otro|otra|mismo|misma|me|te|se|le|nos|les|carro|vehiculo|camioneta|auto|automovil|ano|modelo|marca|aqui|alla|por\s*favor|porfa|gracias|cashea|divisas?|dolares?|bolivares?|bs|ah|ok|si|no|claro|bueno|entonces|pero|como|con|por|en|al|lo|perdon|es|tambien|ahora|y|chatarra|entreg\w*|llev\w*|dej\w*|sin|viej\w*|usad\w*|danad\w*|anterior|mas|economic\w*|barat\w*|disponible\w*|factura|fiscal|iva|efectivo|pago|movil|transferencia|punto|contado|pa)\b/gi, ' ')
+        .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|disculpa|disculpe|necesito|busco|quiero|quisiera|tienen|tiene|hay|aceptan|reciben|trabajan|manejan|puedo|puede|pagar|cancelar|financiam\w*|cuotas?|credito|zelle|binance|usdt|ubicad\w*|ubicacion|direccion|quedan|donde|horario|precio\w*|cotiz\w*|cuanto|que|cual(?:es)?|sale|vale|cuesta|baterias?|acumulador\w*|para|de|del|mi|su|un|una|el|la|los|las|ese|esa|esos|esas|este|esta|estos|estas|otro|otra|mismo|misma|me|te|se|le|nos|les|carro|vehiculo|camioneta|auto|automovil|ano|modelo|marca|aqui|alla|por\s*favor|porfa|gracias|cashea|divisas?|dolares?|bolivares?|bs|ah|ok|si|no|claro|bueno|entonces|pero|como|con|por|en|al|lo|perdon|es|tambien|ahora|y|chatarra|entreg\w*|llev\w*|dej\w*|sin|viej\w*|usad\w*|danad\w*|anterior|mas|economic\w*|barat\w*|disponible\w*|factura|fiscal|iva|efectivo|pago|movil|transferencia|punto|contado|pa)\b/gi, ' ')
         .replace(/[.,!?¿¡🙌✨🔋]+/g, ' ')
         .replace(/\s+/g, ' ')
         .trim()
@@ -1595,7 +1595,7 @@ async function conversar(payload, ctx, acum) {
           const candPrev = pClean
             .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
             .replace(/\b(?:con|por|en|mediante)\s+cashea\b/gi, ' ')
-            .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|disculpa|disculpe|necesito|busco|quiero|quisiera|tienen|tiene|hay|precio\w*|cotiz\w*|cuanto|que|cual(?:es)?|sale|vale|cuesta|baterias?|acumulador\w*|para|de|del|mi|su|un|una|el|la|los|las|ese|esa|esos|esas|este|esta|estos|estas|otro|otra|mismo|misma|me|te|se|le|nos|les|carro|vehiculo|camioneta|auto|automovil|ano|modelo|marca|aqui|alla|por\s*favor|porfa|gracias|cashea|divisas?|dolares?|bolivares?|bs|ah|ok|si|no|claro|bueno|entonces|pero|como|con|por|en|al|lo|perdon|es|tambien|ahora|y|chatarra|entreg\w*|llev\w*|dej\w*|sin|viej\w*|usad\w*|danad\w*|anterior|mas|economic\w*|barat\w*|disponible\w*|factura|fiscal|iva|efectivo|pago|movil|transferencia|punto|contado|pa)\b/gi, ' ')
+            .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|disculpa|disculpe|necesito|busco|quiero|quisiera|tienen|tiene|hay|aceptan|reciben|trabajan|manejan|puedo|puede|pagar|cancelar|financiam\w*|cuotas?|credito|zelle|binance|usdt|ubicad\w*|ubicacion|direccion|quedan|donde|horario|precio\w*|cotiz\w*|cuanto|que|cual(?:es)?|sale|vale|cuesta|baterias?|acumulador\w*|para|de|del|mi|su|un|una|el|la|los|las|ese|esa|esos|esas|este|esta|estos|estas|otro|otra|mismo|misma|me|te|se|le|nos|les|carro|vehiculo|camioneta|auto|automovil|ano|modelo|marca|aqui|alla|por\s*favor|porfa|gracias|cashea|divisas?|dolares?|bolivares?|bs|ah|ok|si|no|claro|bueno|entonces|pero|como|con|por|en|al|lo|perdon|es|tambien|ahora|y|chatarra|entreg\w*|llev\w*|dej\w*|sin|viej\w*|usad\w*|danad\w*|anterior|mas|economic\w*|barat\w*|disponible\w*|factura|fiscal|iva|efectivo|pago|movil|transferencia|punto|contado|pa)\b/gi, ' ')
             .replace(/[.,!?¿¡🙌✨🔋]+/g, ' ')
             .replace(/\s+/g, ' ')
             .trim()
@@ -2186,7 +2186,7 @@ async function conversar(payload, ctx, acum) {
           continue
         }
       }
-      if (!corregidoRepetida && LISTA_MULTILINEA.test(texto) && !/\b(reenvi\w*|repite|repetir|vuelve a enviar|otra vez la lista)\b/i.test(ultimoCliente?.content || '') && mensajes.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢)/u.test(m.content || ''))) {
+      if (!corregidoRepetida && !ctx?.mensajeTotalCauchos && LISTA_MULTILINEA.test(texto) && !/\b(reenvi\w*|repite|repetir|vuelve a enviar|otra vez la lista)\b/i.test(ultimoCliente?.content || '') && mensajes.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢)/u.test(m.content || ''))) {
         corregidoRepetida = true
         contents.push({ role: 'user', parts: [{ text: '[Sistema] La lista de precios YA fue enviada arriba en esta misma conversación: PROHIBIDO volver a enviar la lista de marcas. Responde únicamente en una frase breve a lo último que escribió o eligió el cliente.' }] })
         continue
