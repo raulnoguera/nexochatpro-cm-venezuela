@@ -1331,6 +1331,45 @@ async function conversar(payload, ctx, acum) {
         return (esPrimCF && !/^Gracias por comunicarte/i.test(msgCodF) ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + msgCodF
       }
     }
+    // Consulta directa de filtro de aceite por vehículo y año (ej. "Tienen filtro de aceite para Kia Sportage 2011?", "Y para Hyundai Elantra 2012?") -> buscar_filtros en 0 tokens
+    const veniaDeFiltroSolo = turnoBotPrevio.some(m => /filtro de aceite disponible|filtros de aceite disponibles|marca,\s*modelo y a[nñ]o de su veh[ií]culo/i.test(m.content || '')) && !/disponemos del aceite y del filtro/i.test(turnoBotPrevio.map(m => m.content || '').join(' '))
+    const pideFiltroVeh0 = (/\bfiltros?(?:\s+de\s+aceite)?\b/i.test(txtTurnoCliente || '') || veniaDeFiltroSolo) &&
+      !/\b(cambio\s+de\s+aceite|combos?|mineral|sint[eé]tic\w*|semisint[eé]tic\w*|\d{1,2}\s*w\s*-?\s*\d{2}|millard|wix|marussi|vega|qualid|keystone|aire|gasolina|cabina|polen|gasoil|di[eé]sel|factura|iva|divisas?|bs|bol[ií]vares|cashea|ubicaci[oó]n|direcci[oó]n|horario)\b/i.test(txtTurnoCliente || '')
+    if (pideFiltroVeh0) {
+      let anioFV = null
+      let txtFV = String(txtTurnoCliente || '').trim()
+      const mA4F = txtFV.match(/\b(19[6-9]\d|20[0-2]\d)\b/)
+      if (mA4F) { anioFV = Number(mA4F[1]); txtFV = txtFV.replace(mA4F[0], ' ') }
+      else {
+        const mA2F = txtFV.match(/(?:\b(?:del?|a[nñ]o)\s+)([6-9]\d|0\d|1\d|2[0-6])\b/i)
+          || txtFV.match(/\b(?!grupo\b|rin\b|cil\w*\b)[a-záéíóúñ]{3,}\s+([6-9]\d|0\d|1\d|2[0-6])(?=\s*(?:$|[.,!?]))/i)
+        if (mA2F) {
+          const n2F = Number(mA2F[1])
+          anioFV = n2F >= 50 ? 1900 + n2F : 2000 + n2F
+          txtFV = txtFV.replace(new RegExp(`\\b(?:(?:del?|a[nñ]o)\\s+)?${mA2F[1]}\\b`, 'i'), ' ')
+        }
+      }
+      const modFV = txtFV
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/\b\d[.,]\d\s*(?:l|lts?|litros?)?\b/gi, ' ')
+        .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|disculp\w*|precio\w*|cuanto|cuesta\w*|vale\w*|sale\w*|tien\w*|hay|vend\w*|busc\w*|necesit\w*|quier\w*|cotiz\w*|filtros?|aceite|motor|para|de|del|un|una|el|la|los|las|mi|tu|su|ese|esa|carro|vehiculo|camioneta|auto|ano|modelo|marca|por\s*favor|porfa|gracias|y|tambien|es|son|seria)\b/gi, ' ')
+        .replace(/[.,!?¿¡🙌✨🚗]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+      if (modFV.length >= 2 && (anioFV || veniaDeFiltroSolo)) {
+        const ctxFV = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, ultimoTextoCliente: txtTurnoCliente }
+        const rFV = await ejecutar('buscar_filtros', {
+          tienda: ctx.tienda,
+          vehiculo_modelo: modFV,
+          ...(anioFV ? { anio: anioFV } : {}),
+        }, ctxFV).catch(() => null)
+        const msgFV = ctxFV.mensajeTotalCauchos || rFV?.mensaje_oficial
+        if (msgFV) {
+          const esPrimFV = !mensajes.some(m => m.message_type === 1)
+          return (esPrimFV && !/^Gracias por comunicarte/i.test(msgFV) ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + msgFV
+        }
+      }
+    }
   }
   // Consulta genérica de filtro (de aceite) sin indicar vehículo, año ni código (0 tokens, siempre pide marca, modelo y año)
   if (
@@ -1592,7 +1631,7 @@ async function conversar(payload, ctx, acum) {
       /\b\d{3,4}\s*amp\w*\b/i.test(txtTurnoCliente || '') ||
       /\bsin\s+(?:entregar\s+(?:la\s+|mi\s+)?)?(?:chatarra|bater[ií]a\s+vieja|la\s+vieja|usada)\b|\bno\s+(?:tengo|llevo|entrego)\s+(?:la\s+)?(?:chatarra|bater[ií]a\s+vieja|vieja)\b/i.test(txtTurnoCliente || '')
     if (
-      !estadoBaterias.marca && !estadoBaterias.amperaje && !estadoBaterias.grupo && !estadoBaterias.cambioVersionEnTurno &&
+      !estadoBaterias.marca && !estadoBaterias.marcaNoDisponiblePedida && !estadoBaterias.amperaje && !estadoBaterias.grupo && !estadoBaterias.cambioVersionEnTurno &&
       !pideEspBatEnTurno &&
       (/\b(bater[ií]as?|acumulador\w*)\b/i.test(txtTurnoCliente || '') || respAPregVehBat) &&
       !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&

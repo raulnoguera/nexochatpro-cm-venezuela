@@ -713,18 +713,20 @@ export function construirEstadoCauchos(mensajes = []) {
         const marcasLin = [...c.matchAll(/^\s*-([A-Za-z0-9ÁÉÍÓÚÑ .()/\-]+?)\s*=\s*\d/gm)]
           .map(x => limpiarEtiquetaMarcaCaucho(x[1]))
           .filter(Boolean)
+        const basesUnicasLin = new Set(marcasLin.map(m => norm(m.split(/\s+/)[0])).filter(Boolean))
 
-        if (marcasLin.length > 1) {
+        if (basesUnicasLin.size > 1) {
           estado.marcasDisponibles = [...new Set(marcasLin)]
           estado.esListaMultimarcaActiva = true
         } else {
           estado.esListaMultimarcaActiva = false
-          if (marcasLin.length === 1 && !/Monto total|Total monto/i.test(c)) {
-            estado.marcasDisponibles = [marcasLin[0]]
+          if (marcasLin.length >= 1 && !estado.marcasDisponibles.length && !/Monto total|Total monto/i.test(c)) {
+            estado.marcasDisponibles = [...new Set(marcasLin)]
           }
           const mMar = c.match(/MARCA:\s*([^\n]+)/i)
           if (mMar) estado.marca = limpiarEtiquetaMarcaCaucho(mMar[1])
           else if (marcasLin.length === 1) estado.marca = marcasLin[0]
+          else if (basesUnicasLin.size === 1) estado.marca = marcasLin[0].split(/\s+/)[0]
           const mCantB = c.match(/🛞\s*[^\n]+\((\d+)\s+unidad/i)
           if (mCantB) estado.cantidad = Number(mCantB[1])
           if (/Con factura fiscal/i.test(c)) estado.conFactura = true
