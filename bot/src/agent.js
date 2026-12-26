@@ -1891,7 +1891,7 @@ async function conversar(payload, ctx, acum) {
     return `${prefRued0}¿Qué modelo de vehículo tiene?\n¿Qué número de rin usa?`
   }
   // Cliente no sabe qué viscosidad usa su vehículo tras preguntarle o desde el primer mensaje ("¿Qué aceite lleva un Aveo?") (0 tokens)
-  if (ultimoCliente && (turnoBotPrevio.some(m => /viscosidad|mineral,\s*semi/i.test(m.content || '')) || /\b(qu[eé]\s+(?:aceite|viscosidad)\s+(?:usa|lleva|recomienda\w*)|cu[aá]l\s+(?:aceite|viscosidad)\s+(?:usa|lleva|recomienda\w*))\b/i.test(norm(ultimoCliente.content || ''))) && /\b(no\s+(?:s[eé]|conozco|recuerdo|tengo\s+idea)|ni\s+idea|desconozco|cu[aá]l\s+(?:aceite\s+|viscosidad\s+)?(?:usa|lleva|recomienda\w*)|qu[eé]\s+(?:aceite|viscosidad)\s+(?:usa|lleva|recomienda\w*))\b/i.test(norm(ultimoCliente.content || ''))) {
+  if (ultimoCliente && (turnoBotPrevio.some(m => /viscosidad|mineral,\s*semi/i.test(m.content || '')) || /\b(qu[eé]\s+(?:aceite|viscosidad)(?:\s+[oy]\s+(?:aceite|viscosidad))?\s+(?:usa|lleva|recomienda\w*)|cu[aá]l\s+(?:aceite|viscosidad)(?:\s+[oy]\s+(?:aceite|viscosidad))?\s+(?:usa|lleva|recomienda\w*))\b/i.test(norm(ultimoCliente.content || ''))) && /\b(no\s+(?:s[eé]|conozco|recuerdo|tengo\s+idea)|ni\s+idea|desconozco|cu[aá]l\s+(?:(?:aceite|viscosidad)(?:\s+[oy]\s+(?:aceite|viscosidad))?\s+)?(?:usa|lleva|recomienda\w*)|qu[eé]\s+(?:aceite|viscosidad)(?:\s+[oy]\s+(?:aceite|viscosidad))?\s+(?:usa|lleva|recomienda\w*))\b/i.test(norm(ultimoCliente.content || ''))) {
     return 'La viscosidad recomendada aparece en la tapa del aceite del motor o en el manual de su vehículo 🙌\n\nEn cuanto la verifique, me indica por favor la viscosidad, si lo busca mineral, semi sintético o sintético y de cuántos litros necesita el cambio para enviarle las opciones.'
   }
   // Flujo "con cucharilla" de aceite en 0 tokens (cuando faltan viscosidad, base o litros en consulta estándar de cambio de aceite, sin marcas ni fluidos especiales)
@@ -1986,7 +1986,10 @@ async function conversar(payload, ctx, acum) {
   if (
     ctx?.tienda && ultimoCliente &&
     !turnoBotPrevio.some(m => /🔋|bater[ií]a/i.test(m.content || '')) &&
-    turnoBotPrevio.some(m => /veh[ií]culo(?:\s+y\s+a[nñ]o)?\s+es\s+el\s+cambio\s+de\s+aceite|(?:filtro|combo)[\s\S]{0,90}marca,\s*modelo\s+y\s+a[nñ]o\s+de\s+su\s+veh[ií]culo|confirmar\s+el\s+filtro\s+incluido/i.test(m.content || '')) &&
+    (
+      turnoBotPrevio.some(m => /veh[ií]culo(?:\s+y\s+a[nñ]o)?\s+es\s+el\s+cambio\s+de\s+aceite|(?:filtro|combo)[\s\S]{0,90}marca,\s*modelo\s+y\s+a[nñ]o\s+de\s+su\s+veh[ií]culo|confirmar\s+el\s+filtro\s+incluido/i.test(m.content || '')) ||
+      (estadoAceite.activo && estadoAceite.marca && !estadoAceite.vehiculoConfirmado && /^[4-8]\s*Litros$/i.test(estadoAceite.presentacion || '') && /\b(19[6-9]\d|20[0-2]\d)\b/.test(txtTurnoCliente || ''))
+    ) &&
     !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
     !/\b(precio\w*|cu[aá]nto|bs|bol[ií]vares|divisas?|factura|iva|gal[oó]n|litros?|lts?|p[oó]nmelo|c[aá]mbial\w*|bater[ií]a|caucho|alineaci[oó]n|balanceo|direcci[oó]n|horario)\b/i.test(txtTurnoCliente || '')
   ) {
@@ -2066,7 +2069,7 @@ async function conversar(payload, ctx, acum) {
     }
   }
   // Consulta directa sobre pagar base imponible en divisas e IVA en bolívares (0 tokens: solo cuando el cliente lo pregunta expresamente)
-  if (ctx?.tienda && ultimoCliente && /\biva\b/i.test(txtTurnoCliente || '') && /\b(bol[ií]vares|bs|pago\s*m[oó]vil)\b/i.test(txtTurnoCliente || '') && /\b(divisas?|d[oó]lares?|efectivo|zelle|binance|base(?:\s+imponible)?|puedo|se\s+puede|aceptan|reciben)\b/i.test(txtTurnoCliente || '')) {
+  if (ctx?.tienda && ultimoCliente && /\biva\b/i.test(txtTurnoCliente || '') && /\b(bol[ií]vares|bs|pago\s*m[oó]vil|transferencia|punto)\b/i.test(txtTurnoCliente || '') && /\b(divisas?|d[oó]lares?|efectivo|zelle|binance|base(?:\s+imponible)?|puedo|se\s+puede|aceptan|reciben)\b/i.test(txtTurnoCliente || '')) {
     return 'Sí, puede cancelar la base imponible en divisas (efectivo, Zelle o Binance) y pagar el 16% del IVA en bolívares a la tasa oficial dólar BCV del día 🙌'
   }
   // Pregunta directa sobre qué incluye el combo de cambio de aceite (0 tokens)
@@ -2150,7 +2153,11 @@ async function conversar(payload, ctx, acum) {
   const cambioMarcaConComboArmado = estadoAceite.cambioMarcaEnTurno && (estadoAceite.vehiculoConfirmado || Boolean(estadoAceite.filtroMarca) || estadoAceite.conFactura)
   if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && !preguntaSoloPoliticaIva && (cambioMarcaConComboArmado || /\b(total|precio\w*|cu[aá]nto|bs|bol[ií]vares|divisas?|d[oó]lares?|zelle|binance|con\s+factura|factura\s+fiscal|sin\s+factura|nota\s+de\s+entrega|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(txtTurnoCliente || '')) && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(inicial|cuotas?|nivel\s*\d|nivel\s*(?:uno|dos|tres|cuatro|cinco|seis)|financiamiento|apartado|tarjeta)\b/i.test(txtTurnoCliente || '')) {
     const respEstado = await calcTotalComboAceite()
-    if (respEstado) return respEstado
+    if (respEstado) {
+      return /^[4-8]\s*Litros$/i.test(estadoAceite.presentacion || '')
+        ? await adjuntarFiltroOVehiculo(respEstado)
+        : respEstado
+    }
   }
   // Respuesta cordial cuando el cliente escribe algo sin especificar el producto/servicio (ej. respuesta a estado de WhatsApp: "Envíame la lista de precio porfa", "Tienes ese modelo disponible?")
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
@@ -2222,7 +2229,8 @@ async function conversar(payload, ctx, acum) {
       continue
     }
     contents.push({ role: 'model', parts })      // se devuelve tal cual (Gemini 3 exige conservar sus firmas de razonamiento)
-    if (!llamadas.length && DICE_CITA.test(texto) && !ctx?.citaOk && !citas().some(c => c.conversacion === ctx?.conversationId)) {
+    const hablaCitaReal = /\b(cita|agend\w*)\b/i.test(texto) || mensajes.some(m => m.message_type === 0 && /\b(citas?|agend\w*)\b/i.test(m.content || ''))
+    if (!llamadas.length && DICE_CITA.test(texto) && hablaCitaReal && !ctx?.citaOk && !citas().some(c => c.conversacion === ctx?.conversationId)) {
       if (!corregido) {          // dijo que agendó sin llamar a la herramienta: se le exige llamarla (o pedir el dato que falta) antes de responder
         corregido = true
         contents.push({ role: 'user', parts: [{ text: '[Sistema] No llamaste a agendar_cita en esta respuesta, así que la cita NO existe. Si ya tienes nombre, servicio, fecha y hora válidos, llama ahora a agendar_cita; si falta algún dato, pídelo. No afirmes que quedó agendada hasta que la herramienta devuelva ok.' }] })
