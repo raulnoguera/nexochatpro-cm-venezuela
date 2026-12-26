@@ -923,6 +923,27 @@ function resolverVersionPendiente(texto, versiones = []) {
   return null
 }
 
+const MARCAS_BATERIAS_MERCADO = [
+  ...MARCAS_BATERIAS_CONOCIDAS,
+  'ACDelco', 'Interstate', 'DieHard', 'Willard', 'Optima',
+  'Titán', 'Bosch', 'Varta', 'Exide', 'Deka', 'MAC', 'LTH',
+]
+
+function detectarMarcaBateriaAusente(texto, opcionesDisponibles = []) {
+  if (!texto || !opcionesDisponibles?.length) return null
+  if (/\b(garant[ií]a|reclam\w*|compr[eé]|da[nñ]\w*|fall\w*)\b/i.test(texto)) return null
+  const n = norm(texto)
+  const disp = new Set(opcionesDisponibles.flatMap(o => [norm(o.marca), norm(o.etiqueta)]).filter(Boolean))
+  for (const mk of MARCAS_BATERIAS_MERCADO) {
+    const nMk = norm(mk)
+    if (new RegExp(`\\b${nMk.replace(/\s+/g, '\\s*')}\\b`).test(n)) {
+      const esta = [...disp].some(d => d === nMk || d.includes(nMk) || nMk.includes(d))
+      if (!esta) return mk
+    }
+  }
+  return null
+}
+
 export function construirEstadoBaterias(mensajes = []) {
   const estado = {
     activo: false,
@@ -950,6 +971,7 @@ export function construirEstadoBaterias(mensajes = []) {
     cambioChatarraEnTurno: false,
     cambioGrupoEnTurno: false,
     esListaMultimarcaActiva: false,
+    marcaNoDisponiblePedida: null,
   }
 
   const resetTurnFlags = () => {
@@ -960,6 +982,7 @@ export function construirEstadoBaterias(mensajes = []) {
     estado.cambioFacturaEnTurno = false
     estado.cambioChatarraEnTurno = false
     estado.cambioGrupoEnTurno = false
+    estado.marcaNoDisponiblePedida = null
   }
 
   const resetSeleccion = () => {
@@ -1215,8 +1238,11 @@ export function construirEstadoBaterias(mensajes = []) {
         estado.cambioAmperajeEnTurno = true
       }
 
-      const mBatCli = detectarMarcaBateriaEnTexto(c, estado.opcionesDisponibles)
-      if (mBatCli) {
+      const ausenteBat = estado.opcionesDisponibles.length > 0 ? detectarMarcaBateriaAusente(c, estado.opcionesDisponibles) : null
+      const mBatCli = ausenteBat ? null : detectarMarcaBateriaEnTexto(c, estado.opcionesDisponibles)
+      if (ausenteBat) {
+        estado.marcaNoDisponiblePedida = ausenteBat
+      } else if (mBatCli) {
         if (estado.marca && norm(estado.marca) !== norm(mBatCli) && !mAmpCli) estado.amperaje = null
         estado.marca = mBatCli
         estado.cambioMarcaEnTurno = true
@@ -1233,8 +1259,14 @@ export function construirEstadoBaterias(mensajes = []) {
  * y recargo opcional cuando el cliente indica que NO tiene/entrega la chatarra).
  */
 export async function cotizarDesdeEstadoBaterias(estado, ctx, { tiendas, tasaPara, ejecutar } = {}) {
-  if (!estado?.activo || (!estado.vehiculoModelo && !estado.grupo) || (!estado.marca && !estado.amperaje) || !ejecutar || !ctx?.tienda) {
+  if (!estado?.activo || (!estado.vehiculoModelo && !estado.grupo) || (!estado.marca && !estado.amperaje && !estado.marcaNoDisponiblePedida) || !ejecutar || !ctx?.tienda) {
     return null
+  }
+
+  if (estado.marcaNoDisponiblePedida) {
+    const marcasDisp = [...new Set((estado.opcionesDisponibles || []).map(o => o.marca).filter(Boolean))]
+    const listaTxt = marcasDisp.length ? `\n\nLas marcas disponibles para su vehículo son: ${marcasDisp.join(', ')}.` : ''
+    return `Por los momentos no contamos con batería marca ${estado.marcaNoDisponiblePedida} disponible para su vehículo 🔋${listaTxt}\n\n¿Cuál de las opciones disponibles desea cotizar? 🙌`
   }
 
   const pidioPrecioExplicito = Boolean(

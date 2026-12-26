@@ -1264,6 +1264,18 @@ async function conversar(payload, ctx, acum) {
     const prefFilNo = esPrimeroFilNo ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
     return `${prefFilNo}Únicamente vendemos filtros de aceite para motor; no trabajamos con filtros de aire, gasolina ni de cabina 🙌`
   }
+  // Consulta genérica de filtro (de aceite) sin indicar vehículo, año ni código (0 tokens, siempre pide marca, modelo y año)
+  if (
+    ultimoCliente &&
+    !ctx?.enComboAceite &&
+    /\bfiltros?\b/i.test(txtTurnoCliente || '') &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    /^\s*(?:(?:hola|buenas|buenos|d[ií]as|tardes|noches|amigo|disculp\w*|precio\w*|cu[aá]nto|cuesta\w*|vale\w*|sale\w*|tienen|tiene|hay|venden|busco|necesito|quiero|cotiz\w*|de|del|un|una|el|la|los|las|filtros?|aceite|motor|para|carro|veh[ií]culo|por\s*favor|porfa|gracias)[,.\s!?¿¡🙌✨]*)+\s*$/i.test(txtTurnoCliente || '')
+  ) {
+    const esPrimeroFilGen = !mensajes.some(m => m.message_type === 1)
+    const prefFilGen = esPrimeroFilGen ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+    return `${prefFilGen}Para verificar la disponibilidad del filtro de aceite para su vehículo, ¿me indica por favor la marca, modelo y año de su vehículo? 🚗`
+  }
   // Diferencia entre aceite "(galón)" y presentación normal por litro (0 tokens — se evalúa antes de selección de marca de combo)
   if (ultimoCliente && /\b(diferencia|es\s+lo\s+mismo|cambia)\b/i.test(norm(ultimoCliente.content || '')) && /\bgalon\b/i.test(norm(ultimoCliente.content || '')) && (/\b(aceite|valvoline|shell|inca|dauer|wolf|sky|fc|litro|botella)\b/i.test(norm(ultimoCliente.content || '')) || mensajes.some(m => m.message_type === 1 && /🛢️|aceite/i.test(m.content || '')))) {
     return 'Es exactamente el mismo aceite y la misma marca; la única diferencia es la presentación del envase: el de (galón) viene en envase de galón y el otro en botellas individuales por litro 🙌'
@@ -1598,8 +1610,8 @@ async function conversar(payload, ctx, acum) {
       }
       if (ctxVerBat.mensajeTotalCauchos) return ctxVerBat.mensajeTotalCauchos
     }
-    const mutacionBat = estadoBaterias.cambioMarcaEnTurno || estadoBaterias.cambioAmperajeEnTurno || estadoBaterias.cambioMonedaEnTurno || estadoBaterias.cambioFacturaEnTurno || estadoBaterias.cambioChatarraEnTurno
-    if (mutacionBat && (estadoBaterias.vehiculoModelo || estadoBaterias.grupo) && (estadoBaterias.marca || estadoBaterias.amperaje)) {
+    const mutacionBat = Boolean(estadoBaterias.marcaNoDisponiblePedida) || estadoBaterias.cambioMarcaEnTurno || estadoBaterias.cambioAmperajeEnTurno || estadoBaterias.cambioMonedaEnTurno || estadoBaterias.cambioFacturaEnTurno || estadoBaterias.cambioChatarraEnTurno
+    if (mutacionBat && (estadoBaterias.vehiculoModelo || estadoBaterias.grupo) && (estadoBaterias.marca || estadoBaterias.amperaje || estadoBaterias.marcaNoDisponiblePedida)) {
       const respEstBat = await cotizarDesdeEstadoBaterias(estadoBaterias, ctx, { tiendas, tasaPara, ejecutar })
       if (respEstBat) return respEstBat
     }
