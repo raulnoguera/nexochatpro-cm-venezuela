@@ -934,7 +934,8 @@ async function conversar(payload, ctx, acum) {
       if (ctx) ctx.adjuntoDespues = path.resolve('assets/garantias', esMaster ? 'master-garantia-cauchos.jpg' : 'cm-garantia-cauchos.jpg')
       return 'Para reclamos por garantía de cauchos debe acercarse a la tienda con el comprobante de compra (Nota de entrega o Factura fiscal)\n\nHORARIO:\nLunes a Viernes\n9:00 am - 3:00 pm'
     }
-    const esReclamoGarBat = sinPrecioNiMed && ((esIntencionGar && mencionaBat) || (pidioRubroGar && mencionaBat) || (mencionaBat && /\b(no\s+(?:funciona|sirve|carga|prende|enciende)|da[nñ]\w*|fall\w*|reclam\w*)\b/i.test(txtGar)))
+    const nGar = norm(txtGar)
+    const esReclamoGarBat = sinPrecioNiMed && ((esIntencionGar && mencionaBat) || (pidioRubroGar && mencionaBat) || (mencionaBat && /\b(no\s+(?:funciona|sirve|carga|prende|enciende)|dan\w*|fall\w*|reclam\w*|mal\s+estado|descarg\w*)\b/.test(nGar)))
     const marcaTiendaBat = /\b(marussi(?:\s+(?:advance|plus|edition|limit))*|moura|pgt(?:\s+edition)?|energon)\b/i.test(txtGar)
     if ((esReclamoGarBat || pidioMarcaGarBat) && marcaTiendaBat) {
       const esMaster = /master/i.test(ctx?.marca || '')
@@ -1272,7 +1273,7 @@ async function conversar(payload, ctx, acum) {
       (!yaTieneMedidaActiva || pideOtraMedida) &&
       !PALABRAS_ELECCION_O_SERVICIO.test(nCau) &&
       !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|iva|factur\w*|fiscal|descuent\w*|rebaj\w*|negoci\w*|apart\w*|reserv\w*|citas?|agend\w*|horari\w*|direcci\w*|ubicaci\w*|divisas?|dolares?|zelle|binance|bolivares?|bs|cashea|bornes?|buji\w*|tuerc\w*|esparrag\w*|garanti\w*|reclam\w*|compre|dano|falla|oferta|vigencia|mantener|manana)\b/.test(nCau) &&
-      !/\b([1-9]\d?\s*(?:cauchos?|unidades?|llantas?)|solo\s+un\w*|un[oa]\s+sol[oa]|(?:un|el|ese|este)\s+par|dos\s+cauchos|cuatro\s+cauchos)\b/.test(nCau) &&
+      (!yaTieneMedidaActiva || !/\b([1-9]\d?\s*(?:cauchos?|unidades?|llantas?)|solo\s+un\w*|un[oa]\s+sol[oa]|(?:un|el|ese|este)\s+par|dos\s+cauchos|cuatro\s+cauchos)\b/.test(nCau)) &&
       (noSabeMedida || /\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(nCau) || ((/^\s*(?:es\s+|de\s+|para\s+)?(?:rings?|rin)\s*\d{2}\b/i.test(tCau) || /^\s*(?:1[2-9]|2[0-2])\s*$/.test(tCau)) && yaPidioMedida))
     if (pideCauSinMedida) {
       const esPrimero = !mensajes.some(m => m.message_type === 1)
@@ -1798,7 +1799,7 @@ async function conversar(payload, ctx, acum) {
     !/\b(cauch\w*|llant\w*|bateri\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|caja|sincr[oó]nic\w*|autom[aá]tic\w*|hidr[aá]ulic\w*|transmisi[oó]n|atf|dexron|mercon|valvulina|75w|80w|85w|90w|140\b|[24]t\b|[24]\s*tiempos|motos?|sae\b|monogrado|\b(?:40|50)\b(?!\s*litros)|\boctanaje|refrigerant\w*|coolant|frenos?|dot\s*[34]|limpia\s*motor|aditiv\w*|paila|gal[oó]n|litro\s+suelto|por\s+litro|un\s+litro|cup[oó]n\w*|mano\s+de\s+obra|mi\s+(?:propio\s+)?aceite|llevo\s+(?:el\s+|mi\s+)?aceite|incluye\w*|diferencia|factura|iva|correo|zelle|binance|pdf|empresa|no\s+s[eé]|ni\s+idea|desconozco|recomienda\w*|usa\b|lleva\b)\b/i.test(txtTurnoCliente || '')
   ) {
     const enHiloProtocoloAc = turnoBotPrevio.some(m => /combos promocionales para cambio de aceite|¿Qué viscosidad necesita|¿Lo necesita (?:mineral|semi)|¿De cuántos litros necesita el cambio/i.test(m.content || ''))
-    const iniciaAceiteGen = /\b(cambio\s+de\s+aceite|combos?\s+de\s+aceite|(?:precio\w*|cu[aá]nto|tienen|hay|busco|necesito|quiero)\s+(?:de\s+|un\s+|el\s+)?(?:cambio\s+de\s+)?aceites?)\b/i.test(txtTurnoCliente || '')
+    const iniciaAceiteGen = /\b(cambio\s+de\s+aceite|combos?\s+(?:de\s+)?(?:[4-8]\s*(?:litros?|lts?)\s+)?(?:de\s+)?aceites?|(?:precio\w*|cu[aá]nto|tienen|hay|busco|necesito|quiero)\s+(?:de\s+|un\s+|el\s+)?(?:cambio\s+de\s+)?(?:[4-8]\s*(?:litros?|lts?)\s+de\s+)?aceites?)\b/i.test(txtTurnoCliente || '')
     const vp = ctx.aceiteParcial?.viscosidad, bp = ctx.aceiteParcial?.base, pp = ctx.aceiteParcial?.presentacion
     const viscMultigrado = !vp || /^\d{1,2}W-\d{2}$/i.test(vp)
     if ((enHiloProtocoloAc || iniciaAceiteGen || /^\s*\d{1,2}\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)?(?:20|30|40|50|60)\s*[.!?🙌✨]*$/i.test(txtTurnoCliente || '')) && viscMultigrado && !(vp && bp && pp)) {
@@ -1978,10 +1979,10 @@ async function conversar(payload, ctx, acum) {
   ) {
     return 'Los precios publicados no incluyen IVA. Entregamos nota de entrega; si desea factura fiscal, debe cancelar el IVA correspondiente (16%) 🙌'
   }
-  // Cliente dice "Con factura" / "Con factura fiscal" tras recibir una lista multimarca sin haber elegido marca aún (0 tokens, conciso: no menciona pago mixto divisas+Bs ni enlace inexistente)
+  // Cliente dice "Con factura" / "Con factura fiscal [cuánto queda]" tras recibir una lista multimarca sin haber elegido marca aún (0 tokens, conciso)
   if (
     ctx?.tienda && ultimoCliente &&
-    /^\s*(?:quiero\s+|necesito\s+|ser[ií]a\s+|dame\s+|y\s+)?(?:con\s+factura(?:\s+fiscal)?|factura\s+fiscal|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva)\s*(?:por\s*favor|porfa)?[.!?🙌✨\s]*$/i.test(txtTurnoCliente || '') &&
+    /^\s*¿?\s*(?:(?:quiero|necesito|ser[ií]a|dame|y|cu[aá]nto\s+(?:queda|ser[ií]a|sale|es))\s+)?(?:con\s+factura(?:\s+fiscal)?|factura\s+fiscal|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva)(?:\s+(?:cu[aá]nto\s+(?:queda|ser[ií]a|sale|es)|por\s*favor|porfa))?\s*[.!?🙌✨\s]*$/i.test(txtTurnoCliente || '') &&
     ((estadoAceite.activo && !estadoAceite.marca) || (estadoCauchos.activo && !estadoCauchos.marca) || (estadoBaterias.activo && !estadoBaterias.marca))
   ) {
     return 'Los precios publicados no incluyen IVA. Entregamos nota de entrega; si desea factura fiscal, debe cancelar el IVA correspondiente (16%).\n\n¿Cuál marca le interesa para cotizarle con factura fiscal? 🙌'
