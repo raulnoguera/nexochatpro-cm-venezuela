@@ -1704,7 +1704,10 @@ export async function ejecutar(nombre, input, ctx) {
       }
       if (!filas.length) {
         const msgSinComp = 'Para ese vehículo y año no contamos con el registro exacto en nuestra tabla de compatibilidad 🔋\n\nPor favor, indíqueme el grupo o código que aparece en la etiqueta de su batería actual (ejemplo: Grupo 24, 34, 42) para verificar disponibilidad 🙌'
-        if (ctx && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'baterias')) ctx.mensajeTotalCauchos = msgSinComp
+        if (ctx) {
+          if (!tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'baterias')) ctx.mensajeTotalCauchos = msgSinComp
+          else (ctx.avisosExtra ||= []).push(msgSinComp)
+        }
         return { tienda: nombreTienda(tienda), sin_datos_compatibilidad: true, mensaje_oficial: msgSinComp, instruccion: 'Ese vehículo/año no aparece en la tabla de compatibilidad. No adivines el grupo ni ofrezcas asesor de entrada: pídele amablemente al cliente el grupo o código que aparece en la etiqueta de su batería actual.' }
       }
       const yaPreguntoVersion = Array.isArray(ctx?.mensajesBot) && ctx.mensajesBot.some(m => /tenemos estas versiones:/i.test(m))
@@ -1735,7 +1738,10 @@ export async function ejecutar(nombre, input, ctx) {
       }
       if (modelosUnicos.length > 1) {
         const pregVer = `Para ese vehículo${anioBat ? ' del año ' + anioBat : ''} tenemos estas versiones: ${modelosUnicos.join(', ')}. ¿Cuál versión específica tiene para confirmarle la batería exacta? 🔋`
-        if (ctx && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'baterias')) ctx.mensajeTotalCauchos = pregVer
+        if (ctx) {
+          if (!tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'baterias')) ctx.mensajeTotalCauchos = pregVer
+          else (ctx.avisosExtra ||= []).push(pregVer)
+        }
         return {
           tienda: nombreTienda(tienda),
           falta_version_vehiculo: true,

@@ -745,6 +745,7 @@ async function conversar(payload, ctx, acum) {
     ctx.listasCauchos = []
     ctx.mensajeServicioOficial = null
     ctx.mensajeTotalCauchos = null
+    ctx.avisosExtra = []
     ctx.mensajeOtros = null
     ctx.llamoServiciosEnTurno = false
     ctx.llamoBusquedaEnTurno = false
@@ -820,14 +821,15 @@ async function conversar(payload, ctx, acum) {
   if (ctx?.tienda === 'maracay' && ultimoCliente) {
     const esMaster = /master/i.test(ctx.marca || '')
     const txtM = String(ultimoCliente.content || '').trim()
-    if (/^\s*(?:quiero\s+(?:el\s+|mi\s+|un\s+)?)?cup[oó]n(?:\s+de)?\s+servicios?\s*[.!?🙌✨]*$/i.test(txtM)) {
+    const esPregPoliticaCupon = /\b(incluye\w*|cubre\w*|aplica\w*|condicion\w*|validez|vence|dura|mano\s+de\s+obra|alineaci[oó]n)\b/i.test(txtM)
+    if (!esPregPoliticaCupon && /^\s*¿?\s*(?:(?:hola|buenas|y|tambi[eé]n|por\s*favor|porfa|amigo)[,\s]+)*(?:(?:quiero|dame|p[aá]same|env[ií]ame|m[aá]ndame|me\s+(?:das|pasas|env[ií]as|mandas|regalas)|tienen|tienes)\s+)?(?:(?:el|mi|un)\s+)?cup[oó]n(?:\s+de)?\s+servicios?\s*(?:por\s*favor|porfa|gracias)?[.!?🙌✨\s]*$/i.test(txtM)) {
       ctx.adjunto = path.resolve('assets/cupones', esMaster ? 'master-cupon-servicio.jpg' : 'cm-cupon-servicio.jpg')
       const sp = '\n\u200B\n'
       return esMaster
         ? `🛞 EN MASTER CAUCHOS 🛞\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón:${sp}20% DE DESCUENTO EN SERVICIOS 🔥🔥🔥${sp}🛑 Válido por 60 días 🛑${sp}¡Síguenos en Instagram!\n@MASTERCAUCHOS\n👉 https://goo.su/aU2Yj`
         : `🛞 C⚡M MARACAY 🏁${sp}Queremos cuidar de tu vehículo. Por eso, te damos un cupón para:${sp}20% DE DESCUENTO EN SERVICIOS ✨${sp}🛑 Válido por 60 días 🛑${sp}¡Síguenos en Instagram!\n@CMMARACAY\n👉 https://goo.su/1KUAK3`
     }
-    if (/^\s*(?:quiero\s+(?:el\s+|mi\s+|un\s+)?)?cup[oó]n(?:\s+(?:de\s+)?(?:cambio\s+de\s+)?aceite)?\s*[.!?🙌✨]*$/i.test(txtM)) {
+    if (!esPregPoliticaCupon && /^\s*¿?\s*(?:(?:hola|buenas|y|tambi[eé]n|por\s*favor|porfa|amigo)[,\s]+)*(?:(?:quiero|dame|p[aá]same|env[ií]ame|m[aá]ndame|me\s+(?:das|pasas|env[ií]as|mandas|regalas)|tienen|tienes)\s+)?(?:(?:el|mi|un)\s+)?cup[oó]n(?:\s+(?:de\s+)?(?:cambio\s+de\s+)?aceite)?\s*(?:por\s*favor|porfa|gracias)?[.!?🙌✨\s]*$/i.test(txtM)) {
       ctx.adjunto = path.resolve('assets/cupones', esMaster ? 'master-cupon-aceite.jpg' : 'cm-cupon-aceite.jpg')
       const sp = '\n\u200B\n'
       return esMaster
@@ -1889,8 +1891,8 @@ async function conversar(payload, ctx, acum) {
       ? 'Sí contamos con Cashea ✨ Nivel 1 desde 60% de inicial, Nivel 2 desde 50% y Niveles 3 al 6 desde 40% (el resto en 3 cuotas). Disponible únicamente de forma presencial en la tienda y debe comprar el titular de la cuenta con su cédula laminada.'
       : 'En esta sede no contamos con Cashea ni otro método de financiamiento; en nuestra tienda aliada Master Cauchos sí hay disponible Cashea, puede comunicarse con ellos para comparar precios ✨\n\nhttps://wa.me/584144885724'
   }
-  // Cambio de filtro posterior ("Mejor con filtro FC" / "Mejor ponle filtro FC" tras CON FILTRO MILLARD, o viceversa) (0 tokens)
-  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && estadoAceite.vehiculoConfirmado && (estadoAceite.cambioFiltroEnTurno || /\b(?:filtro|con|marca|cambia\w*|mejor)\s+(millard|wix|fc|marussi|vega|qualid|xyaisin|keystone|a1)\b/i.test(txtTurnoCliente || '')) && turnoBotPrevio.some(m => /CON FILTRO\s+|combo con filtro\s+/i.test(m.content || ''))) {
+  // Elección o cambio de filtro posterior ("Con filtro Millard" / "Mejor con filtro FC") sobre combo con vehículo ya confirmado (0 tokens)
+  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && estadoAceite.vehiculoConfirmado && (estadoAceite.cambioFiltroEnTurno || /\b(?:filtro|con|marca|cambia\w*|mejor)\s+(millard|wix|fc|marussi|vega|qualid|xyaisin|keystone|a1)\b/i.test(txtTurnoCliente || ''))) {
     const respCambioFil = await calcTotalComboAceite()
     if (respCambioFil) return respCambioFil
   }
@@ -2056,6 +2058,14 @@ async function conversar(payload, ctx, acum) {
           if (!enDivisas) guardarUltimasListas(ctx.conversationId, nuevas)
           let outListas = formatearListasCauchos(nuevas, enDivisas, payload)
           if (avisosSinMed.length) outListas += `\n\n${avisosSinMed.join('\n\n')}`
+          if (ctx?.mensajeTotalCauchos && !outListas.includes(ctx.mensajeTotalCauchos.slice(0, 40))) {
+            outListas += `\n---\n${ctx.mensajeTotalCauchos}`
+          }
+          if (Array.isArray(ctx?.avisosExtra) && ctx.avisosExtra.length) {
+            for (const av of ctx.avisosExtra) {
+              if (av && !outListas.includes(av.slice(0, 40))) outListas += `\n---\n${av}`
+            }
+          }
           const pideTambienAlineacion = /\b(alinea\w*|alienaci[oó]n)\b/i.test(ctx?.ultimoTextoCliente || '') && !/alineaci[oó]n/i.test(outListas)
           if (pideTambienAlineacion) {
             outListas += `\n---\n${ctx?.mensajeTotalCauchos && /alineaci[oó]n/i.test(ctx.mensajeTotalCauchos) ? ctx.mensajeTotalCauchos : 'Con gusto también le cotizamos el servicio de alineación: ¿para qué vehículo y año sería? ✨'}`
@@ -2108,6 +2118,11 @@ async function conversar(payload, ctx, acum) {
           ? 'La compra de los cauchos no incluye alineación; ese servicio tiene un costo adicional:\n\n'
           : ''
         return `${prefAlin}${ctx.mensajeServicioOficial}`
+      }
+      if (!corregido && /^\s*(?:Entiendo que el cliente|El cliente (?:pregunt[oó]|pidi[oó]|escribi[oó]|quiere|solicita|no ha)|Para continuar la conversaci[oó]n|Voy a responder|Debo responder|El usuario )/i.test(texto)) {
+        corregido = true
+        contents.push({ role: 'user', parts: [{ text: '[Sistema] BLOQUEADO: escribiste tu razonamiento interno hablando del cliente en tercera persona. Responde DIRECTAMENTE al cliente en segunda persona, de forma natural, breve y amable.' }] })
+        continue
       }
       let textoFinal = ctx?.enlace ? sinMarkdown(texto).replace(/^.*https?:\/\/\S*catalogo\.html\S*.*$/gm, '') : sinMarkdown(texto)
       textoFinal = textoFinal.replace(/¿(Perfecto|Excelente|Genial|Claro|Listo)!/gi, '¡$1!')
