@@ -572,8 +572,8 @@ async function recuperarListaDivisas(mensajes, ctx) {
 }
 
 const PROTOCOLO_ACEITE = 'Tenemos combos promocionales para cambio de aceite de 4, 5, 6, 7 y 8 litros + Filtro 🔥\n\n¿Qué viscosidad necesita?\n¿Sintético, Semi sintético o mineral?\n\n¿De cuantos litros necesita el cambio de aceite?'
-const DICE_LISTA_SIN_TOOL = /(?:🛞|🔋|🛢|🚲|🛴)|\[Aqu[ií]\s+ir[ií]a\b|\bmensaje_lista_(?:bs|divisas)\b|(?:^|\n)\s*-[A-Za-zÁÉÍÓÚÑa-z0-9 ()./-]{2,35}=\s*\d+(?:\s*\n\s*-[A-Za-zÁÉÍÓÚÑa-z0-9 ()./-]{2,35}=\s*\d+){2,}/mu
-const LISTA_MULTILINEA = /(?:^|\n)\s*(?:-[A-Za-zÁÉÍÓÚÑa-z0-9 ()./-]{2,35}=\s*\d+|🔋\s*\d{3,4}\s*AMP)/mu
+const DICE_LISTA_SIN_TOOL = /(?:🛞|🔋|🛢|🚲|🛴)|\[Aqu[ií]\s+ir[ií]a\b|\bmensaje_lista_(?:bs|divisas)\b|(?:^|\n)\s*-[A-Za-zÁÉÍÓÚÑáéíóúñü0-9 ()./-]{2,45}=\s*\d+(?:\s*\n\s*-[A-Za-zÁÉÍÓÚÑáéíóúñü0-9 ()./-]{2,45}=\s*\d+){2,}/mu
+const LISTA_MULTILINEA = /(?:^|\n)\s*(?:-[A-Za-zÁÉÍÓÚÑáéíóúñü0-9 ()./-]{2,45}=\s*\d+|🔋\s*\d{3,4}\s*AMP)/mu
 const sinMarkdown = s => String(s || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,4}\s+/gm, '')
 
 const SOLO_CANTIDAD_CAUCHOS = /^(?:(?:hola|buenas|amigo|ok|perfecto|fino|dale|bueno)[,\s]+)*(?:necesito|quiero|busco|ser[ií]an|son|dame|llevo|me llevo|para)?\s*([1-9]\d?|(?:un|el|ese|este)\s+par|(?:un|el|ese|este)\s+juego(?:\s+completo)?|juego\s+completo|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho)\s*(?:de\s+)?(?:cauchos?|unidades?|llantas?)?[.!?\s]*$/i
@@ -1129,7 +1129,7 @@ async function conversar(payload, ctx, acum) {
     !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '') &&
     !/\b(cauch\w*|llant\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|duncan|servicentros|binance|zelle|transferencia)\b/i.test(ultimoCliente.content || '') &&
     (
-      /^\s*¿?\s*(?:(?:hola|buenas|disculpa|por\s*favor|porfa)[,\s]+)*(?:cu[aá]l es (?:el|su) (?:enlace|link|p[aá]gina(?:\s+web)?|sitio\s+web|cat[aá]logo(?:\s+web|\s+online)?)|p[aá]sa(?:me)? (?:el|su) (?:enlace|link|cat[aá]logo(?:\s+web|\s+online)?)|env[ií]a(?:me)? (?:el|su) (?:enlace|link|cat[aá]logo(?:\s+web|\s+online)?)|no (?:veo|tengo|me sali[oó]|abri[oó]) el (?:enlace|link)|(?:me )?(?:das|pasas|mandas|regalas|compartes) (?:el|su) (?:enlace|link|p[aá]gina(?:\s+web)?|cat[aá]logo(?:\s+web|\s+online)?)|(?:el\s+)?(?:enlace|link) (?:de|del) (?:la\s+|su\s+)?(?:p[aá]gina|web|tienda|cat[aá]logo)|tienen (?:p[aá]gina(?:\s+web)?|sitio\s+web|cat[aá]logo\s+(?:web|online|digital)))(?:\s+(?:de|para)\s+[^?!.\n]{2,45})?(?:\s+por\s*favor|\s+porfa|\s+gracias)?\s*\??[.!\s]*$/i.test(ultimoCliente.content || '')
+      /^\s*¿?\s*(?:(?:hola|buenas|disculpa|por\s*favor|porfa)[,\s]+)*(?:cu[aá]l es (?:el|su) (?:enlace|link|p[aá]gina(?:\s+web)?|sitio\s+web|cat[aá]logo(?:\s+web|\s+online)?)|p[aá]sa(?:me)? (?:el|su) (?:enlace|link|cat[aá]logo(?:\s+web|\s+online)?)|env[ií]a(?:me)? (?:el|su) (?:enlace|link|cat[aá]logo(?:\s+web|\s+online)?)|no (?:veo|tengo|me sali[oó]|abri[oó]) el (?:enlace|link)|(?:me )?(?:das|pasas|mandas|regalas|compartes) (?:el|su) (?:enlace|link|p[aá]gina(?:\s+web)?|cat[aá]logo(?:\s+web|\s+online)?)|(?:el\s+)?(?:enlace|link) (?:de|del) (?:la\s+|su\s+)?(?:p[aá]gina|web|tienda|cat[aá]logo)|tienen (?:p[aá]gina(?:\s+web)?|sitio\s+web|cat[aá]logo\s+(?:web|online|digital)))(?:\s+(?:de|del|para)\s+[^?!.\n]{2,45})?(?:\s+por\s*favor|\s+porfa|\s+gracias)?\s*\??[.!\s]*$/i.test(ultimoCliente.content || '')
     )
   ) {
     const ultUrl = [...mensajes].reverse().filter(m => m.message_type === 1).map(m => m.content?.match(/https?:\/\/\S*catalogo\.html\S*/)?.[0]).find(Boolean)
@@ -1175,7 +1175,7 @@ async function conversar(payload, ctx, acum) {
   }
   // En Master Cauchos, consulta directa de bicicletas (con o sin rin, ej. "Precio bicicletas rin 12", "Busco bicicleta para adulto", "No sé el rin, envíame opciones") -> buscar_bicicletas en 0 tokens
   if (ctx?.tienda === 'maracay' && /master/i.test(ctx?.marca || '') && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
-    const tBiciM = ultimoCliente.content || '', nBiciM = norm(tBiciM)
+    const tBiciM = ultimoCliente.content || '', nBiciM = norm(tBiciM.replace(/\bmaster\s+cauchos?\b/gi, ''))
     const mRinBici = tBiciM.match(/\b(?:rings?|rin)\s*(12|14|16|18|20|22|24|26|27|28|29)\b/i)
     const pregRinBici = turnoBotPrevio.some(m => /¿Qué rin desea para la bicicleta\?/i.test(m.content || ''))
     const enHiloBici = turnoBotPrevio.some(m => /🚲|biciclet/i.test(m.content || ''))
@@ -1199,7 +1199,7 @@ async function conversar(payload, ctx, acum) {
   }
   // En Master Cauchos (donde también venden bicicletas por rin), si solo dicen "Precio rin 16" sin aclarar si es bicicleta o caucho, preguntar primero (0 tokens)
   if (ctx?.tienda === 'maracay' && /master/i.test(ctx?.marca || '') && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
-    const tRin = ultimoCliente.content || '', nRin = norm(tRin)
+    const tRin = ultimoCliente.content || '', nRin = norm(tRin.replace(/\bmaster\s+cauchos?\b/gi, ''))
     const mRinSuelto = tRin.match(/\b(?:rings?|rin)\s*(12|14|16|18|20|22|24|26|29)\b/i)
     const aclaraRubro = /\b(cauch\w*|llant\w*|neumatic\w*|vehicul\w*|carro\w*|camion\w*|camionet\w*|biciclet\w*|bicis?|nin[oa]s?|infantil\w*|pequen[oa]s?|montur\w*|balance\w*|rotaci\w*)\b/.test(nRin)
     const histRubro = turnoBotPrevio.some(m => /🚲|bicicleta|caucho para veh[ií]culo|medida exacta de cauchos/i.test(m.content || ''))
@@ -2026,7 +2026,7 @@ async function conversar(payload, ctx, acum) {
   }
   if (ctx?.tienda && ultimoCliente && turnoBotPrevio.some(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible|marcas de filtro disponibles para su modelo/i.test(m.content || ''))) {
     const msgFil = turnoBotPrevio.find(m => /disponemos del aceite y del filtro para su|filtro de aceite disponible|marcas de filtro disponibles para su modelo/i.test(m.content || ''))
-    const marcasFil = [...String(msgFil?.content || '').matchAll(/^\s*-\s*([A-Za-zÁÉÍÓÚÑ][A-Za-z0-9ÁÉÍÓÚÑ .\-]*)$/gm)].map(m => m[1].trim()).filter(Boolean)
+    const marcasFil = [...String(msgFil?.content || '').matchAll(/^\s*-\s*([A-Za-zÁÉÍÓÚÑáéíóúñü][A-Za-z0-9ÁÉÍÓÚÑáéíóúñü .\-]*)$/gm)].map(m => m[1].trim()).filter(Boolean)
     const marcasConocidasFil = ['MILLARD', 'WIX', 'FC', 'MARUSSI', 'VEGA', 'QUALID', 'XYAISIN', 'KEYSTONE', 'A1']
     const pedidaAusente = marcasConocidasFil.find(mk => new RegExp(`\\b${mk}\\b`, 'i').test(txtTurnoCliente) && !marcasFil.some(mf => norm(mf) === norm(mk)))
     if (pedidaAusente && marcasFil.length) {
