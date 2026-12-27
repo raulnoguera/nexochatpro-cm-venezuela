@@ -530,9 +530,11 @@ async function ejecutarServicios(input, tienda, ctx) {
     const msgTrasero = tieneDosTrenes ? `Mismo precio para tren trasero!\n\nSi desea realizar ambas le quedaría en ${fmtSrvDual(f.ambas, pctAli)}✨` : ''
 
     const ejeEfectivo = input.eje || (/\btrasero\b/i.test(txtUltSrv) ? 'trasero' : /\b(ambos\s+trenes|delantero\s+y\s+trasero|las\s+dos)\b/i.test(txtUltSrv) ? 'ambos' : null)
+    const yaMostroEsteVeh = Boolean(ctx.yaMostroAlineacion && (!ctx.ultimoVehiculoAlineacion || normSrv(ctx.ultimoVehiculoAlineacion) === normSrv(tituloVeh)))
     if ((ejeEfectivo === 'trasero' || ejeEfectivo === 'ambos') && tieneDosTrenes) {
-      const mensaje_oficial = ejeEfectivo === 'ambos' && !ctx.yaMostroAlineacion ? `${msgInicial}\n---\n${msgTrasero}` : msgTrasero
+      const mensaje_oficial = ejeEfectivo === 'ambos' && !yaMostroEsteVeh ? `${msgInicial}\n---\n${msgTrasero}` : msgTrasero
       ctx.yaMostroAlineacion = true
+      ctx.ultimoVehiculoAlineacion = tituloVeh
       ctx.mensajeServicioOficial = mensaje_oficial
       return {
         tienda: nombreTienda(tienda),
@@ -547,8 +549,9 @@ async function ejecutarServicios(input, tienda, ctx) {
     }
     if ((ejeEfectivo === 'trasero' || ejeEfectivo === 'ambos') && !tieneDosTrenes) {
       const msgSoloDel = `Este vehículo (${tituloVeh}) solo aplica para alineación en el tren delantero (no lleva alineación en el tren trasero) 🙌`
-      const mensaje_oficial = ctx.yaMostroAlineacion ? msgSoloDel : `${msgSoloDel}\n---\n${msgInicial}`
+      const mensaje_oficial = yaMostroEsteVeh ? msgSoloDel : `${msgSoloDel}\n---\n${msgInicial}`
       ctx.yaMostroAlineacion = true
+      ctx.ultimoVehiculoAlineacion = tituloVeh
       ctx.mensajeServicioOficial = mensaje_oficial
       return {
         tienda: nombreTienda(tienda),
@@ -562,6 +565,7 @@ async function ejecutarServicios(input, tienda, ctx) {
       }
     }
     ctx.yaMostroAlineacion = true
+    ctx.ultimoVehiculoAlineacion = tituloVeh
     ctx.mensajeServicioOficial = msgInicial
     return {
       tienda: nombreTienda(tienda),
@@ -1594,7 +1598,8 @@ export async function ejecutar(nombre, input, ctx) {
       })
       if (bat) {
         const exactasM = sub.filter(x => (!input.amperaje || x.amp === input.amperaje) && (norm(x.marca) === norm(mTxt) || norm(`${x.marca} ${codigoCortoBateria(x)}`) === norm(mTxt)))
-        if (exactasM.length) sub = exactasM
+        const exactasDisp = exactasM.filter(x => usdDe(x, tienda) > 0 && disponibilidad(x.stock, tienda).estado === 'disponible')
+        if (exactasDisp.length) sub = exactasDisp
       } else {
         const baseAc = s => norm(String(s || '').split('(')[0].trim())
         const qBaseAc = baseAc(mTxt)

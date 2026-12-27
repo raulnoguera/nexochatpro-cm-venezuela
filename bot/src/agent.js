@@ -829,7 +829,9 @@ async function conversar(payload, ctx, acum) {
     ctx.clienteDioCantidadCauchos = Boolean(estadoCauchos.activo && estadoCauchos.cantidad) || dioCantidadCauchosReal(ultimoCliente?.content, false)
     ctx.monedaPreferidaCliente = detectarMonedaPreferida(cliRubroAct)
     ctx.ultimoTextoCliente = ultimoCliente?.content || ''
-    ctx.yaMostroAlineacion = mensajes.some(m => m.message_type === 1 && /Alineaci[oó]n computarizada 3D/i.test(m.content || ''))
+    const ultMsgAli = [...mensajes].reverse().find(m => m.message_type === 1 && /Alineaci[oó]n computarizada 3D/i.test(m.content || ''))
+    ctx.yaMostroAlineacion = Boolean(ultMsgAli)
+    ctx.ultimoVehiculoAlineacion = ultMsgAli?.content?.match(/Alineaci[oó]n computarizada 3D[^\n]*\n+([A-Z0-9ÁÉÍÓÚÑ ./-]+?)\s*=/i)?.[1]?.trim() || null
     ctx.clienteDioMedida = estadoCauchos.medidasValidas.size > 0
     ctx.clienteDioAnio = Boolean(estadoBaterias.anio)
     ctx.anioBateriaEstado = estadoBaterias.activo ? estadoBaterias.anio : null
@@ -1883,7 +1885,8 @@ async function conversar(payload, ctx, acum) {
       return (esPrimAli0 && /^Si contamos con alineaci/i.test(ctxAli0.mensajeServicioOficial) ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + ctxAli0.mensajeServicioOficial
     }
   }
-  // Consulta directa de montura, balanceo o rotación sin indicar número de rin -> pide modelo de vehículo y rin en 0 tokens
+  // Consulta directa de montura, balanceo o rotación sin indicar número de rin:
+  // si ya se cotizó un rin/vehículo arriba y ahora pide cantidad (ej. "Cuánto salen 4 balanceos?"), calcula el total en 0 tokens; si no hay rin previo, pide modelo y rin.
   if (
     ctx?.tienda && ultimoCliente &&
     /\b(monturas?|balanceos?|rotaci[oó]n(?:es)?)\b/i.test(txtTurnoCliente || '') &&
@@ -1891,9 +1894,29 @@ async function conversar(payload, ctx, acum) {
     !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
     !/\b(cauch\w*|llant\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|alinea\w*|revisi\w*|cup[oó]n\w*|incluye\w*|trae\w*|viene\w*|gratis|divisas?|d[oó]lares?|bs|bol[ií]vares|cashea|factura|iva|horario|cita)\b/i.test(txtTurnoCliente || '')
   ) {
-    const esPrimRued0 = !mensajes.some(m => m.message_type === 1)
-    const prefRued0 = esPrimRued0 ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
-    return `${prefRued0}¿Qué modelo de vehículo tiene?\n¿Qué número de rin usa?`
+    const ultMsgRued = [...mensajes].slice(-6).reverse().find(m => m.message_type === 1 && /(?:CADA\s+(?:MONTURA|BALANCEO|ROTACI[OÓ]N)|\d+\s+(?:MONTURAS?|BALANCEOS?|ROTACI[OÓ]N(?:ES)?))\s+[^\n]*\bRIN\s+\d/i.test(m.content || ''))
+    if (ultMsgRued) {
+      const mRinPrev = String(ultMsgRued.content).match(/\bRIN\s+(\d+(?:[.,]\d)?)\b/i)
+      const mTipoPrev = String(ultMsgRued.content).match(/\b(CAMIONETA\s+CON\s+CAUCHO\s+MT|CAMIONETA\s+BLINDADA|CAMIONETA\s+GRANDE|CAMIONETA\s+PEQUE[NÑ]A|CAMIONETA|CAMI[OÓ]N|GANDOLA|VEH[IÍ]CULO)\b/i)
+      if (mRinPrev) {
+        const tipoNormPrev = mTipoPrev
+          ? norm(mTipoPrev[1]).includes('mt') ? 'camioneta_mt'
+            : norm(mTipoPrev[1]).replace(/\s+/g, '_')
+          : 'vehiculo'
+        const ctxRuedPrev = { ...ctx, mensajeServicioOficial: null, ultimoTextoCliente: txtTurnoCliente }
+        await ejecutar('listar_servicios', {
+          tienda: ctx.tienda,
+          tipo_consulta: 'ruedas',
+          rin: mRinPrev[1].replace(',', '.'),
+          tipo_carro: tipoNormPrev,
+        }, ctxRuedPrev).catch(() => null)
+        if (ctxRuedPrev.mensajeServicioOficial) return ctxRuedPrev.mensajeServicioOficial
+      }
+    } else {
+      const esPrimRued0 = !mensajes.some(m => m.message_type === 1)
+      const prefRued0 = esPrimRued0 ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+      return `${prefRued0}¿Qué modelo de vehículo tiene?\n¿Qué número de rin usa?`
+    }
   }
   // Cliente no sabe qué viscosidad usa su vehículo tras preguntarle o desde el primer mensaje ("¿Qué aceite lleva un Aveo?") (0 tokens)
   if (ultimoCliente && (turnoBotPrevio.some(m => /viscosidad|mineral,\s*semi/i.test(m.content || '')) || /\b(qu[eé]\s+(?:aceite|viscosidad)(?:\s+[oy]\s+(?:aceite|viscosidad))?\s+(?:usa|lleva|recomienda\w*)|cu[aá]l\s+(?:aceite|viscosidad)(?:\s+[oy]\s+(?:aceite|viscosidad))?\s+(?:usa|lleva|recomienda\w*))\b/i.test(norm(ultimoCliente.content || ''))) && /\b(no\s+(?:s[eé]|conozco|recuerdo|tengo\s+idea)|ni\s+idea|desconozco|cu[aá]l\s+(?:(?:aceite|viscosidad)(?:\s+[oy]\s+(?:aceite|viscosidad))?\s+)?(?:usa|lleva|recomienda\w*)|qu[eé]\s+(?:aceite|viscosidad)(?:\s+[oy]\s+(?:aceite|viscosidad))?\s+(?:usa|lleva|recomienda\w*))\b/i.test(norm(ultimoCliente.content || ''))) {
