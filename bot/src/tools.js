@@ -25,10 +25,10 @@ const garantiaAnios = x => {
 }
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 export const expandirMedidasCompartidas = s => String(s || '')
-  .replace(/\b([123]\d{2})\s*[\/.\-]\s*(\d{2})\s*(?:y|o|,)\s*([123]\d{2})\s*[\/.\-]\s*(\d{2})\s*[\/.\-R\s,*]*(?:RINN?G?S?\b|R)\s*(1[2-9]|2[0-2](?:[.,]5)?)\b/gi, '$1/$2R$5 y $3/$4R$5')
-  .replace(/\b([123]\d{2})\s*(?:y|o|,|\/)\s*([123]\d{2})\s*[\/.\-R\s,*]+(\d{2})\s*[\/.\-R\s,*]*(?:RINN?G?S?\b|R)?\s*(1[2-9]|2[0-2](?:[.,]5)?)\b/gi, '$1/$3R$4 y $2/$3R$4')
-export const normMed = s => String(s || '').toUpperCase().replace(/\bLT(?=[123]\d{2})/g, '').replace(/\bRINN?G?S?(?=[\s\d.,:]|$)/g, 'R').replace(/\b(1[2-9]|2[0-2])\s*[\/.\-*,]\s*([3-9]\d)\s*[\/.\-*,]\s*([123]\d[05])\b/g, '$3/$2R$1').replace(/\bR\s*(1[2-9]|2[0-2])\s*[\s\/.\-,*]\s*([3-9]\d)\s*[\s\/.\-,*]\s*([123]\d[05])\b/g, '$3/$2R$1').replace(/\b(?:R\s*)?(1[2-9]|2[0-2](?:[.,]5)?)\s*[\/.\-*,\s]\s*([123]\d{2})\s*[\/.\-*,\s]\s*([3-9]\d)\b/g, '$2/$3R$1').replace(/\bR\s*(1[2-9]|2[0-2](?:[.,]5)?)\b[\s\S]{0,25}?\b([123]\d{2})\s*[\/.\-*,]\s*(\d{2})\b/g, '$2/$3R$1').replace(/\b(3[0-9])\s*[xX*\/]\s*(\d{1,2})\s*[xX*\/ ]\s*R?\s*(1[4-9]|2[0-2])(?!\d)/g, '$1X$2R$3').replace(/\b(3[0-9])\s*[xX*\/ ]\s*(\d{1,2})\s*[.,\/]\s*([05])0?\s*[\/\-R\s]*R?\s*(1[4-9]|2[0-2])(?!\d)/g, '$1X$2$30R$4').replace(/\b([5-9]|1[0-2])\s*\/\s*([05])0?\s*\/\s*(1[2-9]|2[02])\b/g, '$1$20R$3').replace(/\b([123]\d5)([3-8][05])R?((?:1[2-9]|2[0-2])(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/\b([123]\d{2})\s*[\/.\-*]\s*([3-9]\d)(1[2-9]|2[0-2](?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/\b([123]\d{2})\s*[xX]\s*(\d{2})\s*[xX]\s*R?\s*(\d{2})(?!\d)/g, '$1/$2R$3').replace(/(\d{2,3})\s*[\/.\-R\s,*]+\s*(\d{2,3})[A-Z]?\s*[\/.\-R\s,*]+R?\s*(\d{2}(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/(\b1[789]5)\s*[\/\-R\s]+R?\s*(1[45])(?!\d)/g, '$1/$2').replace(/\b([5-9]|1[012])[.,]([05])\s*[\/\-R\s]+R?\s*(1[2-6]|20)(?!\d)/g, '$1$20R$3').replace(/\b((?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+R?\s*(1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/g, '$1R$2').replace(/[^A-Z0-9]/g, '')
-export const TIENE_MEDIDA_CAUCHO = /\b(?:LT)?[123]\d5[3-8][05]R?(?:1[2-9]|2[0-2])(?:[.,]5)?(?!\d)|\b(?:LT)?[123]\d{2}\s*[\/.\-R\s,*xX]\s*\d{2}[A-Z]?\s*[\/.\-R\s,*xX]*(?:RINN?G?S?\b|R)?\s*[12]\d(?:[.,]5)?(?!\d)|\b(?:RINN?G?S?|R)\s*(?:1[2-9]|2[0-2](?:[.,]5)?)\b[\s\S]{0,25}?\b(?:LT)?[123]\d{2}\s*[\/.\-,*]\s*\d{2}\b|\b(?:RINN?G?S?|R)\s*(?:1[2-9]|2[0-2])\s*[\s\/.\-,*]\s*[3-9]\d\s*[\s\/.\-,*]\s*[123]\d[05]\b|\b(?:RINN?G?S?)?\s*(?:1[2-9]|2[0-2])\s*[\/.\-*,\s]\s*[123]\d{2}\s*[\/.\-*,\s]\s*[3-9]\d\b|\b(?:1[2-9]|2[0-2])\s*[\/.\-*,]\s*[3-9]\d\s*[\/.\-*,]\s*[123]\d[05]\b|\b1[789]5\s*(?:[\/\-]\s*1[45]|(?:RINN?G?S?\b|R)\s*1[45])(?!\d)|\b3[0-9]\s*[xX*\/ ]\s*\d{1,2}(?:\s*[.,\/]\s*\d{1,2})?\s*[\/\-RxX*\s]*(?:RINN?G?S?\b|R)?\s*(?:1[4-9]|2[0-2])(?!\d)|\b(?:[5-9]|1[0-2])\s*\/\s*[05]0?\s*\/\s*(?:1[2-9]|2[02])\b|(?<![\/.\-\d])\b(?:(?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+(?:RINN?G?S?\b|R)?\s*(?:1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/i
+  .replace(/\b([123]\d{2})\s*[\/.\-]\s*(\d{2})\s*(?:y|o|,)\s*([123]\d{2})\s*[\/.\-]\s*(\d{2})\s*[\/.\-R\s,*]*(?:(?:para|de|en)\s+)?(?:RINN?G?S?\b|R)\s*(1[2-9]|2[0-2](?:[.,]5)?)\b/gi, '$1/$2R$5 y $3/$4R$5')
+  .replace(/\b([123]\d{2})\s*(?:y|o|,|\/)\s*([123]\d{2})\s*[\/.\-R\s,*]+(\d{2})\s*[\/.\-R\s,*]*(?:(?:para|de|en)\s+)?(?:RINN?G?S?\b|R)?\s*(1[2-9]|2[0-2](?:[.,]5)?)\b/gi, '$1/$3R$4 y $2/$3R$4')
+export const normMed = s => String(s || '').toUpperCase().replace(/\bLT(?=[123]\d{2})/g, '').replace(/\b(?:PARA|DE|EN)\s+(?=RINN?G?S?\b|R\s*[12]\d)/g, '').replace(/\bRINN?G?S?(?=[\s\d.,:]|$)/g, 'R').replace(/\b(1[2-9]|2[0-2])\s*[\/.\-*,]\s*([3-9]\d)\s*[\/.\-*,]\s*([123]\d[05])\b/g, '$3/$2R$1').replace(/\bR\s*(1[2-9]|2[0-2])\s*[\s\/.\-,*]\s*([3-9]\d)\s*[\s\/.\-,*]\s*([123]\d[05])\b/g, '$3/$2R$1').replace(/\b(?:R\s*)?(1[2-9]|2[0-2](?:[.,]5)?)\s*[\/.\-*,\s]\s*([123]\d{2})\s*[\/.\-*,\s]\s*([3-9]\d)\b/g, '$2/$3R$1').replace(/\bR\s*(1[2-9]|2[0-2](?:[.,]5)?)\b[\s\S]{0,25}?\b([123]\d{2})\s*[\/.\-*,]\s*(\d{2})\b/g, '$2/$3R$1').replace(/\b(3[0-9])\s*[xX*\/]\s*(\d{1,2})\s*[xX*\/ ]\s*R?\s*(1[4-9]|2[0-2])(?!\d)/g, '$1X$2R$3').replace(/\b(3[0-9])\s*[xX*\/ ]\s*(\d{1,2})\s*[.,\/]\s*([05])0?\s*[\/\-R\s]*R?\s*(1[4-9]|2[0-2])(?!\d)/g, '$1X$2$30R$4').replace(/\b([5-9]|1[0-2])\s*\/\s*([05])0?\s*\/\s*(1[2-9]|2[02])\b/g, '$1$20R$3').replace(/\b([123]\d5)([3-8][05])R?((?:1[2-9]|2[0-2])(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/\b([123]\d{2})\s*[\/.\-*]\s*([3-9]\d)(1[2-9]|2[0-2](?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/\b([123]\d{2})\s*[xX]\s*(\d{2})\s*[xX]\s*R?\s*(\d{2})(?!\d)/g, '$1/$2R$3').replace(/(\d{2,3})\s*[\/.\-R\s,*]+\s*(\d{2,3})[A-Z]?\s*[\/.\-R\s,*]+R?\s*(\d{2}(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/(\b1[789]5)\s*[\/\-R\s]+R?\s*(1[45])(?!\d)/g, '$1/$2').replace(/\b([5-9]|1[012])[.,]([05])\s*[\/\-R\s]+R?\s*(1[2-6]|20)(?!\d)/g, '$1$20R$3').replace(/\b((?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+R?\s*(1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/g, '$1R$2').replace(/[^A-Z0-9]/g, '')
+export const TIENE_MEDIDA_CAUCHO = /\b(?:LT)?[123]\d5[3-8][05]R?(?:1[2-9]|2[0-2])(?:[.,]5)?(?!\d)|\b(?:LT)?[123]\d{2}\s*[\/.\-R\s,*xX]\s*\d{2}[A-Z]?\s*(?:[\/.\-R\s,*xX]*(?:(?:PARA|DE|EN)\s+)?(?:RINN?G?S?\b|R)\s*|[\/.\-R\s,*xX]*)[12]\d(?:[.,]5)?(?!\d)|\b(?:RINN?G?S?|R)\s*(?:1[2-9]|2[0-2](?:[.,]5)?)\b[\s\S]{0,25}?\b(?:LT)?[123]\d{2}\s*[\/.\-,*]\s*\d{2}\b|\b(?:RINN?G?S?|R)\s*(?:1[2-9]|2[0-2])\s*[\s\/.\-,*]\s*[3-9]\d\s*[\s\/.\-,*]\s*[123]\d[05]\b|\b(?:RINN?G?S?)?\s*(?:1[2-9]|2[0-2])\s*[\/.\-*,\s]\s*[123]\d{2}\s*[\/.\-*,\s]\s*[3-9]\d\b|\b(?:1[2-9]|2[0-2])\s*[\/.\-*,]\s*[3-9]\d\s*[\/.\-*,]\s*[123]\d[05]\b|\b1[789]5\s*(?:[\/\-]\s*1[45]|(?:(?:PARA|DE|EN)\s+)?(?:RINN?G?S?\b|R)\s*1[45])(?!\d)|\b3[0-9]\s*[xX*\/ ]\s*\d{1,2}(?:\s*[.,\/]\s*\d{1,2})?\s*[\/\-RxX*\s]*(?:RINN?G?S?\b|R)?\s*(?:1[4-9]|2[0-2])(?!\d)|\b(?:[5-9]|1[0-2])\s*\/\s*[05]0?\s*\/\s*(?:1[2-9]|2[02])\b|(?<![\/.\-\d])\b(?:(?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+(?:(?:PARA|DE|EN)\s+)?(?:RINN?G?S?\b|R)?\s*(?:1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/i
 
 // Sugiere medidas disponibles más cercanas en el mismo rin cuando el cliente escribe una medida mal o agotada (ej. 170/13 o 170/65/13)
 export function sugerirMedidasCercanas(medidaTexto, tienda, max = 2) {
@@ -415,9 +415,11 @@ function deducirTipoCarro(input) {
   if (/\b(BLINDAD[OA])\b/.test(v)) return 'camioneta_blindada'
   if (/\b(MT|TACO|MUD\s*TERRAIN)\b/.test(v)) return 'camioneta_mt'
   if (/\b(NPR|NKR|NHR|NLR|FVR|FSR|350|3500|CARGO|KODIAK|CANTER|DYNA|DAILY|ENCAVA|JAC\s*10|SUPER\s*DUTY|CAMION)\b/.test(v)) return 'camion'
-  if (/\b(TERIOS|ECOSPORT|TUCSON|SPORTAGE|VITARA|RAV-?4|CR-?V|ESCAPE|SCAPE|COMPASS|DUSTER|TIGGO|ORLANDO|CAPTIVA|JIMNY)\b/.test(v)) return 'camioneta_pequena'
-  if (/\b(HILUX|FORTUNER|4-?RUNNER|AUTANA|MERU|PRADO|LAND\s*CRUISER|RORAI?MA|FJ|SAMURAI|TUNDRA|SILVERADO|TAHOE|AVALANCHE|BLAZER|CHEYENNE|COLORADO|LUV|D-?MAX|TRAIL\s*BLAZER|EXPLORER|FORTALEZA|F-?150|BRONCO|RANGER|FX4|CHEROKEE|WRANGLER|WAGONEER|LIBERTY|COMANCHE|MONTERO|OUTLANDER|NATIVA|L200|FRONTIER|PATHFINDER|PATROL|MURANO|X-?TRAIL|ARMADA|BT-?50|B\s*2600|SANTA\s*FE|SORENTO|GALLOPER|RODEO|TROOPER|CARIBE|DAKOTA|RAM|GRAND\s*TIGGER|GRAND\s*TIGGO|TIUNA|HOOVER|SAFE|DEER|RICH)\b/.test(v)) return 'camioneta_grande'
+  if (/\b(CAMIONETAS?\s+PEQUEN[OA]S?|TERIOS|ECOSPORT|TUCSON|SPORTAGE|VITARA|RAV-?4|CR-?V|ESCAPE|SCAPE|COMPASS|DUSTER|TIGGO|ORLANDO|CAPTIVA|JIMNY)\b/.test(v)) return 'camioneta_pequena'
+  if (/\b(CAMIONETAS?\s+GRANDES?|HILUX|FORTUNER|4-?RUNNER|AUTANA|MERU|PRADO|LAND\s*CRUISER|RORAI?MA|FJ|SAMURAI|TUNDRA|SILVERADO|TAHOE|AVALANCHE|BLAZER|CHEYENNE|COLORADO|LUV|D-?MAX|TRAIL\s*BLAZER|EXPLORER|FORTALEZA|F-?150|BRONCO|RANGER|FX4|CHEROKEE|WRANGLER|WAGONEER|LIBERTY|COMANCHE|MONTERO|OUTLANDER|NATIVA|L200|FRONTIER|PATHFINDER|PATROL|MURANO|X-?TRAIL|ARMADA|BT-?50|B\s*2600|SANTA\s*FE|SORENTO|GALLOPER|RODEO|TROOPER|CARIBE|DAKOTA|RAM|GRAND\s*TIGGER|GRAND\s*TIGGO|TIUNA|HOOVER|SAFE|DEER|RICH)\b/.test(v)) return 'camioneta_grande'
   if (/\b(AVEO|SPARK|OPTRA|CORSA|CRUZE|ASTRA|CHEVETTE|ESTEEM|SWIFT|CAVALIER|MALIBU|IMPALA|CAPRICE|CENTURY|CELEBRITY|MONZA|COROLLA|YARIS|STARLET|TERCEL|SKY|CELICA|CAMRY|FIESTA|KA|FOCUS|LASER|FUSION|FESTIVA|SIERRA|MUSTANG|ORINOCO|ARAUCA|QQ|X1|COWIN|TURPIAL|CENTAURO|SAIPA|ACCENT|GETZ|ELANTRA|ATOS|EXCEL|SONATA|PICANTO|RIO|CERATO|SEPHIA|SPECTRA|LANCER|SIGNO|MIRAGE|MF|MX|SENTRA|TIIDA|ALMERA|B13|TWINGO|CLIO|LOGAN|SYMBOL|MEGANE|SANDERO|PALIO|SIENA|UNO|FIORINO|PUNTO|GOL|FOX|JETTA|BORA|POLO|ESCARABAJO|MAZDA\s*[236]|323|ALLEGRO|DEMIO|CIVIC|FIT|ACCORD|CIELO|MATIZ|LANOS|RACER|NUBIRA|TICO|NEON|CALIBER|FORZA|STRATUS|206|207|307|IBIZA|LEON|CORDOBA|IMPREZA|CK|MK)\b/.test(v)) return 'vehiculo'
+  if (/\b(CAMIONETAS?|SUVS?|PICK\s*-?\s*UPS?|4\s*X\s*4|RUSTIC[OA]S?)\b/.test(v)) return 'camioneta'
+  if (/\b(CARROS?|SEDAN(?:ES)?|HATCHBACK|COUPE|AUTOMOVIL(?:ES)?|VEHICULOS?\s+(?:PEQUEN[OA]S?|MEDIAN[OA]S?|LIVIAN[OA]S?))\b/.test(v)) return 'vehiculo'
   return ''
 }
 const normSrv = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '')
@@ -626,6 +628,19 @@ async function ejecutarServicios(input, tienda, ctx) {
     const qBal = Math.max(0, Math.trunc(Number(input.cant_balanceo || mBal || mAmbos) || 0))
     const qRot = Math.max(0, Math.trunc(Number(input.cant_rotacion || mRot) || 0))
     if (qMont + qBal + qRot > 0) {
+      const tarifasBalCamioneta = tipoPedido === 'camioneta' && qBal > 0
+        ? new Set(filas.filter(x => normSrv(x.marca) === 'BALANCEO' && !x.no_aplica && x.usd > 0).map(x => x.usd))
+        : null
+      if (tarifasBalCamioneta && tarifasBalCamioneta.size > 1) {
+        const mensaje_oficial = '¿Qué modelo de camioneta tiene? (En rin 15 la tarifa de balanceo varía entre camioneta pequeña y camioneta grande)'
+        if (ctx) ctx.mensajeServicioOficial = mensaje_oficial
+        return {
+          falta_tipo_vehiculo: true,
+          rin,
+          mensaje_oficial,
+          instruccion: 'Pregunta qué modelo de camioneta tiene para calcular el total exacto en rin 15.',
+        }
+      }
       const buscarPrecio = srv => {
         const candsSrv = filas.filter(x => normSrv(x.marca) === srv && !x.no_aplica && x.usd > 0)
         const f = (tipoPedido === 'camioneta_mt' && candsSrv.find(x => normSrv(x.tipo_carro).includes('MT') || normSrv(x.tipo_carro).includes('TACO'))) || candsSrv[0]
@@ -852,7 +867,9 @@ function canonCompatBat(s) {
 
 const TOKENS_GENERICOS_TABLA_BAT = new Set([
   'BATERIA', 'BATERIAS', 'CAMION', 'AUTOBUS', 'AUTOBUSES', 'VAN', 'PANEL',
-  'MOTOR', 'CILINDROS', 'CIL', 'PUERTAS', 'NUEVA', 'NUEVO', 'NORMAL', 'DE', 'LA', 'EL',
+  'MOTOR', 'CILINDROS', 'CIL', 'PUERTAS', 'NUEVA', 'NUEVO', 'NORMAL',
+  'DE', 'DEL', 'LA', 'EL', 'LOS', 'LAS', 'UN', 'UNA', 'AL', 'EN', 'CON', 'SIN', 'POR', 'PARA',
+  'LE', 'LES', 'SE', 'TE', 'ME', 'MI', 'TU', 'SU', 'LO', 'SI', 'NO', 'YA', 'ES', 'SON',
 ])
 export function extraerVehiculoConocidoCompat(texto) {
   const can = canonCompatBat(texto)
@@ -942,7 +959,8 @@ function modoCotizacionPedido(textoCliente, { esCauchoConCantidad = false, moned
   const pideBs = /\b(bs|bolivar\w*|ves|bcv|tasa|pago\s*movil|punto|transferencia|biopago)\b/.test(n)
   const pideDiv = /\$/.test(raw) || /\b(divis\w*|dolar\w*|usd|efectivo|verdes|zelle|binance|usdt)\b/.test(n)
   const pideAmbos = (pideBs && pideDiv) || /\b(las\s+dos\s+monedas|en\s+(?:ambas|las\s+dos))\b/.test(n) || (!monedaPreferida && /\b(ambos|los\s+dos)\b/.test(n) && !/\b(?:precio|monto|cu[aá]nto)\s+de\s+los\s+dos\b/.test(n))
-  const pidePrecio = /\b(preci\w*|mont\w*|cuant\w*|cotiz\w*|total\w*|saldr\w*|sale|salen|vale|valen|cuesta|cuestan|quedaria\w*|queda|quedan|a\s+como)\b/.test(n)
+  const esSoloPregGarantia = /\bgaranti\w*\b/.test(n) && !/\b(preci\w*|mont\w*|cotiz\w*|total\w*|saldr\w*|sale|salen|vale|valen|cuesta|cuestan|queda|quedan)\b/.test(n) && !pideBs && !pideDiv
+  const pidePrecio = !esSoloPregGarantia && /\b(preci\w*|mont\w*|cuant\w*|cotiz\w*|total\w*|saldr\w*|sale|salen|vale|valen|cuesta|cuestan|quedaria\w*|queda|quedan|a\s+como)\b/.test(n)
   if (pideAmbos) return 'ambos'
   if (pideBs && !pideDiv) return 'bs'
   if (pideDiv && !pideBs) return 'divisas'
@@ -1035,6 +1053,7 @@ function tieneOtraConsultaEnTexto(textoCliente, excluirCat) {
     ['filtros', /\bfiltr\w*\b/],
     ['servicios', /\b(alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|tren\s+delantero)\b/],
     ['bicicletas', /\b(biciclet\w*|bicis?)\b/],
+    ['garantia', /\bgarant[ií]\w*\b/],
     ['info', /\b(horari\w*|direcci\w*|ubicaci\w*|donde\s+quedan)\b/],
   ]
   return patrones.some(([cat, rx]) => cat !== excluirCat && rx.test(n))
@@ -2047,23 +2066,31 @@ export async function ejecutar(nombre, input, ctx) {
         if (ctx) ctx.mensajeTotalCauchos = `${cabBat}\n\nMARCA: ${emo}${u.marca}${cod ? `\nMODELO: ${cod}` : ''}\n\n${lineaPrecio}${bloqueGar}\n\nOferta válida por 12 horas.${bloqueChat}\n\n${pieFis}`
       } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'baterias')) {
         ctx.mensajeTotalCauchos = `Excelente elección: batería ${emo}${u.marca}${cod ? ' ' + cod : ''}${u.amperaje ? ` (${u.amperaje} AMP)` : ''}, disponible en tienda 🙌\n\nPuede acercarse directamente a nuestra sede para su compra e instalación. ¿Desea nuestra dirección y horario o consultar algo más?`
+      } else if (ctx?.ultimoTextoCliente && /\bgarant[ií]\w*\b/i.test(ctx.ultimoTextoCliente) && u.garantia_meses) {
+        ctx.mensajeTotalCauchos = `La batería ${u.marca} cuenta con ${u.garantia_meses} meses de garantía según los términos y condiciones del fabricante 🔋✅\n\n¿Desea cotizar esta opción? 🙌`
       }
-    } else if (bat && input.marca && dispRes.length > 1 && dispRes.length <= 4) {
+    } else if (bat && input.marca && dispRes.length > 1) {
       if (ctx) ctx.enlace = null
-      if (modoPrecio) {
+      if (modoPrecio && dispRes.length <= 4) {
         const lineasV = dispRes.map((u, idx) => {
           const x0 = dispItems[idx] || u, cod = codigoCortoBateria(x0), emo = emojiMarcaBateria(u.marca)
           const refBs = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
           const lp = bloquePrecioCotizacion({ modo: modoPrecio, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, enLinea: true, conFactura })
-          return `${emo}${u.marca}${cod ? ' ' + cod : ''}${u.amperaje ? ` (${u.amperaje} AMP)` : ''}\n${lp}`
+          const garLin = u.garantia_meses ? `\nGarantía: ${u.garantia_meses} Meses ${u.marca}` : ''
+          return `${emo}${u.marca}${cod ? ' ' + cod : ''}${u.amperaje ? ` (${u.amperaje} AMP)` : ''}\n${lp}${garLin}`
         }).join('\n\n')
         if (ctx) ctx.mensajeTotalCauchos = `${lineasV}\n\nOferta válida por 12 horas.\n\nDebe traer la chatarra al momento de la compra.\n\n${pieFis}\n---\n¿Cuál de estos modelos desea elegir? 🙌`
-      } else if (ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'baterias')) {
+      } else if (!modoPrecio && dispRes.length <= 4 && ctx?.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'baterias')) {
         const opts = dispRes.map((u, idx) => {
           const x0 = dispItems[idx] || u, cod = codigoCortoBateria(x0)
           return `${u.marca}${cod ? ' ' + cod : ''}${u.amperaje ? ` (${u.amperaje} AMP)` : ''}`
         }).join(' o ')
         ctx.mensajeTotalCauchos = `Tenemos disponible ${opts} 🙌 ¿Cuál de esas opciones prefiere?`
+      } else if (!modoPrecio && ctx?.ultimoTextoCliente && /\bgarant[ií]\w*\b/i.test(ctx.ultimoTextoCliente)) {
+        const mesesUnicos = [...new Set(dispRes.map(u => u.garantia_meses).filter(Boolean))]
+        if (mesesUnicos.length) {
+          ctx.mensajeTotalCauchos = `La batería ${dispRes[0].marca} cuenta con ${mesesUnicos.join(' a ')} meses de garantía según los términos y condiciones del fabricante 🔋✅\n\n¿Cuál de las opciones disponibles desea cotizar? 🙌`
+        }
       }
     } else if (!bat && input.marca && dispRes.length === 1) {
       const u = dispRes[0]

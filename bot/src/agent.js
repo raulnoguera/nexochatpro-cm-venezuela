@@ -940,7 +940,10 @@ async function conversar(payload, ctx, acum) {
       return 'Para reclamos por garantía de cauchos debe acercarse a la tienda con el comprobante de compra (Nota de entrega o Factura fiscal)\n\nHORARIO:\nLunes a Viernes\n9:00 am - 3:00 pm'
     }
     const nGar = norm(txtGar)
-    const esReclamoGarBat = sinPrecioNiMed && ((esIntencionGar && mencionaBat) || (pidioRubroGar && mencionaBat) || (mencionaBat && /\b(no\s+(?:funciona|sirve|carga|prende|enciende)|dan\w*|fall\w*|reclam\w*|mal\s+estado|descarg\w*)\b/.test(nGar)))
+    const yaComproBatGar = /\b(compr[eé]|comprad[oa]|adquir[ií]|me\s+vendieron|certificado|nota\s+de\s+entrega|hace\s+\d+\s*(?:d[ií]as?|semanas?|meses?))\b/i.test(txtGar)
+    const esConsultaCompraBat = !esIntencionGar && !pidioRubroGar && !yaComproBatGar &&
+      /\b(qu[eé]\s+bater[ií]as?\s+(?:lleva|usa|utiliza|recomienda\w*|tiene\w*|hay|aplica)|comprar\w*|busc\w*|necesit\w*|quiero\s+(?:una|comprar\w*|ver|cambiar\w*)|opciones|bater[ií]as?\s+nuevas?|(?:para\s+)?(?:un|una|mi)\s+[a-záéíóúñ0-9]+(?:\s+[a-záéíóúñ0-9]+){0,2}\s+(?:19[6-9]\d|20[0-2]\d|a[nñ]o\s+\d{2,4}|del\s+\d{2,4}))\b/i.test(txtGar)
+    const esReclamoGarBat = sinPrecioNiMed && !esConsultaCompraBat && ((esIntencionGar && mencionaBat) || (pidioRubroGar && mencionaBat) || (mencionaBat && /\b(no\s+(?:funciona|sirve|carga|prende|enciende)|dan\w*|fall\w*|reclam\w*|mal\s+estado|descarg\w*)\b/.test(nGar)))
     const marcaTiendaBat = /\b(marussi(?:\s+(?:advance|plus|edition|limit))*|moura|pgt(?:\s+edition)?|energon|ac\s*delco)\b/i.test(txtGar)
     if ((esReclamoGarBat || pidioMarcaGarBat) && marcaTiendaBat) {
       const esMaster = /master/i.test(ctx?.marca || '')
@@ -1623,7 +1626,7 @@ async function conversar(payload, ctx, acum) {
     !/\bbornes?\b/i.test(txtTurnoCliente || '') &&
     !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
     !/\b(cauch\w*|aceit\w*|filtr\w*|biciclet\w*)\b/i.test(txtTurnoCliente || '') &&
-    /\b(instalaci[oó]n|instalan|instalar\w*|colocaci[oó]n|colocan|montan|montaje)\b/i.test(txtTurnoCliente || '') &&
+    /\b(instalaci[oó]n|instalan|instalar\w*|colocaci[oó]n|colocan|colocar\w*|montan|montar\w*|montaje)\b/i.test(txtTurnoCliente || '') &&
     /\b(gratis|incluy\w*|incluid[oa]|trae\w*|viene\w*|costo|cobran|adicional|aparte|cu[aá]nto)\b/i.test(txtTurnoCliente || '')
   ) {
     return 'La instalación de la batería es totalmente gratis en nuestra tienda 🙌'
@@ -2110,7 +2113,6 @@ async function conversar(payload, ctx, acum) {
       if (ctx?.handoff) return 'Listo, un asesor te atenderá por este mismo chat en breve. 🙏'
       continue
     }
-    contents.push({ role: 'model', parts })      // se devuelve tal cual (Gemini 3 exige conservar sus firmas de razonamiento)
     const hablaCitaReal = /\b(cita|agend\w*)\b/i.test(texto) || mensajes.some(m => m.message_type === 0 && /\b(citas?|agend\w*)\b/i.test(m.content || ''))
     if (!llamadas.length && DICE_CITA.test(texto) && hablaCitaReal && !ctx?.citaOk && !citas().some(c => c.conversacion === ctx?.conversationId)) {
       if (!corregido) {          // dijo que agendó sin llamar a la herramienta: se le exige llamarla (o pedir el dato que falta) antes de responder
@@ -2129,6 +2131,7 @@ async function conversar(payload, ctx, acum) {
       (/master/i.test(ctx?.marca || '') && enHiloServicio && /\b(divisas?|d[oó]lares?|efectivo|zelle|binance|contado)\b/i.test(txtCliGuard))
     )
     const negoSinBuscar = !ctx?.llamoBusquedaEnTurno && /\b(no tenemos|no contamos|no hay disponibilidad|sin disponibilidad|sin existencia|agotad[oa]s?|no disponemos)\b/i.test(texto) && !/\b(cashea|filtro de aire|filtro de gasolina|filtro de cabina)\b/i.test(texto)
+    const esSoloPregGarantiaGuard = /\bgarant[ií]\w*\b/i.test(txtCliGuard) && !/\b(monto|precio\w*|cotiz\w*|divisas?|bol[ií]vares?|bs|total|cuesta|vale|sale)\b/i.test(txtCliGuard)
     const dioDatoSinBuscar = !ctx?.llamoBusquedaEnTurno && (
       TIENE_MEDIDA_CAUCHO.test(txtCliGuard) ||
       /\b(biciclet\w*|bicis?|monopat[ií]n\w*|e?s+c+o+t+e+r\w*)\b/i.test(txtCliGuard) ||
@@ -2139,7 +2142,7 @@ async function conversar(payload, ctx, acum) {
       Boolean(ctx?.aceiteParcial?.presentacionUltimoTurno) ||
       (turnoBotPrevio.some(m => /cu[aá]ntos litros|presentaci[oó]n/i.test(m.content || '')) && /\b([1-8]|litro|gal[oó]n|paila)\b/i.test(txtCliGuard)) ||
       (turnoBotPrevio.some(m => /cu[aá]ntas unidades.*necesita/i.test(m.content || '')) && /\b([1-9]\d?|un[oa]|dos|tres|cuatro|cinco|seis|ocho|par)\b/i.test(txtCliGuard)) ||
-      (PALABRAS_ELECCION_O_SERVICIO.test(norm(txtCliGuard)) && /\b(monto|precio|cuanto|cotiz\w*|divisas?|bolivares?|bs|total|interesa|quiero|llevo|quedo|gustar[ií]a)\b/i.test(norm(txtCliGuard)))
+      (!esSoloPregGarantiaGuard && PALABRAS_ELECCION_O_SERVICIO.test(norm(txtCliGuard)) && /\b(monto|precio|cuanto|cotiz\w*|divisas?|bolivares?|bs|total|interesa|quiero|llevo|quedo|gustar[ií]a)\b/i.test(norm(txtCliGuard)))
     )
     if (!llamadas.length && !corregidoLista && !ctx?.listasCauchos?.length && !ctx?.mensajeServicioOficial && !ctx?.mensajeTotalCauchos && (DICE_LISTA_SIN_TOOL.test(texto) || faltoToolServicio || negoSinBuscar || dioDatoSinBuscar)) {
       corregidoLista = true
@@ -2212,15 +2215,15 @@ async function conversar(payload, ctx, acum) {
           return outListas
         }
         ctx.enlace = null
-        if (!corregidoRepetida && LISTA_MULTILINEA.test(texto)) {
+        if (!corregidoRepetida && !ctx?.mensajeTotalCauchos && LISTA_MULTILINEA.test(texto)) {
           corregidoRepetida = true
-          contents.push({ role: 'user', parts: [{ text: '[Sistema] Esa lista de precios YA fue enviada arriba en esta misma conversación: PROHIBIDO volver a enviar la lista de marcas. Responde únicamente en una frase breve a lo último que escribió o eligió el cliente.' }] })
+          contents.push({ role: 'user', parts: [{ text: '[Sistema] La lista de precios YA fue enviada arriba en esta misma conversación: responde directamente la consulta del cliente (por ejemplo tiempo de garantía o disponibilidad) en una frase breve, SIN repetir la lista de precios ni encabezados 🔋 AMP.' }] })
           continue
         }
       }
       if (!corregidoRepetida && !ctx?.mensajeTotalCauchos && LISTA_MULTILINEA.test(texto) && !/\b(reenvi\w*|repite|repetir|vuelve a enviar|otra vez la lista)\b/i.test(ultimoCliente?.content || '') && mensajes.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢)/u.test(m.content || ''))) {
         corregidoRepetida = true
-        contents.push({ role: 'user', parts: [{ text: '[Sistema] La lista de precios YA fue enviada arriba en esta misma conversación: PROHIBIDO volver a enviar la lista de marcas. Responde únicamente en una frase breve a lo último que escribió o eligió el cliente.' }] })
+        contents.push({ role: 'user', parts: [{ text: '[Sistema] La lista de precios YA fue enviada arriba en esta misma conversación: responde directamente la consulta del cliente (por ejemplo tiempo de garantía o disponibilidad) en una frase breve, SIN repetir la lista de precios ni encabezados 🔋 AMP.' }] })
         continue
       }
       if (ctx?.mensajeTotalCauchos && !ctx.guardoClienteEnTurno && !ctx.citaOk && !ctx.handoff) {
@@ -2263,7 +2266,9 @@ async function conversar(payload, ctx, acum) {
         contents.push({ role: 'user', parts: [{ text: '[Sistema] BLOQUEADO: escribiste tu razonamiento interno hablando del cliente en tercera persona. Responde DIRECTAMENTE al cliente en segunda persona, de forma natural, breve y amable.' }] })
         continue
       }
-      let textoFinal = ctx?.enlace ? sinMarkdown(texto).replace(/^.*https?:\/\/\S*catalogo\.html\S*.*$/gm, '') : sinMarkdown(texto)
+      let textoFinal = ctx?.enlace
+        ? sinMarkdown(texto).replace(/(?:Mira estas opciones[^\n]*?|Puede(?:s)?\s+(?:ver|revisar)[^.\n]*?)?[ \t]*👉?[ \t]*https?:\/\/\S*catalogo\.html\S*/gi, '')
+        : sinMarkdown(texto)
       textoFinal = textoFinal.replace(/¿(Perfecto|Excelente|Genial|Claro|Listo)!/gi, '¡$1!')
       if (!/\b(biciclet\w*|bicis?|bornes?|buj[ií]\w*|tuerc\w*|esp[aá]rrag\w*)\b/i.test(textoFinal)) {
         textoFinal = textoFinal.replace(/\bREF\s+(?=\d)/g, '')
@@ -2289,6 +2294,7 @@ async function conversar(payload, ctx, acum) {
       }
       return conEnlace(limpioFinal, payload, ctx)
     }
+    contents.push({ role: 'model', parts })      // solo conservar turno del modelo cuando ejecutó herramientas (preserva firmas de razonamiento de Gemini 3)
     const respuestas = []
     for (const { functionCall: call } of llamadas) {
       if (ctx && /^buscar_|^listar_servicios$/.test(call.name)) ctx.llamoBusquedaEnTurno = true

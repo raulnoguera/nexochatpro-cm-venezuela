@@ -387,10 +387,16 @@ export async function cotizarDesdeEstadoAceite(estado, ctx, { tiendas, tasaPara,
     itemsFuente?.length &&
     !itemsFuente.some(it => it.marcaBase === estado.marca)
   )
+  const faltaVarianteEnFuente = Boolean(
+    estado.marca &&
+    estado.variante &&
+    itemsFuente?.length &&
+    !itemsFuente.some(it => it.marcaBase === estado.marca && it.esGalon === (estado.variante === 'galon'))
+  )
   const fuenteIncompletaAusente = Boolean(estado.marcaNoDisponiblePedida && (itemsFuente?.length || 0) <= 1)
 
-  // Si el cliente cambió a una moneda cuya lista completa nunca se mostró en el chat (o solo tenía 1 marca cacheada), consultarla en vivo del inventario
-  if ((!itemsFuente?.length || faltaMarcaEnFuente || fuenteIncompletaAusente) && ejecutar && ctx?.tienda && (estado.viscosidad || estado.marca)) {
+  // Si el cliente cambió a una moneda o presentación cuya lista completa nunca se mostró en el chat (o solo tenía 1 ítem cacheado), consultarla en vivo del inventario
+  if ((!itemsFuente?.length || faltaMarcaEnFuente || faltaVarianteEnFuente || fuenteIncompletaAusente) && ejecutar && ctx?.tienda && (estado.viscosidad || estado.marca)) {
     const tipoQ = [estado.viscosidad, estado.base].filter(Boolean).join(' ')
     const ctxFetch = {
       ...ctx,
@@ -441,7 +447,7 @@ export async function cotizarDesdeEstadoAceite(estado, ctx, { tiendas, tasaPara,
   }
   if (!itemsMatch.length) return null
 
-  if (itemsMatch.length > 1 && estado.variante) {
+  if (itemsMatch.length >= 1 && estado.variante) {
     const quiereGalon = estado.variante === 'galon'
     const filtrado = itemsMatch.filter(it => it.esGalon === quiereGalon)
     if (filtrado.length) itemsMatch = filtrado
@@ -1261,11 +1267,13 @@ export function construirEstadoBaterias(mensajes = []) {
       }
 
       const NOM_CHATARRA = '(?:chatarra|bater[ií]a\\s+(?:vieja|usada|anterior|da[nñ]ada))'
-      const esPregAclaratoriaChatarra = /\b(c[oó]mo\s+es\s+eso|qu[eé]\s+(?:es|significa|quiere\s+decir)|a\s+qu[eé]\s+se\s+refiere|es\s+obligatori[oa]|qu[eé]\s+pasa\s+si)\b/i.test(c) && !/\b(cu[aá]nto\s+(?:sale|queda|ser[ií]a|cuesta|es)|precio\s+sin|no\s+tengo\s+(?:la\s+|mi\s+)?(?:chatarra|bater[ií]a))\b/i.test(c)
-      if (!esPregAclaratoriaChatarra && new RegExp(`\\b(sin\\s+(?:la\\s+|mi\\s+|entregar\\s+(?:la\\s+|mi\\s+)?|dejar\\s+(?:la\\s+|mi\\s+)?|llevar\\s+(?:la\\s+|mi\\s+)?)?${NOM_CHATARRA}|no(?:\\s+(?:te|le|les))?\\s+(?:tengo|entrego|llevo|dejo)\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA})\\b`, 'i').test(c)) {
+      const VERBO_NO_CHAT = '(?:(?:puedo|podr[ií]a|voy\\s+a|tengo\\s+para|tiene\\s+para)\\s+)?(?:tengo|tiene|tenemos|entrego|entregar|entrega|llevo|llevar|lleva|dejo|dejar|deja)'
+      const VERBO_SI_CHAT = '(?:(?:puedo|podr[ií]a|voy\\s+a)\\s+)?(?:entrego|entregando|entregar|llevo|llevando|llevar|dejo|dejando|dejar)'
+      const esPregAclaratoriaChatarra = /\b(c[oó]mo\s+es\s+eso|qu[eé]\s+(?:es|significa|quiere\s+decir)|a\s+qu[eé]\s+se\s+refiere|es\s+obligatori[oa]|qu[eé]\s+pasa\s+si)\b/i.test(c) && !/\b(cu[aá]nto\s+(?:sale|queda|ser[ií]a|cuesta|es)|precio\s+sin|no\s+(?:tengo|tiene)\s+(?:la\s+|mi\s+|su\s+)?(?:chatarra|bater[ií]a))\b/i.test(c)
+      if (!esPregAclaratoriaChatarra && new RegExp(`\\b(sin\\s+(?:la\\s+|mi\\s+|su\\s+|entregar\\s+(?:la\\s+|mi\\s+|su\\s+)?|dejar\\s+(?:la\\s+|mi\\s+|su\\s+)?|llevar\\s+(?:la\\s+|mi\\s+|su\\s+)?)?${NOM_CHATARRA}|no(?:\\s+(?:te|le|les))?\\s+${VERBO_NO_CHAT}\\s+(?:la\\s+|mi\\s+|su\\s+)?${NOM_CHATARRA})\\b`, 'i').test(c)) {
         estado.sinChatarra = true
         estado.cambioChatarraEnTurno = true
-      } else if (!esPregAclaratoriaChatarra && new RegExp(`\\b(con\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA}|(?:entrego|entregando|llevo|llevando|dejo|dejando)\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA}|s[ií]\\s+(?:tengo|entrego|llevo)\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA})\\b`, 'i').test(c)) {
+      } else if (!esPregAclaratoriaChatarra && new RegExp(`\\b(con\\s+(?:la\\s+|mi\\s+|su\\s+)?${NOM_CHATARRA}|${VERBO_SI_CHAT}\\s+(?:la\\s+|mi\\s+|su\\s+)?${NOM_CHATARRA}|s[ií](?:\\s+(?:te|le|les))?\\s+${VERBO_NO_CHAT}\\s+(?:la\\s+|mi\\s+|su\\s+)?${NOM_CHATARRA})\\b`, 'i').test(c)) {
         estado.sinChatarra = false
         estado.cambioChatarraEnTurno = true
       }
@@ -1430,7 +1438,7 @@ function limpiarVehiculoAlineacion(texto) {
   return String(texto || '')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
-    .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|hermano|disculp\w*|precio\w*|cuanto|cuesta\w*|cobran|sale\w*|vale\w*|seria|queda\w*|igual|mismo|misma|descuento|rebaja|servicio\w*|de|del|la|el|los|las|un|una|mi|tu|su|me|te|se|le|lo|nos|para|por|con|en|tambien|si|no|hago|hacer|hacen|realizar|cancelo|cancelar|cancelando|pagar|alineacion|alienacion|alinear|computarizada|3d|tren|eje|delantero|delantera|trasero|trasera|ambos|dos|trenes|pagando|pago|divisas?|dolares?|dolar|usd|efectivo|zelle|binance|al|contado|bolivares?|bs|carro|vehiculo|camioneta|auto|por\s*favor|porfa|gracias|y)\b/gi, ' ')
+    .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|hermano|disculp\w*|precio\w*|cuanto|cuesta\w*|cobran|sale\w*|vale\w*|seria|queda\w*|es|son|esta|estan|este|ese|eso|igual|mismo|misma|descuento|rebaja|servicio\w*|de|del|la|el|los|las|un|una|mi|tu|su|me|te|se|le|lo|nos|para|por|con|en|tambien|si|no|hago|hacer|hacen|realizar|cancelo|cancelar|cancelando|pagar|pagas|pagamos|alineacion|alienacion|alinear|computarizada|3d|tren|eje|delantero|delantera|trasero|trasera|ambos|dos|trenes|pagando|pago|divisas?|dolares?|dolar|usd|efectivo|zelle|binance|al|contado|bolivares?|bs|carro|vehiculo|camioneta|auto|por\s*favor|porfa|gracias|y)\b/gi, ' ')
     .replace(/[^a-zA-Z0-9 -]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
