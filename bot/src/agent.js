@@ -1696,7 +1696,18 @@ async function conversar(payload, ctx, acum) {
           if (TIENE_MEDIDA_CAUCHO.test(pTxt) || /\b(cauch\w*|aceit\w*|filtr\w*|biciclet\w*)\b/i.test(pTxt)) continue
           let pClean = pTxt
           const mPA4 = pClean.match(/\b(19[6-9]\d|20[0-2]\d)\b/)
-          if (mPA4) { if (!anioFinalBat) anioFinalBat = Number(mPA4[1]); pClean = pClean.replace(mPA4[0], ' ') }
+          if (mPA4) {
+            if (!anioFinalBat) anioFinalBat = Number(mPA4[1])
+            pClean = pClean.replace(mPA4[0], ' ')
+          } else {
+            const mPA2 = pClean.match(/(?:\b(?:del?|a[nñ]o)\s+)([6-9]\d|0\d|1\d|2[0-6])\b/i)
+              || pClean.match(/\b(?!grupo\b|rin\b|rings?\b|cil\w*\b|amp\w*\b|precio\b|son\b|en\b|de\b|del\b|a[nñ]o\b)[a-záéíóúñ]{3,}\s+([6-9]\d|0\d|1\d|2[0-6])(?=\s*(?:$|[.,!?]))/i)
+            if (mPA2) {
+              const nP2 = Number(mPA2[1])
+              if (!anioFinalBat) anioFinalBat = nP2 >= 50 ? 1900 + nP2 : 2000 + nP2
+              pClean = pClean.replace(new RegExp(`\\b(?:(?:del?|a[nñ]o)\\s+)?${mPA2[1]}\\b`, 'i'), ' ')
+            }
+          }
           const candPrev = pClean
             .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
             .replace(/\b(?:con|por|en|mediante)\s+cashea\b/gi, ' ')
