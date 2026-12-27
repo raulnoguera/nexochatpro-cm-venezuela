@@ -635,7 +635,7 @@ function analizarConsultaAceite(mensajes) {
     if (mpCombo) presEste = `${mpCombo[1] || mpCombo[2]} Litros`
     else if (mpSolo) presEste = `${mpSolo[1]} Litros`
     else if (mpFuera) { presEste = 'Litro'; fueraEste = Number(mpFuera[1]) }
-    else if (/\b(por\s+litro|un\s+litro|1\s*(?:litro|lt|l)\b|litro\s+(?:suelto|individual|solo)|el\s+litro\b|individual|detallad\w*|sellad\w*)\b/i.test(sinRuido) || /\bprecio\s+por\s+litro\b/i.test(t)) presEste = 'Litro'
+    else if (/\b(por\s+litro|un\s+litro|1\s*(?:litro|lt|l)\b|litro\s+(?:suelto|individual|solo)|(?:el|del)\s+litro\b|individual|detallad\w*|sellad\w*)\b/i.test(sinRuido) || /\bprecio\s+por\s+litro\b/i.test(t)) presEste = 'Litro'
     else if (/\bgal[oó]n\w*\b/i.test(sinRuido)) presEste = 'Galón'
     else if (/\bpailas?\b/i.test(sinRuido)) presEste = 'Paila'
     if (presEste) presentacion = presEste
@@ -938,7 +938,7 @@ async function conversar(payload, ctx, acum) {
     }
     const nGar = norm(txtGar)
     const esReclamoGarBat = sinPrecioNiMed && ((esIntencionGar && mencionaBat) || (pidioRubroGar && mencionaBat) || (mencionaBat && /\b(no\s+(?:funciona|sirve|carga|prende|enciende)|dan\w*|fall\w*|reclam\w*|mal\s+estado|descarg\w*)\b/.test(nGar)))
-    const marcaTiendaBat = /\b(marussi(?:\s+(?:advance|plus|edition|limit))*|moura|pgt(?:\s+edition)?|energon)\b/i.test(txtGar)
+    const marcaTiendaBat = /\b(marussi(?:\s+(?:advance|plus|edition|limit))*|moura|pgt(?:\s+edition)?|energon|ac\s*delco)\b/i.test(txtGar)
     if ((esReclamoGarBat || pidioMarcaGarBat) && marcaTiendaBat) {
       const esMaster = /master/i.test(ctx?.marca || '')
       if (ctx) ctx.adjuntoDespues = path.resolve('assets/garantias', esMaster ? 'master-garantia-baterias.jpg' : 'cm-garantia-baterias.jpg')
@@ -2173,7 +2173,15 @@ async function conversar(payload, ctx, acum) {
       : 'En esta sede no contamos con Cashea ni otro método de financiamiento; en nuestra tienda aliada Master Cauchos sí hay disponible Cashea, puede comunicarse con ellos para comparar precios ✨\n\nhttps://wa.me/584144885724'
   }
   // Elección o cambio de filtro posterior ("Con filtro Millard" / "Mejor con filtro FC") sobre combo con vehículo ya confirmado (0 tokens)
-  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && estadoAceite.vehiculoConfirmado && (estadoAceite.cambioFiltroEnTurno || /\b(?:filtro|con|marca|cambia\w*|mejor)\s+(millard|wix|fc|marussi|vega|qualid|xyaisin|keystone|a1)\b/i.test(txtTurnoCliente || ''))) {
+  const mFilCambio = String(txtTurnoCliente || '').match(/\b(?:filtro|con|marca|cambia\w*|mejor)\s+(millard|wix|fc|marussi|vega|qualid|xyaisin|keystone|a1|ac\s*delco|boss)\b/i)
+  if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && estadoAceite.vehiculoConfirmado && (estadoAceite.cambioFiltroEnTurno || mFilCambio)) {
+    if (!estadoAceite.cambioFiltroEnTurno && mFilCambio && estadoAceite.marcasFiltroDisponibles.length > 0) {
+      const mPedida = mFilCambio[1].toUpperCase()
+      const estaDispFil = estadoAceite.marcasFiltroDisponibles.some(x => norm(x) === norm(mPedida))
+      if (!estaDispFil) {
+        return `Por los momentos no contamos con filtro marca ${mPedida} para su vehículo; las marcas disponibles son: ${estadoAceite.marcasFiltroDisponibles.join(', ')}. ¿Cuál prefiere? 🙌`
+      }
+    }
     const respCambioFil = await calcTotalComboAceite()
     if (respCambioFil) return respCambioFil
   }
