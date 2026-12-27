@@ -409,7 +409,7 @@ function buscarFilaAlineacion(filas, vMarca, vModelo) {
 }
 function deducirTipoCarro(input) {
   if (input.tipo_carro) return input.tipo_carro
-  const v = `${input.vehiculo_marca || ''} ${input.vehiculo_modelo || ''}`.toUpperCase()
+  const v = `${input.vehiculo_marca || ''} ${input.vehiculo_modelo || ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
   if (!v.trim()) return ''
   if (/\b(GANDOLA|MACK|KENWORTH|FREIGHTLINER|STRALIS)\b/.test(v)) return 'gandola'
   if (/\b(BLINDAD[OA])\b/.test(v)) return 'camioneta_blindada'
@@ -848,6 +848,27 @@ function canonCompatBat(s) {
   let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[().,/]+/g, ' ')
   for (const [re, rep] of ALIAS_COMPAT_BAT) u = u.replace(re, rep)
   return u.replace(/[^A-Z0-9]+/g, ' ').trim()
+}
+
+const TOKENS_GENERICOS_TABLA_BAT = new Set([
+  'BATERIA', 'BATERIAS', 'CAMION', 'AUTOBUS', 'AUTOBUSES', 'VAN', 'PANEL',
+  'MOTOR', 'CILINDROS', 'CIL', 'PUERTAS', 'NUEVA', 'NUEVO', 'NORMAL', 'DE', 'LA', 'EL',
+])
+export function extraerVehiculoConocidoCompat(texto) {
+  const can = canonCompatBat(texto)
+  if (!can) return ''
+  const vocab = new Set([
+    'AVILA', 'ARAYA', 'SAPITO', 'PANTALLITA', 'SENSATION', 'SENSACION',
+    'MOVE', 'BALITA', 'DAIHATSU', 'SUZUKI', 'SUSUKI', 'PEUGEOT', 'DODGE', 'CHRYSLER', 'DAEWOO', 'ISUZU',
+  ])
+  for (const c of compatibilidad()) {
+    for (const tk of `${canonCompatBat(c.marca)} ${canonCompatBat(c.modelo)}`.split(' ')) {
+      if (tk && !TOKENS_GENERICOS_TABLA_BAT.has(tk)) vocab.add(tk)
+    }
+  }
+  const hits = can.split(' ').filter(tk => vocab.has(tk))
+  if (hits.length === 1 && /^\d{1,2}$/.test(hits[0])) return ''
+  return hits.join(' ')
 }
 
 function canonTokensTipoAceite(s) {

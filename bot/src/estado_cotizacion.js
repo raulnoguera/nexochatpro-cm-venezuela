@@ -1,5 +1,5 @@
 // Estado único y determinista de cotización por conversación (forward pass cronológico)
-// para los 3 rubros principales con seguimiento multi-turno: ACEITES, CAUCHOS y BATERÍAS.
+// para los 4 rubros principales con seguimiento multi-turno: ACEITES, CAUCHOS, BATERÍAS y TALLER.
 // Evita arrastrar marcas/cantidades viejas al cambiar de producto o medida, mezclar precios
 // de divisas con Bs, contaminar otros rubros, doble-sumar recargos (+2 Millard / sin chatarra)
 // o perder/dejar pegada la bandera de factura fiscal (+16% IVA).
@@ -632,7 +632,7 @@ export function esPreguntaPoliticaOAislada(texto, rubroActual = 'cauchos') {
   // Políticas generales, ubicación, horario, servicios, garantías o explicación
   const pideRecalculoConCashea = /\b(cashea|cachea|caschea|kashea)\b/.test(n) && /\b(en\s+(?:bs|bolivares|divisas|dolares)|cuanto\s+(?:queda|sale|seria|cuesta|es|vale)|precio\s+en)\b/.test(n) && !/\b(inicial|nivel\s*\d|cuotas?)\b/.test(n)
   if (!pideRecalculoConCashea && /\b(cashea|cachea|caschea|kashea|financiamiento|financiacion|inicial|cuotas?|nivel\s*(?:\d|uno|dos|tres|cuatro|cinco|seis)|tarjeta\w*|apart\w*|reserv\w*|citas?|agend\w*|descuent\w*|rebaj\w*|negoci\w*|ubicad\w*|ubicacion|direccion(?!\s+(?:hidraulic\w*|automatic\w*|asistid\w*))|donde\s+(?:estan|quedan|queda)|mapa|horari\w*|envio\w*|delivery|mrw|zoom|tealca|garanti\w*|reclam\w*|que\s+significa|significa\s+con\s+set|diferencia)\b/.test(n)) return true
-  if (/\b(alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|tren\s+delantero|tren\s+trasero)\b/.test(n)) return true
+  if (rubroActual !== 'taller' && /\b(alinea\w*|alienaci\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|tren\s+delantero|tren\s+trasero)\b/.test(n)) return true
   if (rubroActual !== 'aceites' && /\b(aceit\w*|lubricant\w*|viscosidad|\d{1,2}\s*w\s*-?\s*\d{2}|filtr\w*|millard)\b/.test(n)) return true
   if (rubroActual !== 'baterias' && /\b(bateri\w*|acumulador\w*|\d{3,4}\s*amp|grupo\s*[0-9a-z]+)\b/.test(n)) return true
   if (rubroActual !== 'cauchos' && (/\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(n) || TIENE_MEDIDA_CAUCHO.test(texto))) return true
@@ -1262,7 +1262,7 @@ export function construirEstadoBaterias(mensajes = []) {
 
       const NOM_CHATARRA = '(?:chatarra|bater[ií]a\\s+(?:vieja|usada|anterior|da[nñ]ada))'
       const esPregAclaratoriaChatarra = /\b(c[oó]mo\s+es\s+eso|qu[eé]\s+(?:es|significa|quiere\s+decir)|a\s+qu[eé]\s+se\s+refiere|es\s+obligatori[oa]|qu[eé]\s+pasa\s+si)\b/i.test(c) && !/\b(cu[aá]nto\s+(?:sale|queda|ser[ií]a|cuesta|es)|precio\s+sin|no\s+tengo\s+(?:la\s+|mi\s+)?(?:chatarra|bater[ií]a))\b/i.test(c)
-      if (!esPregAclaratoriaChatarra && new RegExp(`\\b(sin\\s+(?:la\\s+|mi\\s+|entregar\\s+(?:la\\s+|mi\\s+)?|dejar\\s+(?:la\\s+|mi\\s+)?|llevar\\s+(?:la\\s+|mi\\s+)?)?${NOM_CHATARRA}|no\\s+(?:tengo|entrego|llevo|dejo)\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA})\\b`, 'i').test(c)) {
+      if (!esPregAclaratoriaChatarra && new RegExp(`\\b(sin\\s+(?:la\\s+|mi\\s+|entregar\\s+(?:la\\s+|mi\\s+)?|dejar\\s+(?:la\\s+|mi\\s+)?|llevar\\s+(?:la\\s+|mi\\s+)?)?${NOM_CHATARRA}|no(?:\\s+(?:te|le|les))?\\s+(?:tengo|entrego|llevo|dejo)\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA})\\b`, 'i').test(c)) {
         estado.sinChatarra = true
         estado.cambioChatarraEnTurno = true
       } else if (!esPregAclaratoriaChatarra && new RegExp(`\\b(con\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA}|(?:entrego|entregando|llevo|llevando|dejo|dejando)\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA}|s[ií]\\s+(?:tengo|entrego|llevo)\\s+(?:la\\s+|mi\\s+)?${NOM_CHATARRA})\\b`, 'i').test(c)) {
@@ -1401,4 +1401,295 @@ export async function cotizarDesdeEstadoBaterias(estado, ctx, { tiendas, tasaPar
 
   const pieFis = estado.conFactura ? 'Con factura fiscal (incluye 16% de IVA)' : 'Con nota de entrega\nNo incluye IVA'
   return `${lineas}\n\nOferta válida por 12 horas.\n\n${pieFis}`
+}
+
+// ============================================================================
+// MOTOR DE ESTADO CRONOLÓGICO PARA SERVICIOS DE TALLER (ALINEACIÓN, RUEDAS, REVISIÓN)
+// ============================================================================
+
+export function extraerAnioDeTextoVehiculo(texto) {
+  let txt = String(texto || '').trim()
+  let anio = null
+  const m4 = txt.match(/\b(19[6-9]\d|20[0-2]\d)\b/)
+  if (m4) {
+    anio = Number(m4[1])
+    txt = txt.replace(m4[0], ' ')
+  } else {
+    const m2 = txt.match(/(?:\b(?:del?|a[nñ]o)\s+)([6-9]\d|0\d|1\d|2[0-6])\b/i)
+      || txt.match(/\b(?!grupo\b|rin\b|rings?\b|cil\w*\b|amp\w*\b|precio\b|son\b|en\b|de\b|del\b|a[nñ]o\b)[a-záéíóúñ]{3,}\s+([6-9]\d|0\d|1\d|2[0-6])(?=\s*(?:$|[.,!?]))/i)
+    if (m2) {
+      const n2 = Number(m2[1])
+      anio = n2 >= 50 ? 1900 + n2 : 2000 + n2
+      txt = txt.replace(new RegExp(`\\b(?:(?:del?|a[nñ]o)\\s+)?${m2[1]}\\b`, 'i'), ' ')
+    }
+  }
+  return { anio, textoSinAnio: txt }
+}
+
+function limpiarVehiculoAlineacion(texto) {
+  return String(texto || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
+    .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|hermano|disculp\w*|precio\w*|cuanto|cuesta\w*|cobran|sale\w*|vale\w*|seria|queda\w*|igual|mismo|misma|descuento|rebaja|servicio\w*|de|del|la|el|los|las|un|una|mi|tu|su|me|te|se|le|lo|nos|para|por|con|en|tambien|si|no|hago|hacer|hacen|realizar|cancelo|cancelar|cancelando|pagar|alineacion|alienacion|alinear|computarizada|3d|tren|eje|delantero|delantera|trasero|trasera|ambos|dos|trenes|pagando|pago|divisas?|dolares?|dolar|usd|efectivo|zelle|binance|al|contado|bolivares?|bs|carro|vehiculo|camioneta|auto|por\s*favor|porfa|gracias|y)\b/gi, ' ')
+    .replace(/[^a-zA-Z0-9 -]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+export function construirEstadoTaller(mensajes = []) {
+  const estado = {
+    activo: false,
+    modo: null, // 'alineacion' | 'ruedas' | 'revision'
+    vehiculoModelo: null,
+    ultimoVehiculoMostrado: null,
+    eje: 'delantero',
+    rin: null,
+    tipoCarro: null,
+    vehiculoRuedas: null,
+    cantMontura: 0,
+    cantBalanceo: 0,
+    cantRotacion: 0,
+    esperandoRinOVehiculo: false,
+    pideRuedasSinRin: false,
+    moneda: 'bs',
+    cambioMonedaDivisasEnTurno: false,
+    huboMutacionEnTurno: false,
+  }
+
+  const resetTurn = () => {
+    estado.pideRuedasSinRin = false
+    estado.cambioMonedaDivisasEnTurno = false
+    estado.huboMutacionEnTurno = false
+  }
+
+  for (const m of mensajes) {
+    if (!m || m.private || !m.content) continue
+    const c = String(m.content)
+
+    if (m.message_type === 1) {
+      if (/(?:🛞|🔋|🛢|🚲)/u.test(c) || /cat=(?:cauchos|baterias|aceites|bicicletas)/i.test(c)) {
+        estado.activo = false
+        estado.esperandoRinOVehiculo = false
+        continue
+      }
+      if (/Alineaci[oó]n computarizada 3D|^Si contamos con alineaci|solo aplica para alineaci[oó]n en el tren delantero|Mismo precio para tren trasero/im.test(c)) {
+        estado.activo = true
+        estado.modo = 'alineacion'
+        estado.esperandoRinOVehiculo = false
+        const mVehA = c.match(/Alineaci[oó]n computarizada 3D[^\n]*\n+([A-Z0-9ÁÉÍÓÚÑ ./-]+?)\s*=/i)
+          || c.match(/Este veh[ií]culo\s*\(([^)]+)\)/i)
+        if (mVehA?.[1]) {
+          estado.vehiculoModelo = mVehA[1].trim()
+          estado.ultimoVehiculoMostrado = mVehA[1].trim()
+        }
+      } else if (/(?:CADA\s+(?:MONTURA|BALANCEO|ROTACI[OÓ]N)|\d+\s+(?:MONTURAS?|BALANCEOS?|ROTACI[OÓ]N(?:ES)?))\s+[^\n]*\bRIN\s+\d/i.test(c)) {
+        estado.activo = true
+        estado.modo = 'ruedas'
+        estado.esperandoRinOVehiculo = false
+        const mR = c.match(/\bRIN\s+(\d+(?:[.,]\d)?)\b/i)
+        if (mR) estado.rin = mR[1].replace(',', '.')
+        const mT = c.match(/\b(CAMIONETA\s+CON\s+CAUCHO\s+MT|CAMIONETA\s+BLINDADA|CAMIONETA\s+GRANDE|CAMIONETA\s+PEQUE[NÑ]A|CAMIONETA|CAMI[OÓ]N|GANDOLA|VEH[IÍ]CULO)\b/i)
+        if (mT) {
+          const tn = norm(mT[1])
+          estado.tipoCarro = tn.includes('mt') ? 'camioneta_mt' : tn.replace(/\s+/g, '_')
+        }
+        const mQm = c.match(/(\d+)\s+MONTURAS?\b/i)
+        const mQb = c.match(/(\d+)\s+BALANCEOS?\b/i)
+        const mQr = c.match(/(\d+)\s+ROTACI[OÓ]N(?:ES)?\b/i)
+        estado.cantMontura = mQm ? Number(mQm[1]) : 0
+        estado.cantBalanceo = mQb ? Number(mQb[1]) : 0
+        estado.cantRotacion = mQr ? Number(mQr[1]) : 0
+      } else if (/¿Qué modelo de vehículo tiene\?[\s\S]*¿Qué número de rin usa\?|^¿Qué modelo de vehículo tiene\?$/i.test(c.trim())) {
+        estado.activo = true
+        estado.modo = 'ruedas'
+        estado.esperandoRinOVehiculo = true
+      } else if (/REVISION DE TREN/i.test(c)) {
+        estado.activo = true
+        estado.modo = 'revision'
+        estado.esperandoRinOVehiculo = false
+        estado.eje = /TRASERO/i.test(c) ? 'trasero' : 'delantero'
+      }
+    } else if (m.message_type === 0) {
+      resetTurn()
+      const n = norm(c)
+      const cSinCauchoMt = n.replace(/\bcauchos?\s+mt\b/g, 'mt')
+      const mencionaOtroRubro = TIENE_MEDIDA_CAUCHO.test(c) ||
+        /\b(cauch\w*|llant\w*|neumatic\w*|bateri\w*|acumulador\w*|aceit\w*|lubricant\w*|filtr\w*|biciclet\w*|bicis?|monopatin\w*|scooter\w*|bornes?|buji\w*|tuerc\w*|esparrag\w*)\b/.test(cSinCauchoMt)
+      if (mencionaOtroRubro) {
+        estado.activo = false
+        estado.esperandoRinOVehiculo = false
+        continue
+      }
+
+      const esPregServicioIncluido = /\b(cup[oó]n\w*|incluye\w*|trae\w*|viene\w*|gratis|horari\w*|citas?|agend\w*|factura|iva|cashea|cachea|kashea)\b/i.test(c)
+      if (esPregServicioIncluido) continue
+
+      const mencionaAli = /\b(alineaci[oó]n|alienaci[oó]n|alinear)\b/i.test(c)
+      const mencionaRuedas = /\b(monturas?|balanceos?|rotaci[oó]n(?:es)?)\b/i.test(c)
+      const mencionaRev = /\brevisi[oó]n\s+de\s+tren\b/i.test(c)
+      const segEjeAli = estado.activo && estado.modo === 'alineacion' && !mencionaRuedas && !mencionaRev &&
+        /\b(tren\s+trasero|eje\s+trasero|y\s+(?:el\s+)?trasero|ambos\s+trenes|los\s+dos\s+trenes|las\s+dos|delanter[oa]\s+y\s+traser[oa])\b/i.test(c)
+
+      if ((mencionaAli || segEjeAli) && !mencionaRuedas) {
+        estado.activo = true
+        estado.modo = 'alineacion'
+        estado.moneda = /\b(divisas?|d[oó]lares?|usd)\b/i.test(c) ? 'divisas' : 'bs'
+        estado.eje = /\b(ambos|los\s+dos|las\s+dos|delanter[oa]\s+y\s+traser[oa])\b/i.test(c)
+          ? 'ambos'
+          : (/\btraser[oa]\b/i.test(c) ? 'trasero' : 'delantero')
+        const vehLim = limpiarVehiculoAlineacion(c)
+        if (vehLim.length >= 2) estado.vehiculoModelo = vehLim
+        else if (mencionaAli && !segEjeAli) estado.vehiculoModelo = null
+        estado.huboMutacionEnTurno = true
+        continue
+      }
+
+      if (mencionaRev && !mencionaRuedas && !mencionaAli) {
+        estado.activo = true
+        estado.modo = 'revision'
+        estado.eje = /\btraser[oa]\b/i.test(c) ? 'trasero' : 'delantero'
+        estado.moneda = /\b(divisas?|d[oó]lares?|usd)\b/i.test(c) ? 'divisas' : 'bs'
+        estado.huboMutacionEnTurno = true
+        continue
+      }
+
+      const mRinTurno = c.match(/\brin(?:gs?)?\s*(\d{2}(?:[.,]5)?)\b/i)
+        || ((mencionaRuedas || estado.esperandoRinOVehiculo) ? c.match(/\b(1[2-9](?:[.,]5)?|2[0-4](?:[.,]5)?)\b/) : null)
+      if (mencionaRuedas || (estado.activo && estado.modo === 'ruedas' && estado.esperandoRinOVehiculo && mRinTurno)) {
+        estado.activo = true
+        estado.modo = 'ruedas'
+        estado.moneda = /\b(divisas?|d[oó]lares?|usd)\b/i.test(c) ? 'divisas' : 'bs'
+        if (mRinTurno) {
+          const nuevoRin = mRinTurno[1].replace(',', '.')
+          if (estado.rin && estado.rin !== nuevoRin) {
+            estado.tipoCarro = null
+            estado.cantMontura = 0
+            estado.cantBalanceo = 0
+            estado.cantRotacion = 0
+          }
+          estado.rin = nuevoRin
+          estado.vehiculoRuedas = c
+          estado.esperandoRinOVehiculo = false
+        }
+        const mMont = c.match(/\b(\d+)\s*monturas?\b/i)?.[1]
+        const mBal = c.match(/\b(\d+)\s*balanceos?\b/i)?.[1]
+        const mRot = c.match(/\b(\d+)\s*rotaci[oó]n(?:es)?\b/i)?.[1]
+        const mAmb = c.match(/\b(\d+)\s*monturas?\s+y\s+balanceos?\b/i)?.[1]
+        const qM = Number(mMont || mAmb || 0), qB = Number(mBal || mAmb || 0), qR = Number(mRot || 0)
+        if (qM + qB + qR > 0) {
+          estado.cantMontura = qM
+          estado.cantBalanceo = qB
+          estado.cantRotacion = qR
+        } else if (mRinTurno) {
+          estado.cantMontura = 0
+          estado.cantBalanceo = 0
+          estado.cantRotacion = 0
+        }
+        if (!estado.rin) estado.pideRuedasSinRin = true
+        estado.huboMutacionEnTurno = true
+        continue
+      }
+
+      // Seguimiento de pago en divisas sobre un servicio de taller recién cotizado
+      if (
+        estado.activo && estado.modo &&
+        /\b(divisas?|d[oó]lares?|d[oó]lar|usd|efectivo|zelle|binance)\b/i.test(c) &&
+        !limpiarVehiculoAlineacion(c)
+      ) {
+        estado.moneda = 'divisas'
+        estado.cambioMonedaDivisasEnTurno = true
+        estado.huboMutacionEnTurno = true
+      }
+    }
+  }
+
+  return estado
+}
+
+export async function cotizarDesdeEstadoTaller(estado, ctx, { tiendas, ejecutar, nombreSede, tieneBotPrevio = true } = {}) {
+  if (!estado?.activo || !estado.huboMutacionEnTurno || !ctx?.tienda || !ejecutar) return null
+
+  // 1) Seguimiento "¿Y en divisas?" sobre servicio ya cotizado
+  if (estado.cambioMonedaDivisasEnTurno) {
+    if (!/master/i.test(ctx.marca || '') && tiendas?.()[ctx.tienda]?.moneda_bs === 'EUR') {
+      return 'En nuestros servicios de taller aplica exactamente el mismo monto tanto para pagos en bolívares (a tasa oficial BCV/€) como para pagos en divisas 🙌'
+    }
+    if (/master/i.test(ctx.marca || '')) {
+      const argsDiv = estado.modo === 'ruedas' && estado.rin
+        ? {
+            tipo_consulta: 'ruedas',
+            rin: estado.rin,
+            ...(estado.tipoCarro ? { tipo_carro: estado.tipoCarro } : {}),
+            ...(estado.vehiculoRuedas ? { vehiculo_modelo: estado.vehiculoRuedas } : {}),
+            ...(estado.cantMontura > 0 ? { cant_montura: estado.cantMontura } : {}),
+            ...(estado.cantBalanceo > 0 ? { cant_balanceo: estado.cantBalanceo } : {}),
+            ...(estado.cantRotacion > 0 ? { cant_rotacion: estado.cantRotacion } : {}),
+          }
+        : estado.modo === 'revision'
+          ? { tipo_consulta: 'revision', eje: estado.eje || 'delantero' }
+          : estado.modo === 'alineacion' && estado.vehiculoModelo
+            ? { tipo_consulta: 'alineacion', vehiculo_modelo: estado.vehiculoModelo, eje: estado.eje || 'delantero' }
+            : null
+      if (!argsDiv) return null
+      const ctxSrvDiv = { ...ctx, mensajeServicioOficial: null }
+      await ejecutar('listar_servicios', { tienda: ctx.tienda, ...argsDiv }, ctxSrvDiv).catch(() => null)
+      return ctxSrvDiv.mensajeServicioOficial || null
+    }
+    return null
+  }
+
+  // 2) Alineación 3D
+  if (estado.modo === 'alineacion') {
+    const ctxAli = {
+      ...ctx,
+      mensajeServicioOficial: null,
+      yaMostroAlineacion: Boolean(estado.ultimoVehiculoMostrado),
+      ultimoVehiculoAlineacion: estado.ultimoVehiculoMostrado,
+    }
+    await ejecutar('listar_servicios', {
+      tienda: ctx.tienda,
+      tipo_consulta: 'alineacion',
+      eje: estado.eje || 'delantero',
+      ...(estado.vehiculoModelo ? { vehiculo_modelo: estado.vehiculoModelo } : {}),
+    }, ctxAli).catch(() => null)
+    if (!ctxAli.mensajeServicioOficial) return null
+    const pref = !tieneBotPrevio && /^Si contamos con alineaci/i.test(ctxAli.mensajeServicioOficial) && nombreSede
+      ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n`
+      : ''
+    return pref + ctxAli.mensajeServicioOficial
+  }
+
+  // 3) Revisión de tren delantero o trasero
+  if (estado.modo === 'revision') {
+    const ctxRev = { ...ctx, mensajeServicioOficial: null }
+    await ejecutar('listar_servicios', {
+      tienda: ctx.tienda,
+      tipo_consulta: 'revision',
+      eje: estado.eje || 'delantero',
+    }, ctxRev).catch(() => null)
+    return ctxRev.mensajeServicioOficial || null
+  }
+
+  // 4) Montura, balanceo y rotación por rin
+  if (estado.modo === 'ruedas') {
+    if (estado.pideRuedasSinRin && !estado.rin) {
+      const pref = !tieneBotPrevio && nombreSede ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+      return `${pref}¿Qué modelo de vehículo tiene?\n¿Qué número de rin usa?`
+    }
+    if (!estado.rin) return null
+    const ctxRued = { ...ctx, mensajeServicioOficial: null }
+    await ejecutar('listar_servicios', {
+      tienda: ctx.tienda,
+      tipo_consulta: 'ruedas',
+      rin: estado.rin,
+      ...(estado.vehiculoRuedas ? { vehiculo_modelo: estado.vehiculoRuedas } : {}),
+      ...(!estado.vehiculoRuedas && estado.tipoCarro ? { tipo_carro: estado.tipoCarro } : {}),
+      ...(estado.cantMontura > 0 ? { cant_montura: estado.cantMontura } : {}),
+      ...(estado.cantBalanceo > 0 ? { cant_balanceo: estado.cantBalanceo } : {}),
+      ...(estado.cantRotacion > 0 ? { cant_rotacion: estado.cantRotacion } : {}),
+    }, ctxRued).catch(() => null)
+    return ctxRued.mensajeServicioOficial || null
+  }
+
+  return null
 }
