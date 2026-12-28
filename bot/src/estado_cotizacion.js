@@ -13,8 +13,14 @@ const norm = s => String(s || '')
 
 // Evita que preguntas aclaratorias o de política muten banderas de cobro (moneda / +16% IVA)
 const esPreguntaPoliticaMoneda = c =>
-  (/\biva\b/i.test(c) && /\b(bol[ií]vares|bs|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)) ||
-  (/\b(aceptan|reciben|tienen|trabajan\s+con|manejan)\b/i.test(c) && !/\b(cu[aá]nto|precio|queda|sale|ser[ií]a|dame|quiero|cotiz\w*)\b/i.test(c))
+  (/\biva\b/i.test(c) && /\b(bol[ií]vares|bs|bcv|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)) ||
+  (/\b(aceptan|reciben|tienen|trabajan\s+(?:con|a)|manejan)\b/i.test(c) && !/\b(cu[aá]nto|precio|queda|sale|ser[ií]a|dame|quiero|cotiz\w*)\b/i.test(c)) ||
+  (/\b(esos\s+precios\s+son|eso\s+es\s+a|son\s+(?:para\s+(?:pagos?\s+)?)?(?:a|en)\b|a\s+qu[eé]\s+tasa|qu[eé]\s+tasa\s+(?:usan|manejan|trabajan))\b/i.test(c) && !/\b(cu[aá]nto|queda|sale|ser[ií]a|dame|quiero|necesito|llevo|cotiz\w*)\b/i.test(c))
+
+// "dólar BCV" / "euro BCV" / "tasa BCV" / "a BCV" significa SIEMPRE pago en Bolívares a tasa oficial BCV (nunca divisas)
+const limpiarMencionBcv = c => String(c || '')
+  .replace(/\b(?:d[oó]lar(?:es)?|usd|euros?)\s+(?:del\s+|de\s+|a\s+|al\s+)?bcv\b/gi, 'bcv')
+  .replace(/\bbcv\s+(?:d[oó]lar(?:es)?|usd|euros?)\b/gi, 'bcv')
 
 const esPreguntaPoliticaFactura = c =>
   /\b(incluye\w*|entregan|dan|emiten|manejan|trabajan\s+con|c[oó]mo\s+es\s+lo\s+de)\b/i.test(c) &&
@@ -324,8 +330,9 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
       if (cambioCli.litros) estado.presentacion = cambioCli.litros
 
       if (!esPreguntaPoliticaMoneda(c)) {
-        const pideBsCli = /\b(bs|bol[ií]vares|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)
-        const pideDivCli = /\b(divisas?|d[oó]lares?|usd|zelle|binance|usdt)\b/i.test(c)
+        const cMonAc = limpiarMencionBcv(c)
+        const pideBsCli = /\b(bs|bol[ií]vares|bcv|pago\s*m[oó]vil|transferencia|punto)\b/i.test(cMonAc)
+        const pideDivCli = /\b(divisas?|d[oó]lares?|d[oó]lar|usd|zelle|binance|usdt)\b/i.test(cMonAc)
         if (pideBsCli && !pideDivCli) { estado.moneda = 'bs'; estado.cambioMonedaEnTurno = true }
         else if (pideDivCli && !pideBsCli) { estado.moneda = 'divisas'; estado.cambioMonedaEnTurno = true }
       }
@@ -693,8 +700,8 @@ function detectarMarcaCauchoEnLista(texto, marcasDisponibles = []) {
 export function esPreguntaPoliticaOAislada(texto, rubroActual = 'cauchos') {
   const n = norm(texto)
   if (!n) return false
-  // Preguntas aclaratorias sobre tasa/moneda de la lista ("Esos precios son a BCV o en $?", "¿A qué tasa trabajan?")
-  if (/\b(esos\s+precios\s+son|son\s+a\s+bcv|a\s+que\s+tasa|que\s+tasa\s+(?:usan|manejan|trabajan)|tasa\s+del\s+dia)\b/.test(n)) return true
+  // Preguntas aclaratorias sobre tasa/moneda de la lista ("Esos precios son a BCV o en $?", "Esos precios son para pago a dólar bcv?", "¿A qué tasa trabajan?")
+  if (/\b(esos\s+precios\s+son|eso\s+es\s+a\s+(?:dolar(?:es)?\s+|euro\s+|tasa\s+)?bcv|son\s+(?:para\s+(?:pagos?\s+)?)?a\s+(?:dolar(?:es)?\s+|euro\s+|tasa\s+)?bcv|a\s+que\s+tasa|que\s+tasa\s+(?:usan|manejan|trabajan)|tasa\s+del\s+dia)\b/.test(n) && !/\b(quiero|dame|necesito|llevo|cotiz\w*|cuanto\s+(?:queda|sale|seria))\b/.test(n)) return true
   // Pregunta sobre IVA general o pago mixto de IVA en Bs
   if (/\b(incluye\w*\s+iva|lleva\s+iva|tiene\s+iva)\b/.test(n) && !/\b(con\s+factura|factura\s+fiscal)\b/.test(n)) return true
   if (/\biva\b/.test(n) && /\b(bolivares|bs|pago\s*movil|transferencia|punto)\b/.test(n) && /\b(divisas?|dolares?|efectivo|zelle|binance|usdt|base|puedo|se\s+puede)\b/.test(n)) return true
@@ -867,9 +874,10 @@ export function construirEstadoCauchos(mensajes = []) {
       if (!estado.activo) continue
 
       if (!esPreguntaPoliticaMoneda(c)) {
-        const pideBs = /\b(bs|bol[ií]vares|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)
-        const pideDiv = /\$/.test(c) || /\b(divisas?|d[oó]lares?|usd|zelle|binance|usdt|efectivo)\b/i.test(c)
-        const pideAmbos = (pideBs && pideDiv) || /\b(las\s+dos\s+monedas|ambas\s+monedas)\b/i.test(c)
+        const cMon = limpiarMencionBcv(c)
+        const pideBs = /\b(bs|bol[ií]vares|bcv|pago\s*m[oó]vil|transferencia|punto)\b/i.test(cMon)
+        const pideDiv = /\$/.test(cMon) || /\b(divisas?|d[oó]lares?|d[oó]lar|usd|zelle|binance|usdt|efectivo)\b/i.test(cMon)
+        const pideAmbos = (pideBs && pideDiv) || /\b(las\s+dos\s+monedas|ambas\s+monedas)\b/i.test(cMon)
         if (pideAmbos) { estado.moneda = 'ambos'; estado.cambioMonedaEnTurno = true }
         else if (pideBs && !pideDiv) { estado.moneda = 'bs'; estado.cambioMonedaEnTurno = true }
         else if (pideDiv && !pideBs) { estado.moneda = 'divisas'; estado.cambioMonedaEnTurno = true }
@@ -1338,9 +1346,10 @@ export function construirEstadoBaterias(mensajes = []) {
       }
 
       if (!esPreguntaPoliticaMoneda(c)) {
-        const pideBs = /\b(bs|bol[ií]vares|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)
-        const pideDiv = /\$/.test(c) || /\b(divisas?|d[oó]lares?|usd|zelle|binance|usdt|efectivo)\b/i.test(c)
-        const pideAmbos = (pideBs && pideDiv) || /\b(las\s+dos\s+monedas|ambas\s+monedas)\b/i.test(c)
+        const cMon = limpiarMencionBcv(c)
+        const pideBs = /\b(bs|bol[ií]vares|bcv|pago\s*m[oó]vil|transferencia|punto)\b/i.test(cMon)
+        const pideDiv = /\$/.test(cMon) || /\b(divisas?|d[oó]lares?|d[oó]lar|usd|zelle|binance|usdt|efectivo)\b/i.test(cMon)
+        const pideAmbos = (pideBs && pideDiv) || /\b(las\s+dos\s+monedas|ambas\s+monedas)\b/i.test(cMon)
         if (pideAmbos) { estado.moneda = 'ambos'; estado.cambioMonedaEnTurno = true }
         else if (pideBs && !pideDiv) { estado.moneda = 'bs'; estado.cambioMonedaEnTurno = true }
         else if (pideDiv && !pideBs) { estado.moneda = 'divisas'; estado.cambioMonedaEnTurno = true }
@@ -1530,7 +1539,7 @@ function extraerVehiculoTallerAlineacion(texto) {
   return String(texto || '')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
-    .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|pana|chamo|jefe|hermano|disculp\w*|precio\w*|cuanto|cuesta\w*|cobran|sale\w*|vale\w*|seria|queda\w*|es|son|esta|estan|este|ese|eso|igual|mismo|misma|descuento|rebaja|servicio\w*|de|del|la|el|los|las|un|una|mi|tu|su|me|te|se|le|lo|nos|para|pa|por|con|en|tambien|si|no|hago|hacer|hacen|realizar|cancelo|cancelar|cancelando|pagar|pagas|pagamos|alineacion|alienacion|alinear|computarizada|3d|tren|eje|delantero|delantera|trasero|trasera|ambos|dos|trenes|pagando|pago|divisas?|dolares?|dolar|usd|efectivo|zelle|binance|al|contado|bolivares?|bs|carro|vehiculo|camioneta|auto|por\s*favor|porfa|gracias|y)\b/gi, ' ')
+    .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|pana|chamo|jefe|hermano|disculp\w*|precio\w*|cuanto|cuesta\w*|cobran|sale\w*|vale\w*|seria|queda\w*|es|son|esta|estan|este|ese|eso|igual|mismo|misma|descuento|rebaja|servicio\w*|de|del|la|el|los|las|un|una|mi|tu|su|me|te|se|le|lo|nos|para|pa|por\s*favor|favor|por|con|en|tambien|si|sip|claro|dale|ok|okay|vale|entiendo|entendido|perfecto|excelente|fino|chevere|listo|bueno|vez|cotiz\w*|quiero|necesito|dame|entonces|no|hago|hacer|hacen|realizar|cancelo|cancelar|cancelando|pagar|pagas|pagamos|alineacion|alienacion|alinear|computarizada|3d|tren|eje|delantero|delantera|trasero|trasera|ambos|dos|trenes|pagando|pago|divisas?|dolares?|dolar|usd|efectivo|zelle|binance|bcv|tasa|euro|al|contado|bolivares?|bs|carro|vehiculo|camioneta|auto|porfa|gracias|y)\b/gi, ' ')
     .replace(/[^a-zA-Z0-9 -]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -1556,6 +1565,9 @@ export function construirEstadoTaller(mensajes = []) {
     huboMutacionEnTurno: false,
   }
 
+  let vehiculoChat = null
+  let botTurnoTexto = ''
+
   const resetTurn = () => {
     estado.pideRuedasSinRin = false
     estado.cambioMonedaDivisasEnTurno = false
@@ -1567,6 +1579,7 @@ export function construirEstadoTaller(mensajes = []) {
     const c = String(m.content)
 
     if (m.message_type === 1) {
+      botTurnoTexto += `\n${c}`
       if (/(?:🛞|🔋|🛢|🚲)/u.test(c) || /cat=(?:cauchos|baterias|aceites|bicicletas)/i.test(c)) {
         estado.activo = false
         estado.esperandoRinOVehiculo = false
@@ -1581,6 +1594,7 @@ export function construirEstadoTaller(mensajes = []) {
         if (mVehA?.[1]) {
           estado.vehiculoModelo = mVehA[1].trim()
           estado.ultimoVehiculoMostrado = mVehA[1].trim()
+          vehiculoChat = mVehA[1].trim()
         }
       } else if (/(?:CADA\s+(?:MONTURA|BALANCEO|ROTACI[OÓ]N)|\d+\s+(?:MONTURAS?|BALANCEOS?|ROTACI[OÓ]N(?:ES)?))\s+[^\n]*\bRIN\s+\d/i.test(c)) {
         estado.activo = true
@@ -1610,7 +1624,20 @@ export function construirEstadoTaller(mensajes = []) {
         estado.eje = /TRASERO/i.test(c) ? 'trasero' : 'delantero'
       }
     } else if (m.message_type === 0) {
+      const prevBotTexto = botTurnoTexto
+      botTurnoTexto = ''
       resetTurn()
+      if (/#prueba\b/i.test(c)) {
+        vehiculoChat = null
+        estado.activo = false
+        estado.modo = null
+        estado.vehiculoModelo = null
+        estado.ultimoVehiculoMostrado = null
+        estado.esperandoRinOVehiculo = false
+      }
+      const vehConocidoMsg = extraerVehiculoConocidoAlineacion(c)
+      if (vehConocidoMsg) vehiculoChat = vehConocidoMsg
+
       const n = norm(c)
       const cSinCauchoMt = n.replace(/\bcauchos?\s+mt\b/g, 'mt')
       const mencionaAli = /\b(alineaci[oó]n|alienaci[oó]n|alinear)\b/i.test(c)
@@ -1629,19 +1656,28 @@ export function construirEstadoTaller(mensajes = []) {
       const esPregServicioIncluido = /\b(cup[oó]n\w*|incluye\w*|trae\w*|viene\w*|gratis|horari\w*|citas?|agend\w*|factura|iva|cashea|cachea|kashea)\b/i.test(c)
       if (esPregServicioIncluido) continue
 
+      const botOfrecioAli = /cotizar tambi[eé]n la alineaci[oó]n|cotice tambi[eé]n la alineaci[oó]n/i.test(prevBotTexto)
+      const esperandoVehiculoAli = /Si contamos con alineaci[oó]n[\s\S]*¿Para qu[eé] veh[ií]culo la necesita\?/i.test(prevBotTexto)
+      const vehLim = extraerVehiculoTallerAlineacion(c)
+      const confirmaAliTrasOferta = botOfrecioAli && !/\bno\b/.test(n) && !mencionaRev &&
+        (Boolean(vehConocidoMsg) || vehLim.length >= 2 || (n.split(' ').length <= 10 && /\b(si|sip|claro|dale|ok|okay|vale|por\s*favor|porfa|cotiz\w*|cuanto|precio)\b/.test(n)))
+      const respondeVehiculoAli = esperandoVehiculoAli && !/\bno\b/.test(n) && !mencionaRev &&
+        (Boolean(vehConocidoMsg) || vehLim.length >= 2)
       const segEjeAli = estado.activo && estado.modo === 'alineacion' && !mencionaRuedas && !mencionaRev &&
         /\b(tren\s+trasero|eje\s+trasero|y\s+(?:el\s+)?trasero|ambos\s+trenes|los\s+dos\s+trenes|las\s+dos|delanter[oa]\s+y\s+traser[oa])\b/i.test(c)
 
-      if ((mencionaAli || segEjeAli) && !mencionaRuedas) {
+      if ((mencionaAli || segEjeAli || confirmaAliTrasOferta || respondeVehiculoAli) && !mencionaRuedas) {
+        const cMonAli = limpiarMencionBcv(c)
         estado.activo = true
         estado.modo = 'alineacion'
-        estado.moneda = /\b(divisas?|d[oó]lares?|usd)\b/i.test(c) ? 'divisas' : 'bs'
+        estado.moneda = /\b(divisas?|d[oó]lares?|d[oó]lar|usd)\b/i.test(cMonAli) ? 'divisas' : 'bs'
         estado.eje = /\b(ambos|los\s+dos|las\s+dos|delanter[oa]\s+y\s+traser[oa])\b/i.test(c)
           ? 'ambos'
           : (/\btraser[oa]\b/i.test(c) ? 'trasero' : 'delantero')
-        const vehLim = extraerVehiculoTallerAlineacion(c)
-        if (vehLim.length >= 2) estado.vehiculoModelo = vehLim
-        else if (mencionaAli && !segEjeAli) estado.vehiculoModelo = null
+        if (vehConocidoMsg) estado.vehiculoModelo = vehLim.length >= vehConocidoMsg.length ? vehLim : vehConocidoMsg
+        else if (vehLim.length >= 2 && (mencionaAli || respondeVehiculoAli || !vehiculoChat)) estado.vehiculoModelo = vehLim
+        else if (!estado.vehiculoModelo && vehiculoChat) estado.vehiculoModelo = vehiculoChat
+        else if (mencionaAli && !segEjeAli && !vehiculoChat) estado.vehiculoModelo = null
         estado.huboMutacionEnTurno = true
         continue
       }

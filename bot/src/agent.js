@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { definiciones, ejecutar, TIENE_MEDIDA_CAUCHO, normMed, expandirMedidasCompartidas, sugerirMedidasCercanas, sugerirMedidaMalEscrita, extraerVehiculoConocidoCompat, extraerVehiculoConocidoFiltros } from './tools.js'
+import { definiciones, ejecutar, TIENE_MEDIDA_CAUCHO, normMed, expandirMedidasCompartidas, sugerirMedidasCercanas, sugerirMedidaMalEscrita, extraerVehiculoConocidoCompat, extraerVehiculoConocidoFiltros, extraerVehiculoConocidoAlineacion } from './tools.js'
 import { registrarUso, registrarConversacion, costo } from './uso.js'
 import { tiendas, citas, otros } from './store.js'
 import { tasaPara } from './tasa.js'
@@ -503,7 +503,7 @@ export function quiereListaDivisas(textoCliente, mensajes = []) {
   if (!txt) return false
   const n = norm(txt)
   if (TIENE_MEDIDA_CAUCHO.test(txt) || PALABRAS_ELECCION_O_SERVICIO.test(n)) return false
-  if (/\b(ubicacion|direccion|mapa|horario|donde\s+(?:estan|quedan|queda)|enlace|link|cashea|tarjeta\w*|garanti\w*|envio\w*|delivery|iva|pago\s*movil|transferencia|punto)\b/.test(n)) return false
+  if (/\b(ubicacion|direccion|mapa|horario|donde\s+(?:estan|quedan|queda)|enlace|link|cashea|tarjeta\w*|garanti\w*|envio\w*|delivery|iva|bcv|pago\s*movil|transferencia|punto)\b/.test(n)) return false
   const idxUltCliente = mensajes.map(m => m.message_type).lastIndexOf(0)
   const previos = idxUltCliente > 0 ? mensajes.slice(0, idxUltCliente) : []
   const idxPrevCliente = previos.map(m => m.message_type).lastIndexOf(0)
@@ -728,13 +728,16 @@ function clientesDelRubroActivo(mensajes = []) {
 function detectarMonedaPreferida(clientesPrevios) {
   let pref = null
   for (const m of (clientesPrevios || []).slice(-4)) {
-    const t = norm(m?.content)
-    if (!t) continue
-    const pideBs = /\b(pagare en (?:bs|bolivares)|pago en (?:bs|bolivares)|en (?:bs|bolivares)|por pago movil|en soberanos)\b/.test(t)
-    const pideDiv = /\b(pagare en (?:divisas?|dolares?|zelle|binance|efectivo)|pago en (?:divisas?|dolares?|zelle|binance)|en (?:divisas?|dolares?|usd|zelle|binance))\b/.test(t)
+    const tRaw = norm(m?.content)
+    if (!tRaw) continue
+    const t = tRaw
+      .replace(/\b(?:dolar(?:es)?|usd|euros?)\s+(?:del\s+|de\s+|a\s+|al\s+)?bcv\b/g, 'bcv')
+      .replace(/\bbcv\s+(?:dolar(?:es)?|usd|euros?)\b/g, 'bcv')
+    const pideBs = /\b(pagar\w* (?:en|a) (?:bs|bolivares|tasa bcv|bcv)|pagos? (?:en|a) (?:bs|bolivares|tasa bcv|bcv)|en (?:bs|bolivares)|a (?:tasa )?bcv|por pago movil|en soberanos)\b/.test(t)
+    const pideDiv = /\b(pagar\w* en (?:divisas?|dolares?|zelle|binance|efectivo)|pagos? en (?:divisas?|dolares?|zelle|binance)|en (?:divisas?|dolares?|usd|zelle|binance))\b/.test(t)
     if (pideBs && pideDiv) pref = null
     else if (pideBs && !/\b(divisas?|dolares?|usd|zelle|binance)\b/.test(t)) pref = 'bs'
-    else if (pideDiv && !/\b(bolivares?|bs)\b/.test(t)) pref = 'divisas'
+    else if (pideDiv && !/\b(bolivares?|bs|bcv)\b/.test(t)) pref = 'divisas'
   }
   return pref
 }
@@ -1088,22 +1091,46 @@ async function conversar(payload, ctx, acum) {
     }
     return 'No contamos con algún método de financiación, sin embargo en nuestra tienda aliada Master Cauchos sí hay disponible Cashea.\n\nPuede comunicarse con ellos y con gusto le cotizan ✨\n\nhttps://wa.me/584144885724'
   }
-  // Aclaración de tasa / moneda de las listas enviadas (0 tokens): "Esos precios son a BCV o en $?", "A qué tasa trabajan?"
-  if (ultimoCliente && /\b(a\s*bcv|son\s+(?:a\s+)?bcv|en\s+bs\s+o\s+en|en\s+bol[ií]vares\s+o\s+en|bcv\s+o\s+en|bcv\s+o\s+d[oó]lar|bcv\s+o\s+divisa|a\s+qu[eé]\s+tasa|qu[eé]\s+tasa\s+(?:usan|manejan|trabajan)|tasa\s+euro\s+o\s+d[oó]lar|euro\s+o\s+d[oó]lar|son\s+a\s+euro|son\s+en\s+d[oó]lares|son\s+en\s+divisas|son\s+en\s+bol[ií]vares)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content)) {
-    const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS|Cashea y tasa d[oó]lar BCV|Tasa d[oó]lar BCV|tipo de cambio oficial de la moneda extranjera|tipo de cambio oficial.*BCV/i.test(m.content || ''))
-    const esMasterTasa = /master/i.test(ctx?.marca || '')
-    const usaDolarBcv = ctx?.tienda === 'caracas' || esMasterTasa
-    const tasaTxt = usaDolarBcv
-      ? 'a la tasa oficial del dólar BCV'
-      : 'con el tipo de cambio oficial de la moneda extranjera de mayor valor publicada por el BCV (€)'
-    const sufCont = esMasterTasa ? ' al contado' : ''
-    if (ultLista && /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i.test(ultLista.content || '')) {
-      return `Esa última lista corresponde a la oferta exclusiva para pagos en divisas${sufCont} (efectivo, Binance o Zelle) ✨\n\nPara pagos en bolívares aplica la primera lista enviada arriba, calculada ${tasaTxt}.`
+  // Aclaración de tasa / moneda de las listas enviadas (0 tokens): "Esos precios son a BCV o en $?", "Esos precios son para pago a dólar bcv?", "A qué tasa trabajan?"
+  if (ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content)) {
+    const txtTasa = String(ultimoCliente.content || '')
+    const nTasa = norm(txtTasa)
+    const tieneCotizMarcaActiva =
+      (estadoCauchos.activo && Boolean(estadoCauchos.marca) && !estadoCauchos.esListaMultimarcaActiva) ||
+      (estadoBaterias.activo && Boolean(estadoBaterias.marca || estadoBaterias.amperaje) && !estadoBaterias.esListaMultimarcaActiva) ||
+      turnoBotPrevio.some(m => /\bMARCA:|CON FILTRO|\(por unidad\)|Excelente elecci[oó]n/i.test(m.content || ''))
+    const mencionaDolarBcv = /\bd[oó]lar(?:es)?\s+(?:del\s+|de\s+|a\s+|al\s+)?bcv\b|\bbcv\s+d[oó]lar\b/i.test(txtTasa)
+    const esPregTasaLista =
+      !/\b(iva|factur\w*|cauch\w*|llant\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*)\b/.test(nTasa) &&
+      !PALABRAS_ELECCION_O_SERVICIO.test(nTasa) &&
+      !/\b(\d+\s*(?:cauchos?|unidades?|litros?)|cuanto\s+(?:queda|quedan|sale|salen|seria|cuesta|cuestan))\b/.test(nTasa) &&
+      (
+        /\b(esos\s+precios\s+son|eso\s+es\s+a|son\s+(?:para\s+(?:pagos?\s+)?)?(?:a|en)\s+(?:dolar(?:es)?\s+bcv|euro\s+bcv|tasa\s+bcv|bcv|euro|dolares|divisas|bolivares)|en\s+bs\s+o\s+en|en\s+bolivares\s+o\s+en|bcv\s+o\s+en|bcv\s+o\s+dolar|bcv\s+o\s+divisa|a\s+que\s+tasa|que\s+tasa\s+(?:usan|manejan|trabajan)|tasa\s+euro\s+o\s+dolar|euro\s+o\s+dolar|(?:trabajan|reciben|cobran|aceptan)\s+(?:a|con)\s+(?:tasa\s+)?(?:dolar(?:es)?\s+|euro\s+)?bcv)\b/.test(nTasa) ||
+        (!tieneCotizMarcaActiva && /\b(a\s*(?:dolar(?:es)?\s+|euro\s+|tasa\s+)?bcv|son\s+(?:a\s+)?(?:dolar(?:es)?\s+|euro\s+)?bcv)\b/.test(nTasa))
+      )
+    if (esPregTasaLista) {
+      const ultLista = [...mensajes].reverse().find(m => m.message_type === 1 && /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS|Cashea y tasa d[oó]lar BCV|Tasa d[oó]lar BCV|tipo de cambio oficial de la moneda extranjera|tipo de cambio oficial.*BCV/i.test(m.content || ''))
+      const esMasterTasa = /master/i.test(ctx?.marca || '')
+      const usaDolarBcv = ctx?.tienda === 'caracas' || esMasterTasa
+      const tasaTxt = usaDolarBcv
+        ? 'a la tasa oficial del dólar BCV'
+        : 'con el tipo de cambio oficial de la moneda extranjera de mayor valor publicada por el BCV (€)'
+      const sufCont = esMasterTasa ? ' al contado' : ''
+      if (ultLista && /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i.test(ultLista.content || '')) {
+        const aclEuro = !usaDolarBcv && mencionaDolarBcv ? ' (en esta sede trabajamos a tasa Euro BCV, no dólar BCV)' : ''
+        return `Esa última lista corresponde a la oferta exclusiva para pagos en divisas${sufCont} (efectivo, Binance o Zelle) ✨\n\nPara pagos en bolívares aplica la primera lista enviada arriba, calculada ${tasaTxt}${aclEuro}.`
+      }
+      if (!usaDolarBcv && mencionaDolarBcv) {
+        if (!ultLista) {
+          return `Para pagos en bolívares trabajamos a tasa Euro BCV (no dólar BCV), es decir, ${tasaTxt} ✨`
+        }
+        return `Para pagos en bolívares trabajamos a tasa Euro BCV (no dólar BCV): esos precios son calculados ${tasaTxt} ✨\n\nSi desea cancelar en divisas${sufCont} (efectivo, Binance o Zelle), tenemos un precio de descuento adicional. ¿Desea que le envíe la lista del precio de descuento para pagos en divisas${sufCont}?`
+      }
+      const baseBs = esMasterTasa
+        ? `Esos precios aplican tanto para Cashea como al contado para pagos en bolívares, calculados ${tasaTxt} ✨`
+        : `Esos precios son para pagos en bolívares, calculados ${tasaTxt} ✨`
+      return `${baseBs}\n\nSi desea cancelar en divisas${sufCont} (efectivo, Binance o Zelle), tenemos un precio de descuento adicional. ¿Desea que le envíe la lista del precio de descuento para pagos en divisas${sufCont}?`
     }
-    const baseBs = esMasterTasa
-      ? `Esos precios aplican tanto para Cashea como al contado para pagos en bolívares, calculados ${tasaTxt} ✨`
-      : `Esos precios son para pagos en bolívares, calculados ${tasaTxt} ✨`
-    return `${baseBs}\n\nSi desea cancelar en divisas${sufCont} (efectivo, Binance o Zelle), tenemos un precio de descuento adicional. ¿Desea que le envíe la lista del precio de descuento para pagos en divisas${sufCont}?`
   }
   // Confirmación o solicitud directa de dirección / ubicación (0 tokens)
   if (ctx?.tienda && ultimoCliente) {
@@ -1297,6 +1324,11 @@ async function conversar(payload, ctx, acum) {
     const pideAliInc = /\balineaci[oó]n\b/i.test(ultimoCliente.content || '')
     const incMont = /INCLUYE:\s*Montura/i.test(msgCauActivo) || /Montura,\s*Balanceo/i.test(msgCauActivo)
     if (pideAliInc && !pideMontura) {
+      const idxUltPr = [...mensajes].map((m, i) => (m.message_type === 0 && /#prueba\b/i.test(m.content || '') ? i : -1)).filter(i => i >= 0).at(-1) ?? -1
+      const vehPrevAli = mensajes.slice(idxUltPr + 1).filter(m => m.message_type === 0).map(m => extraerVehiculoConocidoAlineacion(m.content || '')).filter(Boolean).at(-1)
+      if (vehPrevAli) {
+        return 'La compra de los cauchos no incluye la alineación (se cobra por separado) 🛞\n\n¿Desea que le cotice también la alineación computarizada 3D? 🙌'
+      }
       return 'La compra de los cauchos no incluye la alineación (se cobra por separado según el modelo de su vehículo) 🛞\n\nSi desea cotizar también la alineación computarizada 3D, indíqueme qué vehículo tiene 🙌'
     }
     if (incMont) {
@@ -1588,6 +1620,12 @@ async function conversar(payload, ctx, acum) {
     }
     const listasPrev = await recuperarListaDivisas(mensajes, ctx)
     if (listasPrev?.length) return formatearListasCauchos(listasPrev, true, payload)
+  }
+  if (ultimoCliente && turnoBotPrevio.some(m => /cotice tambi[eé]n la alineaci[oó]n|cotizar tambi[eé]n la alineaci[oó]n/i.test(m.content || ''))) {
+    const tNoAli = ultimoCliente.content || '', nNoAli = norm(tNoAli)
+    if (/^\s*no\b/.test(nNoAli) && nNoAli.split(' ').length <= 8 && !TIENE_MEDIDA_CAUCHO.test(tNoAli) && !PALABRAS_ELECCION_O_SERVICIO.test(nNoAli) && !/[?]/.test(tNoAli)) {
+      return '¡Perfecto! Estamos a su orden 🙌 ¿Desea nuestra dirección y horario?'
+    }
   }
   if (ultimoCliente && turnoBotPrevio.some(m => /pagos\s+(?:en\s+)?divisas(?:\s+al\s+contado)?\?/i.test(m.content || ''))) {
     const tNo = ultimoCliente.content || '', nNo = norm(tNo)

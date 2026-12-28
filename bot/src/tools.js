@@ -505,9 +505,15 @@ async function ejecutarServicios(input, tienda, ctx) {
   if (modo === 'alineacion') {
     let vMar = input.vehiculo_marca, vMod = input.vehiculo_modelo
     if (!vMar && !vMod && Array.isArray(ctx?.mensajesCliente)) {
-      const histT = canonVeh(ctx.mensajesCliente.slice(-4).join(' ')).split(' ').filter(Boolean)
-      const hit = tablasAli.find(f => f.modelo && `${canonVeh(f.marca)} ${canonVeh(f.modelo)}`.trim().split(' ').every(w => histT.includes(w)))
-      if (hit) { vMar = hit.marca; vMod = hit.modelo }
+      for (const mCli of [...ctx.mensajesCliente].reverse()) {
+        const vDet = extraerVehiculoConocidoAlineacion(mCli)
+        if (vDet) { vMod = vDet; break }
+      }
+      if (!vMod) {
+        const histT = canonVeh(ctx.mensajesCliente.slice(-4).join(' ')).split(' ').filter(Boolean)
+        const hit = tablasAli.find(f => f.modelo && `${canonVeh(f.marca)} ${canonVeh(f.modelo)}`.trim().split(' ').every(w => histT.includes(w)))
+        if (hit) { vMar = hit.marca; vMod = hit.modelo }
+      }
     }
     const res = buscarFilaAlineacion(tablasAli, vMar, vMod)
     if (res.estado === 'sin_vehiculo') {

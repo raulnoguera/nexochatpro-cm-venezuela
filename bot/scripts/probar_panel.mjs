@@ -2699,5 +2699,55 @@ try {
     assert.equal(estLonas.cantidad, 2)
   })
 
+  // Chat Engel #11820 (28/12): 1) "dólar BCV" nunca dispara lista divisas y en CM Maracay aclara Euro BCV, 2) "pagar a BCV" / "a dólar BCV" fija moneda = 'bs' al cotizar marca luego de ver divisas, y 3) recuerda vehículo previo ("aveo" del turno 1) al cotizar alineación 3D ("Eso incluye alineación?" -> "Si por favor")
+  await api('POST', '/alineacion/items', { marca: 'CHEVROLET', modelo: 'AVEO', delantera: 12, ambas: 0, laina: 0 })
+  await api('POST', '/cauchos/items', { marca: 'Sportrak', modelo: 'SP716', medida: '185/65R14', usd: 45, cm: 6, mc: 0 })
+  await api('POST', '/cauchos/items', { marca: 'Rockblade', modelo: '', medida: '185/65R14', usd: 40, cm: 6, mc: 0 })
+  const hist11820 = [
+    { message_type: 0, content: 'Necesito precio de cauchos para aveo' },
+  ]
+  const r11820_1 = await responder(hist11820, { conversationId: 11820, tienda: 'maracay', marca: 'CM Maracay' })
+  hist11820.push({ message_type: 1, content: r11820_1 }, { message_type: 0, content: '185/65/14' })
+  const r11820_2 = await responder(hist11820, { conversationId: 11820, tienda: 'maracay', marca: 'CM Maracay' })
+  hist11820.push({ message_type: 1, content: r11820_2 }, { message_type: 0, content: 'Esos precios son para pago a dólar bcv?' })
+  const r11820_3 = await responder(hist11820, { conversationId: 11820, tienda: 'maracay', marca: 'CM Maracay' })
+  // Simular también que el cliente vio la lista en divisas y luego pidió pagar a BCV antes de elegir los 4 Sportrak
+  hist11820.push(
+    { message_type: 1, content: r11820_3 },
+    { message_type: 0, content: 'Pásame la lista en divisas' },
+  )
+  const r11820_div = await responder(hist11820, { conversationId: 11820, tienda: 'maracay', marca: 'CM Maracay' })
+  hist11820.push(
+    { message_type: 1, content: r11820_div },
+    { message_type: 0, content: 'Quiero el precio para pagar a bcv' },
+  )
+  const r11820_bcv = await responder(hist11820, { conversationId: 11820, tienda: 'maracay', marca: 'CM Maracay' })
+  hist11820.push(
+    { message_type: 1, content: r11820_bcv },
+    { message_type: 0, content: 'Entiendo, quiero cuatro sportra' },
+  )
+  const r11820_cot = await responder(hist11820, { conversationId: 11820, tienda: 'maracay', marca: 'CM Maracay' })
+  hist11820.push(
+    { message_type: 1, content: r11820_cot },
+    { message_type: 0, content: 'Eso incluye alineación?' },
+  )
+  const r11820_incAli = await responder(hist11820, { conversationId: 11820, tienda: 'maracay', marca: 'CM Maracay' })
+  hist11820.push(
+    { message_type: 1, content: r11820_incAli },
+    { message_type: 0, content: 'Si por favor' },
+  )
+  const r11820_ali = await responder(hist11820, { conversationId: 11820, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('chat Engel #11820: "dólar BCV" aclara Euro BCV sin enviar divisas, "pagar a bcv" regresa moneda a Bs y alineación recuerda "aveo" previo', () => {
+    assert.match(r11820_1, /medida exacta/i)
+    assert.match(r11820_3, /Euro BCV.*no d[oó]lar BCV/i)
+    assert.doesNotMatch(r11820_3, /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i)
+    assert.match(r11820_div, /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i)
+    assert.match(r11820_cot, /4 unidades[\s\S]*Sportrak[\s\S]*(?:Total monto en Bs|Monto total en Bs|tasa BCV\/€)/i)
+    assert.doesNotMatch(r11820_cot, /Oferta válida para pagos en divisas/i)
+    assert.doesNotMatch(r11820_incAli, /ind[ií]queme qu[eé] veh[ií]culo tiene/i)
+    assert.match(r11820_ali, /Alineaci[oó]n computarizada 3D[\s\S]*CHEVROLET AVEO = 12/i)
+    assert.doesNotMatch(r11820_ali, /¿Para qu[eé] veh[ií]culo la necesita\?/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
