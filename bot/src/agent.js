@@ -898,8 +898,7 @@ async function conversar(payload, ctx, acum) {
       mensajes.slice(-4).some(m => m.message_type === 1 && /🛢️[\s\S]{0,120}(?:MARCA:|-[^=\n]+=\s*\d)/i.test(m.content || '') && !/OFERTA EXCLUSIVA/i.test(m.content || ''))
     )
     const esPreguntaAceptacionMetodo = /\b(aceptan|reciben|puedo\s+(?:pagar|cancelar)|se\s+puede\s+(?:pagar|cancelar)|trabajan\s+con|m[eé]todos?\s+de\s+pago|qu[eé]\s+reciben)\b/i.test(txtM)
-    const esRecalculoCondicional = /\bsi\s+(?:mejor\s+)?(?:te\s+|le\s+|los\s+|las\s+|lo\s+|la\s+)?(?:pago|cancelo|compro|llevo)\b|\b(?:pago|cancelo)\s+(?:los|las)\s+\d+\b/i.test(txtM)
-    const esConsultaMetodoPago = !DIV_CAMBIO_RE.test(txtM) && !esRecalculoCondicional && (!hayCotizSeleccionada || esPreguntaAceptacionMetodo) && /\b(pagar|pago|cancelar|aceptan|reciben|trabajan\s+con|puedo\s+pagar|m[eé]todos?\s+de\s+pago)\b/i.test(txtM) && /\b(zelle|binance|efectivo|usdt|m[eé]todos?\s+de\s+pago)\b/i.test(txtM) && !/\b(cu[aá]nto|queda|sale|cuesta|vale|total|precio\w*|monto|cambi\w*|vend(?:o|en|er|iendo)|a\s+c[oó]mo|en\s+c[oó]mo|venden\s+(?:divisas?|d[oó]lares?|zelle|usdt)|compr\w*\s+(?:divisas?|d[oó]lares?|zelle|usdt)|por\s+(?:bs|bol[ií]vares))\b/i.test(txtM)
+    const esConsultaMetodoPago = !DIV_CAMBIO_RE.test(txtM) && (!hayCotizSeleccionada || esPreguntaAceptacionMetodo) && /\b(pagar|pago|cancelar|aceptan|reciben|trabajan\s+con|puedo\s+pagar|m[eé]todos?\s+de\s+pago)\b/i.test(txtM) && /\b(zelle|binance|efectivo|usdt|m[eé]todos?\s+de\s+pago)\b/i.test(txtM) && !/\b(cu[aá]nto|queda|sale|cuesta|vale|total|precio\w*|monto|cambi\w*|vend(?:o|en|er|iendo)|a\s+c[oó]mo|en\s+c[oó]mo|venden\s+(?:divisas?|d[oó]lares?|zelle|usdt)|compr\w*\s+(?:divisas?|d[oó]lares?|zelle|usdt)|por\s+(?:bs|bol[ií]vares))\b/i.test(txtM)
     const noCambiamosEso = !TIENE_MEDIDA_CAUCHO.test(txtM) && !tieneProductoDiv && !esConsultaMetodoPago && (
       /\b(paypal)\b/i.test(txtM) ||
       (/\b(zelle|usdt)\b/i.test(txtM) && /\b(cambi\w*|compr\w*\s+(?:zelle|usdt|divisas?|d[oó]lares?)|venden\s+(?:zelle|usdt)|por\s+(?:bs|bol[ií]vares|efectivo|f[ií]sico|divisas?))\b/i.test(txtM))
@@ -1831,8 +1830,9 @@ async function conversar(payload, ctx, acum) {
     })
     if (respTaller) return respTaller
   }
-  // Cliente no sabe qué viscosidad usa su vehículo tras preguntarle o desde el primer mensaje ("¿Qué aceite lleva un Aveo?") (0 tokens)
-  if (ultimoCliente && (turnoBotPrevio.some(m => /viscosidad|mineral,\s*semi/i.test(m.content || '')) || /\b(qu[eé]\s+(?:aceite|viscosidad)(?:\s+[oy]\s+(?:aceite|viscosidad))?\s+(?:usa|lleva|recomienda\w*)|cu[aá]l\s+(?:aceite|viscosidad)(?:\s+[oy]\s+(?:aceite|viscosidad))?\s+(?:usa|lleva|recomienda\w*))\b/i.test(norm(ultimoCliente.content || ''))) && /\b(no\s+(?:s[eé]|conozco|recuerdo|tengo\s+idea)|ni\s+idea|desconozco|cu[aá]l\s+(?:(?:aceite|viscosidad)(?:\s+[oy]\s+(?:aceite|viscosidad))?\s+)?(?:usa|lleva|recomienda\w*)|qu[eé]\s+(?:aceite|viscosidad)(?:\s+[oy]\s+(?:aceite|viscosidad))?\s+(?:usa|lleva|recomienda\w*))\b/i.test(norm(ultimoCliente.content || ''))) {
+  // Cliente no sabe qué viscosidad usa su vehículo tras preguntarle o desde el primer mensaje ("¿Qué aceite lleva un Aveo?", "¿Qué viscosidad de aceite usa un Corsa?") (0 tokens)
+  const RE_PREG_VISC_VEH = /\b(?:qu[eé]|cu[aá]l)\s+(?:(?:tipo\s+de\s+)?aceite|viscosidad)(?:\s+(?:[oy]|de)\s+(?:aceite|viscosidad))?\s+(?:usa|lleva|utiliza|recomienda\w*)\b/i
+  if (ultimoCliente && (turnoBotPrevio.some(m => /viscosidad|mineral,\s*semi/i.test(m.content || '')) || RE_PREG_VISC_VEH.test(norm(ultimoCliente.content || ''))) && (/\b(no\s+(?:s[eé]|conozco|recuerdo|tengo\s+idea)|ni\s+idea|desconozco)\b/i.test(norm(ultimoCliente.content || '')) || RE_PREG_VISC_VEH.test(norm(ultimoCliente.content || '')))) {
     return 'La viscosidad recomendada aparece en la tapa del aceite del motor o en el manual de su vehículo 🙌\n\nEn cuanto la verifique, me indica por favor la viscosidad, si lo busca mineral, semi sintético o sintético y de cuántos litros necesita el cambio para enviarle las opciones.'
   }
   // Flujo "con cucharilla" de aceite en 0 tokens (cuando faltan viscosidad, base o litros en consulta estándar de cambio de aceite, sin marcas ni fluidos especiales)

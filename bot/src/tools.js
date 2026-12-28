@@ -904,8 +904,12 @@ function canonVehiculoParaTabla(s, tipoTabla = 'bat') {
     /\b(MACHITO|TRITON|SUPER\s*DUTY|TIGGER|TIGER|CALIBER)\b/.test(inner) ? ` ${inner} ` : ' '
   ))
   for (const [re, rep] of ALIAS_COMPAT_BAT) u = u.replace(re, rep)
-  u = u.replace(/\b(?:COROLLA\s+)?(?:AVILA|ARAYA|SAPITO|PANTALLITA|NEW\s+SENSATION|SENSACION)\b/g, 'TOYOTA COROLLA')
-  if (tipoTabla !== 'bat') {
+  if (tipoTabla === 'bat') {
+    u = u.replace(/\b(?:COROLLA\s+)?AVILA\b/g, 'TOYOTA COROLLA AVILA')
+    u = u.replace(/\b(?:COROLLA\s+)?(?:NEW\s+SENSATION|SENSACION)\b/g, 'TOYOTA COROLLA SENSACION')
+    u = u.replace(/\b(?:COROLLA\s+)?(?:ARAYA|SAPITO|PANTALLITA)\b/g, 'TOYOTA COROLLA')
+  } else {
+    u = u.replace(/\b(?:COROLLA\s+)?(?:AVILA|ARAYA|SAPITO|PANTALLITA|NEW\s+SENSATION|SENSACION)\b/g, 'TOYOTA COROLLA')
     u = u.replace(/\bBABY\s+CAMRY\b/g, 'TOYOTA COROLLA')
     u = u.replace(/\b(?:MACHITO|BURBUJA)\b/g, 'TOYOTA LAND CRUISER')
   }

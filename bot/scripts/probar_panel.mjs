@@ -2613,5 +2613,19 @@ try {
     assert.match(rCauComboMedCaracas, /165\/65\/13[\s\S]*calidad Triple A[\s\S]*gran rotación de mercancía/i)
   })
 
+  // Tanda 36: "qué viscosidad de aceite usa un Chevrolet Corsa" en 0 tokens + "Toyota Ávila del 87" elige COROLLA AVILA directo cuando coexiste con COROLLA
+  await api('POST', '/compatibilidad/items', { marca: 'TOYOTA', modelo: 'COROLLA AVILA', desde: 1986, hasta: 1989, grupo: '42', polaridad: 'DERECHA' })
+  const rViscDeAceite = await responder([
+    { message_type: 0, content: 'Buenas amigo qué viscosidad de aceite usa un Chevrolet Corsa?' },
+  ], { conversationId: 1145, tienda: 'maracay', marca: 'CM Maracay' })
+  const rAvilaDirecto = await responder([
+    { message_type: 0, content: 'Amigo qué batería lleva un Toyota Ávila del 87?' },
+  ], { conversationId: 1146, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('tanda 36: responde "qué viscosidad de aceite usa..." con tapa/manual y resuelve "Toyota Ávila del 87" directo a COROLLA AVILA sin pedir versión', () => {
+    assert.match(rViscDeAceite, /tapa del aceite[\s\S]*manual/i)
+    assert.match(rAvilaDirecto, /COROLLA AVILA \(1987\)/i)
+    assert.doesNotMatch(rAvilaDirecto, /tenemos estas versiones/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

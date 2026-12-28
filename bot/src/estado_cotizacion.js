@@ -565,15 +565,15 @@ export function analizarConsultaAtributosCaucho(texto, { enHiloCauchos = false, 
   const esReclamo = /\b(reclam\w*|da[nñ]\w*|deform\w*|explot\w*|abomb\w*|compr[eé]|defectuos\w*|factura\s+de\s+compra)\b/i.test(raw)
 
   const pideFechaFab = !esReclamo && enContextoCau && (
-    /\b(fecha\s+de\s+(?:fabricaci[oó]n|elaboraci[oó]n|producci[oó]n|vencimiento)|a[nñ]o\s+de\s+(?:fabricaci[oó]n|elaboraci[oó]n|producci[oó]n)|(?:de\s+)?qu[eé]\s+(?:fecha|a[nñ]o)\s+(?:son|vienen|traen)\s+(?:los\s+|esos\s+|estos\s+|sus\s+)?(?:cauchos?|llantas?|neum[aá]ticos?)|\bdot\b[\s\S]{0,25}\b(?:fecha|a[nñ]o|fabricaci[oó]n|cauch\w*))\b/i.test(raw) ||
-    (enHiloCauchos && /\b(?:de\s+)?qu[eé]\s+(?:fecha|a[nñ]o\s+de\s+fabricaci[oó]n)\s+(?:son|vienen|traen|tienen)\b/i.test(raw))
+    /\b(fecha\s+de\s+(?:fabricaci[oó]n|elaboraci[oó]n|producci[oó]n|vencimiento)|a[nñ]o\s+de\s+(?:fabricaci[oó]n|elaboraci[oó]n|producci[oó]n)|fabricad[oa]s?\s+en\s+qu[eé]\s+a[nñ]o|cu[aá]ndo\s+fueron\s+fabricad[oa]s?|fabricaci[oó]n\s+reciente|(?:de\s+)?qu[eé]\s+(?:fecha|a[nñ]o)\s+(?:son|vienen|traen|tienen)\s+(?:los\s+|esos\s+|estos\s+|sus\s+)?(?:cauchos?|llantas?|neum[aá]ticos?)|\bdot\b[\s\S]{0,30}\b(?:fecha|a[nñ]o|fabricaci[oó]n|semana|cauch\w*))\b/i.test(raw) ||
+    (enHiloCauchos && /\b((?:de\s+)?qu[eé]\s+(?:fecha|a[nñ]o(?:\s+de\s+fabricaci[oó]n)?)\s+(?:son|vienen|traen|tienen)|son\s+(?:de\s+)?fechas?\s+recientes?|no\s+son\s+(?:viejos|vencidos))\b/i.test(raw))
   )
 
   const pideCalidad = !esReclamo && enContextoCau &&
-    /\b((?:es|son|sale[n]?|resulta[n]?)\s+(?:muy\s+|de\s+)?buen[oa]s?|buen[oa]s?\s+(?:esos?|estos?|esa|esta)\s+(?:marca|cauchos?|llantas?)|qu[eé]\s+tal\s+(?:es|son|sale[n]?|resulta[n]?)\b|(?:de\s+)?qu[eé]\s+calidad\b|son\s+de\s+buena\s+calidad|calidad\s+(?:tienen|traen|es|son|del|de\s+los|de\s+esos)|recomendabl\w*)\b/i.test(raw)
+    /\b((?:es|son|sale[n]?|resulta[n]?)\s+(?:muy\s+|de\s+)?buen[oa]s?|qu[eé]\s+tan\s+buen[oa]s?\b|buen[oa]s?\s+(?:esos?|estos?|esa|esta)\s+(?:marca|cauchos?|llantas?)|qu[eé]\s+tal\s+(?:es|son|sale[n]?|resulta[n]?)\b|(?:esa|esta)\s+marca\s+qu[eé]\s+tal\b|(?:de\s+)?qu[eé]\s+calidad\b|son\s+de\s+buena\s+calidad|calidad\s+(?:tienen|traen|es|son|del|de\s+los|de\s+esos)|recomendabl\w*)\b/i.test(raw)
 
   const pideCotizarEnMismoTurno = TIENE_MEDIDA_CAUCHO.test(raw) ||
-    /\b(quiero|dame|llevo|necesito|busco|tienen\s+medida|cotiz\w*|precio\w*|cu[aá]nto\s+(?:sale|salen|queda|quedan|cuesta|cuestan|vale|valen|es|son|ser[ií]a)|[1-9]\s*(?:cauchos?|unidades?|llantas?)|(?:un|el)\s+(?:par|juego)|en\s+(?:divisas?|d[oó]lares?|bs|bol[ií]vares)|con\s+factura)\b/i.test(raw)
+    /\b((?:quiero|necesito|busco)(?!\s+(?:saber|preguntar|consultar|confirmar|averiguar)\b)|dame|llevo|tienen\s+medida|cotiz\w*|precio\w*|cu[aá]nto\s+(?:sale|salen|queda|quedan|cuesta|cuestan|vale|valen|es|son|ser[ií]a)|[1-9]\s*(?:cauchos?|unidades?|llantas?)|(?:un|el)\s+(?:par|juego)|en\s+(?:divisas?|d[oó]lares?|bs|bol[ií]vares)|con\s+factura)\b/i.test(raw)
 
   return {
     pideCalidad,
