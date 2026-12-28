@@ -2466,7 +2466,7 @@ try {
   const rTal2 = await responder(histTaller4, { conversationId: 1132, tienda: 'maracay', marca: 'CM Maracay' })
   histTaller4.push({ message_type: 1, content: rTal2 }, { message_type: 0, content: '¿Y para un Dodge Caliber ambos trenes?' })
   const rTal3 = await responder(histTaller4, { conversationId: 1132, tienda: 'maracay', marca: 'CM Maracay' })
-  histTaller4.push({ message_type: 1, content: rTal3 }, { message_type: 0, content: '¿Si te pago en divisas es igual?' })
+  histTaller4.push({ message_type: 1, content: rTal3 }, { message_type: 0, content: '¿Si cancelo en divisas tiene descuento o es el mismo monto?' })
   const rTal4 = await responder(histTaller4, { conversationId: 1132, tienda: 'maracay', marca: 'CM Maracay' })
   ok('estadoTaller: 4 turnos seguidos (Orinoco -> trasero -> cambia a Caliber ambos trenes -> pago en divisas) en 0 tokens', () => {
     assert.match(rTal1, /CHERY ORINOCO = 12/)
@@ -2535,6 +2535,47 @@ try {
     assert.doesNotMatch(rGalonALitroDiv, /Valvoline \(Galón\)/i)
     assert.equal(TIENE_MEDIDA_CAUCHO.test('Mi pana ando buscando unos cauchos 185 65 para rin 14'), true)
     assert.equal(normMed('185 65 para rin 14'), '18565R14')
+  })
+
+  // Tanda 35: confirmación de filtro en T4 tras cambio galón->litro, recálculo en divisas con "efectivo", "¿Qué tiempo de garantía...?", rotación con verbo "rotar los 4 cauchos" y baterías de moto
+  const rT35VehT4 = await responder([
+    { message_type: 0, content: 'Combo 10w30 semisintético 4 litros' },
+    { message_type: 1, content: '🛢️ 10W-30 SEMISINTÉTICO\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Valvoline (Galón) = 52\n-Valvoline = 54\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Mejor en botellas por litro en divisas' },
+    { message_type: 1, content: '🛢️ 10W-30 SEMISINTÉTICO (4 Litros)\n\n-Valvoline = 47\n\nOferta válida por 12 horas.\n\nOferta válida para pagos en divisas al contado\n---\n¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌' },
+    { message_type: 0, content: 'Es un Dongfeng A30 2016' },
+  ], { conversationId: 1137, tienda: 'maracay', marca: 'CM Maracay' })
+  const rT35DivEfectivo = await responder([
+    { message_type: 0, content: 'Buenas 165/65/13' },
+    { message_type: 1, content: '🛞 165/65/13\n\n-Sportrak SP716 = 37\n\n✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.\n\nOferta válida por 12 horas' },
+    { message_type: 0, content: 'Cuánto salen los 4 Sportrak SP716 pagando por punto?' },
+    { message_type: 1, content: 'Sí disponemos la cantidad requerida ✅\n---\n🛞 165/65/13 (4 unidades)\n\n-Sportrak SP716 = 37\n\nMonto total en Bs = 124.000,00 Bs' },
+    { message_type: 0, content: 'Y si mejor te pago los 4 en divisas efectivo?' },
+  ], { conversationId: 1138, tienda: 'maracay', marca: 'CM Maracay' })
+  const rT35QueTiempoGar = await responder([
+    { message_type: 0, content: 'Buenas tienen 185/65/14?' },
+    { message_type: 1, content: '🛞 185/65/14\n\n-Haida = 46\n\n✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.\n\nOferta válida por 12 horas' },
+    { message_type: 0, content: '¿Qué tiempo de garantía tienen esos cauchos nuevos?' },
+  ], { conversationId: 1139, tienda: 'maracay', marca: 'CM Maracay' })
+  await api('POST', '/servicios_vehiculos/items', { marca: 'Rotación', rin: '15', tipo_carro: 'Camioneta grande', usd: 3 })
+  const rT35RotarRodeo = await responder([
+    { message_type: 0, content: 'En cuánto tienen la alineación de una Isuzu Rodeo?' },
+    { message_type: 1, content: 'Alineación computarizada 3D 🔥\n\nISUZU RODEO = 25\n\nHorario para alineación:\nLunes a Sábado\n(8:00 am - 4:00 pm)' },
+    { message_type: 0, content: '¿Y cuánto me cobran por rotar los 4 cauchos rin 15 de esa Isuzu Rodeo?' },
+  ], { conversationId: 1140, tienda: 'maracay', marca: 'CM Maracay' })
+  const rT35BatMoto = await responder([
+    { message_type: 0, content: 'Amigo tendrán batería para una moto Bera SBR 150?' },
+  ], { conversationId: 1141, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('tanda 35: confirma filtro en T4 sin ReferenceError, recalcula "pago los 4 en divisas efectivo", responde "¿Qué tiempo de garantía...?", cotiza "rotar los 4 cauchos rin 15" y aclara baterías de moto', () => {
+    assert.match(rT35VehT4, /DONGFENG A30 \(2016\)|ML-3593|filtro/i)
+    assert.doesNotMatch(rT35VehT4, /txtSinAnio/i)
+    assert.match(rT35DivEfectivo, /4 unidades[\s\S]*divisas/i)
+    assert.doesNotMatch(rT35DivEfectivo, /aceptamos efectivo en tienda, Zelle y Binance/i)
+    assert.match(rT35QueTiempoGar, /5 años de garantía/i)
+    assert.doesNotMatch(rT35QueTiempoGar, /9:00 am - 3:00 pm/i)
+    assert.match(rT35RotarRodeo, /4 ROTACIONES CAMIONETA GRANDE RIN 15[\s\S]*EL TOTAL SERIA = 12/i)
+    assert.doesNotMatch(rT35RotarRodeo, /lateral del caucho/i)
+    assert.match(rT35BatMoto, /No trabajamos con baterías para motos/i)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

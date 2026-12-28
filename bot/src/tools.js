@@ -420,6 +420,15 @@ function deducirTipoCarro(input) {
   if (/\b(AVEO|SPARK|OPTRA|CORSA|CRUZE|ASTRA|CHEVETTE|ESTEEM|SWIFT|CAVALIER|MALIBU|IMPALA|CAPRICE|CENTURY|CELEBRITY|MONZA|COROLLA|YARIS|STARLET|TERCEL|SKY|CELICA|CAMRY|FIESTA|KA|FOCUS|LASER|FUSION|FESTIVA|SIERRA|MUSTANG|ORINOCO|ARAUCA|QQ|X1|COWIN|TURPIAL|CENTAURO|SAIPA|ACCENT|GETZ|ELANTRA|ATOS|EXCEL|SONATA|PICANTO|RIO|CERATO|SEPHIA|SPECTRA|LANCER|SIGNO|MIRAGE|MF|MX|SENTRA|TIIDA|ALMERA|B13|TWINGO|CLIO|LOGAN|SYMBOL|MEGANE|SANDERO|PALIO|SIENA|UNO|FIORINO|PUNTO|GOL|FOX|JETTA|BORA|POLO|ESCARABAJO|MAZDA\s*[236]|323|ALLEGRO|DEMIO|CIVIC|FIT|ACCORD|CIELO|MATIZ|LANOS|RACER|NUBIRA|TICO|NEON|CALIBER|FORZA|STRATUS|206|207|307|IBIZA|LEON|CORDOBA|IMPREZA|CK|MK)\b/.test(v)) return 'vehiculo'
   if (/\b(CAMIONETAS?|SUVS?|PICK\s*-?\s*UPS?|4\s*X\s*4|RUSTIC[OA]S?)\b/.test(v)) return 'camioneta'
   if (/\b(CARROS?|SEDAN(?:ES)?|HATCHBACK|COUPE|AUTOMOVIL(?:ES)?|VEHICULOS?\s+(?:PEQUEN[OA]S?|MEDIAN[OA]S?|LIVIAN[OA]S?))\b/.test(v)) return 'vehiculo'
+  const modAli = extraerVehiculoConocidoAlineacion(v)
+  if (modAli) {
+    const rAli = buscarFilaAlineacion(alineacion(), '', modAli)
+    const dAli = Number(rAli?.fila?.delantera || 0)
+    if (dAli >= 40) return 'camion'
+    if (dAli >= 25) return 'camioneta_grande'
+    if (dAli === 20) return 'camioneta_pequena'
+    if (dAli > 0 && dAli <= 15) return 'vehiculo'
+  }
   return ''
 }
 const normSrv = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '')
@@ -467,7 +476,7 @@ async function ejecutarServicios(input, tienda, ctx) {
   let modo = input.tipo_consulta || ''
   if (input.rin || input.cant_montura || input.cant_balanceo || input.cant_rotacion || /\brin\s*\d/i.test(txtUltSrv)) modo = 'ruedas'
   else if (/\brevisi[oó]n\b/i.test(txtUltSrv) && !/\balineaci[oó]n\b/i.test(txtUltSrv)) modo = 'revision'
-  else if (/\b(monturas?|balanceos?|rotaci[oó]n(?:es)?)\b/i.test(txtUltSrv) && !/\balineaci[oó]n\b/i.test(txtUltSrv)) modo = 'ruedas'
+  else if (/\b(monturas?|montar|montaje|balanceos?|balancear|rotaci[oó]n(?:es)?|rotar)\b/i.test(txtUltSrv) && !/\balineaci[oó]n\b/i.test(txtUltSrv)) modo = 'ruedas'
   if (!modo && (input.vehiculo_marca || input.vehiculo_modelo)) modo = 'alineacion'
 
   // 1) REVISIÓN DE TREN DELANTERO / TRASERO
@@ -620,10 +629,10 @@ async function ejecutarServicios(input, tienda, ctx) {
     if (!filas.length) filas = delRin
 
     const txtCli = String(ctx?.ultimoTextoCliente || '')
-    const mMont = txtCli.match(/\b(\d+)\s*monturas?\b/i)?.[1]
-    const mBal = txtCli.match(/\b(\d+)\s*balanceos?\b/i)?.[1]
-    const mRot = txtCli.match(/\b(\d+)\s*rotaci[oó]n(?:es)?\b/i)?.[1]
-    const mAmbos = txtCli.match(/\b(\d+)\s*monturas?\s+y\s+balanceos?\b/i)?.[1]
+    const mMont = txtCli.match(/\b(\d+)\s*monturas?\b/i)?.[1] || txtCli.match(/\bmontar(?:\s+(?:los|las|mis|sus))?\s+(\d+)\b/i)?.[1]
+    const mBal = txtCli.match(/\b(\d+)\s*balanceos?\b/i)?.[1] || txtCli.match(/\bbalancear(?:\s+(?:los|las|mis|sus))?\s+(\d+)\b/i)?.[1]
+    const mRot = txtCli.match(/\b(\d+)\s*rotaci[oó]n(?:es)?\b/i)?.[1] || txtCli.match(/\brotar(?:\s+(?:los|las|mis|sus))?\s+(\d+)\b/i)?.[1]
+    const mAmbos = txtCli.match(/\b(\d+)\s*monturas?\s+y\s+balanceos?\b/i)?.[1] || txtCli.match(/\bmontar\s+y\s+balancear(?:\s+(?:los|las|mis|sus))?\s+(\d+)\b/i)?.[1]
     const qMont = Math.max(0, Math.trunc(Number(input.cant_montura || mMont || mAmbos) || 0))
     const qBal = Math.max(0, Math.trunc(Number(input.cant_balanceo || mBal || mAmbos) || 0))
     const qRot = Math.max(0, Math.trunc(Number(input.cant_rotacion || mRot) || 0))
@@ -1650,6 +1659,11 @@ export async function ejecutar(nombre, input, ctx) {
   if (nombre === 'buscar_baterias' || nombre === 'buscar_aceites') {
     if (!tienda) return FALTA_TIENDA
     const bat = nombre === 'buscar_baterias'
+    if (bat && /\b(motos?|motociclet\w*|cuatrimot\w*|bera\b|empire\s+horse)\b/i.test(`${ctx?.ultimoTextoCliente || ''} ${input.vehiculo_marca || ''} ${input.vehiculo_modelo || ''}`)) {
+      const msgMotoBat = 'No trabajamos con baterías para motos; únicamente vendemos baterías para vehículos, camionetas y camiones (para motos contamos con aceites 2T y 4T) 🔋🙌'
+      if (ctx) ctx.mensajeTotalCauchos = msgMotoBat
+      return { tienda: nombreTienda(tienda), no_trabajamos_baterias_moto: true, mensaje_oficial: msgMotoBat, instruccion: `Responde exactamente con: «${msgMotoBat}»` }
+    }
     if (bat && !ctx?.ultimoContextoBat && (input.vehiculo_marca || input.vehiculo_modelo)) {
       input = { ...input, amperaje: undefined, marca: undefined }
       // Guardia anti-alucinación: nunca aceptar un vehiculo_modelo inventado por el LLM que el cliente jamás escribió en el chat

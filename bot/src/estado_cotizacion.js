@@ -644,11 +644,13 @@ export function esPreguntaPoliticaOAislada(texto, rubroActual = 'cauchos') {
   if (rubroActual === 'baterias' && !/\bbornes?\b/.test(n) && /\b(instalaci\w*|instalan|colocaci\w*|montaje)\b/.test(n)) return true
   // Políticas generales, ubicación, horario, servicios, garantías o explicación
   const pideRecalculoConCashea = /\b(cashea|cachea|caschea|kashea)\b/.test(n) && /\b(en\s+(?:bs|bolivares|divisas|dolares)|cuanto\s+(?:queda|sale|seria|cuesta|es|vale)|precio\s+en)\b/.test(n) && !/\b(inicial|nivel\s*\d|cuotas?)\b/.test(n)
-  if (!pideRecalculoConCashea && /\b(cashea|cachea|caschea|kashea|financiamiento|financiacion|inicial|cuotas?|nivel\s*(?:\d|uno|dos|tres|cuatro|cinco|seis)|tarjeta\w*|apart\w*|reserv\w*|citas?|agend\w*|descuent\w*|rebaj\w*|negoci\w*|ubicad\w*|ubicacion|direccion(?!\s+(?:hidraulic\w*|automatic\w*|asistid\w*))|donde\s+(?:estan|quedan|queda)|mapa|horari\w*|envio\w*|delivery|mrw|zoom|tealca|garanti\w*|reclam\w*|que\s+significa|significa\s+con\s+set|diferencia)\b/.test(n)) return true
+  const pideDescuentoDivisas = /\bdescuent\w*\b/.test(n) && /\b(divisas?|dolares?|dolar|usd|efectivo|zelle|binance)\b/.test(n)
+  if (!pideRecalculoConCashea && !pideDescuentoDivisas && /\b(cashea|cachea|caschea|kashea|financiamiento|financiacion|inicial|cuotas?|nivel\s*(?:\d|uno|dos|tres|cuatro|cinco|seis)|tarjeta\w*|apart\w*|reserv\w*|citas?|agend\w*|descuent\w*|rebaj\w*|negoci\w*|ubicad\w*|ubicacion|direccion(?!\s+(?:hidraulic\w*|automatic\w*|asistid\w*))|donde\s+(?:estan|quedan|queda)|mapa|horari\w*|envio\w*|delivery|mrw|zoom|tealca|garanti\w*|reclam\w*|que\s+significa|significa\s+con\s+set|diferencia)\b/.test(n)) return true
   if (rubroActual !== 'taller' && /\b(alinea\w*|alienaci\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|tren\s+delantero|tren\s+trasero)\b/.test(n)) return true
   if (rubroActual !== 'aceites' && /\b(aceit\w*|lubricant\w*|viscosidad|\d{1,2}\s*w\s*-?\s*\d{2}|filtr\w*|millard)\b/.test(n)) return true
   if (rubroActual !== 'baterias' && /\b(bateri\w*|acumulador\w*|\d{3,4}\s*amp|grupo\s*[0-9a-z]+)\b/.test(n)) return true
-  if (rubroActual !== 'cauchos' && (/\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(n) || TIENE_MEDIDA_CAUCHO.test(texto))) return true
+  const esServicioRuedasTaller = rubroActual === 'taller' && !TIENE_MEDIDA_CAUCHO.test(texto) && /\b(montur\w*|montar|montaje|balance\w*|rotaci\w*|rotar)\b/.test(n)
+  if (rubroActual !== 'cauchos' && !esServicioRuedasTaller && (/\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(n) || TIENE_MEDIDA_CAUCHO.test(texto))) return true
   if (/\b(biciclet\w*|bicis?|mono\s*patin\w*|scooter\w*)\b/.test(n)) return true
   return false
 }
@@ -1530,8 +1532,13 @@ export function construirEstadoTaller(mensajes = []) {
       resetTurn()
       const n = norm(c)
       const cSinCauchoMt = n.replace(/\bcauchos?\s+mt\b/g, 'mt')
+      const mencionaAli = /\b(alineaci[oó]n|alienaci[oó]n|alinear)\b/i.test(c)
+      const mencionaRuedas = /\b(monturas?|montar|montaje|balanceos?|balancear|rotaci[oó]n(?:es)?|rotar)\b/i.test(c)
+      const mencionaRev = /\brevisi[oó]n\s+de\s+tren\b/i.test(c)
+      const hablaCauchosSinServicioRuedas = !mencionaRuedas && /\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(cSinCauchoMt)
       const mencionaOtroRubro = TIENE_MEDIDA_CAUCHO.test(c) ||
-        /\b(cauch\w*|llant\w*|neumatic\w*|bateri\w*|acumulador\w*|aceit\w*|lubricant\w*|filtr\w*|biciclet\w*|bicis?|monopatin\w*|scooter\w*|bornes?|buji\w*|tuerc\w*|esparrag\w*)\b/.test(cSinCauchoMt)
+        hablaCauchosSinServicioRuedas ||
+        /\b(bateri\w*|acumulador\w*|aceit\w*|lubricant\w*|filtr\w*|biciclet\w*|bicis?|monopatin\w*|scooter\w*|bornes?|buji\w*|tuerc\w*|esparrag\w*|valvul\w*)\b/.test(cSinCauchoMt)
       if (mencionaOtroRubro) {
         estado.activo = false
         estado.esperandoRinOVehiculo = false
@@ -1541,9 +1548,6 @@ export function construirEstadoTaller(mensajes = []) {
       const esPregServicioIncluido = /\b(cup[oó]n\w*|incluye\w*|trae\w*|viene\w*|gratis|horari\w*|citas?|agend\w*|factura|iva|cashea|cachea|kashea)\b/i.test(c)
       if (esPregServicioIncluido) continue
 
-      const mencionaAli = /\b(alineaci[oó]n|alienaci[oó]n|alinear)\b/i.test(c)
-      const mencionaRuedas = /\b(monturas?|balanceos?|rotaci[oó]n(?:es)?)\b/i.test(c)
-      const mencionaRev = /\brevisi[oó]n\s+de\s+tren\b/i.test(c)
       const segEjeAli = estado.activo && estado.modo === 'alineacion' && !mencionaRuedas && !mencionaRev &&
         /\b(tren\s+trasero|eje\s+trasero|y\s+(?:el\s+)?trasero|ambos\s+trenes|los\s+dos\s+trenes|las\s+dos|delanter[oa]\s+y\s+traser[oa])\b/i.test(c)
 
@@ -1585,13 +1589,15 @@ export function construirEstadoTaller(mensajes = []) {
             estado.cantRotacion = 0
           }
           estado.rin = nuevoRin
-          estado.vehiculoRuedas = c
+          estado.vehiculoRuedas = !extraerVehiculoConocidoAlineacion(c) && estado.vehiculoModelo
+            ? `${c} ${estado.vehiculoModelo}`
+            : c
           estado.esperandoRinOVehiculo = false
         }
-        const mMont = c.match(/\b(\d+)\s*monturas?\b/i)?.[1]
-        const mBal = c.match(/\b(\d+)\s*balanceos?\b/i)?.[1]
-        const mRot = c.match(/\b(\d+)\s*rotaci[oó]n(?:es)?\b/i)?.[1]
-        const mAmb = c.match(/\b(\d+)\s*monturas?\s+y\s+balanceos?\b/i)?.[1]
+        const mMont = c.match(/\b(\d+)\s*monturas?\b/i)?.[1] || c.match(/\bmontar(?:\s+(?:los|las|mis|sus))?\s+(\d+)\b/i)?.[1]
+        const mBal = c.match(/\b(\d+)\s*balanceos?\b/i)?.[1] || c.match(/\bbalancear(?:\s+(?:los|las|mis|sus))?\s+(\d+)\b/i)?.[1]
+        const mRot = c.match(/\b(\d+)\s*rotaci[oó]n(?:es)?\b/i)?.[1] || c.match(/\brotar(?:\s+(?:los|las|mis|sus))?\s+(\d+)\b/i)?.[1]
+        const mAmb = c.match(/\b(\d+)\s*monturas?\s+y\s+balanceos?\b/i)?.[1] || c.match(/\bmontar\s+y\s+balancear(?:\s+(?:los|las|mis|sus))?\s+(\d+)\b/i)?.[1]
         const qM = Number(mMont || mAmb || 0), qB = Number(mBal || mAmb || 0), qR = Number(mRot || 0)
         if (qM + qB + qR > 0) {
           estado.cantMontura = qM
@@ -1611,7 +1617,7 @@ export function construirEstadoTaller(mensajes = []) {
       if (
         estado.activo && estado.modo &&
         /\b(divisas?|d[oó]lares?|d[oó]lar|usd|efectivo|zelle|binance)\b/i.test(c) &&
-        !extraerVehiculoTallerAlineacion(c)
+        !extraerVehiculoConocidoAlineacion(c)
       ) {
         estado.moneda = 'divisas'
         estado.cambioMonedaDivisasEnTurno = true
