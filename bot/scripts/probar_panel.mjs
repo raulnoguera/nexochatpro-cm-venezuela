@@ -2627,5 +2627,19 @@ try {
     assert.doesNotMatch(rAvilaDirecto, /tenemos estas versiones/i)
   })
 
+  // Tanda 37: modelos con guión escritos juntos (Jeep CJ7, Mitsubishi L200, Toyota FJ40) y solicitud de link del catálogo web con cualquier saludo ("Buenas amigo...")
+  await api('POST', '/compatibilidad/items', { marca: 'JEEP', modelo: 'CJ-7', desde: 1974, hasta: 1990, grupo: '42', polaridad: 'DERECHA' })
+  const rLinkAmigo = await responder([
+    { message_type: 0, content: 'Buenas amigo me pasas el link de su catálogo web por favor?' },
+  ], { conversationId: 1147, tienda: 'maracay', marca: 'CM Maracay' })
+  const rJeepCj7 = await responder([
+    { message_type: 0, content: 'Buenas amigo qué batería lleva un Jeep CJ7 del 86?' },
+  ], { conversationId: 1148, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('tanda 37: envía link de catalogo.html con cualquier saludo y resuelve modelos con guión escritos juntos (Jeep CJ7 -> CJ-7)', () => {
+    assert.match(rLinkAmigo, /catalogo\.html\?ciudad=maracay/i)
+    assert.doesNotMatch(rLinkAmigo, /¿De qué producto o servicio/i)
+    assert.match(rJeepCj7, /CJ-7 \(1986\)/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

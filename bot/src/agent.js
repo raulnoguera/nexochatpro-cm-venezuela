@@ -1157,10 +1157,9 @@ async function conversar(payload, ctx, acum) {
   if (
     ultimoCliente &&
     !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '') &&
-    !/\b(cauch\w*|llant\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|duncan|servicentros|binance|zelle|transferencia)\b/i.test(ultimoCliente.content || '') &&
-    (
-      /^\s*¿?\s*(?:(?:hola|buenas|disculpa|por\s*favor|porfa)[,\s]+)*(?:cu[aá]l es (?:el|su) (?:enlace|link|p[aá]gina(?:\s+web)?|sitio\s+web|cat[aá]logo(?:\s+web|\s+online)?)|p[aá]sa(?:me)? (?:el|su) (?:enlace|link|cat[aá]logo(?:\s+web|\s+online)?)|env[ií]a(?:me)? (?:el|su) (?:enlace|link|cat[aá]logo(?:\s+web|\s+online)?)|no (?:veo|tengo|me sali[oó]|abri[oó]) el (?:enlace|link)|(?:me )?(?:das|pasas|mandas|regalas|compartes) (?:el|su) (?:enlace|link|p[aá]gina(?:\s+web)?|cat[aá]logo(?:\s+web|\s+online)?)|(?:el\s+)?(?:enlace|link) (?:de|del) (?:la\s+|su\s+)?(?:p[aá]gina|web|tienda|cat[aá]logo)|tienen (?:p[aá]gina(?:\s+web)?|sitio\s+web|cat[aá]logo\s+(?:web|online|digital)))(?:\s+(?:de|del|para)\s+[^?!.\n]{2,45})?(?:\s+por\s*favor|\s+porfa|\s+gracias)?\s*\??[.!\s]*$/i.test(ultimoCliente.content || '')
-    )
+    !/\b(cauch\w*|llant\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|duncan|servicentros|binance|zelle|transferencia|pago\s*m[oó]vil|canal|difusi[oó]n|tasa|ubicaci[oó]n|direcci[oó]n|mapa)\b/i.test(ultimoCliente.content || '') &&
+    /\b(enlace|link|p[aá]gina\s+web|sitio\s+web|cat[aá]logo\s+(?:web|online|digital))\b/i.test(ultimoCliente.content || '') &&
+    /\b(cu[aá]l|p[aá]sa\w*|pasas|env[ií]a\w*|env[ií]as|m[aá]nda\w*|mandas|compart\w*|reg[aá]la\w*|regalas|da[ms]?|tienen|tienes|ver|revisar|no\s+(?:veo|tengo|me\s+sali[oó]|abri[oó]))\b/i.test(ultimoCliente.content || '')
   ) {
     const ultUrl = [...mensajes].reverse().filter(m => m.message_type === 1).map(m => m.content?.match(/https?:\/\/\S*catalogo\.html\S*/)?.[0]).find(Boolean)
     const baseWeb = (process.env.WEB_URL || 'https://cmvenezuela.com').replace(/\/$/, '')

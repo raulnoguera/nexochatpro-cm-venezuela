@@ -363,6 +363,8 @@ const ALIAS_VEHICULO = [
   [/\bCOMANDER\b/g, 'COMMANDER'], [/\b4\s*-?\s*RUNNER\b/g, '4RUNNER'], [/\bCR\s*-?\s*V\b/g, 'CRV'],
   [/\bRAV\s*-?\s*4\b/g, 'RAV4'], [/\bD\s*-?\s*MAX\b/g, 'DMAX'], [/\bBT\s*-?\s*50\b/g, 'BT50'],
   [/\bX\s*-?\s*TRAIL\b/g, 'XTRAIL'], [/\bF\s*-\s*(\d{3,4})\b/g, 'F$1'], [/\bF\s+(\d{3,4})\b/g, 'F$1'],
+  [/\b(CJ|FJ)\s*-?\s*(\d{1,2})\b/g, '$1$2'], [/\bL\s*-?\s*200\b/g, 'L200'], [/\bH\s*-?\s*100\b/g, 'H100'],
+  [/\bC\s*-?\s*3500\b/g, 'C3500'], [/\bB\s*-?\s*2600\b/g, 'B2600'],
   [/\bTRAILBLAZER\b/g, 'TRAIL BLAZER'], [/\bGRANDBLAZER\b/g, 'GRAND BLAZER'], [/\bGRANDVITARA\b/g, 'GRAND VITARA'],
   [/\bGRANDCHEROKEE\b/g, 'GRAND CHEROKEE'], [/\bGRANDTIGGO\b/g, 'GRAND TIGGO'], [/\bLANDCRUISER\b/g, 'LAND CRUISER'],
   [/\bMONTECARLO\b/g, 'MONTE CARLO'], [/\bSUPERDUTY\b/g, 'SUPER DUTY'],
