@@ -2641,5 +2641,34 @@ try {
     assert.match(rJeepCj7, /CJ-7 \(1986\)/i)
   })
 
+  // Regla Engel #11449 (28/12): lista pedida "Con factura" agrega en negrita WhatsApp "*Con factura fiscal, debe cancelar el IVA correspondiente (16%) 🙌*" entre el pie BCV y la oferta de divisas, sin afectar listas normales ni doble-sumar IVA en combos
+  const listaSimCau = [{
+    clave: 'cauchos:175/70R13',
+    categoria: 'cauchos',
+    bs: '🛞 175/70/13\n\n-Habilead = 35\n\n✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.\n\nOferta válida por 12 horas\nPara con el tipo de cambio oficial de la moneda extranjera de mayor valor publicada por el BCV/€.',
+    divisas: '🛞 175/70/13\n\n-Habilead = 30\n\nOferta válida por 12 horas.\nOFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS, BINANCE Y ZELLE.',
+    oferta: 'Si desea cancelar en divisas podemos realizarle un descuento adicional de 13%✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?',
+    preguntaUnidades: '¿Qué marca le interesa y cuántas unidades necesita? 🙌',
+  }]
+  const outConFact = postProcesar(formatearListasCauchos(listaSimCau, false, [
+    { message_type: 0, content: 'Precio del caucho 13/175/70 por favor' },
+    { message_type: 0, content: 'Con factura' },
+  ]), [], { tienda: 'maracay', marca: 'CM Maracay' })
+  const outSinFact = formatearListasCauchos(listaSimCau, false, [
+    { message_type: 0, content: 'Precio del caucho 13/175/70 por favor' },
+  ])
+  const histAcConFactLista = [
+    { message_type: 0, content: 'Combo 20w50 mineral 4 litros con factura' },
+  ]
+  const rAcListaFact = await responder(histAcConFactLista, { conversationId: 1149, tienda: 'maracay', marca: 'CM Maracay' })
+  histAcConFactLista.push({ message_type: 1, content: rAcListaFact }, { message_type: 0, content: 'Quiero el Shell en divisas' })
+  const rAcQuoteFact = await responder(histAcConFactLista, { conversationId: 1149, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('chat Engel #11449: lista pedida "Con factura" inserta "*Con factura fiscal, debe cancelar el IVA correspondiente (16%) 🙌*" en negrita antes de oferta divisas y mantiene cálculo +16% limpio', () => {
+    assert.match(outConFact, /BCV\/€\.\n\n\*Con factura fiscal, debe cancelar el IVA correspondiente \(16%\) 🙌\*\n\nSi desea cancelar en divisas/)
+    assert.doesNotMatch(outSinFact, /debe cancelar el IVA/)
+    assert.match(rAcListaFact, /\*Con factura fiscal, debe cancelar el IVA correspondiente \(16%\) 🙌\*\n\nSi desea cancelar en divisas/)
+    assert.match(rAcQuoteFact, /Shell[\s\S]*16% de IVA/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

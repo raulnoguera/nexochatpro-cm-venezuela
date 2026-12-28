@@ -519,19 +519,38 @@ export function quiereListaDivisas(textoCliente, mensajes = []) {
   return n.split(' ').length <= 12 && /\b(si|sip|claro|dale|ok|okay|vale|perfecto|excelente|fino|chevere|listo|bueno|correcto|afirmativo|aja|de una|como no|por favor|porfa|envi[ae]\w*|mand[ae]\w*|muestr[ae]\w*|pas[ae]\w*|dig[ae]\w*|dam[ae]\w*|ver\w*|descuento)\b/.test(n)
 }
 
+const NOTA_LISTA_FACTURA = '*Con factura fiscal, debe cancelar el IVA correspondiente (16%) 🙌*'
+function pidioFacturaEnChat(payload = []) {
+  if (!Array.isArray(payload)) return false
+  let conFact = false
+  for (const m of payload) {
+    if (!m || m.private || m.message_type !== 0 || !m.content) continue
+    const c = String(m.content)
+    if (/#prueba\b/i.test(c)) { conFact = false; continue }
+    const esPregPol = /\b(incluye\w*|entregan|dan|emiten|manejan|trabajan\s+con|c[oó]mo\s+es\s+lo\s+de)\b/i.test(c) &&
+      !/\b(cu[aá]nto|precio|queda|sale|ser[ií]a|dame|quiero|necesito|cotiz\w*|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva)\b/i.test(c)
+    if (esPregPol) continue
+    if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) conFact = false
+    else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|(?:quiero|necesito|dame|requiero|pido)\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) conFact = true
+  }
+  return conFact
+}
+
 // Ensambla de forma 100 % determinística en código las burbujas de lista de cauchos, baterías o aceites
 export function formatearListasCauchos(listas, enDivisas, payload = []) {
+  const notaFact = pidioFacturaEnChat(payload) ? `\n\n${NOTA_LISTA_FACTURA}` : ''
   const bloques = []
   for (const l of listas) {
+    const ultima = l === listas.at(-1)
     if (enDivisas) {
-      bloques.push(l.divisas)
+      bloques.push(ultima ? `${l.divisas}${notaFact}` : l.divisas)
       if (l.enlace && !payload.some(m => m.content?.includes(l.enlace))) {
         bloques.push(TEXTO_ENLACE(l.enlace))
       }
       bloques.push(l.preguntaUnidades)
     } else {
-      const ultima = l === listas.at(-1)
-      bloques.push(ultima && l.oferta ? `${l.bs}\n\n${l.oferta}` : l.bs)
+      const baseBs = ultima ? `${l.bs}${notaFact}` : l.bs
+      bloques.push(ultima && l.oferta ? `${baseBs}\n\n${l.oferta}` : baseBs)
       if (l.enlace) bloques.push(TEXTO_ENLACE(l.enlace))
     }
   }
@@ -2200,6 +2219,7 @@ async function conversar(payload, ctx, acum) {
         const pidioRepetir = /\b(reenvi\w*|repite|repetir|vuelve a enviar|otra vez la lista)\b/i.test(ultimoCliente?.content || '')
         const yaEnviada = l => mensajes.some(m => m.message_type === 1 && (
           m.content === (enDivisas ? l.divisas : l.bs) ||
+          m.content?.includes(enDivisas ? l.divisas : l.bs) ||
           (!enDivisas && l.categoria === 'cauchos' && m.content?.startsWith(l.bs.split('\n')[0] + '\n') && !/OFERTA EXCLUSIVA PARA (?:CON )?PAGOS/i.test(m.content))
         ))
         const nuevas = pidioRepetir ? candidatas : candidatas.filter(l => !yaEnviada(l))

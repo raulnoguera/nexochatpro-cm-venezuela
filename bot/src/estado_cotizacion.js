@@ -82,6 +82,10 @@ function detectarMarcaEnLista(texto, items) {
     if (new RegExp(`\\b${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(n)) return b
   }
   for (const b of bases) {
+    const p0 = b.split(/\s+/)[0]
+    if (p0 && p0.length >= 3 && p0 !== 'sky' && new RegExp(`\\b${p0.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(n)) return b
+  }
+  for (const b of bases) {
     if (b.length >= 4 && toks.some(tk => dist1(tk, b))) return b
   }
   return null
@@ -124,7 +128,14 @@ function detectarMarcaAceiteAusente(texto, itemsAct = []) {
   const n = norm(texto)
   if (!n) return null
   const palabras = n.split(/[^a-z0-9]+/).filter(Boolean)
-  const presentes = new Set(itemsAct.map(it => it.marcaBase).filter(Boolean))
+  const presentes = new Set(
+    itemsAct.flatMap(it => {
+      const mb = it.marcaBase
+      if (!mb) return []
+      const p0 = mb.split(/\s+/)[0]
+      return p0 && p0 !== 'sky' ? [mb, p0] : [mb]
+    })
+  )
   const ordenadas = [...MARCAS_ACEITES_CONOCIDAS].sort((a, b) => b.length - a.length)
   for (const m of ordenadas) {
     const nm = norm(m)
@@ -192,7 +203,7 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
       }
       if (/🛢️/.test(c)) {
         estado.activo = true
-        const esAjustada = /CON FILTRO\s+|Con factura fiscal/i.test(c)
+        const esAjustada = (/CON FILTRO\s+|Con factura fiscal/i.test(c)) && !/debe cancelar el IVA/i.test(c)
         const tienePieBs = /Monto en Bs|Precio en Bs|seg[uú]n la tasa BCV|Para con el tipo de cambio|Para pagos en bol[ií]vares|Cashea y tasa d[oó]lar BCV|Tasa d[oó]lar BCV/i.test(c)
         const esDiv = !tienePieBs && (/OFERTA EXCLUSIVA PARA (?:CON )?PAGOS|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) || estado.moneda === 'divisas')
         const mPresLitros = c.match(/\b([4-8]\s*Litros)\b/i)
