@@ -2749,5 +2749,32 @@ try {
     assert.doesNotMatch(r11820_ali, /¿Para qu[eé] veh[ií]culo la necesita\?/i)
   })
 
+  // Chat Engel #11855 (28/12): cuando el cliente pide en Bs y en divisa (en 1 turno o en 2 turnos antes de dar la medida, ej. "quiero caucho rin 14 para un festiva, en Bs y divisas por favor" -> "14 175 65"), envía AMBAS listas (Bs + Divisas) sin preguntar "¿Desea que le envíe la lista...?"
+  await api('POST', '/alineacion/items', { marca: 'FORD', modelo: 'FESTIVA', delantera: 12, ambas: 0, laina: 0 })
+  await api('POST', '/cauchos/items', { marca: 'Vinmax', modelo: '', medida: '175/65R14', usd: 35, cm: 4, mc: 0 })
+  await api('POST', '/cauchos/items', { marca: 'Sportrak', modelo: 'SP716', medida: '175/65R14', usd: 37, cm: 6, mc: 0 })
+  const hist11855 = [
+    { message_type: 0, content: 'Buenos días, quiero caucho rin 14 para un festiva, en Bs y divisas por favor' },
+  ]
+  const r11855_1 = await responder(hist11855, { conversationId: 11855, tienda: 'maracay', marca: 'CM Maracay' })
+  hist11855.push({ message_type: 1, content: r11855_1 }, { message_type: 0, content: '14 175 65' })
+  const r11855_2 = await responder(hist11855, { conversationId: 11855, tienda: 'maracay', marca: 'CM Maracay' })
+  const r1TurnoAmbas = await responder([
+    { message_type: 0, content: 'Precio 185/65/14 en bs y en divisa' },
+  ], { conversationId: 11856, tienda: 'maracay', marca: 'CM Maracay' })
+  const rTrampaDisy = formatearListasCauchos(listaSimCau, false, [
+    { message_type: 0, content: '175/70/13, esos precios son en Bs o en divisas?' },
+  ])
+  ok('chat Engel #11855: pedir "en Bs y en divisa" (en 1 o 2 turnos) envía ambas listas (Bs + Divisas) sin pregunta redundante de oferta', () => {
+    assert.match(r11855_1, /lateral del caucho|medida exacta/i)
+    assert.match(r11855_2, /BCV\/€[\s\S]*---\n🛞 175\/65\/14[\s\S]*OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i)
+    assert.doesNotMatch(r11855_2, /¿Desea que le envíe la lista del precio de descuento/i)
+    assert.match(r11855_2, /qué marca le interesa y cuántas unidades necesita 🙌/i)
+    assert.match(r1TurnoAmbas, /BCV\/€[\s\S]*---\n🛞 185\/65\/14[\s\S]*OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i)
+    assert.doesNotMatch(r1TurnoAmbas, /¿Desea que le envíe la lista del precio de descuento/i)
+    // Trampa negativa: disyunción interrogativa "en Bs o en divisas?" NO envía ambas listas sin permiso
+    assert.doesNotMatch(rTrampaDisy, /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

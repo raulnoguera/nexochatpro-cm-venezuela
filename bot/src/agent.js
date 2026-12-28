@@ -511,6 +511,7 @@ export function quiereListaDivisas(textoCliente, mensajes = []) {
   const pideRepetirDiv = /\b(reenvi\w*|repite|repetir|otra vez|vuelve a enviar)\b/.test(n)
   if (!pideRepetirDiv && turnoBot.some(m => /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i.test(m.content || ''))) return false
   const ofrecioDivisas = turnoBot.some(m => /pagos\s+(?:en\s+)?divisas(?:\s+al\s+contado)?\?/i.test(m.content || ''))
+  if (/\b(ambas\s+listas|las\s+dos\s+listas)\b/.test(n) && ofrecioDivisas) return true
   if (/\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(n) && !/\bno\b/.test(n) && !/\b(bolivares?|bs)\b/.test(n) && !/\b(\d+\s+(?:cauchos?|unidades?|litros?)|(?:un|el|ese|este)\s+par|(?:un|el|ese|este)\s+juego|juego\s+completo)\b/.test(n)) {
     if (!/\blista\b/.test(n) && /\b(cuanto\s+(?:sale|salen|queda|quedan|cuesta|cuestan|vale|valen)|dos|tres|cuatro)\b/.test(n)) return false
     return ofrecioDivisas || turnoBot.some(m => /(?:🛞|🔋|🛢|🚲)/u.test(m.content || '')) || ((/\blista\b/.test(n) || pideRepetirDiv) && previos.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢|🚲)/u.test(m.content || '')))
@@ -536,13 +537,55 @@ function pidioFacturaEnChat(payload = []) {
   return conFact
 }
 
+function pidioAmbasListasEnChat(payload = []) {
+  if (!Array.isArray(payload)) return false
+  let ambas = false
+  for (const m of payload) {
+    if (!m || m.private || !m.content) continue
+    const c = String(m.content)
+    if (m.message_type === 1) {
+      if (/(?:🛞|🔋|🛢|🚲)/u.test(c) && /^\s*(?:-[^=\n]+=\s*\d|⚡|🔋\s*\d)/m.test(c)) ambas = false
+      continue
+    }
+    if (m.message_type !== 0) continue
+    if (/#prueba\b/i.test(c)) ambas = false
+    const n = norm(c)
+    if (/\b(iva|esos\s+precios\s+son|ese\s+precio\s+es|eso\s+es\s+a|a\s+que\s+tasa|que\s+tasa)\b/.test(n)) continue
+    const cMon = c
+      .replace(/\b(?:d[oó]lar(?:es)?|usd|euros?)\s+(?:del\s+|de\s+|a\s+|al\s+)?bcv\b/gi, 'bcv')
+      .replace(/\bbcv\s+(?:d[oó]lar(?:es)?|usd|euros?)\b/gi, 'bcv')
+    const nMon = norm(cMon)
+    const esDisyuncionPregunta =
+      /\?/.test(c) &&
+      /\b(?:bs|bolivares?|bcv)\s+o\s+(?:en\s+)?(?:divisas?|dolares?|dolar|usd)\b|\b(?:divisas?|dolares?|dolar|usd)\s+o\s+(?:en\s+)?(?:bs|bolivares?|bcv)\b/.test(nMon)
+    if (esDisyuncionPregunta) continue
+    const tieneBs = /\b(bs|bolivares?|bcv|pago\s*movil)\b/.test(nMon)
+    const tieneDiv = /\b(divisas?|dolares?|dolar|usd|efectivo|zelle|binance)\b/.test(nMon) || /\$/.test(cMon)
+    const pideAmbasExp = /\b(ambas\s+monedas|las\s+dos\s+monedas|ambas\s+listas|las\s+dos\s+listas)\b/.test(nMon)
+    if ((tieneBs && tieneDiv) || pideAmbasExp) ambas = true
+    else if ((tieneBs && !tieneDiv) || (tieneDiv && !tieneBs)) ambas = false
+  }
+  return ambas
+}
+
 // Ensambla de forma 100 % determinística en código las burbujas de lista de cauchos, baterías o aceites
 export function formatearListasCauchos(listas, enDivisas, payload = []) {
   const notaFact = pidioFacturaEnChat(payload) ? `\n\n${NOTA_LISTA_FACTURA}` : ''
+  const ambas = enDivisas === 'ambas' || pidioAmbasListasEnChat(payload)
   const bloques = []
   for (const l of listas) {
     const ultima = l === listas.at(-1)
-    if (enDivisas) {
+    if (ambas) {
+      const yaEnvioBs = Array.isArray(payload) && payload.some(m => m?.message_type === 1 && m.content?.includes(l.bs))
+      if (!yaEnvioBs) {
+        bloques.push(ultima ? `${l.bs}${notaFact}` : l.bs)
+      }
+      bloques.push(ultima ? `${l.divisas}${notaFact}` : l.divisas)
+      if (l.enlace && !(Array.isArray(payload) && payload.some(m => m?.content?.includes(l.enlace)))) {
+        bloques.push(TEXTO_ENLACE(l.enlace))
+      }
+      if (l.preguntaUnidades) bloques.push(l.preguntaUnidades)
+    } else if (enDivisas) {
       bloques.push(ultima ? `${l.divisas}${notaFact}` : l.divisas)
       if (l.enlace && !payload.some(m => m.content?.includes(l.enlace))) {
         bloques.push(TEXTO_ENLACE(l.enlace))
@@ -1105,7 +1148,7 @@ async function conversar(payload, ctx, acum) {
       !PALABRAS_ELECCION_O_SERVICIO.test(nTasa) &&
       !/\b(\d+\s*(?:cauchos?|unidades?|litros?)|cuanto\s+(?:queda|quedan|sale|salen|seria|cuesta|cuestan))\b/.test(nTasa) &&
       (
-        /\b(esos\s+precios\s+son|eso\s+es\s+a|son\s+(?:para\s+(?:pagos?\s+)?)?(?:a|en)\s+(?:dolar(?:es)?\s+bcv|euro\s+bcv|tasa\s+bcv|bcv|euro|dolares|divisas|bolivares)|en\s+bs\s+o\s+en|en\s+bolivares\s+o\s+en|bcv\s+o\s+en|bcv\s+o\s+dolar|bcv\s+o\s+divisa|a\s+que\s+tasa|que\s+tasa\s+(?:usan|manejan|trabajan)|tasa\s+euro\s+o\s+dolar|euro\s+o\s+dolar|(?:trabajan|reciben|cobran|aceptan)\s+(?:a|con)\s+(?:tasa\s+)?(?:dolar(?:es)?\s+|euro\s+)?bcv)\b/.test(nTasa) ||
+        /\b(esos\s+precios\s+son|ese\s+precio\s+es|eso\s+es\s+a|son\s+(?:para\s+(?:pagos?\s+)?)?(?:a|en)\s+(?:dolar(?:es)?\s+bcv|euro\s+bcv|tasa\s+bcv|bcv|euro|dolares|divisas|bolivares)|en\s+bs\s+o\s+en|en\s+bolivares\s+o\s+en|bcv\s+o\s+en|bcv\s+o\s+dolar|bcv\s+o\s+divisa|a\s+que\s+tasa|que\s+tasa\s+(?:usan|manejan|trabajan)|tasa\s+euro\s+o\s+dolar|euro\s+o\s+dolar|(?:trabajan|reciben|cobran|aceptan)\s+(?:a|con)\s+(?:tasa\s+)?(?:dolar(?:es)?\s+|euro\s+)?bcv)\b/.test(nTasa) ||
         (!tieneCotizMarcaActiva && /\b(a\s*(?:dolar(?:es)?\s+|euro\s+|tasa\s+)?bcv|son\s+(?:a\s+)?(?:dolar(?:es)?\s+|euro\s+)?bcv)\b/.test(nTasa))
       )
     if (esPregTasaLista) {
@@ -1391,11 +1434,14 @@ async function conversar(payload, ctx, acum) {
       const k = norm(it?.marca || '').split(/\s+/)[0]
       return k.length >= 4 && nCau.includes(k.replace(/s$/, ''))
     })
+    const esPregPolMonOFactCau = /\b(entregan|dan|emiten|incluye\w*|compr\w*|aceptan|reciben|tasa|bcv)\b/.test(nCau)
     const pideCauSinMedida = !TIENE_MEDIDA_CAUCHO.test(tCau) &&
       (!yaTieneMedidaActiva || pideOtraMedida) &&
       !PALABRAS_ELECCION_O_SERVICIO.test(nCau) &&
       !mencionaOtrosCat &&
-      !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|montar\w*|montaj\w*|rotaci\w*|rotar\w*|revisi\w*|iva|factur\w*|fiscal|descuent\w*|rebaj\w*|negoci\w*|apart\w*|reserv\w*|citas?|agend\w*|horari\w*|direcci\w*|ubicaci\w*|divisas?|dolares?|zelle|binance|bolivares?|bs|cashea|bornes?|buji\w*|tuerc\w*|esparrag\w*|valvul\w*|garanti\w*|reclam\w*|compre|dano|falla|oferta|vigencia|mantener|manana)\b/.test(nCau) &&
+      !(yaTieneMedidaActiva && /\b(divisas?|dolares?|zelle|binance|bolivares?|bs|iva|factur\w*|fiscal)\b/.test(nCau)) &&
+      !(esPregPolMonOFactCau && /\b(divisas?|dolares?|zelle|binance|bolivares?|bs|iva|factur\w*|fiscal)\b/.test(nCau)) &&
+      !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|montar\w*|montaj\w*|rotaci\w*|rotar\w*|revisi\w*|descuent\w*|rebaj\w*|negoci\w*|apart\w*|reserv\w*|citas?|agend\w*|horari\w*|direcci\w*|ubicaci\w*|cashea|bornes?|buji\w*|tuerc\w*|esparrag\w*|valvul\w*|garanti\w*|reclam\w*|compre|dano|falla|oferta|vigencia|mantener|manana)\b/.test(nCau) &&
       (!yaTieneMedidaActiva || !/\b([1-9]\d?\s*(?:cauchos?|unidades?|llantas?)|solo\s+un\w*|un[oa]\s+sol[oa]|(?:un|el|ese|este)\s+par|dos\s+cauchos|cuatro\s+cauchos)\b/.test(nCau)) &&
       (noSabeMedida || /\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(nCau) || ((/^\s*(?:es\s+|de\s+|para\s+)?(?:rings?|rin)\s*\d{2}\b/i.test(tCau) || /^\s*(?:1[2-9]|2[0-2])\s*$/.test(tCau)) && yaPidioMedida))
     if (pideCauSinMedida) {
@@ -1828,6 +1874,49 @@ async function conversar(payload, ctx, acum) {
       if (respEstCau) return respEstCau
     }
   }
+  // Consulta directa de lista de cauchos por medida exacta (ej. "14 175 65", "Precio 175/65/14 en Bs y divisas", "175/70/13 con factura") -> buscar_cauchos en 0 tokens
+  if (
+    ctx?.tienda && ultimoCliente &&
+    TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    !estadoCauchos.marca && !estadoCauchos.cambioMarcaEnTurno && !estadoCauchos.marcaNoDisponiblePedida &&
+    !estadoCauchos.cambioCantidadEnTurno && !estadoCauchos.cambioSetEnTurno &&
+    !PALABRAS_ELECCION_O_SERVICIO.test(norm(txtTurnoCliente || '')) &&
+    !analizarConsultaAtributosCaucho(txtTurnoCliente || '', { enHiloCauchos: true }).pideCalidad &&
+    !analizarConsultaAtributosCaucho(txtTurnoCliente || '', { enHiloCauchos: true }).pideFechaFab &&
+    !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|cashea|financiam\w*|cuotas?|garant[ií]a|reclam\w*|env[ií]o|delivery|apart\w*|reserv\w*|horari\w*|direcci[oó]n|ubicaci[oó]n|ubicad\w*|mapa|donde\s+(?:est[aá]n|quedan)|incluye\w*|trae\w*|entregan|emiten|descuent\w*|rebaj\w*|negoci\w*|correo|zelle|binance|pdf|empresa|usad\w*|reencauch\w*|espich\w*|vulcaniz\w*|motos?|con\s+set|sin\s+set)\b/i.test(txtTurnoCliente || '')
+  ) {
+    const tExpCau0 = expandirMedidasCompartidas(txtTurnoCliente || '')
+    const medsCau0 = [...new Set([...tExpCau0.matchAll(new RegExp(TIENE_MEDIDA_CAUCHO.source, 'gi'))].map(m => m[0]))]
+    if (medsCau0.length >= 1 && medsCau0.length <= 3) {
+      const ctxCau0 = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, clienteDioMedida: true, ultimoTextoCliente: txtTurnoCliente }
+      const avisosSinCau0 = []
+      for (const medItem of medsCau0) {
+        const prevLen = ctxCau0.listasCauchos.length
+        ctxCau0.mensajeTotalCauchos = null
+        await ejecutar('buscar_cauchos', { tienda: ctx.tienda, medida: medItem }, ctxCau0).catch(() => null)
+        if (ctxCau0.listasCauchos.length === prevLen && ctxCau0.mensajeTotalCauchos) {
+          avisosSinCau0.push(ctxCau0.mensajeTotalCauchos)
+        }
+      }
+      const pideAmbasCau0 = pidioAmbasListasEnChat(payload)
+      const pideDivCau0 = !pideAmbasCau0 && ((/\b(divisas?|d[oó]lares?|d[oó]lar|usd)\b/i.test(txtTurnoCliente || '') || /\$/.test(txtTurnoCliente || '')) && !/\b(bs|bol[ií]vares?|bcv|cashea)\b/i.test(txtTurnoCliente || ''))
+      if (ctxCau0.listasCauchos.length) {
+        const yaMostroCau0 = ctxCau0.listasCauchos.every(l =>
+          pideAmbasCau0
+            ? (mensajes.some(m => m.message_type === 1 && m.content?.includes(l.bs)) && mensajes.some(m => m.message_type === 1 && m.content?.includes(l.divisas)))
+            : mensajes.some(m => m.message_type === 1 && m.content?.includes(pideDivCau0 ? l.divisas : l.bs))
+        )
+        if (!yaMostroCau0) {
+          guardarUltimasListas(ctx.conversationId, ctxCau0.listasCauchos)
+          let outCau0 = formatearListasCauchos(ctxCau0.listasCauchos, pideAmbasCau0 ? 'ambas' : pideDivCau0, payload)
+          if (avisosSinCau0.length) outCau0 += `\n\n${avisosSinCau0.join('\n\n')}`
+          return outCau0
+        }
+      } else if (avisosSinCau0.length === 1 && medsCau0.length === 1) {
+        return avisosSinCau0[0]
+      }
+    }
+  }
   // Consulta completa de lista de aceite (viscosidad + base + 4..8 Litros o Litro suelto sin marca elegida ni otro rubro) -> buscar_aceites en 0 tokens
   if (
     ctx?.tienda && ultimoCliente &&
@@ -1843,11 +1932,14 @@ async function conversar(payload, ctx, acum) {
     const ctxAc0 = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: txtTurnoCliente }
     await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: tipoCombo0, presentacion: presCombo0 }, ctxAc0).catch(() => null)
     if (ctxAc0.listasCauchos?.length) {
-      const yaMostroMisma = turnoBotPrevio.some(m => m.content?.includes(ctxAc0.listasCauchos[0].bs.split('\n')[0]))
+      const pideAmbasAc0 = pidioAmbasListasEnChat(payload)
+      const yaMostroMisma = pideAmbasAc0
+        ? (turnoBotPrevio.some(m => m.content?.includes(ctxAc0.listasCauchos[0].bs)) && turnoBotPrevio.some(m => m.content?.includes(ctxAc0.listasCauchos[0].divisas)))
+        : turnoBotPrevio.some(m => m.content?.includes(ctxAc0.listasCauchos[0].bs.split('\n')[0]))
       if (!yaMostroMisma) {
         guardarUltimasListas(ctx.conversationId, ctxAc0.listasCauchos)
-        const pideDivAc0 = (/\b(divisas?|d[oó]lares?|usd)\b/i.test(txtTurnoCliente || '') || /\$/.test(txtTurnoCliente || '')) && !/\b(bs|bol[ií]vares?|cashea)\b/i.test(txtTurnoCliente || '')
-        return formatearListasCauchos(ctxAc0.listasCauchos, pideDivAc0, payload)
+        const pideDivAc0 = !pideAmbasAc0 && ((/\b(divisas?|d[oó]lares?|usd)\b/i.test(txtTurnoCliente || '') || /\$/.test(txtTurnoCliente || '')) && !/\b(bs|bol[ií]vares?|cashea)\b/i.test(txtTurnoCliente || ''))
+        return formatearListasCauchos(ctxAc0.listasCauchos, pideAmbasAc0 ? 'ambas' : pideDivAc0, payload)
       }
     }
   }
@@ -2240,7 +2332,8 @@ async function conversar(payload, ctx, acum) {
             }
           }
         }
-        const enDivisas = quiereListaDivisas(ultimoCliente?.content, mensajes) || /OFERTA EXCLUSIVA|BINANCE [YO] ZELLE/i.test(texto) || ctx?.monedaPreferidaCliente === 'divisas'
+        const pideAmbasLlm = pidioAmbasListasEnChat(payload)
+        const enDivisas = !pideAmbasLlm && (quiereListaDivisas(ultimoCliente?.content, mensajes) || /OFERTA EXCLUSIVA|BINANCE [YO] ZELLE/i.test(texto) || ctx?.monedaPreferidaCliente === 'divisas')
         let candidatas = ctx.listasCauchos
         if (!enDivisas && candidatas.length > 1) {
           const tU = expandirMedidasCompartidas(ultimoCliente?.content || '')
@@ -2256,15 +2349,18 @@ async function conversar(payload, ctx, acum) {
           }
         }
         const pidioRepetir = /\b(reenvi\w*|repite|repetir|vuelve a enviar|otra vez la lista)\b/i.test(ultimoCliente?.content || '')
-        const yaEnviada = l => mensajes.some(m => m.message_type === 1 && (
-          m.content === (enDivisas ? l.divisas : l.bs) ||
-          m.content?.includes(enDivisas ? l.divisas : l.bs) ||
-          (!enDivisas && l.categoria === 'cauchos' && m.content?.startsWith(l.bs.split('\n')[0] + '\n') && !/OFERTA EXCLUSIVA PARA (?:CON )?PAGOS/i.test(m.content))
-        ))
+        const yaEnviada = l => pideAmbasLlm
+          ? (mensajes.some(m => m.message_type === 1 && m.content?.includes(l.bs)) &&
+             mensajes.some(m => m.message_type === 1 && m.content?.includes(l.divisas)))
+          : mensajes.some(m => m.message_type === 1 && (
+              m.content === (enDivisas ? l.divisas : l.bs) ||
+              m.content?.includes(enDivisas ? l.divisas : l.bs) ||
+              (!enDivisas && l.categoria === 'cauchos' && m.content?.startsWith(l.bs.split('\n')[0] + '\n') && !/OFERTA EXCLUSIVA PARA (?:CON )?PAGOS/i.test(m.content))
+            ))
         const nuevas = pidioRepetir ? candidatas : candidatas.filter(l => !yaEnviada(l))
         if (nuevas.length) {
-          if (!enDivisas) guardarUltimasListas(ctx.conversationId, nuevas)
-          let outListas = formatearListasCauchos(nuevas, enDivisas, payload)
+          if (!enDivisas || pideAmbasLlm) guardarUltimasListas(ctx.conversationId, nuevas)
+          let outListas = formatearListasCauchos(nuevas, pideAmbasLlm ? 'ambas' : enDivisas, payload)
           if (avisosSinMed.length) outListas += `\n\n${avisosSinMed.join('\n\n')}`
           if (ctx?.mensajeTotalCauchos && !outListas.includes(ctx.mensajeTotalCauchos.slice(0, 40))) {
             outListas += `\n---\n${ctx.mensajeTotalCauchos}`

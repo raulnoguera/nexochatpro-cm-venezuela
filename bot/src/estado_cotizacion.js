@@ -196,6 +196,9 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
 
   let ultBotFueListaFiltros = false
 
+  let vioBsEnTurnoBotCau = false
+  let vioDivEnTurnoBotCau = false
+
   for (const m of mensajes) {
     if (!m || m.private || !m.content) continue
     const c = String(m.content)
@@ -774,6 +777,9 @@ export function construirEstadoCauchos(mensajes = []) {
     return true
   }
 
+  let vioBsEnTurnoBotCau = false
+  let vioDivEnTurnoBotCau = false
+
   for (const m of mensajes) {
     if (!m || m.private || !m.content) continue
     const c = String(m.content)
@@ -812,15 +818,19 @@ export function construirEstadoCauchos(mensajes = []) {
 
         const esDiv = /OFERTA EXCLUSIVA PARA (?:CON )?PAGOS|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) &&
           !/Monto (?:total )?en Bs|Total monto en Bs|Precio (?:calculado |en Bs )?seg[uú]n la tasa BCV|Para con el tipo de cambio oficial|Para pagos en bol[ií]vares|seg[uú]n la tasa (?:d[oó]lar )?BCV|Cashea y tasa d[oó]lar BCV|Tasa d[oó]lar BCV/i.test(c)
-        if (esDiv) {
-          estado.moneda = 'divisas'
-          if (/OFERTA EXCLUSIVA PARA (?:CON )?PAGOS/i.test(c)) estado.vioListaDivisas = true
-        }
-
         const marcasLin = [...c.matchAll(/^\s*-([A-Za-z0-9ÁÉÍÓÚÑáéíóúñü .()/\-]+?)\s*=\s*\d/gm)]
           .map(x => limpiarEtiquetaMarcaCaucho(x[1]))
           .filter(Boolean)
         const basesUnicasLin = new Set(marcasLin.map(m => norm(m.split(/\s+/)[0])).filter(Boolean))
+
+        if (esDiv) {
+          vioDivEnTurnoBotCau = true
+          estado.moneda = vioBsEnTurnoBotCau ? 'ambos' : 'divisas'
+          if (/OFERTA EXCLUSIVA PARA (?:CON )?PAGOS/i.test(c)) estado.vioListaDivisas = true
+        } else if (marcasLin.length >= 1) {
+          vioBsEnTurnoBotCau = true
+          if (vioDivEnTurnoBotCau) estado.moneda = 'ambos'
+        }
 
         if (basesUnicasLin.size > 1) {
           estado.marcasDisponibles = [...new Set(marcasLin)]
@@ -848,6 +858,8 @@ export function construirEstadoCauchos(mensajes = []) {
         }
       }
     } else if (m.message_type === 0) {
+      vioBsEnTurnoBotCau = false
+      vioDivEnTurnoBotCau = false
       resetTurnFlags()
       if (/#prueba\b/i.test(c)) estado.conFactura = false
       const medsCli = extraerMedidasTexto(c)
@@ -1135,6 +1147,9 @@ export function construirEstadoBaterias(mensajes = []) {
     estado.chatarraDiv = 0
   }
 
+  let vioBsEnTurnoBotCau = false
+  let vioDivEnTurnoBotCau = false
+
   for (const m of mensajes) {
     if (!m || m.private || !m.content) continue
     const c = String(m.content)
@@ -1189,10 +1204,15 @@ export function construirEstadoBaterias(mensajes = []) {
         if (/debe cancelar el IVA correspondiente/i.test(c)) estado.conFactura = true
         const esDiv = /OFERTA EXCLUSIVA PARA (?:CON )?PAGOS|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) &&
           !/Monto en Bs|Precio en Bs|seg[uú]n la tasa BCV|Para con el tipo de cambio oficial|Para pagos en bol[ií]vares|seg[uú]n la tasa (?:d[oó]lar )?BCV|Cashea y tasa d[oó]lar BCV|Tasa d[oó]lar BCV/i.test(c)
-        if (esDiv) estado.moneda = 'divisas'
-
         const mHdrVeh = c.match(/🔋\s*BATERIAS\s+PARA\s+(.+?)(?:\s*\((\d{4})\))?\s+NUEVAS\s*🔋/i)
         const mHdrGrp = !mHdrVeh && c.match(/🔋\s*BATERIAS\s+GRUPO\s+([A-Z0-9-]+)\s+NUEVAS\s*🔋/i)
+        if (esDiv) {
+          vioDivEnTurnoBotCau = true
+          estado.moneda = vioBsEnTurnoBotCau ? 'ambos' : 'divisas'
+        } else if (mHdrVeh || mHdrGrp) {
+          vioBsEnTurnoBotCau = true
+          if (vioDivEnTurnoBotCau) estado.moneda = 'ambos'
+        }
         if (mHdrVeh || mHdrGrp) {
           estado.versionesPendientes = []
           estado.esperandoAnio = false
@@ -1264,6 +1284,8 @@ export function construirEstadoBaterias(mensajes = []) {
         }
       }
     } else if (m.message_type === 0) {
+      vioBsEnTurnoBotCau = false
+      vioDivEnTurnoBotCau = false
       resetTurnFlags()
       if (/#prueba\b/i.test(c)) estado.conFactura = false
       const mGrpExpl = c.match(/\bgrupo\s+([0-9a-z]{2,6})\b/i) ||
@@ -1573,6 +1595,9 @@ export function construirEstadoTaller(mensajes = []) {
     estado.cambioMonedaDivisasEnTurno = false
     estado.huboMutacionEnTurno = false
   }
+
+  let vioBsEnTurnoBotCau = false
+  let vioDivEnTurnoBotCau = false
 
   for (const m of mensajes) {
     if (!m || m.private || !m.content) continue
