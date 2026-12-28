@@ -1354,9 +1354,7 @@ export async function ejecutar(nombre, input, ctx) {
     const nom = x => nomSinGar(x) + (mixtoGar && x.garantia_anios ? ` (${fmtGarantia(x.garantia_anios)})` : '')
     const enPar = disp.filter(x => x.venta_minima === 'solo_en_par')
     const avisoPar = !input.cantidad && enPar.length
-      ? (enPar.length === disp.length
-          ? 'Mantén las líneas de precios limpias (solo el precio unitario, sin texto extra). Cuando pidas al cliente qué marca le interesa y cuántas unidades necesita, indícale que esta medida disponible se vende en cantidades pares (2, 4, 6…).'
-          : `Mantén las líneas de precios limpias (solo el precio unitario, sin texto extra). Cuando pidas al cliente qué marca le interesa y cuántas unidades necesita, indícale que ${enPar.map(nom).join(', ')} está disponible solo para venta en cantidades pares (2, 4, 6…).`)
+      ? 'Mantén las líneas de precios limpias (solo el precio unitario, sin texto extra) y pregunta únicamente qué marca le interesa y cuántas unidades necesita (sin listar de nuevo las marcas que se venden en par).'
       : undefined
     const med = unico(r.map(x => ({ m: x.medida })), 'm'), rin = unico(r.map(x => ({ r: x.rin })), 'r')
     const enlaceMedida = process.env.ENLACE_CAUCHOS_ACEITES === 'true' && disp.length && (med || rin) ? enlaceWeb('cauchos', { ...(med && { medida: med }), ...(rin && { rin }) }, tienda) : null
@@ -1558,6 +1556,12 @@ export async function ejecutar(nombre, input, ctx) {
       }
     } else if ((input.marca || input.codigo) && !cantCauchos && disp.length > 1 && disp.length <= 4 && ctx) {
       const modoUnit = modoCotizacionPedido(ctx.ultimoTextoCliente, { monedaPreferida: ctx.monedaPreferidaCliente })
+      const enParU = disp.filter(u => u.venta_minima === 'solo_en_par')
+      const notaParU = !enParU.length
+        ? ''
+        : enParU.length === disp.length
+          ? '\n\n(Venta en pares: 2, 4, 6…)'
+          : `\n\n(Venta en pares 2, 4, 6… en: ${enParU.map(nom).join(', ')})`
       ctx.enlace = null
       if (modoUnit) {
         const tasaHoy = await tasaPara(t.moneda_bs)
@@ -1567,16 +1571,15 @@ export async function ejecutar(nombre, input, ctx) {
         const soloDivU = modoUnit === 'divisas'
         const lineasU = disp.map(u => {
           const refBs = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
-          const parTxt = u.venta_minima === 'solo_en_par' ? ' (venta en pares: 2, 4, 6…)' : ''
-          if (soloBsU) return `-${nom(u)}${parTxt}\nPrecio unitario = ${refBs}${esMaster ? '$' : ''}\nMonto en Bs = ${fmtBsHoy(refBs * multU * tasaHoy.rate)}`
-          if (soloDivU) return `-${nom(u)}${parTxt} = ${fmtUsdIva(u.pagando_en_dolares_usd * multU)}${esMaster ? '$' : ''}`
-          return `-${nom(u)}${parTxt}: ${bloquePrecioCotizacion({ modo: modoUnit, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, enLinea: true, conFactura })}`
-        }).join('\n\n')
+          if (soloBsU) return `-${nom(u)}\nPrecio unitario = ${refBs}${esMaster ? '$' : ''}\nMonto en Bs = ${fmtBsHoy(refBs * multU * tasaHoy.rate)}`
+          if (soloDivU) return `-${nom(u)} = ${fmtUsdIva(u.pagando_en_dolares_usd * multU)}${esMaster ? '$' : ''}`
+          return `-${nom(u)}: ${bloquePrecioCotizacion({ modo: modoUnit, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, enLinea: true, conFactura })}`
+        }).join(soloBsU ? '\n\n' : '\n')
         const pieDivU = soloDivU ? '\n\nOferta válida para pagos en divisas al contado' : ''
         const pieTasaU = soloBsU ? `\n\nPrecio en Bs según la ${etqTasaU} de hoy` : ''
-        ctx.mensajeTotalCauchos = `🛞 ${fmtMedSlash(disp[0].medida)} (por unidad)\n\n${lineasU}${pieDivU}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaU}\n---\n¿Qué cantidad necesita y cuál de los modelos prefiere? 🙌`
+        ctx.mensajeTotalCauchos = `🛞 ${fmtMedSlash(disp[0].medida)} (por unidad)\n\n${lineasU}${notaParU}${pieDivU}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaU}\n---\n¿Qué cantidad necesita y cuál de los modelos prefiere? 🙌`
       } else if (ctx.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'cauchos')) {
-        ctx.mensajeTotalCauchos = `Excelente elección: tenemos ${disp.length} opciones disponibles en ${nomBase(disp[0])} (${fmtMedSlash(disp[0].medida)}):\n\n${disp.map(u => `-${nom(u)}${u.venta_minima === 'solo_en_par' ? ' (venta en pares: 2, 4, 6…)' : ''}`).join('\n')}\n\n¿Cuál modelo le interesa y cuántas unidades necesita? 🙌`
+        ctx.mensajeTotalCauchos = `Excelente elección: tenemos ${disp.length} opciones disponibles en ${nomBase(disp[0])} (${fmtMedSlash(disp[0].medida)}):\n\n${disp.map(u => `-${nom(u)}`).join('\n')}${notaParU}\n\n¿Cuál modelo le interesa y cuántas unidades necesita? 🙌`
       }
     }
     let listas = {}
@@ -1628,14 +1631,9 @@ export async function ejecutar(nombre, input, ctx) {
         mensaje_oferta_divisas: ofertaDivisasDe(baseDisp, null, esMaster, 'cauchos'),
       }
       if (Array.isArray(ctx?.listasCauchos) && !ctx.listasCauchos.some(l => l.clave === `cauchos:${med}`)) {
-        const basePregunta = cantPedidaSinMarca > 0
+        const preguntaUnidades = cantPedidaSinMarca > 0
           ? 'Puede revisar las opciones disponibles en esa cantidad en el enlace enviado arriba e indicarnos qué marca le interesa 🙌'
           : 'Puede revisar las opciones en el enlace enviado arriba e indicarnos qué marca le interesa y cuántas unidades necesita 🙌'
-        const preguntaUnidades = enPar.length
-          ? (enPar.length === disp.length
-              ? `${basePregunta}\n(Esta medida disponible se vende en cantidades pares: 2, 4, 6…).`
-              : `${basePregunta}\n(${enPar.map(nom).join(', ')} está disponible solo para venta en cantidades pares: 2, 4, 6…).`)
-          : basePregunta
         ctx.listasCauchos.push({
           clave: `cauchos:${med}`,
           categoria: 'cauchos',

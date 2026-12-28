@@ -414,10 +414,10 @@ try {
     assert.equal(wc2.find(x => x.m === 'Arietis').pm, undefined)
   })
   const bPar0 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65R14' }, { conversationId: 0 })
-  ok('con inventario par (4), buscar_cauchos marca venta_minima=solo_en_par solo en Vinmax y agrega aviso_venta_en_par', () => {
+  ok('con inventario par (4), buscar_cauchos marca venta_minima=solo_en_par solo en Vinmax y agrega aviso_venta_en_par sin repetir marcas', () => {
     assert.equal(bPar0.resultados.find(x => x.marca === 'Vinmax').venta_minima, 'solo_en_par')
     assert.equal(bPar0.resultados.find(x => x.marca === 'Arietis').venta_minima, undefined)
-    assert.match(bPar0.aviso_venta_en_par, /Vinmax/)
+    assert.match(bPar0.aviso_venta_en_par, /sin listar de nuevo las marcas/)
   })
   const bImpar1 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65R14', marca: 'Vinmax', cantidad: 1 }, { conversationId: 0 })
   const bImpar3 = await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '185/65R14', marca: 'Vinmax', cantidad: 3 }, { conversationId: 0 })
@@ -2673,6 +2673,21 @@ try {
     assert.match(rAcQuoteFact, /Shell[\s\S]*16% de IVA/i)
     assert.ok(!String(rBatAutoMod?.mensaje_oficial || '').includes('4 RUNNER'))
     assert.equal(extraerVehiculoConocidoCompat('Toyota'), '')
+  })
+
+  // Chat Engel #11784 (28/12): 1) tras lista en divisas pregunta solo marca y unidades (sin repetir todas las marcas en par), y 2) al cotizar marca con varias opciones en par ("Marca haida") pone "(Venta en pares: 2, 4, 6…)" una sola vez abajo en vez de repetirlo en cada línea
+  const ctxLista235 = { conversationId: 11784, tienda: 'maracay', marca: 'CM Maracay', listasCauchos: [], ultimoTextoCliente: '235/75/15' }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75R15' }, ctxLista235)
+  const outDiv235 = postProcesar(formatearListasCauchos(ctxLista235.listasCauchos, true, [{ message_type: 0, content: 'Si, envíeme el precio en divisa' }]), [], ctxLista235)
+  const ctxHaidaUnit = { conversationId: 11784, tienda: 'maracay', marca: 'CM Maracay', monedaPreferidaCliente: 'divisas', ultimoTextoCliente: 'Marca haida precio en divisas con factura fiscal', mensajesCliente: ['con factura fiscal'], mensajesBot: [] }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '235/75R15', marca: 'Haida' }, ctxHaidaUnit)
+  ok('chat Engel #11784: pregunta tras lista divisas no repite marcas en par y cotización por unidad pone "(Venta en pares: 2, 4, 6…)" una sola vez abajo', () => {
+    assert.doesNotMatch(outDiv235, /está disponible solo para venta en cantidades pares|Esta medida disponible se vende/i)
+    assert.match(outDiv235, /qué marca le interesa y cuántas unidades necesita 🙌/)
+    assert.ok(ctxHaidaUnit.mensajeTotalCauchos)
+    assert.equal((ctxHaidaUnit.mensajeTotalCauchos.match(/venta en pares/gi) || []).length, 1)
+    assert.doesNotMatch(ctxHaidaUnit.mensajeTotalCauchos, /-Haida[^\n]*venta en pares/i)
+    assert.match(ctxHaidaUnit.mensajeTotalCauchos, /\n\n\(Venta en pares: 2, 4, 6…\)\n\nOferta válida para pagos en divisas al contado/)
   })
 
   console.log(`\n${n} comprobaciones correctas`)
