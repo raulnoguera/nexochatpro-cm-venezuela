@@ -692,7 +692,7 @@ function dioCantidadCauchosReal(texto, cantPrevMatch) {
     .replace(/\b\d+\s*(?:lonas?|pr|amp\w*|litros?|lts?|meses?|años?)\b/gi, ' ')
     .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
   if (tieneMedida) {
-    return /\b([2-9]|1\d|solo\s+1|solo\s+un[oa]?|un[oa]\s+sol[oa]|ese\s+solo|esa\s+sola|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|(?:un|el|ese|este)\s+par|(?:un|el|ese|este)\s+juego(?:\s+completo)?|juego\s+completo|dos|tres|cuatro|cinco|seis|siete|ocho|\d+\s*(?:unidades?|cauchos?|llantas?))\b/i.test(limpio)
+    return /\b([2-9]|1\d|1\s+sol[oa]|solo\s+1|solo\s+un[oa]?|un[oa]\s+sol[oa]|ese\s+solo|esa\s+sola|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|(?:un|el|ese|este)\s+par|(?:un|el|ese|este)\s+juego(?:\s+completo)?|juego\s+completo|dos|tres|cuatro|cinco|seis|siete|ocho|\d+\s*(?:sol[oa]s?\s+)?(?:unidades?|cauchos?|llantas?))\b/i.test(limpio)
   }
   return /\b([1-9]\d?|(?:un|ese|este)\s+caucho|(?:una|esa|esta)\s+unidad|solo\s+un[oa]?|un[oa]\s+sol[oa]|ese\s+solo|esa\s+sola|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|(?:un|el|ese|este)\s+par|(?:un|el|ese|este)\s+juego(?:\s+completo)?|juego\s+completo|dos|tres|cuatro|cinco|seis|siete|ocho)\b/i.test(limpio) || /^\s*un[oa]\s*[.!?]*$/i.test(limpio)
 }
@@ -1375,9 +1375,10 @@ async function conversar(payload, ctx, acum) {
       return `${pref}¿Qué medida exacta de cauchos necesita? 🛞`
     }
   }
-  // Respuesta directa en 0 tokens cuando el cliente indica solo la cantidad ("Necesito 2") inmediatamente tras una lista de cauchos
+  // Respuesta directa en 0 tokens cuando el cliente indica solo la cantidad ("Necesito 2") inmediatamente tras una lista de cauchos (solo si el bot aún NO cotizó una marca elegida)
   const mSoloCant = ultimoCliente && String(ultimoCliente.content || '').trim().match(SOLO_CANTIDAD_CAUCHOS)
-  if (mSoloCant && turnoBotPrevio.some(m => /qué marca le interesa y cuántas unidades|🛞\s*[0-9]/.test(m.content || '')) && !turnoBotPrevio.some(m => /cu[aá]ntos litros|viscosidad|🛢️|🔋/i.test(m.content || ''))) {
+  const yaCotizoMarcaBot = turnoBotPrevio.some(m => /\bMARCA:|\(por unidad\)|Excelente elecci[oó]n|¿Cu[aá]ntas unidades necesita para confirmarle|¿Qu[eé] cantidad necesita/i.test(m.content || ''))
+  if (mSoloCant && !yaCotizoMarcaBot && turnoBotPrevio.some(m => /qué marca le interesa y cuántas unidades|🛞\s*[0-9]/.test(m.content || '')) && !turnoBotPrevio.some(m => /cu[aá]ntos litros|viscosidad|🛢️|🔋/i.test(m.content || ''))) {
     const q = aNumCantCaucho(mSoloCant[1])
     if (q > 0) return `Perfecto 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál marca le interesa para confirmarle disponibilidad de ${q === 1 ? 'la unidad' : `las ${q} unidades`} y su monto total.`
   }

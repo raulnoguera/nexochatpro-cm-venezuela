@@ -2688,6 +2688,15 @@ try {
     assert.equal((ctxHaidaUnit.mensajeTotalCauchos.match(/venta en pares/gi) || []).length, 1)
     assert.doesNotMatch(ctxHaidaUnit.mensajeTotalCauchos, /-Haida[^\n]*venta en pares/i)
     assert.match(ctxHaidaUnit.mensajeTotalCauchos, /\n\n\(Venta en pares: 2, 4, 6…\)\n\nOferta válida para pagos en divisas al contado/)
+    assert.equal(extraerCantidadCauchosTurno('Cuánto me sale 1 solo caucho Haida 235/75/15 en divisas?', true), 1)
+    const estLonas = construirEstadoCauchos([
+      { message_type: 1, content: '🛞 235/75/15\n\n-Haida HT = 65\n-Haida AT/LT (6 Lonas) = 67\n-Haida AT/LT (10 Lonas) = 78\n-Aoqishi AT/LT = 90' },
+      { message_type: 0, content: 'Marca haida' },
+      { message_type: 1, content: '🛞 235/75/15 (por unidad)\n\n-Haida HT = 75,40\n-Haida AT/LT (6 Lonas) = 77,72\n-Haida AT/LT (10 Lonas) = 90,48\n\n(Venta en pares: 2, 4, 6…)\n\nCon factura fiscal (incluye 16% de IVA)' },
+      { message_type: 0, content: 'Dame 2 de 10 lonas' },
+    ])
+    assert.equal(estLonas.marca, 'Haida AT/LT (10 Lonas)')
+    assert.equal(estLonas.cantidad, 2)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

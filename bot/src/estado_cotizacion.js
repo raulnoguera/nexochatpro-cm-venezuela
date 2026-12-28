@@ -615,11 +615,11 @@ export function extraerCantidadCauchosTurno(texto, tieneMedidaEnMsg = false) {
     .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
     .replace(/(?:=|\$)\s*\d+(?:[.,]\d+)?/g, ' ')
 
-  const mExpl = limpio.match(/\b([1-9]|1\d|20)\s*(?:cauchos?|unidades?|llantas?|neum[aá]ticos?)\b/i)
+  const mExpl = limpio.match(/\b([1-9]|1\d|20)\s*(?:sol[oa]s?\s+)?(?:cauchos?|unidades?|llantas?|neum[aá]ticos?)\b/i)
   if (mExpl) return Number(mExpl[1])
   if (/\b(?:(?:un|el|ese|este)\s+juego(?:\s+completo)?|juego\s+completo|los\s+cuatro|las\s+cuatro|esos\s+cuatro|esas\s+cuatro|los\s+4|las\s+4)\b/i.test(limpio)) return 4
   if (/\b(?:(?:un|el|ese|este)\s+par|los\s+dos|las\s+dos|esos\s+dos|esas\s+dos|ambos(?:\s+cauchos)?)\b/i.test(limpio) || /^\s*par\s*[.!?]*$/i.test(limpio)) return 2
-  if (/\b(?:solo\s+1|solo\s+un[oa]?|un\s+solo|un[oa]\s+sol[oa]|ese\s+solo|esa\s+sola|un\s+caucho|una\s+unidad|una\s+llanta)\b/i.test(limpio)) return 1
+  if (/\b(?:1\s+sol[oa]|solo\s+1|solo\s+un[oa]?|un\s+solo|un[oa]\s+sol[oa]|ese\s+solo|esa\s+sola|un\s+caucho|una\s+unidad|una\s+llanta)\b/i.test(limpio)) return 1
 
   const palMap = { dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8 }
   for (const [pal, num] of Object.entries(palMap)) {
@@ -665,7 +665,7 @@ function detectarMarcaCauchoEnLista(texto, marcasDisponibles = []) {
   }
 
   // 2b) Coincidencia por submarca distintiva en nombres compuestos (ej. "Pirelli" -> "Pneus Pirelli", "Goodyear" -> "Black Eagle (Good Year)")
-  const TOKENS_GENERICOS_CAUCHO = new Set(['pneus', 'tire', 'tires', 'plus', 'taco', 'mixto', 'direccional', 'urban', 'ranch', 'warrior', 'terra', 'prime'])
+  const TOKENS_GENERICOS_CAUCHO = new Set(['pneus', 'tire', 'tires', 'plus', 'taco', 'mixto', 'direccional', 'urban', 'ranch', 'warrior', 'terra', 'prime', 'lonas', 'carga', 'radial'])
   for (const c of limpios) {
     const subToks = norm(c.replace(/\bgood\s+year\b/gi, 'Goodyear'))
       .split(/[^a-z0-9]+/)
@@ -902,7 +902,23 @@ export function construirEstadoCauchos(mensajes = []) {
       const poolMarcasCau = [...new Set([...estado.marcasDisponibles, ...estado.marcasStockParcial])]
       const attrTurnoCau = analizarConsultaAtributosCaucho(c, { enHiloCauchos: estado.activo, marcasLista: poolMarcasCau })
       if (!attrTurnoCau.esSoloPreguntaAtributo) {
-        const mDet = detectarMarcaCauchoEnLista(c, poolMarcasCau)
+        let mDet = detectarMarcaCauchoEnLista(c, poolMarcasCau)
+        if (!mDet && estado.marca && poolMarcasCau.length > 1) {
+          const baseAct = norm(estado.marca.split(/\s+/)[0])
+          const subOps = poolMarcasCau.filter(x => norm(x).startsWith(`${baseAct} `))
+          if (subOps.length > 1) {
+            const lonasPedidas = new Set([...c.matchAll(/\b(\d{1,2})\s*(?:lonas?|pr)\b/gi)].map(x => x[1]))
+            const palsCli = new Set(norm(c).split(/[^a-z0-9]+/).filter(tk => tk && (!/^\d+$/.test(tk) || lonasPedidas.has(tk))))
+            const punt = subOps.map(op => {
+              const tks = norm(op).slice(baseAct.length).trim().split(/[^a-z0-9]+/).filter(tk => tk && tk !== 'lonas' && tk !== 'pr')
+              const hits = tks.filter(tk => palsCli.has(tk)).length
+              return { op, hits, all: tks.length > 0 && hits === tks.length, len: tks.length }
+            }).filter(x => x.hits > 0).sort((a, b) => Number(b.all) - Number(a.all) || b.hits - a.hits || a.len - b.len)
+            if (punt.length === 1 || (punt.length > 1 && (punt[0].all && !punt[1].all || punt[0].hits > punt[1].hits || (punt[0].hits === punt[1].hits && punt[0].len < punt[1].len)))) {
+              mDet = punt[0].op
+            }
+          }
+        }
         if (mDet) {
           estado.marca = mDet
           estado.cambioMarcaEnTurno = true

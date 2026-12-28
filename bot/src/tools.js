@@ -1150,9 +1150,9 @@ function extraerCantidadCauchosTexto(texto) {
     .replace(/\brin\s*\d+(?:[.,]\d)?\b/gi, ' ')
     .replace(/\b\d+\s*(?:lonas?|pr|amp\w*|litros?|lts?|meses?|años?)\b/gi, ' ')
     .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
-  const mNum = limpio.match(/\b([1-9]\d?)\s*(?:cauchos?|unidades?|llantas?)\b/i)
+  const mNum = limpio.match(/\b([1-9]\d?)\s*(?:sol[oa]s?\s+)?(?:cauchos?|unidades?|llantas?)\b/i)
   if (mNum) return Number(mNum[1])
-  if (/\b(solo\s+1|solo\s+un[oa]?|un\s+solo|un[oa]\s+sol[oa]|ese\s+solo|esa\s+sola|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|(?:un|ese|este)\s+caucho|(?:una|esa|esta)\s+unidad)\b/i.test(limpio) || /^\s*un[oa]\s*[.!?]*$/i.test(limpio)) return 1
+  if (/\b(1\s+sol[oa]|solo\s+1|solo\s+un[oa]?|un\s+solo|un[oa]\s+sol[oa]|ese\s+solo|esa\s+sola|(?:quiero|necesito|dame|llevo|ser[ií]a)\s+un[oa]|(?:un|ese|este)\s+caucho|(?:una|esa|esta)\s+unidad)\b/i.test(limpio) || /^\s*un[oa]\s*[.!?]*$/i.test(limpio)) return 1
   if (/\b(?:(?:un|el|ese|este)\s+par|dos)\b/i.test(limpio) || /^\s*par\s*[.!?]*$/i.test(limpio)) return 2
   if (/\btres\b/i.test(limpio)) return 3
   if (/\b(?:cuatro|(?:un|el|ese|este)\s+juego(?:\s+completo)?|juego\s+completo)\b/i.test(limpio)) return 4
@@ -1254,8 +1254,13 @@ export async function ejecutar(nombre, input, ctx) {
     let marcaNoDisponible = ''
     const rPorMedida = r
     if (input.marca) {
-      const toksM = String(input.marca).replace(/\bsportrack\b/gi, 'Sportrak').split(/\s+/).map(norm).filter(tk => tk && tk !== 'LT')
-      if (toksM.length) r = r.filter(x => toksM.every(tk => norm(`${x.marca} ${x.modelo || ''} ${x.tipo || ''} ${x.lonas ? `${x.lonas}lonas ${x.lonas}pr` : ''}`).includes(tk)))
+      const toksM = String(input.marca).replace(/\bsportrack\b/gi, 'Sportrak').split(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+/).map(norm).filter(tk => tk && tk !== 'LT')
+      if (toksM.length) {
+        r = r.filter(x => {
+          const wordsX = [x.marca, x.modelo || '', x.tipo || '', x.lonas ? `${x.lonas} lonas ${x.lonas} pr` : ''].join(' ').split(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+/).map(norm).filter(Boolean)
+          return toksM.every(tk => wordsX.some(w => w === tk || (!/^\d+$/.test(tk) && w.includes(tk))))
+        })
+      }
       const vendiblesMed = rPorMedida.filter(x => usdDe(x, tienda) > 0 && disponibilidad(x.stock, tienda).estado === 'disponible')
       if (!r.length && vendiblesMed.length && input.medida && ctx?.ultimoTextoCliente) {
         marcaNoDisponible = String(input.marca).trim()
@@ -1427,7 +1432,7 @@ export async function ejecutar(nombre, input, ctx) {
             ? `Precio unitario = ${u.pagando_en_dolares_usd}${esMaster ? '$' : ''}\nMonto total = ${fmtUsdIva(op0.pagando_en_dolares_usd * multP)}${esMaster ? '$' : ''}`
             : bloquePrecioCotizacion({ modo: modoCau, montoUsd: op0.pagando_en_dolares_usd, refBs: totBsP, tasaHoy, t, conFactura })
         ctx.mensajeTotalCauchos = `El caucho ${nom(u)} en medida ${medTxt} está disponible únicamente para venta en cantidades pares (mínimo ${qPar} unidades).\n\nTotal por ${qPar} unidades:\n\n${lp}${pieDivP}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaP}\n---\nAtendemos por orden de llegada, puede consultar disponibilidad en cualquier momento por esta vía 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
-      } else if (disp.length <= 4) {
+      } else if (disp.length <= 8) {
         const lineasP = disp.map(u => {
           const op = u.cantidad_impar_no_permitida.opciones_en_par[0]
           const refUnitP = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
@@ -1554,7 +1559,7 @@ export async function ejecutar(nombre, input, ctx) {
       } else if (ctx.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'cauchos')) {
         ctx.mensajeTotalCauchos = `Excelente elección: caucho ${nom(u)} (${fmtMedSlash(u.medida)}) 🙌\n\n¿Cuántas unidades necesita para confirmarle disponibilidad y su monto total?${notaPar}`
       }
-    } else if ((input.marca || input.codigo) && !cantCauchos && disp.length > 1 && disp.length <= 4 && ctx) {
+    } else if ((input.marca || input.codigo) && !cantCauchos && disp.length > 1 && disp.length <= 8 && ctx) {
       const modoUnit = modoCotizacionPedido(ctx.ultimoTextoCliente, { monedaPreferida: ctx.monedaPreferidaCliente })
       const enParU = disp.filter(u => u.venta_minima === 'solo_en_par')
       const notaParU = !enParU.length
