@@ -2578,5 +2578,40 @@ try {
     assert.match(rT35BatMoto, /No trabajamos con baterías para motos/i)
   })
 
+  // Reglas Engel 28/12: calidad Triple A cuando preguntan si un caucho es bueno, y gran rotación / fecha exacta en tienda cuando preguntan fecha de fabricación (sin confundir muletilla "Bueno dame 2...")
+  const histCalidadFecha = [
+    { message_type: 0, content: 'Buenas tienen 165/65/13?' },
+    { message_type: 1, content: '🛞 165/65/13\n\n-Sportrak SP716 = 37\n-Haida = 39\n\n✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.\n\nOferta válida por 12 horas' },
+    { message_type: 0, content: '¿Ese caucho Sportrak es bueno?' },
+  ]
+  const rCauTripleA = await responder(histCalidadFecha, { conversationId: 1142, tienda: 'maracay', marca: 'CM Maracay' })
+  histCalidadFecha.push({ message_type: 1, content: rCauTripleA }, { message_type: 0, content: '¿Y qué fecha de fabricación tienen?' })
+  const rCauFechaFab = await responder(histCalidadFecha, { conversationId: 1142, tienda: 'maracay', marca: 'CM Maracay' })
+  histCalidadFecha.push({ message_type: 1, content: rCauFechaFab }, { message_type: 0, content: 'Bueno dame 2 Sportrak SP716 en divisas' })
+  const rCauBuenoCotiza = await responder(histCalidadFecha, { conversationId: 1142, tienda: 'maracay', marca: 'CM Maracay' })
+  const rCauT1Ambos = await responder([
+    { message_type: 0, content: 'Buenas tardes, ¿los cauchos marca Rockblade salen buenos y qué fecha de fabricación traen?' },
+  ], { conversationId: 1143, tienda: 'maracay', marca: 'CM Maracay' })
+  const rCauComboCotizYAttr = await responder([
+    { message_type: 0, content: 'Buenas tienen 165/65/13?' },
+    { message_type: 1, content: '🛞 165/65/13\n\n-Sportrak SP716 = 37\n-Sportrak SP778 = 37\n\n✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.\n\nOferta válida por 12 horas' },
+    { message_type: 0, content: 'Dame 4 Sportrak SP716 en divisas, por cierto ¿ese caucho sale bueno y qué fecha de fabricación tiene?' },
+  ], { conversationId: 1144, tienda: 'maracay', marca: 'CM Maracay' })
+  const rCauComboMedCaracas = completarRespuesta(
+    '🛞 165/65/13\n\n-Sportrak SP716 = 40',
+    [{ message_type: 0, content: 'Buenas tienen 165/65/13? ¿Qué fecha de fabricación tienen y si salen buenos?' }],
+    { tienda: 'caracas', marca: 'CM Caracas' }
+  )
+  ok('cauchos (reglas Engel 28/12): indica calidad Triple A y gran rotación / fecha exacta en tienda (T1, seguimiento y mensaje combinado) sin confundir "Bueno dame 2..."', () => {
+    assert.match(rCauTripleA, /Sportrak[\s\S]*calidad Triple A/i)
+    assert.match(rCauTripleA, /¿Cuál marca y cuántas unidades desea cotizar\?/i)
+    assert.match(rCauFechaFab, /gran rotación de mercancía[\s\S]*fechas recientes[\s\S]*fecha exacta de cada caucho se indica directamente en la tienda/i)
+    assert.match(rCauBuenoCotiza, /2 unidades[\s\S]*Monto total = 70\b/i)
+    assert.doesNotMatch(rCauBuenoCotiza, /Triple A/i)
+    assert.match(rCauT1Ambos, /Gracias por comunicarte con C⚡M MARACAY[\s\S]*Rockblade[\s\S]*calidad Triple A[\s\S]*gran rotación de mercancía[\s\S]*¿Qué medida exacta de cauchos necesita\?/i)
+    assert.match(rCauComboCotizYAttr, /4 unidades[\s\S]*Monto total = 140\b[\s\S]*calidad Triple A[\s\S]*gran rotación de mercancía/i)
+    assert.match(rCauComboMedCaracas, /165\/65\/13[\s\S]*calidad Triple A[\s\S]*gran rotación de mercancía/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

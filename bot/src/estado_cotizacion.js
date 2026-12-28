@@ -541,6 +541,48 @@ function limpiarEtiquetaMarcaCaucho(s) {
     .trim()
 }
 
+export function analizarConsultaAtributosCaucho(texto, { enHiloCauchos = false, marcasLista = [] } = {}) {
+  const raw = String(texto || '').trim()
+  const n = norm(raw)
+  if (!n || OTRO_RUBRO_SIN_CAUCHO_CLI.test(n)) {
+    return { pideCalidad: false, pideFechaFab: false, marcaMencionada: null, esSoloPreguntaAtributo: false }
+  }
+  const poolMarcas = [...new Set([
+    ...marcasLista.map(limpiarEtiquetaMarcaCaucho),
+    ...MARCAS_CAUCHOS_CONOCIDAS,
+  ].filter(Boolean))].sort((a, b) => b.length - a.length)
+  const palabras = n.split(/[^a-z0-9]+/).filter(Boolean)
+  let marcaMencionada = null
+  for (const m of poolMarcas) {
+    const toks = norm(m).split(/[^a-z0-9]+/).filter(Boolean)
+    if (toks.length && toks.every(tk => palabras.includes(tk))) {
+      marcaMencionada = m
+      break
+    }
+  }
+  const mencionaCauchoOMarca = /\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(n) || Boolean(marcaMencionada)
+  const enContextoCau = enHiloCauchos || mencionaCauchoOMarca || TIENE_MEDIDA_CAUCHO.test(raw)
+  const esReclamo = /\b(reclam\w*|da[nñ]\w*|deform\w*|explot\w*|abomb\w*|compr[eé]|defectuos\w*|factura\s+de\s+compra)\b/i.test(raw)
+
+  const pideFechaFab = !esReclamo && enContextoCau && (
+    /\b(fecha\s+de\s+(?:fabricaci[oó]n|elaboraci[oó]n|producci[oó]n|vencimiento)|a[nñ]o\s+de\s+(?:fabricaci[oó]n|elaboraci[oó]n|producci[oó]n)|(?:de\s+)?qu[eé]\s+(?:fecha|a[nñ]o)\s+(?:son|vienen|traen)\s+(?:los\s+|esos\s+|estos\s+|sus\s+)?(?:cauchos?|llantas?|neum[aá]ticos?)|\bdot\b[\s\S]{0,25}\b(?:fecha|a[nñ]o|fabricaci[oó]n|cauch\w*))\b/i.test(raw) ||
+    (enHiloCauchos && /\b(?:de\s+)?qu[eé]\s+(?:fecha|a[nñ]o\s+de\s+fabricaci[oó]n)\s+(?:son|vienen|traen|tienen)\b/i.test(raw))
+  )
+
+  const pideCalidad = !esReclamo && enContextoCau &&
+    /\b((?:es|son|sale[n]?|resulta[n]?)\s+(?:muy\s+|de\s+)?buen[oa]s?|buen[oa]s?\s+(?:esos?|estos?|esa|esta)\s+(?:marca|cauchos?|llantas?)|qu[eé]\s+tal\s+(?:es|son|sale[n]?|resulta[n]?)\b|(?:de\s+)?qu[eé]\s+calidad\b|son\s+de\s+buena\s+calidad|calidad\s+(?:tienen|traen|es|son|del|de\s+los|de\s+esos)|recomendabl\w*)\b/i.test(raw)
+
+  const pideCotizarEnMismoTurno = TIENE_MEDIDA_CAUCHO.test(raw) ||
+    /\b(quiero|dame|llevo|necesito|busco|tienen\s+medida|cotiz\w*|precio\w*|cu[aá]nto\s+(?:sale|salen|queda|quedan|cuesta|cuestan|vale|valen|es|son|ser[ií]a)|[1-9]\s*(?:cauchos?|unidades?|llantas?)|(?:un|el)\s+(?:par|juego)|en\s+(?:divisas?|d[oó]lares?|bs|bol[ií]vares)|con\s+factura)\b/i.test(raw)
+
+  return {
+    pideCalidad,
+    pideFechaFab,
+    marcaMencionada,
+    esSoloPreguntaAtributo: (pideCalidad || pideFechaFab) && !pideCotizarEnMismoTurno,
+  }
+}
+
 function extraerMedidasTexto(texto) {
   const exp = expandirMedidasCompartidas(String(texto || ''))
   return [...exp.matchAll(new RegExp(TIENE_MEDIDA_CAUCHO.source, 'gi'))].map(m => m[0].trim())
@@ -563,7 +605,7 @@ export function extraerCantidadCauchosTurno(texto, tieneMedidaEnMsg = false) {
   if (mExpl) return Number(mExpl[1])
   if (/\b(?:(?:un|el|ese|este)\s+juego(?:\s+completo)?|juego\s+completo|los\s+cuatro|las\s+cuatro|esos\s+cuatro|esas\s+cuatro|los\s+4|las\s+4)\b/i.test(limpio)) return 4
   if (/\b(?:(?:un|el|ese|este)\s+par|los\s+dos|las\s+dos|esos\s+dos|esas\s+dos|ambos(?:\s+cauchos)?)\b/i.test(limpio) || /^\s*par\s*[.!?]*$/i.test(limpio)) return 2
-  if (/\b(?:solo\s+1|solo\s+un[oa]?|un\s+solo|un[oa]\s+sol[oa]|ese\s+solo|esa\s+sola|(?:un|ese|este)\s+caucho|(?:una|esa|esta)\s+unidad|(?:una|esa|esta)\s+llanta)\b/i.test(limpio)) return 1
+  if (/\b(?:solo\s+1|solo\s+un[oa]?|un\s+solo|un[oa]\s+sol[oa]|ese\s+solo|esa\s+sola|un\s+caucho|una\s+unidad|una\s+llanta)\b/i.test(limpio)) return 1
 
   const palMap = { dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8 }
   for (const [pal, num] of Object.entries(palMap)) {
@@ -575,6 +617,7 @@ export function extraerCantidadCauchosTurno(texto, tieneMedidaEnMsg = false) {
   } else {
     const mSinMed = limpio.match(/\b([1-8])\b/)
     if (mSinMed) return Number(mSinMed[1])
+    if (/\b(?:(?:ese|este)\s+caucho|(?:esa|esta)\s+(?:unidad|llanta))(?!\s+(?:es|sale|resulta|tiene|trae|viene)\b)/i.test(limpio)) return 1
     const mUno = limpio.trim().match(/^(?:(?:hola|buenas|ok|perfecto|fino|dale|mejor)[,\s]+)*(?:de\s+|para\s+|quiero\s+|dame\s+|necesito\s+)?(uno|una)\s*(?:por\s*favor|porfa|gracias|en\s+(?:bs|bol[ií]vares|divisas?|d[oó]lares?))?[.!?🙌✨\s]*$/i)
     if (mUno) return 1
   }
@@ -651,6 +694,7 @@ export function esPreguntaPoliticaOAislada(texto, rubroActual = 'cauchos') {
   if (rubroActual !== 'baterias' && /\b(bateri\w*|acumulador\w*|\d{3,4}\s*amp|grupo\s*[0-9a-z]+)\b/.test(n)) return true
   const esServicioRuedasTaller = rubroActual === 'taller' && !TIENE_MEDIDA_CAUCHO.test(texto) && /\b(montur\w*|montar|montaje|balance\w*|rotaci\w*|rotar)\b/.test(n)
   if (rubroActual !== 'cauchos' && !esServicioRuedasTaller && (/\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(n) || TIENE_MEDIDA_CAUCHO.test(texto))) return true
+  if (rubroActual === 'cauchos' && analizarConsultaAtributosCaucho(texto, { enHiloCauchos: true }).esSoloPreguntaAtributo) return true
   if (/\b(biciclet\w*|bicis?|mono\s*patin\w*|scooter\w*)\b/.test(n)) return true
   return false
 }
@@ -840,13 +884,16 @@ export function construirEstadoCauchos(mensajes = []) {
       }
 
       const poolMarcasCau = [...new Set([...estado.marcasDisponibles, ...estado.marcasStockParcial])]
-      const mDet = detectarMarcaCauchoEnLista(c, poolMarcasCau)
-      if (mDet) {
-        estado.marca = mDet
-        estado.cambioMarcaEnTurno = true
-      } else if (poolMarcasCau.length > 0 && !medsCli.length) {
-        const mAusenteCau = detectarMarcaCauchoAusente(c, poolMarcasCau)
-        if (mAusenteCau) estado.marcaNoDisponiblePedida = mAusenteCau
+      const attrTurnoCau = analizarConsultaAtributosCaucho(c, { enHiloCauchos: estado.activo, marcasLista: poolMarcasCau })
+      if (!attrTurnoCau.esSoloPreguntaAtributo) {
+        const mDet = detectarMarcaCauchoEnLista(c, poolMarcasCau)
+        if (mDet) {
+          estado.marca = mDet
+          estado.cambioMarcaEnTurno = true
+        } else if (poolMarcasCau.length > 0 && !medsCli.length) {
+          const mAusenteCau = detectarMarcaCauchoAusente(c, poolMarcasCau)
+          if (mAusenteCau) estado.marcaNoDisponiblePedida = mAusenteCau
+        }
       }
     }
   }

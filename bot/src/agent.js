@@ -10,6 +10,7 @@ import {
   construirEstadoTaller, cotizarDesdeEstadoTaller,
   extraerAnioDeTextoVehiculo,
   esPreguntaPoliticaOAislada,
+  analizarConsultaAtributosCaucho,
 } from './estado_cotizacion.js'
 
 const BASE = () => process.env.LLM_NATIVE_URL || 'https://generativelanguage.googleapis.com/v1beta'
@@ -274,7 +275,7 @@ Reglas:
 - Compra de divisas (Maracay): ÚNICAMENTE compramos divisas en físico (Dólar y Euro) y USDT por bolívares; **NO vendemos divisas ni cambiamos bolívares a dólares/divisas**. Si preguntan si están comprando divisas o a cómo las compran (incluso con errores de escritura como "comparando" o "en cuanto"), envía el enlace al canal de WhatsApp de la sede (NUNCA digas que no compramos divisas). Si preguntan si venden dólares o cambian bolívares a dólares, aclara que solo compramos divisas (no vendemos). Tampoco cambiamos Zelle por Bs, PayPal por Bs, ni Zelle o USDT por divisas en físico.
 - Sedes, envíos y delivery: si preguntan dónde tenemos sedes, indica que tenemos sedes en Maracay y Caracas (sin mencionar la otra tienda de Maracay como alternativa, salvo en bicicletas o Cashea). Si piden información o contacto de la sede de Caracas, indícales que deben comunicarse directamente allí por WhatsApp: https://wa.me/584243188302 (+58 424-3188302). NO realizamos envíos de mercancía (ni a Caracas ni a ninguna parte del país, tampoco por agencias como MRW/Zoom/Tealca) ni hacemos entregas a domicilio ni delivery: las compras son exclusivamente en tienda (y si se concreta una compra vía WhatsApp, el cliente debe retirar directamente en tienda dentro del horario laboral).
 - Servicio de cambio de aceite (solo mano de obra) y condiciones de cupones (Maracay): si un cliente pregunta cuánto cuesta solo el servicio de cambio de aceite trayendo su propio aceite (sin comprar combo), indícale que la mano de obra cuesta 6 (calculado con el tipo de cambio oficial de la moneda extranjera de mayor valor publicada por el BCV/€). Si preguntan condiciones de los cupones: el cupón de cambio de aceite gratis es válido por 60 días y cubre solo mano de obra; el cupón de 20% de descuento en servicios es válido por 60 días y aplica únicamente a montura, balanceo, calibración y rotación (NO aplica para alineación ni para compra de productos).
-- Garantías al consultar precios: si un cliente pregunta por la garantía o qué cubre la garantía, indícale siempre el tiempo exacto que corresponde a esa marca/producto en el inventario: en **cauchos**, «[X] años contra defectos de fabricación» (ej. «5 años contra defectos de fabricación» o «3 años contra defectos de fabricación»); en **baterías**, «[X] meses según los términos y condiciones del fabricante» (ej. «12 meses según los términos y condiciones del fabricante»).
+- Garantías, calidad y fecha de fabricación al consultar precios: si un cliente pregunta por la garantía o qué cubre la garantía, indícale siempre el tiempo exacto que corresponde a esa marca/producto en el inventario: en **cauchos**, «[X] años contra defectos de fabricación» (ej. «5 años contra defectos de fabricación» o «3 años contra defectos de fabricación»); en **baterías**, «[X] meses según los términos y condiciones del fabricante» (ej. «12 meses según los términos y condiciones del fabricante»). Si en **cauchos** el cliente pregunta si un caucho o marca (cualquiera que trabajemos) es bueno, qué tal sale o de qué calidad es, indícale que es de **calidad Triple A** (totalmente nuevo y con garantía contra defectos de fabricación). Si pregunta por la **fecha de fabricación** (año de fabricación o DOT) de los cauchos, indícale que **contamos con gran rotación de mercancía, por lo que siempre tenemos cauchos de fechas recientes, y que la fecha exacta de cada caucho se indica directamente en la tienda**.
 - PROHIBIDO ofrecer asesor humano por adelantado: NUNCA escribas "si no puedes revisarla, puedo pasarte con un asesor" ni ofrezcas contactar a un asesor cuando simplemente falta que el cliente indique la medida, el vehículo, el grupo, la viscosidad o los litros, ni cuando pregunte por descuentos, apartado o factura. Solo se pasa a un asesor humano (pasar_a_humano) cuando el cliente pide expresamente hablar con una persona/asesor, solicita una cotización formal en PDF, quiere concretar el pago a distancia/por WhatsApp, pide ubicación de un centro de garantía en otra ciudad/ubicación fuera de las listadas, tiene un reclamo o un producto/vehículo consultado figura con precio="por_consultar".
 - Medida de cauchos: NUNCA deduzcas ni sugieras una medida a partir del vehículo (varía por versión). PROHIBIDO preguntar marca, modelo o año del vehículo cuando el cliente pide cauchos (eso es exclusivo de baterías). Si el cliente pide cauchos por primera vez sin dar medida ni rin, responde ÚNICAMENTE «¿Qué medida exacta de cauchos necesita? 🛞» (precedido de «Gracias por comunicarte con [SEDE] 🏁» si es tu primer mensaje). Si el cliente responde solo el rin (ej. "Rin 13"), no sabe la medida o ya se le preguntó, indícale: «Puede ubicar la medida exacta que usa su vehículo en el lateral del caucho, tendrá un serial de tres partes como: 175/70/13\n\nIndíqueme la medida por favor 🙌». Si escribe una medida incompleta o sin stock, sugiere medidas cercanas del mismo rin que devuelve buscar_cauchos.
 - Cauchos: con la medida exacta busca con buscar_cauchos (acepta medidas comerciales con o sin punto/R como 750/16, 7.5/16, 7.50R16, 825/16, 500/15) y sigue el protocolo en dos pasos: (1) envía mensaje_lista_bs tal cual (si hay opciones SIN SET y CON SET las separa automáticamente, y en cauchos de camión sin instalación nunca promete montura ni balanceo gratis), luego --- y mensaje_oferta_divisas (el sistema inserta el enlace a la web en el medio); (2) si el cliente dice que SÍ desea la lista en divisas, envía mensaje_lista_divisas, luego --- e invítalo a revisar el enlace enviado arriba e indicarnos qué marca le interesa y cuántas unidades necesita. IMPORTANTE: en cauchos de camión (ej. 7.50R16, 8.25R16, 7.00R15), «CON SET» significa que incluye tripa y protector (NUNCA significa un juego de 4 cauchos ni cantidad). Si el cliente indica solo la cantidad (ej. "Necesito 2") sin haber elegido marca, PROHIBIDO reenviar la lista de marcas multiplicada: pídele en una frase corta que consulte el enlace enviado arriba y nos diga qué marca le interesa para confirmarle disponibilidad de esas unidades y su total exacto.
@@ -412,12 +413,22 @@ const CASHEA_RE = /\b(?:cashea|cachea|caschea|cahsea|cashe|kashea|casheo|cacheas
 const UBICACION_RE = /\b(?:d[o\u00f3]nde\s+(?:est[a\u00e1]n|se\s+(?:encuentran|ubican)|quedan|los\s+ubico|est[a\u00e1]\s+ubicad)|ubicad[oa]s?|ubicaci[o\u00f3]n|direcci[o\u00f3]n(?!\s+(?:hidr[aá]ulic\w*|autom[aá]tic\w*|asistid\w*|mec[aá]nic\w*|electrohidr[aá]ulic\w*))|d[o\u00f3]nde\s+queda)\b/i
 const OTRA_CIUDAD = /\b(valencia|barquisimeto|maturin|puerto\s+ordaz|los\s+teques|san\s+felipe|cagua|turmero|la\s+victoria|san\s+juan|el\s+lim[o\u00f3]n)\b/i
 export function completarRespuesta(resp, payload, ctx) {
-  if (typeof resp !== 'string' || !resp || ctx?.tienda !== 'maracay' || !Array.isArray(payload)) return resp
+  if (typeof resp !== 'string' || !resp || !Array.isArray(payload)) return resp
   const idxB = payload.map(m => m.message_type).lastIndexOf(1)
   const turno = payload.slice(idxB + 1).filter(m => m.message_type === 0).map(m => String(m.content || '')).join(' ')
-  if (!turno || ctx.handoff) return resp
-  const esMaster = /master/i.test(ctx.marca || '')
+  if (!turno || ctx?.handoff) return resp
   let out = resp
+  const attrCauComp = analizarConsultaAtributosCaucho(turno, { enHiloCauchos: /🛞/.test(out) })
+  if (attrCauComp.pideCalidad && !/triple\s+a/i.test(out)) {
+    out += attrCauComp.marcaMencionada
+      ? `${SEP}Sí, el caucho ${attrCauComp.marcaMencionada} es de calidad Triple A, totalmente nuevo y con garantía contra defectos de fabricación 🛞✅`
+      : `${SEP}Sí, nuestros cauchos son de calidad Triple A, totalmente nuevos y con garantía contra defectos de fabricación 🛞✅`
+  }
+  if (attrCauComp.pideFechaFab && !/gran\s+rotaci[oó]n\s+de\s+mercanc[ií]a/i.test(out)) {
+    out += `${SEP}Contamos con gran rotación de mercancía, por lo que siempre tenemos cauchos de fechas recientes; la fecha exacta de cada caucho se indica directamente en la tienda 🛞🙌`
+  }
+  if (ctx?.tienda !== 'maracay') return out
+  const esMaster = /master/i.test(ctx.marca || '')
   if (CASHEA_RE.test(turno) && !/Nivel 1.*60%|tienda aliada Master Cauchos|no contamos con (?:Cashea|alg[uú]n m[eé]todo de financi)/i.test(out)) {
     out += esMaster
       ? `${SEP}Sobre Cashea: s\u00ed contamos con Cashea \u2728 Nivel 1 desde 60% de inicial, Nivel 2 desde 50% y Niveles 3 al 6 desde 40% (el resto en 3 cuotas). Disponible \u00fanicamente de forma presencial en la tienda y debe comprar el titular de la cuenta con su c\u00e9dula laminada.`
@@ -1276,11 +1287,42 @@ async function conversar(payload, ctx, acum) {
     }
     return 'En esa medida de camión/carga el precio publicado corresponde únicamente al caucho (no incluye servicio de montura, balanceo ni alineación) 🙌'
   }
+  // Aclaración en 0 tokens cuando el cliente pregunta si un caucho es bueno (calidad Triple A) y/o por su fecha de fabricación (gran rotación, fecha exacta en tienda)
+  if (ultimoCliente) {
+    const attrCau = analizarConsultaAtributosCaucho(ultimoCliente.content || '', {
+      enHiloCauchos: estadoCauchos.activo,
+      marcasLista: estadoCauchos.marcasDisponibles || [],
+    })
+    if (attrCau.esSoloPreguntaAtributo) {
+      const esPrimeroAttr = !mensajes.some(m => m.message_type === 1)
+      const prefAttr = esPrimeroAttr ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+      const partesAttr = []
+      if (attrCau.pideCalidad) {
+        partesAttr.push(
+          attrCau.marcaMencionada
+            ? `Sí, el caucho ${attrCau.marcaMencionada} es de calidad Triple A, totalmente nuevo y con garantía contra defectos de fabricación 🛞✅`
+            : 'Sí, nuestros cauchos son de calidad Triple A, totalmente nuevos y con garantía contra defectos de fabricación 🛞✅'
+        )
+      }
+      if (attrCau.pideFechaFab) {
+        partesAttr.push('Contamos con gran rotación de mercancía, por lo que siempre tenemos cauchos de fechas recientes; la fecha exacta de cada caucho se indica directamente en la tienda 🛞🙌')
+      }
+      const yaCotizoTotalCau = mensajes.some(m => m.message_type === 1 && /🛞[\s\S]{0,240}(?:Monto total|Total monto|Total por \d+ unidades)/i.test(m.content || ''))
+      const cierreAttr = estadoCauchos.activo
+        ? (yaCotizoTotalCau
+            ? '¿Desea nuestra dirección y horario o consultar algo más? 🙌'
+            : (estadoCauchos.esListaMultimarcaActiva || !estadoCauchos.marca
+                ? '¿Cuál marca y cuántas unidades desea cotizar? 🙌'
+                : '¿Cuántas unidades desea cotizar? 🙌'))
+        : '¿Qué medida exacta de cauchos necesita? 🛞'
+      return `${prefAttr}${partesAttr.join('\n\n')}\n\n${cierreAttr}`
+    }
+  }
   // Aclaración en 0 tokens cuando el cliente pregunta si los cauchos activos son nuevos o cuánto tiempo de garantía tienen (sin ser reclamo)
   if (
     ultimoCliente &&
     msgCauActivo &&
-    /\b(garant[ií]a|nuevos?|usados?|reencauchad\w*|chinos?|fecha\s+de\s+fabricaci[oó]n)\b/i.test(ultimoCliente.content || '') &&
+    /\b(garant[ií]a|nuevos?|usados?|reencauchad\w*|chinos?)\b/i.test(ultimoCliente.content || '') &&
     !/\b(reclam\w*|da[nñ]\w*|deform\w*|explot\w*|abomb\w*|compr[eé]|factura\s+de\s+compra|falla\w*)\b/i.test(ultimoCliente.content || '') &&
     !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')
   ) {
