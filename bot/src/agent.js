@@ -10,6 +10,7 @@ import {
   construirEstadoTaller, cotizarDesdeEstadoTaller,
   extraerAnioDeTextoVehiculo,
   esPreguntaPoliticaOAislada,
+  esPreguntaReposicionStock,
   analizarConsultaAtributosCaucho,
 } from './estado_cotizacion.js'
 
@@ -965,8 +966,7 @@ async function conversar(payload, ctx, acum) {
     const esPreguntaAceptacionMetodo = /\b(aceptan|reciben|puedo\s+(?:pagar|cancelar)|se\s+puede\s+(?:pagar|cancelar)|trabajan\s+con|m[eé]todos?\s+de\s+pago|qu[eé]\s+reciben)\b/i.test(txtM)
     const esConsultaMetodoPago = !DIV_CAMBIO_RE.test(txtM) && (!hayCotizSeleccionada || esPreguntaAceptacionMetodo) && /\b(pagar|pago|cancelar|aceptan|reciben|trabajan\s+con|puedo\s+pagar|m[eé]todos?\s+de\s+pago)\b/i.test(txtM) && /\b(zelle|binance|efectivo|usdt|m[eé]todos?\s+de\s+pago)\b/i.test(txtM) && !/\b(cu[aá]nto|queda|sale|cuesta|vale|total|precio\w*|monto|cambi\w*|vend(?:o|en|er|iendo)|a\s+c[oó]mo|en\s+c[oó]mo|venden\s+(?:divisas?|d[oó]lares?|zelle|usdt)|compr\w*\s+(?:divisas?|d[oó]lares?|zelle|usdt)|por\s+(?:bs|bol[ií]vares))\b/i.test(txtM)
     const noCambiamosEso = !TIENE_MEDIDA_CAUCHO.test(txtM) && !tieneProductoDiv && !esConsultaMetodoPago && (
-      /\b(paypal)\b/i.test(txtM) ||
-      (/\b(zelle|usdt)\b/i.test(txtM) && /\b(cambi\w*|compr\w*\s+(?:zelle|usdt|divisas?|d[oó]lares?)|venden\s+(?:zelle|usdt)|por\s+(?:bs|bol[ií]vares|efectivo|f[ií]sico|divisas?))\b/i.test(txtM))
+      (/\b(paypal|zelle|usdt|zinli|wally)\b/i.test(txtM) && /\b(cambi\w*|compr\w*\s+(?:paypal|zinli|wally|zelle|usdt|divisas?|d[oó]lares?)|vend(?:o|en|er|iendo)(?:\s+(?:paypal|zinli|wally|zelle|usdt|\d))?|por\s+(?:bs|bol[ií]vares|efectivo|f[ií]sico|divisas?))\b/i.test(txtM))
     )
     if (noCambiamosEso) {
       return 'No realizamos cambios de Zelle ni PayPal por bolívares, ni cambiamos Zelle o USDT por divisas en físico 🙌\n\nÚnicamente cambiamos divisas en físico (Dólar y Euro) y USDT por bolívares (Bs).'
@@ -1079,6 +1079,29 @@ async function conversar(payload, ctx, acum) {
     return /\bcaracas\b/i.test(ultimoCliente.content)
       ? `${prefSedes}${baseEnv}\n\nSi busca disponibilidad en Caracas, puede escribir directamente a nuestra sede allá: https://wa.me/584243188302`
       : `${prefSedes}${baseEnv}`
+  }
+  // Consulta sobre métodos de pago digitales no recibidos directamente (Zinli, PayPal, Wally, PipolPay, Reserve, AirTM, Payoneer) -> aclarar métodos de pago aceptados en tienda (0 tokens, Maracay y Caracas)
+  if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
+    const txtPagNo = String(ultimoCliente.content || '')
+    const esCambioDivNo = /\b(cambi\w*|compr\w*\s+(?:paypal|zinli|wally|zelle|usdt|divisas?|d[oó]lares?)|vend(?:o|en|er|iendo)|por\s+(?:bs|bol[ií]vares|efectivo|f[ií]sico))\b/i.test(txtPagNo)
+    const pideMetodoNoRecibido = !esCambioDivNo &&
+      /\b(paypal|zinli|wally|pipol\s*pay|reserve|airtm|payoneer)\b/i.test(txtPagNo) &&
+      /\b(aceptan|reciben|manejan|trabajan\s+con|tienen|puedo\s+(?:pagar|cancelar)|se\s+puede\s+(?:pagar|cancelar)|pagar\s+(?:con|por)|pago\s+(?:con|por))\b/i.test(txtPagNo)
+    if (pideMetodoNoRecibido) {
+      const nombresMap = [
+        [/\bzinli\b/i, 'Zinli'],
+        [/\bpaypal\b/i, 'PayPal'],
+        [/\bwally\b/i, 'Wally'],
+        [/\bpipol\s*pay\b/i, 'PipolPay'],
+        [/\breserve\b/i, 'Reserve'],
+        [/\bairtm\b/i, 'AirTM'],
+        [/\bpayoneer\b/i, 'Payoneer'],
+      ].filter(([re]) => re.test(txtPagNo)).map(([, nom]) => nom)
+      const listaNo = nombresMap.length > 1
+        ? `${nombresMap.slice(0, -1).join(', ')} ni ${nombresMap.at(-1)}`
+        : (nombresMap[0] || 'esas plataformas')
+      return `No aceptamos transferencias por ${listaNo} 🙌\n\nPara pagos en divisas recibimos efectivo en tienda, Zelle y Binance (USDT); y en bolívares contamos con punto de venta en tienda (tarjetas de débito y crédito nacionales e internacionales), Pago Móvil y transferencia ✨`
+    }
   }
   // Tarjetas de crédito (0 tokens): SÍ se aceptan (nacionales e internacionales, por punto de venta en tienda); financiamiento directo NO
   if (ultimoCliente && /\btarjetas?\b/i.test(ultimoCliente.content) && !/\b(cashea|financiam\w*|cuotas?|krece|chollo|lysto)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
@@ -1410,12 +1433,23 @@ async function conversar(payload, ctx, acum) {
       return `${prefAttr}${partesAttr.join('\n\n')}\n\n${cierreAttr}`
     }
   }
-  // Aclaración en 0 tokens cuando el cliente pregunta si los cauchos activos son nuevos o cuánto tiempo de garantía tienen (sin ser reclamo)
+  // Consulta sobre cuándo llega / reponen mercancía agotada o con pocas unidades ("¿Cuándo les llega Sportrak?", "¿Cuándo llegan de nuevo los Sportrak?") -> 0 tokens
+  if (ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '') && esPreguntaReposicionStock(ultimoCliente.content || '')) {
+    const hayOtrasOpciones =
+      (estadoCauchos.activo && estadoCauchos.marcasDisponibles.length > 0) ||
+      (estadoBaterias.activo && estadoBaterias.opcionesDisponibles.length > 0) ||
+      turnoBotPrevio.some(m => /(?:🛞|🔋|🛢|🚲)[\s\S]*^\s*(?:-|⚡)/m.test(m.content || ''))
+    return hayOtrasOpciones
+      ? 'Por los momentos no manejamos una fecha exacta de reposición de mercancía 🙌\n\nPuede escribirnos nuevamente más adelante para verificar disponibilidad, o si gusta podemos cotizarle alguna de las opciones disponibles en tienda ✨'
+      : 'Por los momentos no manejamos una fecha exacta de llegada o reposición de mercancía 🙌\n\nPuede escribirnos nuevamente en los próximos días y con gusto le verificamos disponibilidad ✨'
+  }
+  // Aclaración en 0 tokens cuando el cliente pregunta si los cauchos activos son nuevos o cuánto tiempo de garantía tienen (sin ser reclamo ni expresión "de nuevo")
+  const txtSinDeNuevo = String(ultimoCliente?.content || '').replace(/\bde\s+nuevos?\b/gi, ' ')
   if (
     ultimoCliente &&
     msgCauActivo &&
-    /\b(garant[ií]a|nuevos?|usados?|reencauchad\w*|chinos?)\b/i.test(ultimoCliente.content || '') &&
-    !/\b(reclam\w*|da[nñ]\w*|deform\w*|explot\w*|abomb\w*|compr[eé]|factura\s+de\s+compra|falla\w*)\b/i.test(ultimoCliente.content || '') &&
+    /\b(garant[ií]a|nuevos?|usados?|reencauchad\w*|chinos?)\b/i.test(txtSinDeNuevo) &&
+    !/\b(reclam\w*|da[nñ]\w*|deform\w*|explot\w*|abomb\w*|compr[eé]|factura\s+de\s+compra|falla\w*|reenvi\w*|repite|repetir|lista)\b/i.test(ultimoCliente.content || '') &&
     !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')
   ) {
     const mAniosGar = msgCauActivo.match(/(\d+\s*a[nñ]os?)\s+de\s+garant[ií]a|Garant[ií]a\s+de\s+(\d+\s*a[nñ]os?)/i)

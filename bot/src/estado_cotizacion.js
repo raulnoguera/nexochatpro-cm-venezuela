@@ -341,6 +341,7 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
       }
 
       if (!estado.activo) continue
+      if (esPreguntaReposicionStock(c)) continue
 
       if (!esPreguntaPoliticaFactura(c)) {
         if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
@@ -700,9 +701,22 @@ function detectarMarcaCauchoEnLista(texto, marcasDisponibles = []) {
   return null
 }
 
+export function esPreguntaReposicionStock(texto) {
+  const n = norm(texto)
+  if (!n) return false
+  if (/\bcuando\s+(?:yo\s+)?llegue(?:\s+(?:a\s+la\s+tienda|alla|por\s+alla|hoy|manana))?\b/.test(n) && !/\bles\s+llegue\b/.test(n)) return false
+  return (
+    /\b(?:para\s+)?cuando\s+(?:(?:les?|te)\s+(?:llega\w*|recib\w*|entr\w*|trae\w*|viene\w*)|(?:volver\w*|vuelven?)\s+a\s+(?:tener|traer|recibir|llegar)|(?:llega(?:n|ra|ran|ria|rian)?|recib(?:en|iran)?|entr(?:a|an|ara|aran)?|trae(?:n|ran)?|tendr(?:a|an)|repon(?:en|dran)?)\b)/.test(n) ||
+    /\b(?:saben?|tienen\s+fecha)\s+(?:de\s+)?(?:para\s+)?cuando\s+(?:les?\s+)?(?:llega\w*|recib\w*|entr\w*|trae\w*)\b/.test(n) ||
+    /\bfecha\s+de\s+(?:llegada|reposicion|ingreso)\b/.test(n)
+  ) && !/\b(a\s+que\s+hora|horario|abren|cierran)\b/.test(n)
+}
+
 export function esPreguntaPoliticaOAislada(texto, rubroActual = 'cauchos') {
   const n = norm(texto)
   if (!n) return false
+  if (esPreguntaReposicionStock(texto)) return true
+  if (/\b(aceptan|reciben|manejan|trabajan\s+con|puedo\s+(?:pagar|cancelar)|se\s+puede\s+(?:pagar|cancelar))\b/.test(n) && /\b(paypal|zinli|wally|pipol\s*pay|reserve|airtm|payoneer)\b/.test(n)) return true
   // Preguntas aclaratorias sobre tasa/moneda de la lista ("Esos precios son a BCV o en $?", "Esos precios son para pago a dólar bcv?", "¿A qué tasa trabajan?")
   if (/\b(esos\s+precios\s+son|eso\s+es\s+a\s+(?:dolar(?:es)?\s+|euro\s+|tasa\s+)?bcv|son\s+(?:para\s+(?:pagos?\s+)?)?a\s+(?:dolar(?:es)?\s+|euro\s+|tasa\s+)?bcv|a\s+que\s+tasa|que\s+tasa\s+(?:usan|manejan|trabajan)|tasa\s+del\s+dia)\b/.test(n) && !/\b(quiero|dame|necesito|llevo|cotiz\w*|cuanto\s+(?:queda|sale|seria))\b/.test(n)) return true
   // Pregunta sobre IVA general o pago mixto de IVA en Bs
@@ -884,6 +898,7 @@ export function construirEstadoCauchos(mensajes = []) {
       }
 
       if (!estado.activo) continue
+      if (esPreguntaReposicionStock(c)) continue
 
       if (!esPreguntaPoliticaMoneda(c)) {
         const cMon = limpiarMencionBcv(c)
@@ -1400,6 +1415,7 @@ export function construirEstadoBaterias(mensajes = []) {
       }
 
       const mAmpCli = c.match(/\b(\d{3,4})\s*amp\w*\b/i)
+      if (esPreguntaReposicionStock(c)) continue
       if (mAmpCli) {
         estado.amperaje = Number(mAmpCli[1])
         estado.cambioAmperajeEnTurno = true

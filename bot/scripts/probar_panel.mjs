@@ -2776,5 +2776,31 @@ try {
     assert.doesNotMatch(rTrampaDisy, /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i)
   })
 
+  // Chat Engel #11934 (28/12): 1) "Aceptan zinli o paypal?" responde métodos de pago de compra (y NO cambio de divisas, mientras "Cambian paypal por bs?" sí sigue rechazando cambio), 2) "Cuando les llega Sportrak?" responde sin fecha exacta de reposición (sin re-cotizar stock insuficiente), y 3) "Cuando llegan de nuevo los Sportrak?" NO dispara respuesta de "cauchos nuevos con 5 años de garantía" por la frase "de nuevo"
+  const hist11934 = [
+    { message_type: 1, content: 'No contamos con las 4 unidades de Sportrak SP716 (185/70/14); por los momentos solo queda 1 unidad disponible de esa marca.\n---\nAquí tienes la lista con los cauchos disponibles en 4 unidades por los momentos:\n---\n🛞 185/70/14\n\n-Vinmax = 46\n\n✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.\n\nOferta válida por 12 horas' },
+    { message_type: 0, content: 'Entiendo, aceptan zinli o paypal?' },
+  ]
+  const r11934_pago = await responder(hist11934, { conversationId: 11934, tienda: 'maracay', marca: 'CM Maracay' })
+  hist11934.push({ message_type: 1, content: r11934_pago }, { message_type: 0, content: 'Cuando les llega Sportrak?' })
+  const r11934_rep1 = await responder(hist11934, { conversationId: 11934, tienda: 'maracay', marca: 'CM Maracay' })
+  hist11934.push({ message_type: 1, content: r11934_rep1 }, { message_type: 0, content: 'Cuando llegan de nuevo los Sportrak?' })
+  const r11934_rep2 = await responder(hist11934, { conversationId: 11934, tienda: 'maracay', marca: 'CM Maracay' })
+  const rPaypalCambio = await responder([{ message_type: 0, content: 'Cambian paypal por bs?' }], { conversationId: 11935, tienda: 'maracay', marca: 'CM Maracay' })
+  const rSonNuevosReal = await responder([
+    { message_type: 1, content: '🛞 185/70/14\n\n-Vinmax = 46\n\n✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.\n\nOferta válida por 12 horas' },
+    { message_type: 0, content: 'Esos cauchos son nuevos?' },
+  ], { conversationId: 11936, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('chat Engel #11934: "aceptan zinli o paypal?" indica métodos de pago (no cambio), "cuando les llega" responde reposición sin re-cotizar y "de nuevo" no dispara garantía', () => {
+    assert.match(r11934_pago, /No aceptamos transferencias por Zinli ni PayPal[\s\S]*Zelle y Binance[\s\S]*punto de venta/i)
+    assert.doesNotMatch(r11934_pago, /No realizamos cambios de Zelle ni PayPal por bolívares/i)
+    assert.match(rPaypalCambio, /No realizamos cambios de Zelle ni PayPal por bolívares/i)
+    assert.match(r11934_rep1, /no manejamos una fecha exacta de reposición/i)
+    assert.doesNotMatch(r11934_rep1, /No contamos con las 4 unidades/i)
+    assert.match(r11934_rep2, /no manejamos una fecha exacta de reposición/i)
+    assert.doesNotMatch(r11934_rep2, /totalmente nuevos y cuentan con 5 años de garantía/i)
+    assert.match(rSonNuevosReal, /totalmente nuevos y cuentan con 5 años de garantía/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
