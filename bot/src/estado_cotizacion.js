@@ -4,7 +4,8 @@
 // de divisas con Bs, contaminar otros rubros, doble-sumar recargos (+2 Millard / sin chatarra)
 // o perder/dejar pegada la bandera de factura fiscal (+16% IVA).
 
-import { TIENE_MEDIDA_CAUCHO, normMed, expandirMedidasCompartidas } from './tools.js'
+import { TIENE_MEDIDA_CAUCHO, normMed, expandirMedidasCompartidas, extraerVehiculoConocidoCompat, extraerVehiculoConocidoAlineacion } from './tools.js'
+import { compatibilidad } from './store.js'
 
 const norm = s => String(s || '')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -382,16 +383,20 @@ export async function cotizarDesdeEstadoAceite(estado, ctx, { tiendas, tasaPara,
   const esDiv = estado.moneda === 'divisas'
   let itemsFuente = esDiv ? estado.itemsDiv : estado.itemsBs
 
+  const coincideMarcaFuente = it =>
+    it.marcaBase === estado.marca ||
+    (!/^sky\b/.test(it.marcaBase || '') && !/^sky\b/.test(estado.marca || '') &&
+      Boolean(it.marcaBase && (it.marcaBase.startsWith(`${estado.marca} `) || estado.marca.startsWith(`${it.marcaBase} `))))
   const faltaMarcaEnFuente = Boolean(
     estado.marca &&
     itemsFuente?.length &&
-    !itemsFuente.some(it => it.marcaBase === estado.marca)
+    !itemsFuente.some(coincideMarcaFuente)
   )
   const faltaVarianteEnFuente = Boolean(
     estado.marca &&
     estado.variante &&
-    itemsFuente?.length &&
-    !itemsFuente.some(it => it.marcaBase === estado.marca && it.esGalon === (estado.variante === 'galon'))
+    itemsFuente?.length === 1 &&
+    !itemsFuente.some(it => it.esGalon === (estado.variante === 'galon'))
   )
   const fuenteIncompletaAusente = Boolean(estado.marcaNoDisponiblePedida && (itemsFuente?.length || 0) <= 1)
 
@@ -404,6 +409,8 @@ export async function cotizarDesdeEstadoAceite(estado, ctx, { tiendas, tasaPara,
       mensajeTotalCauchos: null,
       ultimoTextoCliente: '',
       ultimoContextoAceite: null,
+      aceiteParcial: null,
+      yaOfrecioOpcionesMarcaAc: false,
       clienteDioViscosidadAceite: true,
       clienteDioBaseAceite: true,
       clienteDioPresentacionAceite: true,
@@ -1191,24 +1198,24 @@ export function construirEstadoBaterias(mensajes = []) {
         estado.vehiculoModelo = null
       }
 
-      // Año del vehículo (aislado estrictamente dentro del flujo activo de baterías)
-      const mAnio4 = c.match(/\b(19[6-9]\d|20[0-2]\d)\b/)
-      const mAnio2 = !mAnio4 && (
-        c.match(/\b(?:a[nñ]o|del?)\s+([6-9]\d|0\d|1\d|2[0-6])\b/i) ||
-        (estado.esperandoAnio && c.trim().match(/^(?:del?\s+|a[nñ]o\s+)?([6-9]\d|0\d|1\d|2[0-6])[.!?🙌✨\s]*$/i)) ||
-        c.match(/\b(?:uno|aveo|optra|corolla|spark|fiesta|corsa|hilux|fortuner|yaris|accent|elantra|tucson|explorer|lancer|signo|orinoco|centauro|arauca|turpial|camry|civic|accord|sentra|tiida|rio|cerato|sportage|vitara|swift|blazer|tahoe|silverado|f-?150|f-?350)\s+([6-9]\d|0\d|1\d|2[0-6])\b/i)
-      )
-      const anioDetectado = mAnio4
-        ? Number(mAnio4[1])
-        : (mAnio2 ? ((Number(mAnio2[1]) >= 50 ? 1900 : 2000) + Number(mAnio2[1])) : null)
+      // Año del vehículo (aislado estrictamente dentro del flujo activo de baterías, reutilizando extractor unificado)
+      const { anio: anioExt } = extraerAnioDeTextoVehiculo(c)
+      const mAnioSoloEsp = !anioExt && estado.esperandoAnio && c.trim().match(/^(?:del?\s+|a[nñ]o\s+)?([6-9]\d|0\d|1\d|2[0-6])[.!?🙌✨\s]*$/i)
+      const anioDetectado = anioExt || (mAnioSoloEsp ? ((Number(mAnioSoloEsp[1]) >= 50 ? 1900 : 2000) + Number(mAnioSoloEsp[1])) : null)
 
-      // Detectar si el cliente cambió a OTRO vehículo distinto del ya listado (ej. tras AVEO 2012 pregunta "Y batería para Corolla 2015?" o de Cherokee a Grand Cherokee)
+      // Detectar si el cliente cambió a OTRO vehículo distinto del ya listado usando las 886 filas reales de compatibilidad.json
       if (estado.vehiculoModelo && !estado.versionesPendientes.length) {
-        const vehActualNorm = norm(`${estado.vehiculoMarca || ''} ${estado.vehiculoModelo}`)
-        const mOtroVeh = c.match(/\b(grand?\s+cherokee|grand?\s+vitara|grand?\s+tiggo|grand?\s+tigger|grand?\s+blazer|grand?\s+caravan|grand?\s+wagoneer|aveo|optra|corolla|spark|fiesta|corsa|hilux|fortuner|yaris|accent|elantra|tucson|explorer|ecosport|focus|fusion|lancer|signo|orinoco|centauro|arauca|turpial|camry|civic|accord|crv|rav4|prado|4runner|sentra|tiida|versa|rio|picanto|cerato|sportage|sorento|vitara|swift|celerio|d-?max|luv|blazer|tahoe|silverado|cruze|malibu|impala|cavalier|neon|caliber|cherokee|wrangler|ram|f-?150|f-?250|f-?350|super\s+duty|triton|ranger|ka|festiva|bronco|gol|fox|polo|jetta|clio|logan|symbol|megane|twingo|206|207|307|uno|palio|siena|terios|meru|autana|machito|burbuja|wagoneer|century|caprice|monza|chevette|getz|matrix|santa\s+fe|sonata|kia\s+optima)\b/i)
+        const filaAct = !estado.vehiculoMarca
+          ? compatibilidad().find(x => norm(x.modelo) === norm(estado.vehiculoModelo))
+          : null
+        const marcaAct = estado.vehiculoMarca || filaAct?.marca || ''
+        const vehActualNorm = norm(`${marcaAct} ${estado.vehiculoModelo}`)
+        const toksActual = new Set(vehActualNorm.split(/\s+/).filter(Boolean))
+        const otroVehCat = extraerVehiculoConocidoCompat(c)
+        const toksOtro = otroVehCat ? norm(otroVehCat).split(/\s+/).filter(Boolean) : []
         const cliPideGrand = /\bgran(?:d)?\s+(?:cherokee|vitara|tiggo|tigger|blazer|caravan|wagoneer)\b/i.test(c)
-        const cambioGrand = Boolean(mOtroVeh) && (cliPideGrand !== /\bgrand\b/i.test(vehActualNorm))
-        const pideOtroModelo = Boolean(mOtroVeh && (!vehActualNorm.includes(norm(mOtroVeh[1])) || cambioGrand))
+        const cambioGrand = toksOtro.length > 0 && (cliPideGrand !== toksActual.has('grand'))
+        const pideOtroModelo = Boolean(toksOtro.length && (toksOtro.some(tk => !toksActual.has(tk)) || cambioGrand))
         const pideOtroAnio = Boolean(anioDetectado && estado.anio && anioDetectado !== estado.anio && !estado.esperandoAnio)
         if (pideOtroModelo || pideOtroAnio) {
           estado.vehiculoMarca = null
@@ -1434,11 +1441,13 @@ export function extraerAnioDeTextoVehiculo(texto) {
   return { anio, textoSinAnio: txt }
 }
 
-function limpiarVehiculoAlineacion(texto) {
+function extraerVehiculoTallerAlineacion(texto) {
+  const conocido = extraerVehiculoConocidoAlineacion(texto)
+  if (conocido) return conocido
   return String(texto || '')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
-    .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|hermano|disculp\w*|precio\w*|cuanto|cuesta\w*|cobran|sale\w*|vale\w*|seria|queda\w*|es|son|esta|estan|este|ese|eso|igual|mismo|misma|descuento|rebaja|servicio\w*|de|del|la|el|los|las|un|una|mi|tu|su|me|te|se|le|lo|nos|para|por|con|en|tambien|si|no|hago|hacer|hacen|realizar|cancelo|cancelar|cancelando|pagar|pagas|pagamos|alineacion|alienacion|alinear|computarizada|3d|tren|eje|delantero|delantera|trasero|trasera|ambos|dos|trenes|pagando|pago|divisas?|dolares?|dolar|usd|efectivo|zelle|binance|al|contado|bolivares?|bs|carro|vehiculo|camioneta|auto|por\s*favor|porfa|gracias|y)\b/gi, ' ')
+    .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|pana|chamo|jefe|hermano|disculp\w*|precio\w*|cuanto|cuesta\w*|cobran|sale\w*|vale\w*|seria|queda\w*|es|son|esta|estan|este|ese|eso|igual|mismo|misma|descuento|rebaja|servicio\w*|de|del|la|el|los|las|un|una|mi|tu|su|me|te|se|le|lo|nos|para|pa|por|con|en|tambien|si|no|hago|hacer|hacen|realizar|cancelo|cancelar|cancelando|pagar|pagas|pagamos|alineacion|alienacion|alinear|computarizada|3d|tren|eje|delantero|delantera|trasero|trasera|ambos|dos|trenes|pagando|pago|divisas?|dolares?|dolar|usd|efectivo|zelle|binance|al|contado|bolivares?|bs|carro|vehiculo|camioneta|auto|por\s*favor|porfa|gracias|y)\b/gi, ' ')
     .replace(/[^a-zA-Z0-9 -]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -1545,7 +1554,7 @@ export function construirEstadoTaller(mensajes = []) {
         estado.eje = /\b(ambos|los\s+dos|las\s+dos|delanter[oa]\s+y\s+traser[oa])\b/i.test(c)
           ? 'ambos'
           : (/\btraser[oa]\b/i.test(c) ? 'trasero' : 'delantero')
-        const vehLim = limpiarVehiculoAlineacion(c)
+        const vehLim = extraerVehiculoTallerAlineacion(c)
         if (vehLim.length >= 2) estado.vehiculoModelo = vehLim
         else if (mencionaAli && !segEjeAli) estado.vehiculoModelo = null
         estado.huboMutacionEnTurno = true
@@ -1602,7 +1611,7 @@ export function construirEstadoTaller(mensajes = []) {
       if (
         estado.activo && estado.modo &&
         /\b(divisas?|d[oó]lares?|d[oó]lar|usd|efectivo|zelle|binance)\b/i.test(c) &&
-        !limpiarVehiculoAlineacion(c)
+        !extraerVehiculoTallerAlineacion(c)
       ) {
         estado.moneda = 'divisas'
         estado.cambioMonedaDivisasEnTurno = true

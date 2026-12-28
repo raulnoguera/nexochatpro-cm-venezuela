@@ -865,27 +865,146 @@ function canonCompatBat(s) {
   return u.replace(/[^A-Z0-9]+/g, ' ').trim()
 }
 
-const TOKENS_GENERICOS_TABLA_BAT = new Set([
-  'BATERIA', 'BATERIAS', 'CAMION', 'AUTOBUS', 'AUTOBUSES', 'VAN', 'PANEL',
-  'MOTOR', 'CILINDROS', 'CIL', 'PUERTAS', 'NUEVA', 'NUEVO', 'NORMAL',
-  'DE', 'DEL', 'LA', 'EL', 'LOS', 'LAS', 'UN', 'UNA', 'AL', 'EN', 'CON', 'SIN', 'POR', 'PARA',
-  'LE', 'LES', 'SE', 'TE', 'ME', 'MI', 'TU', 'SU', 'LO', 'SI', 'NO', 'YA', 'ES', 'SON',
+const RUIDO_FICHA_VEHICULO = new Set([
+  'CIL', 'CILINDROS', 'CYL', 'MOTOR', 'PUERTAS', '4X4', '4X2', '2WD', '4WD', 'AWD', 'FWD', 'RWD',
+  'PETROL', 'DIESEL', 'GASOLINA', 'GNV', 'IMP', 'DOHC', 'SOHC', '16V', '8V', '24V', '12V', 'V6', 'V8', 'L4',
+  'DURATEC', 'ZETEC', 'ECOTEC',
 ])
-export function extraerVehiculoConocidoCompat(texto) {
-  const can = canonCompatBat(texto)
-  if (!can) return ''
-  const vocab = new Set([
-    'AVILA', 'ARAYA', 'SAPITO', 'PANTALLITA', 'SENSATION', 'SENSACION',
-    'MOVE', 'BALITA', 'DAIHATSU', 'SUZUKI', 'SUSUKI', 'PEUGEOT', 'DODGE', 'CHRYSLER', 'DAEWOO', 'ISUZU',
-  ])
-  for (const c of compatibilidad()) {
-    for (const tk of `${canonCompatBat(c.marca)} ${canonCompatBat(c.modelo)}`.split(' ')) {
-      if (tk && !TOKENS_GENERICOS_TABLA_BAT.has(tk)) vocab.add(tk)
+const SUBTRIM_VEHICULO = new Set([
+  'LIMITED', 'DESIGN', 'ADVANCE', 'HATCHBACK', 'SEDAN', 'TITANIUM', 'ADVENTURE', 'KAVAK', 'DUBAI',
+  'CROSS', 'HYBRID', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'EXPRESS', 'FIRE', 'WAY', 'MILLE',
+])
+// Modelos cuyo nombre coincide con palabras comunes en español o marcas de aceite/batería/filtro/caucho: exigen que la marca del vehículo esté presente
+const MODELO_REQUIERE_MARCA = new Set([
+  'AMIGO', 'PUNTO', 'COMBO', 'LINEA', 'TIPO', 'CARGA', 'SERIE', 'MODELO', 'NUEVO', 'NUEVA', 'USA',
+  'POP', 'ONE', 'JOY', 'SKY', 'MOBIL', 'TITAN', 'VEGA', 'NAVIGATOR', 'OPTIMA', 'CONTINENTAL', 'BOSS', 'FC', 'QUATTRO',
+  'EXPRESS', 'CARGO', 'VAN', 'CABINA', 'DOBLE', 'LARGO', 'GRANDE', 'PRO', 'MAX', 'PLUS', 'SPORT', 'TURBO',
+  'GT', 'GL', 'GLS', 'LX', 'EX', 'DX', 'SE', 'LE', 'LS', 'LT', 'LTZ', 'XLT', 'SR5',
+])
+const MODELOS_2CHAR_UNICOS = new Set([
+  'QQ', 'X1', 'X3', 'X5', 'X6', 'X7', 'Q3', 'Q5', 'Q7', 'A3', 'A4', 'A6', 'A8', 'FJ', 'CJ', 'C3', 'C4', 'C5', 'M3', 'M5', 'Z3', 'Z4',
+])
+const MODELOS_NUM_UNICOS = new Set([
+  '206', '207', '208', '306', '307', '308', '405', '406', '407', '408', '504', '505', '323', '626', '929', '350', '3500',
+])
+const PREFIJOS_COMPUESTOS_VEH = new Set(['GRAND', 'LAND', 'TRAIL', 'SUPER', 'MONTE', 'SANTA', 'BABY'])
+
+function canonVehiculoParaTabla(s, tipoTabla = 'bat') {
+  let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+  u = u.replace(/\(([^)]*)\)/g, (_, inner) => (
+    /\b(MACHITO|TRITON|SUPER\s*DUTY|TIGGER|TIGER|CALIBER)\b/.test(inner) ? ` ${inner} ` : ' '
+  ))
+  for (const [re, rep] of ALIAS_COMPAT_BAT) u = u.replace(re, rep)
+  u = u.replace(/\b(?:COROLLA\s+)?(?:AVILA|ARAYA|SAPITO|PANTALLITA|NEW\s+SENSATION|SENSACION)\b/g, 'TOYOTA COROLLA')
+  if (tipoTabla !== 'bat') {
+    u = u.replace(/\bBABY\s+CAMRY\b/g, 'TOYOTA COROLLA')
+    u = u.replace(/\b(?:MACHITO|BURBUJA)\b/g, 'TOYOTA LAND CRUISER')
+  }
+  if (!/\bMITSUBISHI\b/.test(u)) u = u.replace(/\b(?:FORD\s+)?TRITON\b/g, 'FORD F350')
+  u = u.replace(/\bFIESTA\s*[.\s]+(?:MOVE|BALITA|POWER|MAX)\b/g, 'FORD FIESTA')
+  u = u.replace(/\bCORSA\s+(?:SPEED|EVOLUTION)\b/g, 'CHEVROLET CORSA')
+  u = u.replace(/\bCAMION\s+350\b/g, 'FORD F350')
+  u = u.replace(/\b\d+[.,]\d+L?\b|\b\d{3,4}CC\b/g, ' ')
+  return u.replace(/[^A-Z0-9]+/g, ' ').trim()
+}
+
+const cacheIndicesVeh = new Map()
+function indiceCatalogoVehiculos(filas, tipoTabla) {
+  const firma = `${filas.length}|${filas[0]?.marca || ''}:${filas[0]?.modelo || ''}|${filas.at(-1)?.marca || ''}:${filas.at(-1)?.modelo || ''}`
+  const prev = cacheIndicesVeh.get(tipoTabla)
+  if (prev && prev.firma === firma) return prev.entries
+
+  const entries = []
+  const vistos = new Set()
+  const pushCand = (mar, mod) => {
+    if (!mod.length) return
+    const k = `${mar.join(' ')}|${mod.join(' ')}`
+    if (!vistos.has(k)) { vistos.add(k); entries.push({ mar, mod }) }
+  }
+  for (const r of filas) {
+    const mar = canonVehiculoParaTabla(r.marca, tipoTabla).split(' ').filter(Boolean)
+    const rawMod = String(r.modelo || '')
+    const partes = tipoTabla === 'fil' ? rawMod.split(/\s+-\s+|\s*\/\s*/) : [rawMod]
+    for (const p of partes) {
+      const mt = canonVehiculoParaTabla(p, tipoTabla).split(' ').filter(t => t && !RUIDO_FICHA_VEHICULO.has(t) && !/^\d+L$/.test(t))
+      if (!mt.length) continue
+      pushCand(mar, mt)
+      const base = mt.filter(t => !SUBTRIM_VEHICULO.has(t))
+      if (base.length && base.length < mt.length) pushCand(mar, base)
+      if (mt.length >= 3 && mt[0] === 'LAND' && mt[1] === 'CRUISER') pushCand(mar, mt.slice(2))
+      if (mt.length >= 2 && !/^\d+$/.test(mt[0]) && mt[0].length >= 4 && !PREFIJOS_COMPUESTOS_VEH.has(mt[0])) {
+        pushCand(mar, [mt[0]])
+      }
     }
   }
-  const hits = can.split(' ').filter(tk => vocab.has(tk))
-  if (hits.length === 1 && /^\d{1,2}$/.test(hits[0])) return ''
-  return hits.join(' ')
+  cacheIndicesVeh.set(tipoTabla, { firma, entries })
+  return entries
+}
+
+function extraerVehiculoDeTabla(texto, filas, tipoTabla = 'bat') {
+  const raw = String(texto || '')
+  if (!raw.trim()) return ''
+  const ctxUno = /\bfiat\b|\buno\s+(?:fire|way|mille|cs|19\d{2}|20[0-2]\d)\b|\b(?:un|mi|el|para)\s+uno\b/i.test(raw) &&
+    !/\b(?:solo\s+uno|uno\s+solo|quiero\s+uno|dame\s+uno|llevo\s+uno|nivel\s+uno|cada\s+uno)\b/i.test(raw)
+  const ctxKa = /\bford\b|\b(?:un|mi|el|para)\s+ka\b/i.test(raw)
+
+  const limpio = raw
+    .replace(new RegExp(TIENE_MEDIDA_CAUCHO.source, 'gi'), ' ')
+    .replace(/\b(0|5|10|15|20|25)\s*w?\s*[-/ ]\s*(20|30|40|50|60)\b/gi, ' ')
+    .replace(/\b(75|80|85|90)\s*w?\s*[-/ ]\s*(80|90|140)\b/gi, ' ')
+    .replace(/\b[1-9]\s*(?:litros?|lts?)\b|\b\d{3,4}\s*amp\w*\b|\bgrupo\s+[0-9a-z]{1,6}\b|\brin(?:gs?)?\s*\d{2}(?:[.,]5)?\b/gi, ' ')
+    .replace(/\b(?:ML|PH|WL|FC|MF|KL|VL|QL|AL|BL|LF|GP)\s*-?\s*\d{2,6}[A-Z]?\b/gi, ' ')
+    .replace(/\b(19[6-9]\d|20[0-2]\d)\b|\b(?:del?|a[nñ]o)\s+([6-9]\d|0\d|1\d|2[0-6])\b/gi, ' ')
+
+  const wSet = new Set(canonVehiculoParaTabla(limpio, tipoTabla).split(' ').filter(Boolean))
+  if (!wSet.size) return ''
+
+  const entries = indiceCatalogoVehiculos(filas, tipoTabla)
+  let mejor = null
+  for (const { mar, mod } of entries) {
+    if (!mod.every(t => wSet.has(t))) continue
+    let marEff = mar
+    let marOk = mar.length > 0 && mar.every(t => wSet.has(t))
+    if (!marOk) {
+      if (wSet.has('DAIHATSU') && mod.includes('TERIOS')) { marOk = true; marEff = ['DAIHATSU'] }
+      else if (wSet.has('DODGE') && mod.some(x => ['CALIBER', 'RAM', 'NEON', 'DAKOTA'].includes(x))) { marOk = true; marEff = ['DODGE'] }
+      else if (wSet.has('SUZUKI') && mod.some(x => ['VITARA', 'SWIFT', 'JIMNY', 'ESTEEM'].includes(x))) { marOk = true; marEff = ['SUZUKI'] }
+    }
+    if (!marOk) {
+      if (mod.length === 1) {
+        const tk = mod[0]
+        if (tk === 'UNO') { if (!ctxUno) continue }
+        else if (tk === 'KA') { if (!ctxKa) continue }
+        else if (MODELO_REQUIERE_MARCA.has(tk)) continue
+        else if (tk.length <= 2 && !MODELOS_2CHAR_UNICOS.has(tk)) continue
+        else if (/^\d+$/.test(tk) && !MODELOS_NUM_UNICOS.has(tk)) continue
+      } else if (mod.every(t => MODELO_REQUIERE_MARCA.has(t) || t.length <= 1)) {
+        continue
+      }
+    }
+    const modTxt = mod.join(' ')
+    const score = [mod.length, marOk ? 1 : 0, modTxt.length]
+    if (
+      !mejor ||
+      score[0] > mejor.score[0] ||
+      (score[0] === mejor.score[0] && score[1] > mejor.score[1]) ||
+      (score[0] === mejor.score[0] && score[1] === mejor.score[1] && score[2] > mejor.score[2])
+    ) {
+      const salida = marOk ? [...marEff, ...mod.filter(t => !marEff.includes(t))].join(' ') : modTxt
+      mejor = { score, salida }
+    }
+  }
+  return mejor ? mejor.salida : ''
+}
+
+export function extraerVehiculoConocidoCompat(texto) {
+  return extraerVehiculoDeTabla(texto, compatibilidad(), 'bat')
+}
+export function extraerVehiculoConocidoFiltros(texto) {
+  return extraerVehiculoDeTabla(texto, compatibilidadFiltros(), 'fil')
+}
+export function extraerVehiculoConocidoAlineacion(texto) {
+  return extraerVehiculoDeTabla(texto, alineacion(), 'ali')
 }
 
 function canonTokensTipoAceite(s) {

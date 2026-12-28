@@ -17,8 +17,8 @@ fs.copyFileSync(path.join(aqui, '../data/emojis_baterias.json'), path.join(tmp, 
 process.chdir(tmp)
 process.env.LISTA_CLAVE = 'clave-de-prueba'
 const { montarLista, aCatalogo, leerExcel } = await import(pathToFileURL(path.join(aqui, '../src/lista.js')).href)
-const { ejecutar, normMed, TIENE_MEDIDA_CAUCHO, expandirMedidasCompartidas } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
-const { extraerCantidadCauchosTurno, construirEstadoBaterias, construirEstadoCauchos } = await import(pathToFileURL(path.join(aqui, '../src/estado_cotizacion.js')).href)
+const { ejecutar, normMed, TIENE_MEDIDA_CAUCHO, expandirMedidasCompartidas, extraerVehiculoConocidoCompat, extraerVehiculoConocidoFiltros, extraerVehiculoConocidoAlineacion } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
+const { extraerCantidadCauchosTurno, construirEstadoBaterias, construirEstadoCauchos, construirEstadoTaller } = await import(pathToFileURL(path.join(aqui, '../src/estado_cotizacion.js')).href)
 const { conEnlace, formatearListasCauchos, quiereListaDivisas, responder, postProcesar, completarRespuesta } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
 const app = express(); app.use(express.json()); montarLista(app)
 const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`
@@ -2412,6 +2412,129 @@ try {
     assert.equal(estPregChat.sinChatarra, false)
     assert.match(rConFactConciso, /16%/i)
     assert.doesNotMatch(rConFactConciso, /base imponible|Zelle|Binance|del enlace/i)
+  })
+
+  // 25) Blindaje $0.00 de arquitectura de 4 estados + extracción por catálogo (Tandas 27–34)
+  await api('POST', '/compatibilidad/items', { marca: 'ISUZU', modelo: 'AMIGO', desde: 1998, hasta: 2002, grupo: 'GRUPO 24' })
+  await api('POST', '/compatibilidad/items', { marca: 'CHRYSLER', modelo: 'LE BARON', desde: 1990, hasta: 1995, grupo: 'GRUPO 24' })
+  await api('POST', '/compatibilidad/items', { marca: 'DONGFENG', modelo: 'S30', desde: 2012, hasta: 2016, grupo: 'GRUPO 24' })
+  await api('POST', '/compatibilidad/items', { marca: 'TOYOTA', modelo: 'SKY', desde: 1991, hasta: 1995, grupo: 'GRUPO 24' })
+  await api('POST', '/compatibilidad/items', { marca: 'FIAT', modelo: 'PUNTO', desde: 2006, hasta: 2011, grupo: 'GRUPO 24' })
+
+  ok('extractores de catálogo: protegen contra colisiones ("amigo", "punto", "Sky", "Mobil", "se le dañó") y reconocen marcas+modelos reales', () => {
+    assert.equal(extraerVehiculoConocidoCompat('Buenas tardes amigo necesito comprar una batería'), '')
+    assert.equal(extraerVehiculoConocidoCompat('Amigo tengo un Isuzu Amigo 1999'), 'ISUZU AMIGO')
+    assert.equal(extraerVehiculoConocidoCompat('Se le dañó el acumulador y quiero comprarle una batería'), '')
+    assert.equal(extraerVehiculoConocidoCompat('Batería para Chrysler Le Baron 1994'), 'CHRYSLER LE BARON')
+    assert.equal(extraerVehiculoConocidoCompat('No gracias, voy a pagar por punto'), '')
+    assert.equal(extraerVehiculoConocidoCompat('Batería para Fiat Punto 2008'), 'FIAT PUNTO')
+    assert.equal(extraerVehiculoConocidoFiltros('Quiero Sky en divisas'), '')
+    assert.equal(extraerVehiculoConocidoFiltros('Hermano tengo un Chevrolet Spark 2009 y quiero cambio de aceite'), 'CHEVROLET SPARK')
+    assert.equal(extraerVehiculoConocidoAlineacion('Mi pana en cuánto me sale alinear mi Chery Orinoco?'), 'CHERY ORINOCO')
+    assert.equal(extraerVehiculoConocidoAlineacion('¿Si te pago en divisas es igual?'), '')
+  })
+
+  // Rines decimales exportados como Date por Google Sheets (17.5 / 22.5) + montura con balanceo N/A en camión
+  const libroDateRin = new ExcelJS.Workbook()
+  const wsDateRin = libroDateRin.addWorksheet('SERVICIOS DE VEHICULOS')
+  wsDateRin.addRow(['SERVICIO', 'RIM', 'TIPO DE CARRO', 'PRECIO', 'BS'])
+  wsDateRin.addRow(['MONTURA', new Date('2026-05-17T00:00:00.000Z'), 'CAMIÓN', 7, 7])
+  wsDateRin.addRow(['BALANCEO', new Date('2026-05-17T00:00:00.000Z'), 'CAMIÓN', 'N/A', 'N/A'])
+  wsDateRin.addRow(['MONTURA', '17', 'CAMIONETA', 5, 5])
+  wsDateRin.addRow(['BALANCEO', '17', 'CAMIONETA', 7, 7])
+  const leidoDateRin = await leerExcel(Buffer.from(await libroDateRin.xlsx.writeBuffer()))
+  const revDateRin = await raw('/excel/revisar', Buffer.from(await libroDateRin.xlsx.writeBuffer()))
+  assert.equal(revDateRin.s, 200)
+  await api('POST', '/excel/publicar', { categorias: ['servicios_vehiculos'] })
+  const rCam175Mixto = await ejecutar('listar_servicios', { tienda: 'maracay', tipo_consulta: 'ruedas', rin: '17.5', tipo_carro: 'camion', cant_montura: 2, cant_balanceo: 2 }, { conversationId: 1130, tienda: 'maracay' })
+  const rCamionetaGen = await responder([
+    { message_type: 0, content: 'Cuánto salen 4 monturas y 4 balanceos rin 17 para una camioneta?' },
+  ], { conversationId: 1131, tienda: 'caracas', marca: 'CM Caracas' })
+  ok('taller: reconstruye rin 17.5 exportado como Date, cotiza montura+aviso balanceo N/A en camión y deduce "camioneta" genérica en rin 17', () => {
+    assert.equal(leidoDateRin.servicios_vehiculos.items[0].rin, '17.5')
+    assert.match(rCam175Mixto.mensaje_oficial, /2 MONTURAS CAMIÓN RIN 17\.5[\s\S]*EL TOTAL SERIA = 14[\s\S]*Nota: el servicio de balanceo no se realiza/i)
+    assert.match(rCamionetaGen, /4 MONTURAS CAMIONETA RIN 17[\s\S]*4 BALANCEOS CAMIONETA RIN 17[\s\S]*EL TOTAL SERIA = 48/i)
+    assert.doesNotMatch(rCamionetaGen, /BCV\/€|Cashea/i)
+  })
+
+  // estadoTaller 4 turnos completos en 0 tokens: alineación 1 vehículo -> tren trasero -> cambio de vehículo ambos trenes -> "¿Si te pago en divisas es igual?"
+  const histTaller4 = [
+    { message_type: 0, content: 'Mi pana en cuánto tienen la alineación para un Chery Orinoco?' },
+  ]
+  const rTal1 = await responder(histTaller4, { conversationId: 1132, tienda: 'maracay', marca: 'CM Maracay' })
+  histTaller4.push({ message_type: 1, content: rTal1 }, { message_type: 0, content: '¿Y si también le hago el tren trasero?' })
+  const rTal2 = await responder(histTaller4, { conversationId: 1132, tienda: 'maracay', marca: 'CM Maracay' })
+  histTaller4.push({ message_type: 1, content: rTal2 }, { message_type: 0, content: '¿Y para un Dodge Caliber ambos trenes?' })
+  const rTal3 = await responder(histTaller4, { conversationId: 1132, tienda: 'maracay', marca: 'CM Maracay' })
+  histTaller4.push({ message_type: 1, content: rTal3 }, { message_type: 0, content: '¿Si te pago en divisas es igual?' })
+  const rTal4 = await responder(histTaller4, { conversationId: 1132, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('estadoTaller: 4 turnos seguidos (Orinoco -> trasero -> cambia a Caliber ambos trenes -> pago en divisas) en 0 tokens', () => {
+    assert.match(rTal1, /CHERY ORINOCO = 12/)
+    assert.match(rTal2, /ambas le quedaría en 20✨/)
+    assert.match(rTal3, /DODGER CALIBER = 15[\s\S]*ambas le quedaría en 30✨/)
+    assert.match(rTal4, /mismo monto.*BCV\/€/i)
+    assert.equal(construirEstadoTaller(histTaller4).cambioMonedaDivisasEnTurno, true)
+  })
+
+  // Baterías: jerga de compra ("se le dañó el acumulador y quiero comprarle una batería" / "me está fallando el arranque") NO dispara garantía, "sin batería" no suma chatarra, "no tiene batería vieja / no te puedo entregar chatarra" SÍ suma chatarra, y cambio a modelo fuera de lista vieja (Dongfeng S30) resetea estado
+  const rBatLogan08 = await responder([
+    { message_type: 0, content: 'Amigo buenas tardes tengo un Toyota Corolla año 00' },
+    { message_type: 1, content: '¡Buenas tardes! ¿Qué producto necesitas para tu Corolla?' },
+    { message_type: 0, content: 'Se le dañó el acumulador y quiero comprarle una batería' },
+  ], { conversationId: 1133, tienda: 'maracay', marca: 'CM Maracay' })
+  const rBatArranque = await responder([
+    { message_type: 0, content: 'Chamo qué batería lleva un Fiat Palio 2008 que me está fallando el arranque?' },
+  ], { conversationId: 1134, tienda: 'maracay', marca: 'CM Maracay' })
+  const estSinBatVsSinChat = construirEstadoBaterias([
+    { message_type: 0, content: 'Mi papá tiene un Fiat Palio del 08 parado en la casa sin batería, cuánto sale una nueva?' },
+    { message_type: 1, content: '🔋BATERIAS PARA PALIO (2008) NUEVAS🔋\n\n🔋 800 AMP\n⚡Duncan 42 = 92\n\nSin chatarra + 13\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Quiero la Duncan en divisas' },
+  ])
+  const estModalNoChat = construirEstadoBaterias([
+    { message_type: 1, content: '🔋BATERIAS PARA PALIO (2008) NUEVAS🔋\n\n🔋 800 AMP\n⚡Duncan 42 = 92\n\nSin chatarra + 13\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Ah pero como no tiene batería vieja no te puedo entregar chatarra, cuánto queda así?' },
+  ])
+  const estSwitchDongfeng = construirEstadoBaterias([
+    { message_type: 1, content: '🔋BATERIAS PARA PALIO (2008) NUEVAS🔋\n\n🔋 800 AMP\n⚡Duncan 42 = 92\n\nSin chatarra + 13' },
+    { message_type: 0, content: 'Cuánto sale la Duncan sin chatarra?' },
+    { message_type: 1, content: '🔋 800 AMP PARA PALIO (2008)\n\nMARCA: Duncan\n\nPrecio = 90\nSin entregar chatarra (+10 incluido)' },
+    { message_type: 0, content: '¿Y qué batería tienes para un Dongfeng S30 2014?' },
+  ])
+  ok('baterías: no confunde compra nueva por falla/daño con reclamo de garantía, distingue "parado sin batería" vs "no te puedo entregar chatarra" y detecta cambio a cualquier modelo del catálogo (Dongfeng S30)', () => {
+    assert.match(rBatLogan08, /COROLLA \(2000\)/i)
+    assert.doesNotMatch(rBatLogan08, /¿Qué marca de batería compró\?|LE BARON/i)
+    assert.match(rBatArranque, /PALIO \(2008\)/i)
+    assert.doesNotMatch(rBatArranque, /¿Qué marca de batería compró\?/i)
+    assert.equal(estSinBatVsSinChat.sinChatarra, false)
+    assert.equal(estModalNoChat.sinChatarra, true)
+    assert.equal(estSwitchDongfeng.vehiculoModelo, null)
+    assert.equal(estSwitchDongfeng.sinChatarra, false)
+  })
+
+  // Aceites + Cauchos: recuerda vehículo de T1 sin palabra "para" ("Tengo un Chevrolet Spark 2009..."), refresca variante galón->litro en divisas desde inventario real, y normaliza "185 65 para rin 14"
+  await api('POST', '/aceites/items', { marca: 'Valvoline (Galón)', tipo: '10W-30 SEMISINTETICO', presentacion: '4 Litros', usd: 45, bs: 52, cm: 5, mc: 5 })
+  await api('POST', '/aceites/items', { marca: 'Valvoline', tipo: '10W-30 SEMISINTETICO', presentacion: '4 Litros', usd: 47, bs: 54, cm: 5, mc: 5 })
+  const rComboSinPara = await responder([
+    { message_type: 0, content: 'Hermano tengo un Chevrolet Spark 2009 y quiero hacerle cambio de aceite 20w50 semisintético de 6 litros' },
+    { message_type: 1, content: '🛢️ 20W-50 SEMISINTÉTICO\nIncluye: 6 Litros + filtro + servicio de cambio gratis\n\n-Sky = 66\n-Sky Evolub = 67\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Ponme el Sky en divisas' },
+  ], { conversationId: 1135, tienda: 'maracay', marca: 'CM Maracay' })
+  const rGalonALitroDiv = await responder([
+    { message_type: 0, content: '10w30 semisintético 4 litros' },
+    { message_type: 1, content: '🛢️ 10W-30 SEMISINTÉTICO\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Valvoline (Galón) = 52\n-Valvoline = 54\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Dame el Valvoline de galón en divisas' },
+    { message_type: 1, content: '🛢️ 10W-30 SEMISINTÉTICO (4 Litros)\n\n-Valvoline (Galón) = 45\n\nOferta válida por 12 horas.\n\nOferta válida para pagos en divisas al contado' },
+    { message_type: 0, content: 'Mejor en botellas por litro' },
+  ], { conversationId: 1136, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('aceites y cauchos: auto-confirma filtro desde T1 sin palabra "para", cambia Valvoline (Galón)->por litro en divisas refrescando inventario (47) y reconoce "185 65 para rin 14"', () => {
+    assert.match(rComboSinPara, /MARCA:\s*Sky\b[\s\S]*Precio = 60\b/)
+    assert.doesNotMatch(rComboSinPara, /Sky Evolub/i)
+    assert.match(rComboSinPara, /CHEVROLET SPARK \(2009\)\s*-\s*ML-4997/i)
+    assert.doesNotMatch(rComboSinPara, /¿Para qué vehículo y año/i)
+    assert.match(rGalonALitroDiv, /-Valvoline = 47\b/)
+    assert.doesNotMatch(rGalonALitroDiv, /Valvoline \(Galón\)/i)
+    assert.equal(TIENE_MEDIDA_CAUCHO.test('Mi pana ando buscando unos cauchos 185 65 para rin 14'), true)
+    assert.equal(normMed('185 65 para rin 14'), '18565R14')
   })
 
   console.log(`\n${n} comprobaciones correctas`)

@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { definiciones, ejecutar, TIENE_MEDIDA_CAUCHO, normMed, expandirMedidasCompartidas, sugerirMedidasCercanas, sugerirMedidaMalEscrita, extraerVehiculoConocidoCompat } from './tools.js'
+import { definiciones, ejecutar, TIENE_MEDIDA_CAUCHO, normMed, expandirMedidasCompartidas, sugerirMedidasCercanas, sugerirMedidaMalEscrita, extraerVehiculoConocidoCompat, extraerVehiculoConocidoFiltros } from './tools.js'
 import { registrarUso, registrarConversacion, costo } from './uso.js'
 import { tiendas, citas } from './store.js'
 import { tasaPara } from './tasa.js'
@@ -1358,26 +1358,8 @@ async function conversar(payload, ctx, acum) {
     const pideFiltroVeh0 = (/\bfiltros?(?:\s+de\s+aceite)?\b/i.test(txtTurnoCliente || '') || veniaDeFiltroSolo) &&
       !/\b(cambio\s+de\s+aceite|combos?|mineral|sint[eé]tic\w*|semisint[eé]tic\w*|\d{1,2}\s*w\s*-?\s*\d{2}|millard|wix|marussi|vega|qualid|keystone|aire|gasolina|cabina|polen|gasoil|di[eé]sel|factura|iva|divisas?|bs|bol[ií]vares|cashea|ubicaci[oó]n|direcci[oó]n|horario)\b/i.test(txtTurnoCliente || '')
     if (pideFiltroVeh0) {
-      let anioFV = null
-      let txtFV = String(txtTurnoCliente || '').trim()
-      const mA4F = txtFV.match(/\b(19[6-9]\d|20[0-2]\d)\b/)
-      if (mA4F) { anioFV = Number(mA4F[1]); txtFV = txtFV.replace(mA4F[0], ' ') }
-      else {
-        const mA2F = txtFV.match(/(?:\b(?:del?|a[nñ]o)\s+)([6-9]\d|0\d|1\d|2[0-6])\b/i)
-          || txtFV.match(/\b(?!grupo\b|rin\b|cil\w*\b)[a-záéíóúñ]{3,}\s+([6-9]\d|0\d|1\d|2[0-6])(?=\s*(?:$|[.,!?]))/i)
-        if (mA2F) {
-          const n2F = Number(mA2F[1])
-          anioFV = n2F >= 50 ? 1900 + n2F : 2000 + n2F
-          txtFV = txtFV.replace(new RegExp(`\\b(?:(?:del?|a[nñ]o)\\s+)?${mA2F[1]}\\b`, 'i'), ' ')
-        }
-      }
-      const modFV = txtFV
-        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-        .replace(/\b\d[.,]\d\s*(?:l|lts?|litros?)?\b/gi, ' ')
-        .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|disculp\w*|precio\w*|cuanto|cuesta\w*|vale\w*|sale\w*|tien\w*|hay|vend\w*|busc\w*|necesit\w*|quier\w*|cotiz\w*|filtros?|aceite|motor|para|de|del|un|una|el|la|los|las|mi|tu|su|ese|esa|carro|vehiculo|camioneta|auto|ano|modelo|marca|por\s*favor|porfa|gracias|y|tambien|es|son|seria)\b/gi, ' ')
-        .replace(/[.,!?¿¡🙌✨🚗]+/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
+      const { anio: anioFV, textoSinAnio: txtFV } = extraerAnioDeTextoVehiculo(txtTurnoCliente)
+      const modFV = extraerVehiculoConocidoFiltros(txtFV)
       if (modFV.length >= 2 && (anioFV || veniaDeFiltroSolo)) {
         const ctxFV = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, ultimoTextoCliente: txtTurnoCliente }
         const rFV = await ejecutar('buscar_filtros', {
@@ -1418,35 +1400,15 @@ async function conversar(payload, ctx, acum) {
     const respNoDispAc = await calcTotalComboAceite()
     if (respNoDispAc) return respNoDispAc
   }
-  // Helper: si el cliente ya indicó su vehículo en el hilo de aceite (ej. "Precio 20/50 mineral 7 litros para Toyota Autana"), buscar el filtro directo en 0 tokens en vez de volver a preguntar el vehículo
+  // Helper: si el cliente ya indicó su vehículo en el hilo de aceite (ej. "Tengo un Corolla 2011 y busco aceite..." o "Precio 20/50 mineral 7 litros para Toyota Autana"), buscar el filtro directo en 0 tokens
   const confirmarFiltroDeVehiculoPrevio = async () => {
     const cliRecientesAc = mensajes.slice(-8).filter(m => m.message_type === 0)
     for (const mc of [...cliRecientesAc].reverse()) {
       const rawC = String(mc.content || '').replace(/#prueba\b/gi, '').trim()
       if (!rawC || TIENE_MEDIDA_CAUCHO.test(rawC) || /\b(cauch\w*|bater[ií]a\w*|biciclet\w*)\b/i.test(rawC)) continue
-      const mPara = rawC.match(/\bpara\s+(?:un[oa]?\s+|el\s+|la\s+|mi\s+|su\s+)?(?:veh[ií]culo\s+|carro\s+|camioneta\s+)?([^\n,?.!]{3,55})/i)
-      if (!mPara) continue
-      let frag = mPara[1].trim()
-      let anioPrev = null
-      const mA4P = frag.match(/\b(19[6-9]\d|20[0-2]\d)\b/)
-      if (mA4P) { anioPrev = Number(mA4P[1]); frag = frag.replace(mA4P[0], ' ') }
-      else {
-        const mA2P = frag.match(/(?:\b(?:del?|a[nñ]o)\s+)([6-9]\d|0\d|1\d|2[0-6])\b/i)
-          || frag.match(/\b(?!grupo\b|rin\b|cil\w*\b|litros?\b|lts?\b)[a-záéíóúñ]{3,}\s+([6-9]\d|0\d|1\d|2[0-6])(?=\s*(?:$|[.,!?]))/i)
-        if (mA2P) {
-          const n2P = Number(mA2P[1])
-          anioPrev = n2P >= 50 ? 1900 + n2P : 2000 + n2P
-          frag = frag.replace(new RegExp(`\\b(?:(?:del?|a[nñ]o)\\s+)?${mA2P[1]}\\b`, 'i'), ' ')
-        }
-      }
-      const modPrev = frag
-        .replace(/\b\d[.,]\d\s*(?:l|lts?|litros?)?\b/gi, ' ')
-        .replace(/\b(0|5|10|15|20|25)\s*w?\s*[-/ ]?\s*(20|30|40|50|60)\b/gi, ' ')
-        .replace(/\b(por\s*favor|porfa|gracias|con\s+factura(?:\s+fiscal)?|factura\s+fiscal|sin\s+factura|con\s+(?:el\s+)?iva|en\s+(?:divisas?|d[oó]lares?|bs|bol[ií]vares)|divisas?|d[oó]lares?|bol[ií]vares|bs|efectivo|zelle|binance|cambio\s+de\s+aceite|aceite|combo|mineral|semi\s*sint[eé]tic\w*|sint[eé]tic\w*|litros?|lts?|filtro\w*|millard|wix|marussi|vega|fc|veh[ií]culo|carro|camioneta|auto|a[nñ]o|del|de|el|la|un|una|mi|su|pagar|cancelar|llevar|llevo|recargar)\b/gi, ' ')
-        .replace(/[.,!?¿¡🙌✨🚗🛢️]+/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-      if (modPrev.length < 3 || /^\d+$/.test(modPrev)) continue
+      const { anio: anioPrev, textoSinAnio: frag } = extraerAnioDeTextoVehiculo(rawC)
+      const modPrev = extraerVehiculoConocidoFiltros(frag)
+      if (!modPrev || (!anioPrev && !/\b(para|tengo|mi|carro|camioneta|veh[ií]culo)\b/i.test(rawC))) continue
       const ctxFilPrev = { ...ctx, ultimoTextoCliente: rawC }
       const resFilPrev = await ejecutar('buscar_filtros', {
         tienda: ctx.tienda,
@@ -1483,7 +1445,7 @@ async function conversar(payload, ctx, acum) {
       }) || (estadoAceite.cambioMarcaEnTurno && estadoAceite.marca
         ? marcasLista.find(m => norm(m.split('(')[0].trim()) === estadoAceite.marca)
         : null)
-      const dioVehiculo = /\b(19\d{2}|20[0-2]\d|aveo|optra|corolla|fiesta|spark|corsa|chevrolet|toyota|ford|hyundai|kia|nissan|honda|mitsubishi|mazda|jeep|renault|peugeot|volkswagen|chery|orinoco|arauca|turpial|centauro|silverado|fortuner|hilux|yaris|accent|elantra|tucson|explorer|ecosport|focus|fusion|civic|accord|lancer|signo|crv|rav4|prado|4runner|camry|sentra|tiida|versa|rio|picanto|cerato|sportage|sorento|grand\s+vitara|vitara|swift|celerio|baleno|alto|d-?max|luv|blazer|tahoe|trailblazer|cruze|sonic|cobalt|malibu|impala|cavalier|sunfire|monte\s+carlo|neon|caliber|journey|cherokee|compass|wrangler|ram|f-?150|f-?250|f-?350|super\s+duty|triton|fx4|ka|laser|festiva|bronco|ranger|expedition|escape|edge)\b/i.test(tEl)
+      const dioVehiculo = /\b(19[6-9]\d|20[0-2]\d)\b/.test(tEl) || Boolean(extraerVehiculoConocidoFiltros(tEl))
       const otraCosa = estadoAceite.cambioFiltroEnTurno || /\b(filtr\w*|millard|wix|marussi|vega|qualid|keystone|cauch\w*|bateri\w*|biciclet\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|horari\w*|direcci\w*|ubicaci\w*|diferencia|si\b|no\b)\b/.test(nEl)
       if (marcaElegida && !dioVehiculo && !otraCosa) {
         const baseElegida = marcaElegida.split('(')[0].trim()
@@ -1911,24 +1873,12 @@ async function conversar(payload, ctx, acum) {
     !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
     !/\b(precio\w*|cu[aá]nto|bs|bol[ií]vares|divisas?|factura|iva|gal[oó]n|litros?|lts?|p[oó]nmelo|c[aá]mbial\w*|bater[ií]a|caucho|alineaci[oó]n|balanceo|direcci[oó]n|horario)\b/i.test(txtTurnoCliente || '')
   ) {
-    let anioFil = null
-    let txtSinAnio = String(txtTurnoCliente || '').trim()
-    const mAnio4 = txtSinAnio.match(/\b(19[6-9]\d|20[0-2]\d)\b/)
-    if (mAnio4) {
-      anioFil = Number(mAnio4[1])
-      txtSinAnio = txtSinAnio.replace(mAnio4[0], ' ')
-    } else {
-      const mAnio2 = txtSinAnio.match(/(?:^|\s|del\s+)(\d{2})(?=\s|$|[.,!?])/i)
-      if (mAnio2) {
-        const n2 = Number(mAnio2[1])
-        anioFil = n2 >= 60 ? 1900 + n2 : 2000 + n2
-        txtSinAnio = txtSinAnio.replace(mAnio2[0], ' ')
-      }
-    }
-    const modeloLimpio = txtSinAnio
+    const { anio: anioFil, textoSinAnio } = extraerAnioDeTextoVehiculo(txtTurnoCliente)
+    const modCatFil = extraerVehiculoConocidoFiltros(txtSinAnio)
+    const modeloLimpio = modCatFil || txtSinAnio
       .replace(/\b\d[.,]\d\s*(?:l|lts?|litros?)?\b/gi, ' ')
-      .replace(/^\s*(?:hola|buenas|amigo|disculpa|mira|oye)?[,\s]*(?:es|ser[ií]a|son|tengo|tenemos|llevo|uso)?\s*(?:para|de)?\s*(?:mi|su|un|una|el|la)?\s*/i, '')
-      .replace(/\b(es|son|ser[ií]a|para|mi|su|tengo|veh[ií]culo|carro|camioneta|auto|a[nñ]o|del|de|el|la|un|una|por\s*favor|porfa|gracias)\b/gi, ' ')
+      .replace(/^\s*(?:hola|buenas|amigo|pana|chamo|jefe|hermano|disculp\w*|mira|oye)?[,\s]*(?:es|ser[ií]a|son|tengo|tenemos|llevo|uso)?\s*(?:para|pa|de)?\s*(?:mi|su|un|una|el|la)?\s*/i, '')
+      .replace(/\b(es|son|ser[ií]a|para|pa|mi|su|tengo|veh[ií]culo|carro|camioneta|auto|a[nñ]o|del|de|el|la|un|una|por\s*favor|porfa|gracias)\b/gi, ' ')
       .replace(/[.,!?🙌✨🚗]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
