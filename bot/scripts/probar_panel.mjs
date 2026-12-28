@@ -2658,16 +2658,21 @@ try {
     { message_type: 0, content: 'Precio del caucho 13/175/70 por favor' },
   ])
   const histAcConFactLista = [
-    { message_type: 0, content: 'Combo 20w50 mineral 4 litros con factura' },
+    { message_type: 0, content: 'Buenas necesito un cambio de aceite con factura fiscal' },
   ]
+  const rAcProtoFact = await responder(histAcConFactLista, { conversationId: 1149, tienda: 'maracay', marca: 'CM Maracay' })
+  histAcConFactLista.push({ message_type: 1, content: rAcProtoFact }, { message_type: 0, content: '20w50 mineral 4 litros' })
   const rAcListaFact = await responder(histAcConFactLista, { conversationId: 1149, tienda: 'maracay', marca: 'CM Maracay' })
   histAcConFactLista.push({ message_type: 1, content: rAcListaFact }, { message_type: 0, content: 'Quiero el Shell en divisas' })
   const rAcQuoteFact = await responder(histAcConFactLista, { conversationId: 1149, tienda: 'maracay', marca: 'CM Maracay' })
-  ok('chat Engel #11449: lista pedida "Con factura" inserta "*Con factura fiscal, debe cancelar el IVA correspondiente (16%) 🙌*" en negrita antes de oferta divisas y mantiene cálculo +16% limpio', () => {
+  const rBatAutoMod = await ejecutar('buscar_baterias', { tienda: 'maracay', vehiculo_marca: 'TOYOTA', anio: 2008 }, { ultimoTextoCliente: 'Toyota Yaris 2008', clienteDioAnio: true })
+  ok('tanda 38 y chat Engel #11449: nota de factura en negrita en listas (1 o 2 turnos), preserva +16% IVA tras protocolo y auto-recupera modelo en buscar_baterias', () => {
     assert.match(outConFact, /BCV\/€\.\n\n\*Con factura fiscal, debe cancelar el IVA correspondiente \(16%\) 🙌\*\n\nSi desea cancelar en divisas/)
     assert.doesNotMatch(outSinFact, /debe cancelar el IVA/)
     assert.match(rAcListaFact, /\*Con factura fiscal, debe cancelar el IVA correspondiente \(16%\) 🙌\*\n\nSi desea cancelar en divisas/)
     assert.match(rAcQuoteFact, /Shell[\s\S]*16% de IVA/i)
+    assert.ok(!String(rBatAutoMod?.mensaje_oficial || '').includes('4 RUNNER'))
+    assert.equal(extraerVehiculoConocidoCompat('Toyota'), '')
   })
 
   console.log(`\n${n} comprobaciones correctas`)

@@ -203,6 +203,7 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
       }
       if (/🛢️/.test(c)) {
         estado.activo = true
+        if (/debe cancelar el IVA correspondiente/i.test(c)) estado.conFactura = true
         const esAjustada = (/CON FILTRO\s+|Con factura fiscal/i.test(c)) && !/debe cancelar el IVA/i.test(c)
         const tienePieBs = /Monto en Bs|Precio en Bs|seg[uú]n la tasa BCV|Para con el tipo de cambio|Para pagos en bol[ií]vares|Cashea y tasa d[oó]lar BCV|Tasa d[oó]lar BCV/i.test(c)
         const esDiv = !tienePieBs && (/OFERTA EXCLUSIVA PARA (?:CON )?PAGOS|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) || estado.moneda === 'divisas')
@@ -288,12 +289,14 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
       }
     } else if (m.message_type === 0) {
       resetTurnFlags()
+      if (/#prueba\b/i.test(c)) estado.conFactura = false
       // Si el cliente cambia de rubro (pide cauchos, baterías, bicicletas o alineación sin hablar de aceite/filtro), pausar estado de aceite
       const mencionaAceiteOFil = /\b(aceit\w*|lubricant\w*|filtr\w*|millard|viscosidad|\d{1,2}\s*w\s*-?\s*\d{2}|mineral|sint[eé]tic\w*|semisint[eé]tic\w*)\b/i.test(c)
       if (!mencionaAceiteOFil && OTRO_RUBRO_CLI.test(norm(c))) {
         estado.activo = false
         continue
       }
+      if (mencionaAceiteOFil) estado.activo = true
 
       const cambioCli = extraerCambioAceiteEnTexto(c)
       const cambioViscOBase = (
@@ -333,7 +336,7 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
         if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
           estado.conFactura = false
           estado.cambioFacturaEnTurno = true
-        } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
+        } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|(?:quiero|necesito|requiero|pido|dame)\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
           estado.conFactura = true
           estado.cambioFacturaEnTurno = true
         }
@@ -791,6 +794,7 @@ export function construirEstadoCauchos(mensajes = []) {
       }
       if (/🛞/.test(c)) {
         estado.activo = true
+        if (/debe cancelar el IVA correspondiente/i.test(c)) estado.conFactura = true
         const mh = c.match(/🛞\s*([0-9][^\n—(]*)/)
         if (mh?.[1]) fijarMedida(mh[1], false)
         const mSug = c.match(/¿La medida que usted necesita es ([0-9/]+)\?/i)
@@ -838,6 +842,7 @@ export function construirEstadoCauchos(mensajes = []) {
       }
     } else if (m.message_type === 0) {
       resetTurnFlags()
+      if (/#prueba\b/i.test(c)) estado.conFactura = false
       const medsCli = extraerMedidasTexto(c)
       for (const mc of medsCli) estado.medidasValidas.add(normMed(mc))
 
@@ -874,7 +879,7 @@ export function construirEstadoCauchos(mensajes = []) {
         if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
           estado.conFactura = false
           estado.cambioFacturaEnTurno = true
-        } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
+        } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|(?:quiero|necesito|requiero|pido|dame)\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
           estado.conFactura = true
           estado.cambioFacturaEnTurno = true
         }
@@ -1157,6 +1162,7 @@ export function construirEstadoBaterias(mensajes = []) {
 
       if (/🔋/.test(c)) {
         estado.activo = true
+        if (/debe cancelar el IVA correspondiente/i.test(c)) estado.conFactura = true
         const esDiv = /OFERTA EXCLUSIVA PARA (?:CON )?PAGOS|Oferta v[aá]lida para pagos en divisas|oferta (?:para pagos )?en divisas/i.test(c) &&
           !/Monto en Bs|Precio en Bs|seg[uú]n la tasa BCV|Para con el tipo de cambio oficial|Para pagos en bol[ií]vares|seg[uú]n la tasa (?:d[oó]lar )?BCV|Cashea y tasa d[oó]lar BCV|Tasa d[oó]lar BCV/i.test(c)
         if (esDiv) estado.moneda = 'divisas'
@@ -1235,6 +1241,7 @@ export function construirEstadoBaterias(mensajes = []) {
       }
     } else if (m.message_type === 0) {
       resetTurnFlags()
+      if (/#prueba\b/i.test(c)) estado.conFactura = false
       const mGrpExpl = c.match(/\bgrupo\s+([0-9a-z]{2,6})\b/i) ||
         c.match(/\bbater[ií]as?\s+(?:modelo\s+|c[oó]digo\s+)?(30h(?:ct)?|[48]d|22nf|24r|27r|34r|36r|51r|58r|n40r?|ns40|ns60)\b/i)
       const mencionaBat = Boolean(mGrpExpl) || /\b(bateri\w*|acumulador\w*|chatarra|\d{3,4}\s*amp\w*|grupo\s*[0-9a-z]{2,6})\b/i.test(norm(c))
@@ -1327,7 +1334,7 @@ export function construirEstadoBaterias(mensajes = []) {
         if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
           estado.conFactura = false
           estado.cambioFacturaEnTurno = true
-        } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
+        } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|(?:quiero|necesito|requiero|pido|dame)\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
           estado.conFactura = true
           estado.cambioFacturaEnTurno = true
         }

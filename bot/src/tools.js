@@ -932,16 +932,17 @@ function indiceCatalogoVehiculos(filas, tipoTabla) {
   const entries = []
   const vistos = new Set()
   const pushCand = (mar, mod) => {
-    if (!mod.length) return
-    const k = `${mar.join(' ')}|${mod.join(' ')}`
-    if (!vistos.has(k)) { vistos.add(k); entries.push({ mar, mod }) }
+    const modClean = mar.length ? mod.filter(t => !mar.includes(t)) : mod
+    if (!modClean.length) return
+    const k = `${mar.join(' ')}|${modClean.join(' ')}`
+    if (!vistos.has(k)) { vistos.add(k); entries.push({ mar, mod: modClean }) }
   }
   for (const r of filas) {
     const mar = canonVehiculoParaTabla(r.marca, tipoTabla).split(' ').filter(Boolean)
     const rawMod = String(r.modelo || '')
     const partes = tipoTabla === 'fil' ? rawMod.split(/\s+-\s+|\s*\/\s*/) : [rawMod]
     for (const p of partes) {
-      const mt = canonVehiculoParaTabla(p, tipoTabla).split(' ').filter(t => t && !RUIDO_FICHA_VEHICULO.has(t) && !/^\d+L$/.test(t))
+      const mt = canonVehiculoParaTabla(p, tipoTabla).split(' ').filter(t => t && !mar.includes(t) && !RUIDO_FICHA_VEHICULO.has(t) && !/^\d+L$/.test(t))
       if (!mt.length) continue
       pushCand(mar, mt)
       const base = mt.filter(t => !SUBTRIM_VEHICULO.has(t))
@@ -1810,7 +1811,11 @@ export async function ejecutar(nombre, input, ctx) {
     }
     const anioBat = (bat && ctx?.clienteDioAnio === false && !anioNorm) ? undefined : (anioNorm || input.anio)
     if (bat && (input.vehiculo_marca || input.vehiculo_modelo)) {                     // el grupo sale SOLO de la tabla de compatibilidad, nunca de la memoria del modelo
-      const rawMod = String(input.vehiculo_modelo || '')
+      let rawMod = String(input.vehiculo_modelo || '')
+      if (!rawMod && !input.modelo_exacto && ctx?.ultimoTextoCliente) {
+        const autoVeh = extraerVehiculoConocidoCompat(String(ctx.ultimoTextoCliente).replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' '))
+        if (autoVeh) rawMod = autoVeh
+      }
       const pidioBase = /\b(NORMAL|SENCILL[OA]|BASIC[OA]|ESTANDAR|STANDARD|TRADICIONAL|CLASIC[OA])\b/i.test(rawMod)
       let qMar = canonCompatBat(input.vehiculo_marca)
       let qMod = canonCompatBat(rawMod.replace(/\b(NORMAL|SENCILL[OA]|BASIC[OA]|ESTANDAR|STANDARD|TRADICIONAL|CLASIC[OA])\b/gi, ' '))

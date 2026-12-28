@@ -526,7 +526,7 @@ function pidioFacturaEnChat(payload = []) {
   for (const m of payload) {
     if (!m || m.private || m.message_type !== 0 || !m.content) continue
     const c = String(m.content)
-    if (/#prueba\b/i.test(c)) { conFact = false; continue }
+    if (/#prueba\b/i.test(c)) conFact = false
     const esPregPol = /\b(incluye\w*|entregan|dan|emiten|manejan|trabajan\s+con|c[oó]mo\s+es\s+lo\s+de)\b/i.test(c) &&
       !/\b(cu[aá]nto|precio|queda|sale|ser[ií]a|dame|quiero|necesito|cotiz\w*|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva)\b/i.test(c)
     if (esPregPol) continue
@@ -1706,7 +1706,7 @@ async function conversar(payload, ctx, acum) {
       !pideEspBatEnTurno &&
       (/\b(bater[ií]as?|acumulador\w*)\b/i.test(txtTurnoCliente || '') || respAPregVehBat) &&
       !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
-      !/\b(cauch\w*|aceit\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|borne\w*|garant[ií]a|reclam\w*|zelle|binance|correo|instalaci[oó]n|instalan|costo\s+adicional|punto\s+de\s+venta|tarjeta|factura|iva|env[ií]o|delivery|horario|direcci[oó]n|ubicaci[oó]n)\b/i.test(txtTurnoCliente || '')
+      !/\b(cauch\w*|aceit\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|borne\w*|garant[ií]a|reclam\w*|zelle|binance|correo|instalaci[oó]n|instalan|costo\s+adicional|punto\s+de\s+venta|tarjeta|incluye\w*\s+iva|lleva\s+iva|tiene\s+iva|(?:entregan|dan|emiten|manejan|trabajan\s+con)\s+factura|env[ií]o|delivery|horario|direcci[oó]n|ubicaci[oó]n)\b/i.test(txtTurnoCliente || '')
     ) {
       const { anio: anioBat0, textoSinAnio: txtVehB } = extraerAnioDeTextoVehiculo(txtTurnoCliente)
       const modBatCatalogo = extraerVehiculoConocidoCompat(txtVehB)
@@ -1714,7 +1714,7 @@ async function conversar(payload, ctx, acum) {
         ? txtVehB
             .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
             .replace(/\b(12v|24v|\d[.,]\d)\b/gi, ' ')
-            .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|pana|chamo|hermano|jefe|disculp\w*|tengo|tenemos|compr\w*|poner\w*|montar\w*|cambiar\w*|necesit\w*|busc\w*|quier\w*|quisier\w*|tien\w*|tendr\w*|vend\w*|hay|precio\w*|cotiz\w*|cuanto|que|cual(?:es)?|sale|vale|cuesta|baterias?|acumulador\w*|nueva|nuevo|para|de|del|mi|tu|su|un|una|el|la|los|las|me|te|se|le|carro|vehiculo|camioneta|camion|auto|automovil|ano|modelo|marca|por\s*favor|porfa|gracias|divisas?|dolares?|bolivares?|bs|cashea|en|con|por|y)\b/gi, ' ')
+            .replace(/\b(hola|buenas|buenos|dias|tardes|noches|amigo|pana|chamo|hermano|jefe|disculp\w*|tengo|tenemos|compr\w*|poner\w*|montar\w*|cambiar\w*|necesit\w*|busc\w*|quier\w*|quisier\w*|requier\w*|dame|pido|tien\w*|tendr\w*|vend\w*|hay|precio\w*|cotiz\w*|cuanto|que|cual(?:es)?|sale|vale|cuesta|baterias?|acumulador\w*|nueva|nuevo|para|de|del|mi|tu|su|un|una|el|la|los|las|me|te|se|le|carro|vehiculo|camioneta|camion|auto|automovil|ano|modelo|marca|por\s*favor|porfa|gracias|divisas?|dolares?|bolivares?|bs|cashea|factur\w*|fiscal|iva|nota|entrega|sin|mas|incluyendo|sum\w*|en|con|por|y)\b/gi, ' ')
             .replace(/[^a-zA-Z0-9]+/g, ' ')
             .trim()
         : ''
