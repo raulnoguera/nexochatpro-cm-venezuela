@@ -262,7 +262,11 @@ async function atender(c) {
 }
 
 if (process.argv[1]?.endsWith('index.js')) {
-  setInterval(() => revisar().catch(e => console.error('Poll:', e.message)), 2000)
+  const ciclo = async () => {
+    try { await revisar() } catch (e) { console.error('Poll:', e.message) }
+    setTimeout(ciclo, 2500)
+  }
+  ciclo()
 
   app.get('/api/estado', async (_req, res) => {
     const t = { usd: await tasaPara('USD'), eur: await tasaPara('EUR') }
