@@ -29,6 +29,7 @@ const CONTACTOS_PRUEBA = new Set((process.env.BOT_PRUEBA_CONTACT_IDS || '').spli
 const CLAVE_PRUEBA_MSG = (process.env.META_CLAVE_PRUEBA || '#prueba').toLowerCase()
 const DESDE_UNIX = Number(process.env.BOT_DESDE_UNIX || 0)
 const SESION_NUEVA_SEG = Number(process.env.BOT_SESION_HORAS || 4) * 3600
+const HUMANO_ACTIVO_SEG = Number(process.env.BOT_HUMANO_MINUTOS || 60) * 60
 const etiquetaHumRevisada = new Map()
 const reintentadoPorDemora = new Set()
 const ALERTAS_TELEFONOS = (process.env.ALERTAS_WHATSAPP_TELEFONOS || '+584141902877').split(',').map(x => x.trim()).filter(Boolean)
@@ -70,28 +71,53 @@ async function alertarErrorEnvio(c, ult) {
   }
 }
 
-// En Chatwoot las conversaciones suelen quedar abiertas semanas sin marcarse "Resueltas": si el cliente vuelve a escribir
-// tras >= 4 horas de silencio, recortamos el historial a la nueva sesión para que ni mensajes viejos de asesores de días
-// anteriores bloqueen a Nexo, ni cotizaciones antiguas contaminen la consulta actual.
-export function recortarSesionActiva(payload, ventanaSeg = SESION_NUEVA_SEG) {
+function esMensajeHumanoReal(m, ultCliente = 0) {
+  if (!m || m.message_type !== 1 || m.private || m.content_attributes?.bot) return false
+  if (!String(m.content || '').trim() && !m.attachments?.length) return false
+  if (/^(?:🚨|✅)\s*\*?ALERTA|^Aviso operativo del sistema Nexo para\b/i.test(m.content || '')) return false
+  if (m.sender?.type === 'user') return true
+  if (m.content_attributes?.external_echo) {
+    if (/^Gracias por comunicarte con\s+(?:C\s*⚡?\s*M|Master\s+Cauchos)/i.test(String(m.content || '').trim())) return false
+    if ((m.created_at || 0) - ultCliente >= 5) return true
+  }
+  return false
+}
+
+// En Chatwoot las conversaciones quedan abiertas sin marcarse "Resueltas":
+// - Si solo habló el bot, mantenemos la memoria de cotización por 4 horas (BOT_SESION_HORAS=4).
+// - Si intervino un asesor humano, Nexo respeta al asesor mientras el diálogo está activo y retoma automáticamente
+//   cuando el cliente vuelve a escribir tras >= 60 min de silencio (BOT_HUMANO_MINUTOS=60), o >= 15 min si el
+//   mensaje humano había sido previo a la salida a producción (BOT_DESDE_UNIX).
+export function recortarSesionActiva(payload, ventanaSeg = SESION_NUEVA_SEG, ventanaHumanoSeg = HUMANO_ACTIVO_SEG, desdeUnix = DESDE_UNIX) {
   if (!Array.isArray(payload) || payload.length < 2 || !(ventanaSeg > 0)) return payload
   let inicio = 0
   let ultTs = 0
+  let ultClienteTs = 0
+  let huboHumano = false
   for (let i = 0; i < payload.length; i++) {
     const m = payload[i]
     if (!m || m.private || (m.message_type !== 0 && m.message_type !== 1)) continue
     if (!String(m.content || '').trim() && !m.attachments?.length) continue
     const ts = Number(m.created_at || 0)
-    if (ultTs > 0 && ts > 0 && m.message_type === 0 && ts - ultTs >= ventanaSeg) {
-      inicio = i
+    if (ultTs > 0 && ts > 0 && m.message_type === 0) {
+      const gap = ts - ultTs
+      const expiroSesionBot = gap >= ventanaSeg
+      const expiroHumano = huboHumano && gap >= ventanaHumanoSeg
+      const expiroPreGoLive = huboHumano && desdeUnix > 0 && ultTs < desdeUnix && ts >= desdeUnix && gap >= 15 * 60
+      if (expiroSesionBot || expiroHumano || expiroPreGoLive) {
+        inicio = i
+        huboHumano = false
+      }
     }
+    if (m.message_type === 0 && ts > 0) ultClienteTs = ts
+    else if (esMensajeHumanoReal(m, ultClienteTs)) huboHumano = true
     if (ts > 0) ultTs = ts
   }
   return inicio > 0 ? payload.slice(inicio) : payload
 }
 
-// Un asesor ya intervino: mensaje saliente escrito en Chatwoot (sender user sin marca bot) o desde la app de WhatsApp Business del teléfono
-// (Chatwoot lo guarda como external_echo, sin sender). Los ecos que llegan a menos de 5 s del cliente son saludos automáticos de la app, no un asesor.
+// Un asesor ya intervino en la sesión activa actual: mensaje saliente escrito en Chatwoot (sender user sin marca bot)
+// o desde la app de WhatsApp Business del teléfono (external_echo >= 5 s tras el cliente).
 export function atiendeHumano(payload) {
   const sesion = recortarSesionActiva(payload)
   let inicio = 0
@@ -105,14 +131,7 @@ export function atiendeHumano(payload) {
   let ultCliente = 0
   for (const m of sesion.slice(inicio)) {
     if (m.message_type === 0) { ultCliente = m.created_at || 0; continue }
-    if (m.message_type !== 1 || m.private || m.content_attributes?.bot) continue
-    if (!String(m.content || '').trim() && !m.attachments?.length) continue
-    if (/^(?:🚨|✅)\s*\*?ALERTA|^Aviso operativo del sistema Nexo para\b/i.test(m.content || '')) continue
-    if (m.sender?.type === 'user') return true
-    if (m.content_attributes?.external_echo) {
-      if (/^Gracias por comunicarte con\s+(?:C\s*⚡?\s*M|Master\s+Cauchos)/i.test(String(m.content || '').trim())) continue
-      if ((m.created_at || 0) - ultCliente >= 5) return true
-    }
+    if (esMensajeHumanoReal(m, ultCliente)) return true
   }
   return false
 }

@@ -3062,5 +3062,30 @@ try {
     assert.equal(t2.siguienteIndice, 0)
   })
 
+  // Producción en vivo CM Maracay (29/12, chat #12226 +584243018571): si intervino un humano (ej. cupón a la 1:51 pm) y el cliente vuelve a escribir >= 60 min después (ej. 4:58 pm "Precio de un caucho 205/55/16"), Nexo retoma automáticamente; mientras que una conversación pura del bot sí conserva su memoria de cotización por 4 horas
+  ok('producción CM Maracay: bloqueo por asesor humano expira a los 60 min de silencio sin perder las 4h de memoria de cotizaciones propias del bot', () => {
+    const histCupon3h = [
+      { message_type: 0, created_at: 1000, content: 'Cupón' },
+      { message_type: 1, created_at: 1020, content: '🛞 C⚡M MARACAY 🏁 Queremos cuidar de tu vehículo...', content_attributes: { external_echo: true } },
+      { message_type: 0, created_at: 1020 + 75 * 60, content: 'Precio de un caucho 205/55/16' },
+    ]
+    assert.equal(recortarSesionActiva(histCupon3h).length, 1)
+    assert.equal(atiendeHumano(histCupon3h), false)
+    // En cambio, si el asesor respondió hace 25 min (< 60 min), sigue respetando al asesor humano
+    const histHum25m = [
+      { message_type: 0, created_at: 1000, content: 'Pásame el pago móvil' },
+      { message_type: 1, created_at: 1020, content: 'Ya te paso los datos', content_attributes: { external_echo: true } },
+      { message_type: 0, created_at: 1020 + 25 * 60, content: 'Ok espero' },
+    ]
+    assert.equal(atiendeHumano(histHum25m), true)
+    // Y si solo habló el bot (sin humano), a las 2.5 horas conserva la memoria de la cotización (< 4h)
+    const histSoloBot2h = [
+      { message_type: 0, created_at: 1000, content: '185/65/14' },
+      { message_type: 1, created_at: 1003, content: '🛞 185/65/14\n\n-Haida = 35', content_attributes: { bot: true } },
+      { message_type: 0, created_at: 1003 + 150 * 60, content: 'Sí, en divisas' },
+    ]
+    assert.equal(recortarSesionActiva(histSoloBot2h).length, 3)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
