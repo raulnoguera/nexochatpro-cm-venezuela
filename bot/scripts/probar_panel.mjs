@@ -16,6 +16,8 @@ fs.copyFileSync(path.join(aqui, '../data/formato_cauchos.json'), path.join(tmp, 
 fs.copyFileSync(path.join(aqui, '../data/emojis_baterias.json'), path.join(tmp, 'data', 'emojis_baterias.json'))
 process.chdir(tmp)
 process.env.LISTA_CLAVE = 'clave-de-prueba'
+process.env.CHATWOOT_URL = 'http://127.0.0.1:9'
+process.env.CHATWOOT_TOKEN = 'test-local-no-network'
 const { montarLista, aCatalogo, leerExcel } = await import(pathToFileURL(path.join(aqui, '../src/lista.js')).href)
 const { ejecutar, normMed, TIENE_MEDIDA_CAUCHO, expandirMedidasCompartidas, extraerVehiculoConocidoCompat, extraerVehiculoConocidoFiltros, extraerVehiculoConocidoAlineacion } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
 const { extraerCantidadCauchosTurno, construirEstadoBaterias, construirEstadoCauchos, construirEstadoTaller } = await import(pathToFileURL(path.join(aqui, '../src/estado_cotizacion.js')).href)
@@ -3010,17 +3012,17 @@ try {
     { message_type: 1, content: '🛢️ 15W-40 SEMISINTÉTICO (4 Litros)\n\n-Lubrichampion = 38\nMonto en Bs = 38.514,90\n\nCON FILTRO MILLARD\n\nOferta válida por 12 horas.' },
     { message_type: 0, content: 'Me puede dar le pago móvil para ir haciendo el pago' },
   ]
-  const ctxPm = { conversationId: 12090, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
+  const ctxPm = { conversationId: 9999090, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
   const rPm = await responder(histAcPagoMovil, ctxPm)
-  const ctxZelle = { conversationId: 12091, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
+  const ctxZelle = { conversationId: 9999091, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
   const rZelle = await responder([...histAcPagoMovil.slice(0, 4), { message_type: 0, content: 'Quiero cancelar por Zelle' }], ctxZelle)
-  const ctxUsdt = { conversationId: 12092, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
+  const ctxUsdt = { conversationId: 9999092, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
   const rUsdt = await responder([...histAcPagoMovil.slice(0, 4), { message_type: 0, content: 'Voy a cancelar por USDT Binance' }], ctxUsdt)
-  const ctxTransf = { conversationId: 12093, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
-  const rTransf = await responder([...histAcPagoMovil.slice(0, 4), { message_type: 0, content: 'Deseo cancelar por transferencia' }], ctxTransf)
-  const ctxZinli = { conversationId: 12094, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
+  const ctxTransf = { conversationId: 9999093, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
+  const rTransf = await responder([...histAcPagoMovil.slice(0, 4), { message_type: 0, content: 'Por favor me pasas los datos bancarios' }], ctxTransf)
+  const ctxZinli = { conversationId: 9999094, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
   const rZinli = await responder([...histAcPagoMovil.slice(0, 4), { message_type: 0, content: '¿Puedo cancelar por Zinli?' }], ctxZinli)
-  const ctxPregPrecioPm = { conversationId: 12095, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
+  const ctxPregPrecioPm = { conversationId: 9999095, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
   const rPregPrecioPm = await responder([...histAcPagoMovil.slice(0, 4), { message_type: 0, content: '¿Cuánto queda pagando por Pago Mobil?' }], ctxPregPrecioPm)
   ok('producción CM Maracay: querer cancelar o pedir datos de pago en línea (Pago Móvil/Pago Mobil, Zelle, USDT/Binance, Transferencia) asigna asesor sin confundir "móvil" con aceite Mobil', () => {
     assert.equal(ctxPm.handoff, true)
