@@ -8,9 +8,10 @@ const { META_APP_SECRET, META_VERIFY_TOKEN, META_PAGE_ID, META_PAGE_TOKEN, META_
 const G = `https://graph.facebook.com/${process.env.META_GRAPH_VERSION || 'v23.0'}`
 const SECO = process.env.META_DRY_RUN === '1'        // solo registra lo que haría, sin llamar a Meta
 const MARCA = process.env.META_MARCA || 'CM Venezuela'
-// Seguro por defecto: mientras META_MODO no sea "produccion", el bot SOLO responde a comentarios que lleven la clave de prueba (#prueba),
+// Seguro por defecto: mientras META_MODO no sea "produccion" (ni la cuenta esté en META_CUENTAS_PRODUCCION), el bot SOLO responde a comentarios que lleven la clave de prueba (#prueba),
 // así los comentarios reales de clientes se ignoran y se puede probar con calma.
 const PRODUCCION = process.env.META_MODO === 'produccion'
+const CUENTAS_PRODUCCION = new Set((process.env.META_CUENTAS_PRODUCCION || '').split(',').map(x => x.trim()).filter(Boolean))
 const CLAVE_PRUEBA = (process.env.META_CLAVE_PRUEBA || '#prueba').toLowerCase()
 const CHATWOOT_BOT = process.env.CHATWOOT_BOT_URL || 'http://rails:3000/bot'      // el canal de Messenger de Chatwoot recibe sus avisos aquí
 const CHATWOOT_IG = process.env.CHATWOOT_IG_URL || 'http://rails:3000/webhooks/instagram'      // y el de Instagram, aquí
@@ -100,11 +101,12 @@ export async function atender(c) {
   if (!c.id || vistos.has(c.id)) return
   vistos.set(c.id, Date.now())
   if (vistos.size > 5000) for (const k of [...vistos.keys()].slice(0, 2500)) vistos.delete(k)
-  if (!PRODUCCION && !String(c.texto || '').toLowerCase().includes(CLAVE_PRUEBA)) return console.log('Comentario ignorado (modo prueba):', c.red, c.id)
+  const enProduccion = PRODUCCION || Boolean(c.cuenta && CUENTAS_PRODUCCION.has(String(c.cuenta)))
+  if (!enProduccion && !String(c.texto || '').toLowerCase().includes(CLAVE_PRUEBA)) return console.log('Comentario ignorado (modo prueba):', c.red, c.id)
   if (!merece(c.texto)) return console.log('Comentario ignorado:', c.red, c.id)
   if (Date.now() - ventana.desde > 60000) ventana = { desde: Date.now(), n: 0 }
   if (++ventana.n > MAX_POR_MINUTO) return console.error('Comentarios: demasiados por minuto, se omite', c.id)
-  if (PRODUCCION && c.persona && Date.now() - (personas.get(c.persona) || 0) < 24 * 3600 * 1000) return console.log('Comentario ya atendido hoy para esta persona:', c.id)
+  if (enProduccion && c.persona && Date.now() - (personas.get(c.persona) || 0) < 24 * 3600 * 1000) return console.log('Comentario ya atendido hoy para esta persona:', c.id)
   const t = textos()
   try {
     // Instagram: con el token de la cuenta que recibió el comentario; si no hay token y es la cuenta de siempre, el método anterior

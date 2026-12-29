@@ -27,6 +27,7 @@ const SOLO_PRUEBA = new Set((process.env.BOT_PRUEBA_INBOX_IDS || '').split(',').
 // Contactos de prueba (ids de Chatwoot, BOT_PRUEBA_CONTACT_IDS="6"): en las bandejas en prueba Nexo siempre les responde, aunque la conversación sea nueva y no tenga etiqueta.
 const CONTACTOS_PRUEBA = new Set((process.env.BOT_PRUEBA_CONTACT_IDS || '').split(',').map(x => x.trim()).filter(Boolean).map(Number))
 const CLAVE_PRUEBA_MSG = (process.env.META_CLAVE_PRUEBA || '#prueba').toLowerCase()
+const DESDE_UNIX = Number(process.env.BOT_DESDE_UNIX || 0)
 const ALERTAS_TELEFONOS = (process.env.ALERTAS_WHATSAPP_TELEFONOS || '+584127577485,+584141902877').split(',').map(x => x.trim()).filter(Boolean)
 const alertasEnviadas = new Map()
 const fallos = new Map()
@@ -109,6 +110,7 @@ async function revisar() {
     const ult = c.last_non_activity_message
     if (ult && ult.message_type === 1 && !ult.private) { seguimiento(c, ult).catch(e => console.error('Seguimiento', c.id, e.message)); continue }
     if (!ult || ult.message_type !== 0 || ult.private) continue // solo si el último mensaje es del cliente
+    if (DESDE_UNIX && (ult.created_at || 0) < DESDE_UNIX && !c.labels?.includes('prueba') && !CONTACTOS_PRUEBA.has(c.meta?.sender?.id)) continue
     if (intentado.get(c.id) === ult.id) continue
     intentado.set(c.id, ult.id)
     procesando.add(c.id)
@@ -146,6 +148,7 @@ const SEGUIMIENTO_MIN_H = Number(process.env.SEGUIMIENTO_MINUTOS || 120) / 60, S
 const enSeguimiento = new Set(), descartado = new Map()
 const horaCaracas = () => Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Caracas' })) % 24
 async function seguimiento(c, ult) {
+  if (DESDE_UNIX && (ult.created_at || 0) < DESDE_UNIX) return
   if (enSeguimiento.has(c.id) || descartado.get(c.id) === ult.id || c.labels?.some(l => [ENVIADO, HUMANO, 'cita-agendada'].includes(l))) return
   const horas = (Date.now() / 1000 - ult.created_at) / 3600
   if (horas < SEGUIMIENTO_MIN_H || horas > SEGUIMIENTO_MAX_H || horaCaracas() < 8 || horaCaracas() >= 20) return
@@ -160,7 +163,8 @@ async function seguimiento(c, ult) {
     const ficha = (await cw.contacto(c.meta?.sender?.id).catch(() => ({}))).custom_attributes || {}
     const nombre = (c.meta?.sender?.name || '').split(' ')[0]
     const interes = [ficha.cantidad_cauchos && `${ficha.cantidad_cauchos}`, ficha.marca_caucho, ficha.medida_caucho].filter(Boolean).join(' ')
-    await cw.sendMessage(c.id, `Hola${nombre ? ' ' + nombre : ''}, te escribimos de ${ctx.marca || 'la tienda'}. 🚗 Vimos que nos quedamos a medias${interes ? ` con tu cotización (${interes})` : ''}. ¿Seguimos? Si quieres te ayudamos a completarla o te enviamos nuestra ubicación y horario. Si ya no te interesa, no hay problema.`)
+    const nombreTienda = ctx.marca === 'CM Venezuela' && ctx.tienda === 'maracay' ? 'CM Maracay' : ctx.marca === 'CM Venezuela' && ctx.tienda === 'caracas' ? 'CM Caracas' : (ctx.marca || 'la tienda')
+    await cw.sendMessage(c.id, `Hola${nombre ? ' ' + nombre : ''}, te escribimos de ${nombreTienda}. 🚗 Vimos que nos quedamos a medias${interes ? ` con tu cotización (${interes})` : ''}. ¿Seguimos? Si quieres te ayudamos a completarla o te enviamos nuestra ubicación y horario. Si ya no te interesa, no hay problema.`)
     await cw.addLabels(c.id, [ASESOR]).catch(() => {})
     const datos = [ficha.vehiculo && `Vehículo: ${ficha.vehiculo}`, ficha.medida_caucho && `Medida: ${ficha.medida_caucho}`, ficha.marca_caucho && `Marca: ${ficha.marca_caucho}`, ficha.cantidad_cauchos && `Cantidad: ${ficha.cantidad_cauchos}`].filter(Boolean).join(' · ')
     await cw.sendMessage(c.id, `🔔 Seguimiento: el cliente dejó la conversación sin terminar hace ${horas < 1 ? Math.round(horas * 60) + ' min' : Math.round(horas) + ' h'}. Nexo ya le escribió. Conviene que un asesor lo llame o le escriba.${datos ? '\n' + datos : ''}`, true).catch(() => {})
