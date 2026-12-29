@@ -432,14 +432,36 @@ const api = async (m, p, body, raw) => {
   if (r.status === 401) { location.href = '/admin/login?volver=' + encodeURIComponent(location.pathname + location.hash); throw new Error('Tu sesión terminó. Vuelve a entrar.') }
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No se pudo completar la acción.'); return j
 }
+async function cargarExcluidos(forzar = false) {
+  const ta = $('#exc-tels'), msg = $('#exc-msg'), btn = $('#exc-guardar')
+  if (!ta) return
+  if (!forzar && document.activeElement === ta) return
+  if (btn && !ta.value) btn.disabled = true
+  try {
+    const ex = await api('GET', '/excluidos?t=' + Date.now())
+    const nums = Array.isArray(ex?.numeros) ? ex.numeros : []
+    if (forzar || document.activeElement !== ta) ta.value = nums.join('\n')
+    if (msg) {
+      msg.className = nums.length ? 'ok' : 'muted'
+      msg.textContent = nums.length ? `✓ ${nums.length} número${nums.length === 1 ? '' : 's'} guardado${nums.length === 1 ? '' : 's'}` : 'Sin números en excepción'
+    }
+  } catch (err) {
+    if (msg) { msg.className = 'err'; msg.textContent = err.message }
+  } finally {
+    if (btn) btn.disabled = false
+  }
+}
 document.addEventListener('click', async e => {
-  if (e.target.id === 'exc-guardar') {
-    const b = e.target, msg = $('#exc-msg')
+  const btnExc = e.target.closest('#exc-guardar')
+  if (btnExc) {
+    const b = btnExc, msg = $('#exc-msg')
     b.disabled = true; msg.className = 'muted'; msg.textContent = 'Guardando…'
     try {
       const r = await api('PUT', '/excluidos', { numeros: $('#exc-tels').value })
-      $('#exc-tels').value = (r.numeros || []).join('\n')
-      msg.className = 'ok'; msg.textContent = `Guardado (${r.numeros.length} número${r.numeros.length === 1 ? '' : 's'})`
+      const nums = r.numeros || []
+      $('#exc-tels').value = nums.join('\n')
+      msg.className = 'ok'; msg.textContent = `✓ Guardado (${nums.length} número${nums.length === 1 ? '' : 's'})`
+      toast(`Excepciones guardadas (${nums.length} número${nums.length === 1 ? '' : 's'})`)
     } catch (err) { msg.className = 'err'; msg.textContent = err.message } finally { b.disabled = false }
     return
   }
@@ -542,7 +564,7 @@ async function mostrar() {
     const conPct = CAT !== 'compatibilidad'
     $('#ord').hidden = esTablaEspecial(); $('#aviso').hidden = esTablaEspecial(); $('#csel').hidden = esTablaEspecial(); $('#pct-panel').hidden = !conPct; $('#pct-mc-box').hidden = !conPct || (!esTablaEspecial() && CIUDAD === 'caracas'); $('#desc-mc-box').hidden = !conPct || (!esTablaEspecial() && CIUDAD === 'caracas')
     try { await cargar(); if (NUEVO_AL_ABRIR) { NUEVO_AL_ABRIR = false; abrir(null) } } catch (er) { $('#cont').textContent = er.message }
-  } else { $('#v-' + v).classList.add('on'); if (v === 'inicio') cargarInicio().catch(er => { $('#ini-sub').textContent = er.message }); if (v === 'accesos') cargarAccesos().catch(er => { $('#acc-msg').textContent = er.message }); if (v === 'carrusel') cargarCarrusel().catch(er => { $('#car-msg').className = 'err'; $('#car-msg').textContent = er.message }); if (v === 'ajustes') cargarAjustes().catch(er => { $('#ajmsg').className = 'err'; $('#ajmsg').textContent = er.message }) }
+  } else { $('#v-' + v).classList.add('on'); if (v === 'inicio') cargarInicio().catch(er => { $('#ini-sub').textContent = er.message }); if (v === 'excel') cargarExcluidos(); if (v === 'accesos') cargarAccesos().catch(er => { $('#acc-msg').textContent = er.message }); if (v === 'carrusel') cargarCarrusel().catch(er => { $('#car-msg').className = 'err'; $('#car-msg').textContent = er.message }); if (v === 'ajustes') cargarAjustes().catch(er => { $('#ajmsg').className = 'err'; $('#ajmsg').textContent = er.message }) }
   window.scrollTo(0, 0)
 }
 window.addEventListener('hashchange', mostrar)
@@ -555,9 +577,9 @@ document.addEventListener('click', e => {
 // ---------- inicio ----------
 async function cargarInicio() {
   cargarTasas()
-  api('GET', '/excluidos?t=' + Date.now()).then(ex => { if ($('#exc-tels')) $('#exc-tels').value = (ex.numeros || []).join('\n') }).catch(() => {})
+  cargarExcluidos()
   const [r, p] = await Promise.all([api('GET', '/resumen'), api('GET', '/uso/presupuesto').catch(() => null)])
-  if ($('#exc-tels') && Array.isArray(r.excluidos)) $('#exc-tels').value = r.excluidos.join('\n')
+  if ($('#exc-tels') && document.activeElement !== $('#exc-tels') && Array.isArray(r.excluidos)) $('#exc-tels').value = r.excluidos.join('\n')
   for (const c of Object.keys(NOMBRES)) $('#n-' + c).textContent = r.categorias[c].total
   const fecha = r.actualizado ? new Date(r.actualizado + 'T12:00').toLocaleDateString('es-VE', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'
   $('#ini-sub').textContent = `${r.actualizado ? `Catálogo actualizado el ${fecha}. ` : ''}Todo lo que cambias aquí se ve enseguida en la web y en Nexo.`
@@ -1391,5 +1413,6 @@ try { if (localStorage.getItem('admin_lat_oculta') === '1') setLatOculta(true) }
 
 // ---------- arranque ----------
 api('GET', '/resumen').then(r => { for (const c of Object.keys(NOMBRES)) $('#n-' + c).textContent = r.categorias[c].total }).catch(() => {})
+cargarExcluidos()
 mostrar()
 </script></body></html>
