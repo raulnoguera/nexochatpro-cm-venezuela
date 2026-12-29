@@ -14,7 +14,7 @@ const norm = s => String(s || '')
 // Evita que preguntas aclaratorias o de política muten banderas de cobro (moneda / +16% IVA)
 const esPreguntaPoliticaMoneda = c =>
   (/\biva\b/i.test(c) && /\b(bol[ií]vares|bs|bcv|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)) ||
-  (/\b(aceptan|reciben|tienen|trabajan\s+(?:con|a)|manejan)\b/i.test(c) && !/\b(cu[aá]nto|precio|queda|sale|ser[ií]a|dame|quiero|cotiz\w*)\b/i.test(c)) ||
+  (/\b(aceptan|reciben|trabajan\s+(?:con|a)|manejan|tienen\s+(?:punto|pago\s*m[oó]vil|zelle|binance))\b/i.test(c) && !/\b(cu[aá]nto|precio|queda|sale|ser[ií]a|dame|quiero|cotiz\w*)\b/i.test(c)) ||
   (/\b(esos\s+precios\s+son|eso\s+es\s+a|son\s+(?:para\s+(?:pagos?\s+)?)?(?:a|en)\b|a\s+qu[eé]\s+tasa|qu[eé]\s+tasa\s+(?:usan|manejan|trabajan))\b/i.test(c) && !/\b(cu[aá]nto|queda|sale|ser[ií]a|dame|quiero|necesito|llevo|cotiz\w*)\b/i.test(c))
 
 // "dólar BCV" / "euro BCV" / "tasa BCV" / "a BCV" significa SIEMPRE pago en Bolívares a tasa oficial BCV (nunca divisas)

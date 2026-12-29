@@ -2907,5 +2907,13 @@ try {
     assert.match(rCotizM9, /-Maxtrek Maximus M9 = 49[\s\S]*Monto total = 98/i)
   })
 
+  // Tanda 45 pre-producción CM Maracay (29/12): "Buenas tienen batería 30H en divisas?" no confunde "tienen <producto>" con pregunta de política de pago ("tienen punto") y entrega directo la lista en divisas
+  await api('POST', '/baterias/items', { marca: 'Duncan', grupo: '30H', amperaje: 1300, descripcion: '30H (BORNE)', garantia_meses: 18, usd: 138, bs: 156, chatarra_usd: 20, chatarra_bs: 26, cm: 2, mc: 0 })
+  const rBat30hDiv = await responder([{ message_type: 0, content: 'Buenas tienen batería 30H en divisas?' }], { conversationId: 12040, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('tanda 45 pre-producción CM Maracay: "tienen batería 30H en divisas?" envía directo la lista de divisas sin signo $', () => {
+    assert.match(rBat30hDiv, /🔋BATERIAS GRUPO 30H NUEVAS🔋[\s\S]*138[\s\S]*OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i)
+    assert.doesNotMatch(rBat30hDiv, /\$/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
