@@ -1371,7 +1371,7 @@ async function conversar(payload, ctx, acum) {
       const esPrimV = !mensajes.some(m => m.message_type === 1)
       return (esPrimV ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + 'No realizamos reparación de cauchos espichados ni vulcanizado; en nuestro taller ofrecemos servicios de montura, balanceo, rotación, alineación computarizada 3D y revisión de tren 🙌'
     }
-    if (/\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(nEspCau) && /\b(usad[oa]s?|reencauchad\w*|segunda\s+mano)\b/.test(nEspCau) && !/\b(garanti\w*|reclam\w*)\b/.test(nEspCau)) {
+    if (!estadoCauchos.activo && /\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(nEspCau) && /\b(usad[oa]s?|reencauchad\w*|segunda\s+mano)\b/.test(nEspCau) && !/\b(garanti\w*|reclam\w*)\b/.test(nEspCau)) {
       const esPrimU = !mensajes.some(m => m.message_type === 1)
       return (esPrimU ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + 'No trabajamos con cauchos usados ni reencauchados; todos nuestros cauchos son totalmente nuevos con garantía contra defectos de fábrica 🛞✅ ¿Qué medida exacta necesita cotizar?'
     }
@@ -1438,7 +1438,7 @@ async function conversar(payload, ctx, acum) {
     const hayOtrasOpciones =
       (estadoCauchos.activo && estadoCauchos.marcasDisponibles.length > 0) ||
       (estadoBaterias.activo && estadoBaterias.opcionesDisponibles.length > 0) ||
-      turnoBotPrevio.some(m => /(?:🛞|🔋|🛢|🚲)[\s\S]*^\s*(?:-|⚡)/m.test(m.content || ''))
+      mensajes.slice(-6).some(m => m.message_type === 1 && (/Las marcas disponibles son:/i.test(m.content || '') || /(?:🛞|🔋|🛢|🚲)[\s\S]*^\s*(?:-|⚡)/m.test(m.content || '')))
     return hayOtrasOpciones
       ? 'Por los momentos no manejamos una fecha exacta de reposición de mercancía 🙌\n\nPuede escribirnos nuevamente más adelante para verificar disponibilidad, o si gusta podemos cotizarle alguna de las opciones disponibles en tienda ✨'
       : 'Por los momentos no manejamos una fecha exacta de llegada o reposición de mercancía 🙌\n\nPuede escribirnos nuevamente en los próximos días y con gusto le verificamos disponibilidad ✨'
@@ -1763,10 +1763,10 @@ async function conversar(payload, ctx, acum) {
   // Pregunta aclaratoria sobre política de chatarra / batería vieja (sin marca activa cotizando) -> 0 tokens
   if (
     ctx?.tienda && ultimoCliente && estadoBaterias.activo &&
-    !estadoBaterias.marca && !estadoBaterias.cambioMarcaEnTurno &&
+    !estadoBaterias.marca && !estadoBaterias.cambioMarcaEnTurno && !estadoBaterias.marcaNoDisponiblePedida && !estadoBaterias.amperaje &&
     /\b(chatarra|bater[ií]a\s+(?:vieja|usada|anterior|da[nñ]ada))\b/i.test(txtTurnoCliente || '') &&
     (/\?/.test(txtTurnoCliente || '') || /\b(obligatorio|qu[eé]\s+pasa|si\s+no\s+(?:tengo|llevo|entrego)|ya\s+son\s+entregando|son\s+entregando|incluye\w*|descuent\w*|reciben|aceptan)\b/i.test(txtTurnoCliente || '')) &&
-    !/\b(cu[aá]nto\s+(?:sale|queda|ser[ií]a|cuesta|vale|es)|precio\s+sin\s+chatarra)\b/i.test(txtTurnoCliente || '')
+    !/\b(cu[aá]nto\s+(?:(?:me|te|le|nos)\s+)?(?:sale|queda|ser[ií]a|cuesta|vale|es)|precio\s+sin\s+chatarra)\b/i.test(txtTurnoCliente || '')
   ) {
     const esMasterChat = /master/i.test(ctx.marca || '')
     const sufCh = esMasterChat ? '$' : ''

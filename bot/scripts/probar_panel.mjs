@@ -2789,8 +2789,12 @@ try {
   const rPaypalCambio = await responder([{ message_type: 0, content: 'Cambian paypal por bs?' }], { conversationId: 11935, tienda: 'maracay', marca: 'CM Maracay' })
   const rSonNuevosReal = await responder([
     { message_type: 1, content: '🛞 185/70/14\n\n-Vinmax = 46\n\n✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.\n\nOferta válida por 12 horas' },
-    { message_type: 0, content: 'Esos cauchos son nuevos?' },
+    { message_type: 0, content: '¿Esos cauchos son nuevos o usados?' },
   ], { conversationId: 11936, tienda: 'maracay', marca: 'CM Maracay' })
+  const rBatAusenteSinChat = await responder([
+    { message_type: 1, content: '🔋BATERIAS PARA YARIS SPORT (2008) NUEVAS🔋\n\n🔋 700 AMP\n⚡Fulgor 22NF = 90\n\nSin chatarra + 13\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Cuánto me queda la Duncan en divisas si no tengo la chatarra?' },
+  ], { conversationId: 11937, tienda: 'maracay', marca: 'CM Maracay' })
   ok('chat Engel #11934: "aceptan zinli o paypal?" indica métodos de pago (no cambio), "cuando les llega" responde reposición sin re-cotizar y "de nuevo" no dispara garantía', () => {
     assert.match(r11934_pago, /No aceptamos transferencias por Zinli ni PayPal[\s\S]*Zelle y Binance[\s\S]*punto de venta/i)
     assert.doesNotMatch(r11934_pago, /No realizamos cambios de Zelle ni PayPal por bolívares/i)
@@ -2800,6 +2804,8 @@ try {
     assert.match(r11934_rep2, /no manejamos una fecha exacta de reposición/i)
     assert.doesNotMatch(r11934_rep2, /totalmente nuevos y cuentan con 5 años de garantía/i)
     assert.match(rSonNuevosReal, /totalmente nuevos y cuentan con 5 años de garantía/i)
+    assert.doesNotMatch(rSonNuevosReal, /¿Qué medida exacta necesita cotizar\?/i)
+    assert.match(rBatAusenteSinChat, /no contamos con bater[ií]a marca Duncan[\s\S]*Fulgor/i)
   })
 
   console.log(`\n${n} comprobaciones correctas`)
