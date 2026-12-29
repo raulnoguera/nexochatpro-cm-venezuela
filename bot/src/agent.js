@@ -375,6 +375,12 @@ const OFERTA_DIVISAS_INICIO = /\n[ \t]*-{3,}[ \t]*\n(?=Si desea cancelar)/g
 export function postProcesar(texto, payload = [], ctx = null) {
   if (typeof texto !== 'string' || !texto) return texto
   let t = texto.replace(OFERTA_DIVISAS_INICIO, '\n\n')
+  if (ctx?.tienda === 'maracay' && /whatsapp\.com\/channel\//i.test(t)) {
+    const canalOficial = /master/i.test(ctx?.marca || '')
+      ? 'https://whatsapp.com/channel/0029VavDr40AO7RBT442ap0z'
+      : 'https://whatsapp.com/channel/0029VavRFXcFi8xUIHhhvS43'
+    t = t.replace(/https?:\/\/(?:www\.)?whatsapp\.com\/channel\/[A-Za-z0-9_-]+/gi, canalOficial)
+  }
   if (ctx?.tienda === 'maracay' && !/master/i.test(ctx?.marca || '')) {
     t = t.replace(/(\d+(?:[.,]\d+)?)\s*\$/g, '$1').replace(/\$\s*(\d+(?:[.,]\d+)?)/g, '$1')
   }
@@ -386,12 +392,13 @@ export function postProcesar(texto, payload = [], ctx = null) {
     return true
   })
   const hayEnlace = /catalogo\.html/.test(t) || (hayEnlaceEnHist && (enlaceCauchosActivo || !esTextoCauchoOAc))
-  if (!hayEnlace && /(?:en el enlace enviado arriba|del enlace\b)/i.test(t)) {
+  if (!hayEnlace && /(?:(?:en\s+)?el enlace enviado arriba|del enlace\b)/i.test(t)) {
     t = t
       .replace(/Por favor revise las opciones en el enlace enviado arriba e ind[ií]quenos/gi, 'Por favor ind\u00edquenos')
+      .replace(/por favor\s+(?:revise|consulte|vea|verifique)\s+(?:las opciones\s+(?:en\s+)?)?el enlace enviado arriba\s+e\s+ind[ií]que(nos|me)/gi, 'por favor ind\u00edque$1')
       .replace(/Puede revisar (?:las opciones(?: disponibles en esa cantidad)?|su foto y detalles|los modelos y colores disponibles) en el enlace enviado arriba e indicarnos/gi, 'Ind\u00edquenos')
       .replace(/Puede revisar (?:las opciones|su foto y detalles|los modelos y colores disponibles) en el enlace enviado arriba\.\s*/gi, '')
-      .replace(/\s*en el enlace enviado arriba/gi, '')
+      .replace(/\s*(?:en\s+)?el enlace enviado arriba/gi, '')
       .replace(/\s*del enlace\b/gi, '')
   }
   const tienePrecioPost = /(\b(?:Precio unitario|Total monto en Bs|Monto en Bs|Monto total|EL TOTAL SERIA)\s*=|=\s*\d|\b\d+(?:[.,]\d+)?\s*(?:Bs\b|\$)|(?:\b(?:total(?:\s+[^.\n]{0,60})?\s+es|es|son|cuesta|vale|sale\s+en|queda\s+en|referencia)\s+\d+(?:[.,]\d+)?(?![0-9/.,xXwW-])(?!\s*(?:am|pm|horas?|d[ií]as?|meses?|a[nñ]os?|litros?|unidades?|cauchos?|cuotas?|%))))/i.test(t)
@@ -1000,7 +1007,7 @@ async function conversar(payload, ctx, acum) {
       return 'Sí, contamos con punto de venta en tienda (tarjetas de débito y crédito nacionales e internacionales), Pago Móvil y transferencias en bolívares 🙌'
     }
     const pideComprarDivisas = !TIENE_MEDIDA_CAUCHO.test(txtM) && !tieneProductoDiv && (
-      /\b(venden\s+(?:divisas?|d[o\u00f3]lares?|euros?|usdt|efectivo|verdes)|venta\s+de\s+(?:divisas?|d[o\u00f3]lares?)|(?:quiero|necesito|deseo|puedo)\s+comprar\s+(?:\d+\s*)?(?:divisas?|d[o\u00f3]lares?|euros?|usdt|verdes|\$)|comprar\s+(?:divisas?|d[o\u00f3]lares?|euros?|usdt)|(?:cambiar|cambio)\s+(?:de\s+)?(?:bol[ií]vares?|bs)\s+(?:a|por)\s+(?:divisas?|d[o\u00f3]lares?|euros?|usdt|efectivo))\b/i.test(txtM)
+      /\b(venden\s+(?:divisas?|d[o\u00f3]lares?|euros?|usdt|efectivo|verdes)|venta\s+de\s+(?:divisas?|d[o\u00f3]lares?)|(?:quiero|necesito|deseo|puedo)\s+comprar\s+(?:\d+\s*)?(?:divisas?|d[o\u00f3]lares?|euros?|usdt|verdes|\$)|comprar\s+(?:divisas?|d[o\u00f3]lares?|euros?|usdt)|cambi\w*\s+(?:de\s+)?(?:bol[ií]vares?|bs)\s+(?:a|por)\s+(?:divisas?|d[o\u00f3]lares?|euros?|usdt|efectivo|verdes|\$))\b/i.test(txtM)
     )
     if (pideComprarDivisas) {
       return 'En nuestra tienda únicamente compramos divisas en físico (Dólar y Euro) y USDT por bolívares; no vendemos divisas ni realizamos cambios de bolívares a divisas 🙌'
@@ -1551,10 +1558,10 @@ async function conversar(payload, ctx, acum) {
       return `${pref}¿Qué medida exacta de cauchos necesita? 🛞`
     }
   }
-  // Respuesta directa en 0 tokens cuando el cliente indica solo la cantidad ("Necesito 2") inmediatamente tras una lista de cauchos (solo si el bot aún NO cotizó una marca elegida)
+  // Respuesta directa en 0 tokens cuando el cliente indica solo la cantidad ("Necesito 2") tras una lista de cauchos (incluso tras aclarar tasa/IVA/atributos, solo si el bot aún NO cotizó una marca elegida)
   const mSoloCant = ultimoCliente && String(ultimoCliente.content || '').trim().match(SOLO_CANTIDAD_CAUCHOS)
   const yaCotizoMarcaBot = turnoBotPrevio.some(m => /\bMARCA:|\(por unidad\)|Excelente elecci[oó]n|¿Cu[aá]ntas unidades necesita para confirmarle|¿Qu[eé] cantidad necesita/i.test(m.content || ''))
-  if (mSoloCant && !yaCotizoMarcaBot && turnoBotPrevio.some(m => /qué marca le interesa y cuántas unidades|🛞\s*[0-9]/.test(m.content || '')) && !turnoBotPrevio.some(m => /cu[aá]ntos litros|viscosidad|🛢️|🔋/i.test(m.content || ''))) {
+  if (mSoloCant && !yaCotizoMarcaBot && (estadoCauchos.esListaMultimarcaActiva || turnoBotPrevio.some(m => /qué marca le interesa y cuántas unidades|🛞\s*[0-9]/.test(m.content || ''))) && !turnoBotPrevio.some(m => /cu[aá]ntos litros|viscosidad|🛢️|🔋|¿de qu[eé] a[nñ]o/i.test(m.content || ''))) {
     const q = aNumCantCaucho(mSoloCant[1])
     if (q > 0) return `Perfecto 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál marca le interesa para confirmarle disponibilidad de ${q === 1 ? 'la unidad' : `las ${q} unidades`} y su monto total.`
   }

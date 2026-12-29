@@ -2915,5 +2915,25 @@ try {
     assert.doesNotMatch(rBat30hDiv, /\$/)
   })
 
+  // Tanda 46 pre-producción CM Maracay (29/12): 1) "¿Cambian bolívares por dólares?" responde que solo compramos divisas (0 tokens) y postProcesar sanea cualquier link de canal WhatsApp al canal oficial de la sede, y 2) "Necesito 2" tras aclaratoria de tasa responde en 0 tokens sin decir "consulte el enlace enviado arriba" cuando el enlace de cauchos está pausado
+  const rCambianBsADol = await responder([{ message_type: 0, content: '¿Y cambian bolívares por dólares?' }], { conversationId: 12050, tienda: 'maracay', marca: 'CM Maracay' })
+  const txtCanalAlucinado = postProcesar('Canal: https://whatsapp.com/channel/0029VaDPpWJ4o7rf3vH8v32k', [], { tienda: 'maracay', marca: 'CM Maracay' })
+  const txtEnlaceSinEn = postProcesar('Para confirmarle disponibilidad, por favor consulte el enlace enviado arriba e indíqueme qué marca le interesa 🙌', [], { tienda: 'maracay', marca: 'CM Maracay' })
+  const rSoloCantTrasTasa = await responder([
+    { message_type: 0, content: '185/65/14' },
+    { message_type: 1, content: '🛞 185/65/14\n\n-Vinmax = 35\n-Habilead = 36\n\nOferta válida por 12 horas' },
+    { message_type: 0, content: '¿Trabajan a tasa euro o dólar?' },
+    { message_type: 1, content: 'Para pagos en bolívares trabajamos a tasa Euro BCV ✨' },
+    { message_type: 0, content: 'Necesito 2' },
+  ], { conversationId: 12051, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('tanda 46 CM Maracay: "cambian bolívares por dólares" aclara no venta en 0 tokens, sanea canal WhatsApp oficial y limpia "consulte el enlace enviado arriba"', () => {
+    assert.match(rCambianBsADol, /no vendemos divisas ni realizamos cambios de bolívares a divisas/i)
+    assert.match(txtCanalAlucinado, /0029VavRFXcFi8xUIHhhvS43/)
+    assert.doesNotMatch(txtCanalAlucinado, /0029VaDPpWJ4o7rf3vH8v32k/)
+    assert.doesNotMatch(txtEnlaceSinEn, /enlace enviado arriba/i)
+    assert.match(rSoloCantTrasTasa, /las 2 unidades[\s\S]*monto total/i)
+    assert.doesNotMatch(rSoloCantTrasTasa, /enlace enviado arriba/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
