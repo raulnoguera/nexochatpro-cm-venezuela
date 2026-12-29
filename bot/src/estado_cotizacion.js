@@ -969,6 +969,13 @@ export function construirEstadoCauchos(mensajes = []) {
             }
           }
         }
+        const mLonasExp = c.match(/\b(\d{1,2})\s*(?:lonas?|pr)\b/i)
+        if (!mDet && mLonasExp && estado.marca) {
+          const baseSinLona = estado.marca.replace(/\s*\(\d{1,2}\s*(?:lonas?|pr)\)/i, '').trim()
+          mDet = `${baseSinLona} (${mLonasExp[1]} Lonas)`
+        } else if (mDet && mLonasExp && !/\b(?:lonas?|pr)\b/i.test(mDet)) {
+          mDet = `${mDet} (${mLonasExp[1]} Lonas)`
+        }
         if (mDet) {
           estado.marca = mDet
           estado.cambioMarcaEnTurno = true

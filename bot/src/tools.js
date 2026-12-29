@@ -1367,7 +1367,7 @@ export async function ejecutar(nombre, input, ctx) {
       const difLonas = new Set(col.map(y => String(y.lonas || ''))).size > 1
       if (difLonas && x.lonas) return `${base} ${fmtLonas(x.lonas)}`
       const difMod = new Set(col.map(y => norm(modRealPorIdx.get(y) || ''))).size > 1
-      if (difMod && mr && !norm(base).includes(norm(mr))) return [x.marca, mr, x.tipo, difLonas && x.lonas ? fmtLonas(x.lonas) : ''].filter(Boolean).join(' ')
+      if (difMod && mr && !norm(base).includes(norm(mr))) return [x.marca, mr, x.tipo, (difLonas || pidioLonasMarca) && x.lonas ? fmtLonas(x.lonas) : ''].filter(Boolean).join(' ')
       return x.lonas ? `${base} ${fmtLonas(x.lonas)}` : base
     }
     const nom = x => nomSinGar(x) + (mixtoGar && x.garantia_anios ? ` (${fmtGarantia(x.garantia_anios)})` : '')

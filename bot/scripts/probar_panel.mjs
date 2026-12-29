@@ -2935,5 +2935,18 @@ try {
     assert.doesNotMatch(rSoloCantTrasTasa, /enlace enviado arriba/i)
   })
 
+  // Tanda 47 ensayo general CM Maracay (29/12): pedir lonas explícitas ("2 Habilead de 8 lonas") cuando la lista inicial omitía las lonas por compartir 8 Lonas entre RS23 y AT2 filtra estrictamente a los de 8 Lonas (excluyendo Habilead HT sin lonas) y muestra "(8 Lonas)"
+  await api('POST', '/cauchos/items', { marca: 'Habilead', tipo: 'HT', medida: '255/70R16', usd: 70, cm: 4, mc: 0 })
+  await api('POST', '/cauchos/items', { marca: 'Habilead', modelo: 'RS23', tipo: 'AT/LT', lonas: 8, medida: '255/70R16', usd: 93, cm: 4, mc: 0 })
+  await api('POST', '/cauchos/items', { marca: 'Habilead', modelo: 'AT2', tipo: 'AT/LT', lonas: 8, medida: '255/70R16', usd: 100, cm: 4, mc: 0 })
+  const histHab8 = [{ message_type: 0, content: '255/70/16 en divisas' }]
+  const rHabL = await responder(histHab8, { conversationId: 12060, tienda: 'maracay', marca: 'CM Maracay' })
+  histHab8.push({ message_type: 1, content: rHabL }, { message_type: 0, content: 'Dame 2 Habilead de 8 lonas' })
+  const rHabQ = await responder(histHab8, { conversationId: 12060, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('tanda 47 CM Maracay: "2 Habilead de 8 lonas" filtra estrictamente a los de 8 Lonas excluyendo Habilead HT', () => {
+    assert.match(rHabQ, /8 Lonas/i)
+    assert.doesNotMatch(rHabQ, /Habilead HT/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
