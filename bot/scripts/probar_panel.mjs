@@ -20,6 +20,7 @@ const { montarLista, aCatalogo, leerExcel } = await import(pathToFileURL(path.jo
 const { ejecutar, normMed, TIENE_MEDIDA_CAUCHO, expandirMedidasCompartidas, extraerVehiculoConocidoCompat, extraerVehiculoConocidoFiltros, extraerVehiculoConocidoAlineacion } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
 const { extraerCantidadCauchosTurno, construirEstadoBaterias, construirEstadoCauchos, construirEstadoTaller } = await import(pathToFileURL(path.join(aqui, '../src/estado_cotizacion.js')).href)
 const { conEnlace, formatearListasCauchos, quiereListaDivisas, responder, postProcesar, completarRespuesta } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
+const { atiendeHumano } = await import(pathToFileURL(path.join(aqui, '../src/index.js')).href)
 const app = express(); app.use(express.json()); montarLista(app)
 const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`
 const auth = 'Basic ' + Buffer.from('x:clave-de-prueba').toString('base64')
@@ -2946,6 +2947,22 @@ try {
   ok('tanda 47 CM Maracay: "2 Habilead de 8 lonas" filtra estrictamente a los de 8 Lonas excluyendo Habilead HT', () => {
     assert.match(rHabQ, /8 Lonas/i)
     assert.doesNotMatch(rHabQ, /Habilead HT/i)
+  })
+
+  // Producción en vivo CM Maracay (29/12): el saludo automático de Meta Business Suite en Instagram ("Gracias por comunicarte con C⚡M Maracay...") llega como external_echo ~7-8s después del cliente y NO debe marcar atiendeHumano=true, mientras que un eco real de asesor sí
+  ok('producción CM Maracay: atiendeHumano ignora eco de saludo automático de Meta Business Suite en Instagram (>5s) pero detecta asesor humano real', () => {
+    const histAutoIG = [
+      { message_type: 0, created_at: 1000, content: 'Hola amigos' },
+      { message_type: 1, created_at: 1002, content: 'Gracias por comunicarte con C⚡M MARACAY 🏁', content_attributes: { bot: true } },
+      { message_type: 1, created_at: 1007, content: 'Gracias por comunicarte con C⚡M Maracay\n\n📍Av. Bolívar diagonal al C.C. Global', content_attributes: { external_echo: true } },
+      { message_type: 0, created_at: 1008, content: 'Tiene cauchos 205/70r15' },
+    ]
+    assert.equal(atiendeHumano(histAutoIG), false)
+    const histAsesor = [
+      ...histAutoIG,
+      { message_type: 1, created_at: 1020, content: 'Buenas tardes amigo, sí tenemos disponibles', content_attributes: { external_echo: true } },
+    ]
+    assert.equal(atiendeHumano(histAsesor), true)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

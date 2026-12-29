@@ -76,7 +76,10 @@ export function atiendeHumano(payload) {
     if (!String(m.content || '').trim() && !m.attachments?.length) continue
     if (/^🚨\s*\*ALERTA ERROR DE ENV[IÍ]O\*/.test(m.content || '')) continue
     if (m.sender?.type === 'user') return true
-    if (m.content_attributes?.external_echo && (m.created_at || 0) - ultCliente >= 5) return true
+    if (m.content_attributes?.external_echo) {
+      if (/^Gracias por comunicarte con\s+(?:C\s*⚡?\s*M|Master\s+Cauchos)/i.test(String(m.content || '').trim())) continue
+      if ((m.created_at || 0) - ultCliente >= 5) return true
+    }
   }
   return false
 }
