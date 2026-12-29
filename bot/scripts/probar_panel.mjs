@@ -23,6 +23,7 @@ const { ejecutar, normMed, TIENE_MEDIDA_CAUCHO, expandirMedidasCompartidas, extr
 const { extraerCantidadCauchosTurno, construirEstadoBaterias, construirEstadoCauchos, construirEstadoTaller } = await import(pathToFileURL(path.join(aqui, '../src/estado_cotizacion.js')).href)
 const { conEnlace, formatearListasCauchos, quiereListaDivisas, responder, postProcesar, completarRespuesta } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
 const { atiendeHumano, recortarSesionActiva } = await import(pathToFileURL(path.join(aqui, '../src/index.js')).href)
+const { prepararTraspasoEquipo } = await import(pathToFileURL(path.join(aqui, '../src/equipos.js')).href)
 const app = express(); app.use(express.json()); montarLista(app)
 const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`
 const auth = 'Basic ' + Buffer.from('x:clave-de-prueba').toString('base64')
@@ -3039,6 +3040,26 @@ try {
     assert.equal(Boolean(ctxPregPrecioPm.handoff), false)
     assert.doesNotMatch(rPregPrecioPm, /-Mobil\s*=/i)
     assert.match(rPregPrecioPm, /Lubrichampion/i)
+  })
+
+  // Rotación 1 y 1 de asesores en traspaso + notificación por mención interna de Chatwoot a todos los asesores humanos del equipo (excluyendo Nexo y Colaborador Prueba)
+  ok('producción CM Maracay: traspasar rota 1 y 1 entre Fer y Engel Torrez y menciona a ambos con formato mention://user de Chatwoot', () => {
+    const miembrosCM = [
+      { id: 2, name: 'Nexo' },
+      { id: 8, name: 'Engel Torrez' },
+      { id: 6, name: 'Fer' },
+    ]
+    const t1 = prepararTraspasoEquipo(miembrosCM, 0, '🙋 Handoff solicitado por el bot: Datos de pago')
+    assert.equal(t1.asignado.id, 6)
+    assert.equal(t1.asignado.name, 'Fer')
+    assert.equal(t1.siguienteIndice, 1)
+    assert.match(t1.notaFinal, /\[@Fer\]\(mention:\/\/user\/6\/Fer\)/)
+    assert.match(t1.notaFinal, /\[@Engel Torrez\]\(mention:\/\/user\/8\/Engel%20Torrez\)/)
+    assert.doesNotMatch(t1.notaFinal, /mention:\/\/user\/2\//)
+    const t2 = prepararTraspasoEquipo(miembrosCM, t1.siguienteIndice, '🙋 Handoff solicitado por el bot: Datos de pago')
+    assert.equal(t2.asignado.id, 8)
+    assert.equal(t2.asignado.name, 'Engel Torrez')
+    assert.equal(t2.siguienteIndice, 0)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

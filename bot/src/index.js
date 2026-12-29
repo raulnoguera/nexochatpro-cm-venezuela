@@ -190,7 +190,7 @@ async function revisar() {
         if (n < 3) return setTimeout(() => intentado.delete(c.id), 5000)   // reintenta el mismo mensaje
         await cw.sendMessage(c.id, 'Disculpa, tuve un inconveniente técnico para responderte. Un asesor te atenderá en breve. 🙏').catch(() => {})
         await cw.addLabels(c.id, [HUMANO]).catch(() => {})
-        await traspasar(c.id, (await contextoDeBandeja(c.inbox_id)).equipo)
+        await traspasar(c.id, (await contextoDeBandeja(c.inbox_id)).equipo, `⚠️ Nexo traspasó tras 3 intentos fallidos (${err.message})`)
       })
       .finally(() => procesando.delete(c.id))
   }
@@ -252,8 +252,7 @@ const FRENOS = {
 async function frenar(c, ctx, motivo) {
   await cw.addLabels(c.id, [HUMANO, `limite-${motivo}`])      // primero la etiqueta: así no se repite el aviso
   await cw.sendMessage(c.id, FRENOS[motivo].aviso)
-  await cw.sendMessage(c.id, `⛔ Nexo dejó de responder: ${FRENOS[motivo].nota}. Conviene que un asesor revise la conversación.`, true).catch(() => {})
-  await traspasar(c.id, ctx.equipo)
+  await traspasar(c.id, ctx.equipo, `⛔ Nexo dejó de responder: ${FRENOS[motivo].nota}. Conviene que un asesor revise la conversación.`)
 }
 
 async function atender(c) {

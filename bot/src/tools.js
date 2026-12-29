@@ -2798,9 +2798,8 @@ export async function ejecutar(nombre, input, ctx) {
     return { ok: true, cita }
   }
   if (nombre === 'pasar_a_humano') {
-    await cw.sendMessage(ctx.conversationId, `🙋 Handoff solicitado por el bot: ${input.motivo}`, true).catch(() => {})
     await cw.addLabels(ctx.conversationId, ['requiere-humano']).catch(() => {})
-    await traspasar(ctx.conversationId, ctx.equipo)
+    await traspasar(ctx.conversationId, ctx.equipo, `🙋 Handoff solicitado por el bot: ${input.motivo}`)
     ctx.handoff = true
     const hor = fueraDeHorarioLaboral(tienda || ctx?.tienda, ctx?.marca, ctx?.ahoraPrueba)
     if (hor.fuera) {
