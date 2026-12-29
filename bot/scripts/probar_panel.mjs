@@ -2861,5 +2861,37 @@ try {
     assert.match(rBiciDivMc, /🚲 BICICLETAS DISPONIBLES[\s\S]*=\s*\d+(?:,\d+)?\$[\s\S]*OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i)
   })
 
+  // Tanda 43 (29/12, solo cauchos CM Maracay + Master Cauchos): 1) "4 Haida AT de 10 lonas" selecciona específicamente la variante de 10 Lonas sin mezclarla con HT/6 Lonas, 2) "¿Y la alineación también viene incluida?" responde no incluida y conserva vehículo previo, 3) "¿son buenos y de fecha reciente?" responde Triple A + rotación reciente, y 4) "¿Tienen sede en Caracas para comprar los cauchos allá?" entrega wa.me/584243188302 sin pedir medida
+  await api('POST', '/cauchos/items', { marca: 'Haida', modelo: 'HT', medida: '245/75R16', usd: 65, cm: 4, mc: 0, cant_minima: 'PAR' })
+  await api('POST', '/cauchos/items', { marca: 'Haida', modelo: 'AT/LT', lonas: 6, medida: '245/75R16', usd: 67, cm: 4, mc: 0, cant_minima: 'PAR' })
+  await api('POST', '/cauchos/items', { marca: 'Haida', modelo: 'AT/LT', lonas: 10, medida: '245/75R16', usd: 78, cm: 2, mc: 0, cant_minima: 'PAR' })
+  const histLonas = [{ message_type: 0, content: 'Precio 245/75/16 en divisas' }]
+  const rLon1 = await responder(histLonas, { conversationId: 12020, tienda: 'maracay', marca: 'CM Maracay' })
+  histLonas.push({ message_type: 1, content: rLon1 }, { message_type: 0, content: 'Marca Haida con factura' })
+  const rLon2 = await responder(histLonas, { conversationId: 12020, tienda: 'maracay', marca: 'CM Maracay' })
+  histLonas.push({ message_type: 1, content: rLon2 }, { message_type: 0, content: 'Dame 4 Haida AT de 10 lonas' })
+  const rLon3 = await responder(histLonas, { conversationId: 12020, tienda: 'maracay', marca: 'CM Maracay' })
+  const rVieneInc = await responder([
+    { message_type: 0, content: 'Tengo un Chevrolet Aveo' },
+    { message_type: 0, content: '185/65/14' },
+    { message_type: 1, content: '🛞 185/65/14\n\n-Vinmax = 35\n\n✅ INCLUYE:  Montura + Balanceo + válvulas + Calibración + 5 años de garantía.\n\nOferta válida por 12 horas' },
+    { message_type: 0, content: '¿Y la alineación también viene incluida?' },
+  ], { conversationId: 12021, tienda: 'maracay', marca: 'CM Maracay' })
+  const rFechaRec = await responder([
+    { message_type: 1, content: '🛞 185/65/14\n\n-Vinmax = 35$\n\nOferta válida por 12 horas' },
+    { message_type: 0, content: '¿Esos cauchos son buenos y de fecha reciente?' },
+  ], { conversationId: 12022, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rSedeCcs = await responder([
+    { message_type: 0, content: '¿Y tienen sede en Caracas para comprar los cauchos allá?' },
+  ], { conversationId: 12023, tienda: 'maracay', marca: 'Master Cauchos' })
+  ok('tanda 43 (solo cauchos CM Maracay + Master Cauchos): variante exacta por lonas ("Haida AT de 10 lonas"), "viene incluida" en alineación, "de fecha reciente" y sede Caracas con cauchos', () => {
+    assert.match(rLon3, /10 Lonas/i)
+    assert.match(rLon3, /solo quedan 2 unidades disponibles/i)
+    assert.match(rVieneInc, /no incluye la alineación[\s\S]*¿Desea que le cotice también la alineación/i)
+    assert.match(rFechaRec, /Triple A[\s\S]*gran rotación de mercancía/i)
+    assert.match(rSedeCcs, /584243188302/)
+    assert.doesNotMatch(rSedeCcs, /medida exacta de cauchos/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

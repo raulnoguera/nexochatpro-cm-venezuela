@@ -1102,6 +1102,22 @@ async function conversar(payload, ctx, acum) {
       ? `${prefSedes}${baseEnv}\n\nSi busca disponibilidad en Caracas, puede escribir directamente a nuestra sede allá: https://wa.me/584243188302`
       : `${prefSedes}${baseEnv}`
   }
+  // Consulta desde Maracay sobre sede en Caracas o ciudades donde tenemos sedes (0 tokens)
+  if (
+    ctx?.tienda === 'maracay' && ultimoCliente &&
+    !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '') &&
+    !/\b(garant[ií]a|reclam\w*)\b/i.test(ultimoCliente.content || '')
+  ) {
+    const txtSede = String(ultimoCliente.content || '')
+    const pideSedeCcs = /\bcaracas\b/i.test(txtSede) && /\b(tienen|hay|cuentan|existe|queda|ubicad\w*|direcci[oó]n|sedes?|tiendas?|sucursal\w*|contacto|n[uú]mero|tel[eé]fono|whatsapp|comprar|ir)\b/i.test(txtSede)
+    const pideCiudadesSedes = !pideSedeCcs && /\b(d[oó]nde\s+tienen\s+(?:sedes?|tiendas?|sucursales?)|en\s+qu[eé]\s+(?:ciudades?|estados?)\s+(?:est[aá]n|tienen\s+(?:sedes?|tiendas?|sucursales?))|cu[aá]ntas\s+sedes\s+tienen)\b/i.test(txtSede)
+    if (pideSedeCcs) {
+      return 'Sí, contamos con sede en Caracas 🙌\n\nPara consultar disponibilidad, precios y dirección en Caracas, puede escribir directamente a nuestra sede allá por WhatsApp: https://wa.me/584243188302'
+    }
+    if (pideCiudadesSedes) {
+      return 'Contamos con sedes en Maracay y Caracas 🙌\n\nSi desea consultar disponibilidad en nuestra sede de Caracas, puede escribir directamente al https://wa.me/584243188302'
+    }
+  }
   // Consulta sobre métodos de pago digitales no recibidos directamente (Zinli, PayPal, Wally, PipolPay, Reserve, AirTM, Payoneer) -> aclarar métodos de pago aceptados en tienda (0 tokens, Maracay y Caracas)
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const txtPagNo = String(ultimoCliente.content || '')
@@ -1162,8 +1178,9 @@ async function conversar(payload, ctx, acum) {
       return `${prefBici}${cuerpoBici}`
     }
   }
-  // Cashea por niveles (ej. "Nivel 6 que promocion tienen", "Nivel 6 cuanto paga de inicial") (0 tokens)
-  if (ctx?.tienda === 'maracay' && ultimoCliente && /\bnivel\s*[1-9]\b/i.test(norm(ultimoCliente.content || '')) && /\b(cashea|inicial|cuotas?|promoci[oó]n\w*|paga|porcentaje)\b/i.test(norm(ultimoCliente.content || ''))) {
+  // Cashea por niveles (ej. "Nivel 6 que promocion tienen", "Nivel 6 cuanto paga de inicial", o seguimiento "es Nivel 4" tras hablar de Cashea) (0 tokens)
+  const veniaDeCasheaNiv = turnoBotPrevio.some(m => /\bcashea\b/i.test(m.content || ''))
+  if (ctx?.tienda === 'maracay' && ultimoCliente && /\bnivel\s*[1-9]\b/i.test(norm(ultimoCliente.content || '')) && (/\b(cashea|inicial|cuotas?|promoci[oó]n\w*|paga|porcentaje)\b/i.test(norm(ultimoCliente.content || '')) || veniaDeCasheaNiv)) {
     const esMaster = /master/i.test(ctx?.marca || '')
     if (esMaster) {
       const yaCotizoAlgo = mensajes.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢|🚲)/u.test(m.content || ''))
@@ -1428,7 +1445,7 @@ async function conversar(payload, ctx, acum) {
   if (
     ultimoCliente &&
     msgCauActivo &&
-    /\b(incluye\w*|trae\w*|viene\w*\s+con|con\s+instalaci[oó]n)\b/i.test(ultimoCliente.content || '') &&
+    /\b(incluy\w*|incluid[oa]s?|trae\w*|viene\w*\s+con|con\s+instalaci[oó]n)\b/i.test(ultimoCliente.content || '') &&
     /\b(montur\w*|balance\w*|v[aá]lvul\w*|instalaci[oó]n|calibraci[oó]n|alineaci[oó]n)\b/i.test(ultimoCliente.content || '') &&
     !/\b(cu[aá]nto\s+(?:cuesta|vale|sale|cobran)|precio\s+de\s+(?:la\s+)?alineaci[oó]n)\b/i.test(ultimoCliente.content || '') &&
     !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')
@@ -1522,7 +1539,7 @@ async function conversar(payload, ctx, acum) {
       !mencionaOtrosCat &&
       !(yaTieneMedidaActiva && /\b(divisas?|dolares?|zelle|binance|bolivares?|bs|iva|factur\w*|fiscal)\b/.test(nCau)) &&
       !(esPregPolMonOFactCau && /\b(divisas?|dolares?|zelle|binance|bolivares?|bs|iva|factur\w*|fiscal)\b/.test(nCau)) &&
-      !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|montar\w*|montaj\w*|rotaci\w*|rotar\w*|revisi\w*|descuent\w*|rebaj\w*|negoci\w*|apart\w*|reserv\w*|citas?|agend\w*|horari\w*|direcci\w*|ubicaci\w*|cashea|bornes?|buji\w*|tuerc\w*|esparrag\w*|valvul\w*|garanti\w*|reclam\w*|compre|dano|falla|oferta|vigencia|mantener|manana)\b/.test(nCau) &&
+      !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|alinea\w*|balance\w*|montur\w*|montar\w*|montaj\w*|rotaci\w*|rotar\w*|revisi\w*|descuent\w*|rebaj\w*|negoci\w*|apart\w*|reserv\w*|citas?|agend\w*|horari\w*|direcci\w*|ubicaci\w*|caracas|sedes?|sucursal\w*|cashea|bornes?|buji\w*|tuerc\w*|esparrag\w*|valvul\w*|garanti\w*|reclam\w*|compre|dano|falla|oferta|vigencia|mantener|manana)\b/.test(nCau) &&
       (!yaTieneMedidaActiva || !/\b([1-9]\d?\s*(?:cauchos?|unidades?|llantas?)|solo\s+un\w*|un[oa]\s+sol[oa]|(?:un|el|ese|este)\s+par|dos\s+cauchos|cuatro\s+cauchos)\b/.test(nCau)) &&
       (noSabeMedida || /\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(nCau) || ((/^\s*(?:es\s+|de\s+|para\s+)?(?:rings?|rin)\s*\d{2}\b/i.test(tCau) || /^\s*(?:1[2-9]|2[0-2])\s*$/.test(tCau)) && yaPidioMedida))
     if (pideCauSinMedida) {

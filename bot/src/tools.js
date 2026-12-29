@@ -1353,10 +1353,11 @@ export async function ejecutar(nombre, input, ctx) {
       const k = norm(nomBase(x))
       gruposNom.set(k, [...(gruposNom.get(k) || []), x])
     }
+    const pidioLonasMarca = /\b\d{1,2}\s*(?:lonas?|pr)\b/i.test(String(input.marca || ''))
     const nomSinGar = x => {
       const base = nomBase(x)
       const col = gruposNom.get(norm(base)) || []
-      if (col.length <= 1) return base
+      if (col.length <= 1) return (pidioLonasMarca && x.lonas) ? `${base} ${fmtLonas(x.lonas)}` : base
       const difLonas = new Set(col.map(y => String(y.lonas || ''))).size > 1
       if (difLonas && x.lonas) return `${base} ${fmtLonas(x.lonas)}`
       const mr = modRealPorIdx.get(x)

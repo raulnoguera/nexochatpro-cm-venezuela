@@ -591,7 +591,7 @@ export function analizarConsultaAtributosCaucho(texto, { enHiloCauchos = false, 
 
   const pideFechaFab = !esReclamo && enContextoCau && (
     /\b(fecha\s+de\s+(?:fabricaci[oó]n|elaboraci[oó]n|producci[oó]n|vencimiento)|a[nñ]o\s+de\s+(?:fabricaci[oó]n|elaboraci[oó]n|producci[oó]n)|fabricad[oa]s?\s+en\s+qu[eé]\s+a[nñ]o|cu[aá]ndo\s+fueron\s+fabricad[oa]s?|fabricaci[oó]n\s+reciente|(?:de\s+)?qu[eé]\s+(?:fecha|a[nñ]o)\s+(?:son|vienen|traen|tienen)\s+(?:los\s+|esos\s+|estos\s+|sus\s+)?(?:cauchos?|llantas?|neum[aá]ticos?)|\bdot\b[\s\S]{0,30}\b(?:fecha|a[nñ]o|fabricaci[oó]n|semana|cauch\w*))\b/i.test(raw) ||
-    (enHiloCauchos && /\b((?:de\s+)?qu[eé]\s+(?:fecha|a[nñ]o(?:\s+de\s+fabricaci[oó]n)?)\s+(?:son|vienen|traen|tienen)|son\s+(?:de\s+)?fechas?\s+recientes?|no\s+son\s+(?:viejos|vencidos))\b/i.test(raw))
+    (enHiloCauchos && /\b((?:de\s+)?qu[eé]\s+(?:fecha|a[nñ]o(?:\s+de\s+fabricaci[oó]n)?)\s+(?:son|vienen|traen|tienen)|(?:son\s+|de\s+|tienen\s+|traen\s+)?fechas?\s+recientes?|no\s+son\s+(?:viejos|vencidos))\b/i.test(raw))
   )
 
   const pideCalidad = !esReclamo && enContextoCau &&
@@ -664,14 +664,27 @@ function detectarMarcaCauchoEnLista(texto, marcasDisponibles = []) {
     if (toks.length && toks.every(tk => palabras.includes(tk))) return c
   }
 
-  // 2) Coincidencia por marca base (primera palabra, ej. "Sportrak", "Haida", "Zextour")
+  const lonasPedidas = new Set([...String(texto || '').matchAll(/\b(\d{1,2})\s*(?:lonas?|pr)\b/gi)].map(x => x[1]))
+  // 2) Coincidencia por marca base (primera palabra, ej. "Sportrak", "Haida", "Zextour"), afinando subvariante/lonas si el cliente la indicó
   const bases = [...new Set(limpios.map(c => c.split(/\s+/)[0]).filter(b => b.length >= 3))]
     .sort((a, b) => b.length - a.length)
   for (const b of bases) {
     const nb = norm(b)
     if (palabras.includes(nb)) {
       const delMismoBase = limpios.filter(c => norm(c.split(/\s+/)[0]) === nb)
-      return delMismoBase.length === 1 ? delMismoBase[0] : b
+      if (delMismoBase.length === 1) return delMismoBase[0]
+      const palsSub = new Set(palabras.filter(tk => !/^\d+$/.test(tk) || lonasPedidas.has(tk)))
+      const punt = delMismoBase.map(op => {
+        const lonaOp = op.match(/\b(\d{1,2})\s*(?:lonas?|pr)\b/i)?.[1] || null
+        if (lonasPedidas.size > 0 && lonaOp && !lonasPedidas.has(lonaOp)) return { op, hits: 0, all: false, len: 99 }
+        const tks = norm(op).slice(nb.length).trim().split(/[^a-z0-9]+/).filter(tk => tk && tk !== 'lonas' && tk !== 'pr')
+        const hits = tks.filter(tk => palsSub.has(tk)).length
+        return { op, hits, all: tks.length > 0 && hits === tks.length, len: tks.length }
+      }).filter(x => x.hits > 0).sort((a, b) => Number(b.all) - Number(a.all) || b.hits - a.hits || a.len - b.len)
+      if (punt.length === 1 || (punt.length > 1 && ((punt[0].all && !punt[1].all) || punt[0].hits > punt[1].hits || (punt[0].hits === punt[1].hits && punt[0].len < punt[1].len)))) {
+        return punt[0].op
+      }
+      return b
     }
   }
 
@@ -880,7 +893,7 @@ export function construirEstadoCauchos(mensajes = []) {
       for (const mc of medsCli) estado.medidasValidas.add(normMed(mc))
 
       const mencionaCaucho = /\b(cauch\w*|llant\w*|neumatic\w*)\b/i.test(c) || medsCli.length > 0
-      const preguntaSiCauchoIncluye = estado.activo && /\b(incluye\w*|trae\w*|viene\w*\s+con|con\s+instalaci[oó]n)\b/i.test(c) && /\b(montur\w*|balance\w*|v[aá]lvul\w*|instalaci[oó]n|calibraci[oó]n|alineaci[oó]n)\b/i.test(c)
+      const preguntaSiCauchoIncluye = estado.activo && /\b(incluy\w*|incluid[oa]s?|trae\w*|viene\w*\s+con|con\s+instalaci[oó]n)\b/i.test(c) && /\b(montur\w*|balance\w*|v[aá]lvul\w*|instalaci[oó]n|calibraci[oó]n|alineaci[oó]n)\b/i.test(c)
       if (!mencionaCaucho && !preguntaSiCauchoIncluye && OTRO_RUBRO_SIN_CAUCHO_CLI.test(norm(c))) {
         estado.activo = false
         continue
@@ -945,6 +958,8 @@ export function construirEstadoCauchos(mensajes = []) {
             const lonasPedidas = new Set([...c.matchAll(/\b(\d{1,2})\s*(?:lonas?|pr)\b/gi)].map(x => x[1]))
             const palsCli = new Set(norm(c).split(/[^a-z0-9]+/).filter(tk => tk && (!/^\d+$/.test(tk) || lonasPedidas.has(tk))))
             const punt = subOps.map(op => {
+              const lonaOp = op.match(/\b(\d{1,2})\s*(?:lonas?|pr)\b/i)?.[1] || null
+              if (lonasPedidas.size > 0 && lonaOp && !lonasPedidas.has(lonaOp)) return { op, hits: 0, all: false, len: 99 }
               const tks = norm(op).slice(baseAct.length).trim().split(/[^a-z0-9]+/).filter(tk => tk && tk !== 'lonas' && tk !== 'pr')
               const hits = tks.filter(tk => palsCli.has(tk)).length
               return { op, hits, all: tks.length > 0 && hits === tks.length, len: tks.length }
@@ -1694,7 +1709,7 @@ export function construirEstadoTaller(mensajes = []) {
         continue
       }
 
-      const esPregServicioIncluido = /\b(cup[oó]n\w*|incluye\w*|trae\w*|viene\w*|gratis|horari\w*|citas?|agend\w*|factura|iva|cashea|cachea|kashea)\b/i.test(c)
+      const esPregServicioIncluido = /\b(cup[oó]n\w*|incluy\w*|incluid[oa]s?|trae\w*|viene\w*|gratis|horari\w*|citas?|agend\w*|factura|iva|cashea|cachea|kashea)\b/i.test(c)
       if (esPregServicioIncluido) continue
 
       const botOfrecioAli = /cotizar tambi[eé]n la alineaci[oó]n|cotice tambi[eé]n la alineaci[oó]n/i.test(prevBotTexto)
