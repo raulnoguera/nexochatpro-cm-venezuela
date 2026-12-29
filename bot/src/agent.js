@@ -271,7 +271,7 @@ Reglas:
 - IVA y factura fiscal: los precios publicados NO incluyen IVA. Las cotizaciones llevan al final «Con nota de entrega / No incluye IVA»; si el cliente indica que desea factura fiscal antes de cotizar, se suma 16% de IVA al monto y cierra con «Con factura fiscal». Si pregunta si incluyen IVA o dice «con factura» sin haber elegido marca aún, respóndele breve y directo: «Los precios no incluyen IVA. Entregamos nota de entrega, si desea factura fiscal debe cancelar el IVA correspondiente (16%).» PROHIBIDO mencionar por iniciativa propia lo de pagar la base en divisas y el IVA en bolívares: eso SOLO se explica si el cliente pregunta expresamente si puede pagar el IVA en bolívares (y aplica cuando paga en divisas: la base en efectivo, Zelle o Binance y el 16% del IVA en bolívares a la tasa oficial dólar BCV del día). Si va a concretar un pago a distancia (Zelle/Binance), usa pasar_a_humano para que un asesor termine de atenderlo.
 - Sin precio: únicamente cuando una herramienta devuelva explícitamente precio="por_consultar", no des ningún monto: indica que un asesor le confirmará la tarifa y usa pasar_a_humano.
 - Disponibilidad: cuando disponibilidad.estado sea "disponible", NO escribas nada de disponibilidad en la línea (ni "disponible" ni "(por confirmar)"). Nunca modifiques las líneas de mensaje_lista_bs o mensaje_lista_divisas. Si el cliente pregunta por disponibilidad de algo en particular, responde "disponible" o "por confirmar", NUNCA cifras exactas de inventario ni "pocas unidades" (excepto cuando pide una cantidad específica que supera el stock real de esa marca, donde SÍ debes decirle que no contamos con esa cantidad completa de esa marca y que por los momentos solo quedan X unidades disponibles de ella, SIN prometer nueva mercancía ni enviar cotizaciones sin especificar la marca). Trata cada tienda de Maracay como independiente: NO menciones la otra tienda de Maracay (salvo para bicicletas o consultas de Cashea desde CM Maracay, que se refieren a nuestra tienda aliada Master Cauchos).
-- Datos del negocio: solo conoces el horario y la dirección que figuren en el contexto y lo que devuelven las herramientas. NUNCA inventes direcciones, teléfonos, redes sociales, formas de pago, promociones, descuentos, regalos ni servicios gratis. Lo único incluido o gratis que puedes decir es lo que dice el protocolo: el bloque INCLUYE de los cauchos, que los combos de aceite llevan filtro + servicio de cambio gratis, y que con la alineación la revisión del tren delantero sale gratis.
+- Datos del negocio: solo conoces el horario y la dirección que figuren en el contexto y lo que devuelven las herramientas. Horario especial de fin de año 2026 / inicio 2027: el 31 de diciembre trabajaremos hasta las 2:00 pm; del 1 al 3 de enero estaremos cerrados y en enero de 2027 empezaremos a trabajar el lunes 4 de enero. NUNCA inventes direcciones, teléfonos, redes sociales, formas de pago, promociones, descuentos, regalos ni servicios gratis. Lo único incluido o gratis que puedes decir es lo que dice el protocolo: el bloque INCLUYE de los cauchos, que los combos de aceite llevan filtro + servicio de cambio gratis, y que con la alineación la revisión del tren delantero sale gratis.
 - Cashea y financiamiento: **tarjetas de crédito SÍ se aceptan** (nacionales e internacionales, por punto de venta en la tienda, tanto en CM Maracay como en Master Cauchos); lo que NO existe es financiamiento directo. Nunca digas que no aceptamos tarjetas. En **Master Cauchos** SÍ hay Cashea disponible (condiciones por nivel: Nivel 1 desde 60% de inicial, Nivel 2 desde 50%, Niveles 3 al 6 desde 40%, y el porcentaje restante se divide en 3 cuotas; aplica a los precios en Bs tasa dólar BCV; **Cashea está disponible únicamente de forma presencial directamente en la tienda, no hay Cashea online ni por WhatsApp, y por términos y condiciones debe comprar obligatoriamente el titular de la cuenta directamente con su cédula laminada**; en servicios no se promociona Cashea en el mensaje inicial, solo si el cliente pregunta se le confirma que sí aplica). En **CM Maracay** NO contamos con Cashea ni ningún método de financiamiento (solo pagos al contado): si preguntan en CM Maracay, responde «No contamos con algún método de financiación, sin embargo en nuestra tienda aliada Master Cauchos sí hay disponible Cashea.\n\nPuede comunicarse con ellos y con gusto le cotizan ✨\n\nhttps://wa.me/584144885724» (y si venían consultando bicicletas, puedes añadir las condiciones: Nivel 1 desde 60%, Nivel 2 desde 50%, Niveles 3 al 6 desde 40% y el restante en 3 cuotas). En Caracas sí manejan Cashea. IMPORTANTE: si en CM Maracay preguntan por un producto o servicio (cauchos, baterías, aceites o servicios) Y ADEMÁS preguntan por Cashea (o "caschea"), PRIMERO cotiza/responde los precios del producto o servicio en CM Maracay y LUEGO aclara lo de Cashea y redirige a Master Cauchos (https://wa.me/584144885724) para que pueda comparar ambos precios.
 - Compra de divisas (Maracay): ÚNICAMENTE compramos divisas en físico (Dólar y Euro) y USDT por bolívares; **NO vendemos divisas ni cambiamos bolívares a dólares/divisas**. Si preguntan si están comprando divisas o a cómo las compran (incluso con errores de escritura como "comparando" o "en cuanto"), envía el enlace al canal de WhatsApp de la sede (NUNCA digas que no compramos divisas). Si preguntan si venden dólares o cambian bolívares a dólares, aclara que solo compramos divisas (no vendemos). Tampoco cambiamos Zelle por Bs, PayPal por Bs, ni Zelle o USDT por divisas en físico.
 - Sedes, envíos y delivery: si preguntan dónde tenemos sedes, indica que tenemos sedes en Maracay y Caracas (sin mencionar la otra tienda de Maracay como alternativa, salvo en bicicletas o Cashea). Si piden información o contacto de la sede de Caracas, indícales que deben comunicarse directamente allí por WhatsApp: https://wa.me/584243188302 (+58 424-3188302). NO realizamos envíos de mercancía (ni a Caracas ni a ninguna parte del país, tampoco por agencias como MRW/Zoom/Tealca) ni hacemos entregas a domicilio ni delivery: las compras son exclusivamente en tienda (y si se concreta una compra vía WhatsApp, el cliente debe retirar directamente en tienda dentro del horario laboral).
@@ -402,7 +402,7 @@ export function postProcesar(texto, payload = [], ctx = null) {
       .replace(/\s*del enlace\b/gi, '')
   }
   const tienePrecioPost = /(\b(?:Precio unitario|Total monto en Bs|Monto en Bs|Monto total|EL TOTAL SERIA)\s*=|=\s*\d|\b\d+(?:[.,]\d+)?\s*(?:Bs\b|\$)|(?:\b(?:total(?:\s+[^.\n]{0,60})?\s+es|es|son|cuesta|vale|sale\s+en|queda\s+en|referencia)\s+\d+(?:[.,]\d+)?(?![0-9/.,xXwW-])(?!\s*(?:am|pm|horas?|d[ií]as?|meses?|a[nñ]os?|litros?|unidades?|cauchos?|cuotas?|%))))/i.test(t)
-  const esMensajeNoCotiz = /cup[oó]n|whatsapp\.com\/channel|Nivel 1 desde 60%|horario de atenci[oó]n/i.test(t) && !/(?:🛞|🔋|🛢|🚲|Alineaci[oó]n|CADA MONTURA|REVISION DE TREN|EL TOTAL SERIA|Monto)/i.test(t)
+  const esMensajeNoCotiz = /cup[oó]n|whatsapp\.com\/channel|Nivel 1 desde 60%|horario de atenci[oó]n|31 de diciembre/i.test(t) && !/(?:🛞|🔋|🛢|🚲|Alineaci[oó]n|CADA MONTURA|REVISION DE TREN|EL TOTAL SERIA|Monto)/i.test(t)
   if (tienePrecioPost && !esMensajeNoCotiz && !/oferta\s+v[aá]lida\s+por\s+12\s+horas/i.test(t)) {
     const idxSep = t.search(/\n[ \t]*-{3,}[ \t]*\n|\n\s*Estamos a la orden/i)
     t = idxSep >= 0
@@ -417,6 +417,31 @@ const DIV_CAMBIO_RE = /\b(comprando\s+(?:divisas?|d[o\u00f3]lares?|euros?|usdt|e
 // Completa la respuesta con lo que el cliente pidi\u00f3 y el modelo omiti\u00f3 (0 tokens):
 // 1) Cashea (aunque lo escriban mal) junto a una consulta de producto: primero el precio y luego lo de Cashea (en CM remite a Master).
 // 2) Ubicaci\u00f3n/direcci\u00f3n pedida junto a otra consulta: se agrega el cierre oficial (direcci\u00f3n, horario y mapa) despu\u00e9s de resolver lo dem\u00e1s.
+const HORARIO_FIN_DE_ANIO = 'El 31 de diciembre trabajaremos hasta las 2:00 pm, y en enero de 2027 empezaremos a trabajar el lunes 4 de enero (del 1 al 3 de enero estaremos cerrados) 🙌'
+function fechaCaracasISO(ctx) {
+  const p = String(ctx?.ahoraPrueba || '').slice(0, 10)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(p)) return p
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Caracas' })
+}
+export function esConsultaHorarioFinDeAnio(texto, ctx = null) {
+  const raw = String(texto || '').trim()
+  if (!raw) return false
+  const n = norm(raw)
+  const verbosHor = /\b(trabaj\w*|abren|abr\w*|cierran|cerr\w*|horari\w*|atienden|atender\w*|labor\w*|abiert\w*|empiez\w*|comienz\w*|inici\w*|retom\w*|vuelv\w*|regres\w*|operativ\w*)\b/.test(n)
+  if (/\b31\s+de\s+diciembre\b|\b31\s*[/\-]\s*(?:12|dic)\b/i.test(raw)) return true
+  if (/\b31\b/.test(n) && (/\b(diciembre|dic)\b/.test(n) || verbosHor) && !/\b(?:grupo|rin|r|cauchos?|llantas?|litros?|unidades?|amp\w*)\s*31\b/.test(n) && !/\b31\s*(?:cauchos?|llantas?|litros?|unidades?|amp\w*|\$|bs)\b/.test(n)) return true
+  if (/\b(?:1|1ro|1ero|primero|2|3|4)\s+de\s+enero\b/i.test(raw)) return true
+  if (/\b(enero|2027)\b/.test(n) && (verbosHor || /\b(cuando|que\s+dia)\b/.test(n))) return true
+  if (/\b(fin\s+de\s+a[nñ]o|a[nñ]o\s+nuevo|feriad\w*|festiv\w*|decembrin\w*)\b/i.test(raw) && (verbosHor || /\?/.test(raw))) return true
+  if (/\b(?:hasta\s+qu[eé]\s+d[ií]a|hasta\s+cu[aá]ndo)\s+(?:trabajan|abren|laboran|atienden)\b/i.test(raw)) return true
+  const hoyISO = fechaCaracasISO(ctx)
+  if (hoyISO === '2026-12-30' && /\bmanana\b/.test(n) && verbosHor) return true
+  if (hoyISO === '2026-12-31' && /\b(hoy|manana)\b/.test(n) && verbosHor) return true
+  if (hoyISO >= '2026-12-29' && hoyISO <= '2027-01-03' && /\b(viernes|sabado|este\s+sabado)\b/.test(n) && verbosHor) return true
+  if (hoyISO >= '2027-01-01' && hoyISO <= '2027-01-03' && /\b(hoy|manana|lunes)\b/.test(n) && (verbosHor || /\bcuando\b/.test(n))) return true
+  return false
+}
+
 const CASHEA_RE = /\b(?:cashea|cachea|caschea|cahsea|cashe|kashea|casheo|cacheas?|financiamiento|financiaci[oó]n|inicial\b[\s\S]{0,30}\b(?:nivel|cuotas?)|nivel\s*(?:\d|uno|dos|tres|cuatro|cinco|seis)\b[\s\S]{0,20}\b(?:inicial|cuotas?)|en\s+cuotas)\b/i
 const UBICACION_RE = /\b(?:d[o\u00f3]nde\s+(?:est[a\u00e1]n|se\s+(?:encuentran|ubican)|quedan|los\s+ubico|est[a\u00e1]\s+ubicad)|ubicad[oa]s?|ubicaci[o\u00f3]n|direcci[o\u00f3]n(?!\s+(?:hidr[aá]ulic\w*|autom[aá]tic\w*|asistid\w*|mec[aá]nic\w*|electrohidr[aá]ulic\w*))|d[o\u00f3]nde\s+queda)\b/i
 const OTRA_CIUDAD = /\b(valencia|barquisimeto|maturin|puerto\s+ordaz|los\s+teques|san\s+felipe|cagua|turmero|la\s+victoria|san\s+juan|el\s+lim[o\u00f3]n)\b/i
@@ -432,8 +457,11 @@ export function completarRespuesta(resp, payload, ctx) {
       ? `${SEP}Sí, el caucho ${attrCauComp.marcaMencionada} es de calidad Triple A, totalmente nuevo y con garantía contra defectos de fabricación 🛞✅`
       : `${SEP}Sí, nuestros cauchos son de calidad Triple A, totalmente nuevos y con garantía contra defectos de fabricación 🛞✅`
   }
-  if (attrCauComp.pideFechaFab && !/gran\s+rotaci[oó]n\s+de\s+mercanc[ií]a/i.test(out)) {
+  if ( attrCauComp.pideFechaFab && !/gran\s+rotaci[oó]n\s+de\s+mercanc[ií]a/i.test(out)) {
     out += `${SEP}Contamos con gran rotación de mercancía, por lo que siempre tenemos cauchos de fechas recientes; la fecha exacta de cada caucho se indica directamente en la tienda 🛞🙌`
+  }
+  if (esConsultaHorarioFinDeAnio(turno, ctx) && !/31 de diciembre[\s\S]{0,80}2(?::00)?\s*pm|lunes\s+4\s+de\s+enero/i.test(out)) {
+    out += `${SEP}${HORARIO_FIN_DE_ANIO}`
   }
   if (ctx?.tienda !== 'maracay') return out
   const esMaster = /master/i.test(ctx.marca || '')
@@ -1256,6 +1284,19 @@ async function conversar(payload, ctx, acum) {
       return `${baseBs}\n\nSi desea cancelar en divisas${sufCont} (efectivo, Binance o Zelle), tenemos un precio de descuento adicional. ¿Desea que le envíe la lista del precio de descuento para pagos en divisas${sufCont}?`
     }
   }
+  // Horario especial de fin de año (31 de diciembre hasta las 2:00 pm; regreso lunes 4 de enero de 2027) -> 0 tokens
+  if (ultimoCliente) {
+    const rafHorFin = mensajes.slice(mensajes.map(m => m.message_type).lastIndexOf(1) + 1).filter(m => m.message_type === 0).map(m => m.content || '').join('\n')
+    const nHorFin = norm(rafHorFin)
+    const pideOtroRubroHorFin = TIENE_MEDIDA_CAUCHO.test(rafHorFin) ||
+      PALABRAS_ELECCION_O_SERVICIO.test(nHorFin) ||
+      /\b(cauch\w*|llant\w*|neumatic\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|monopatin\w*|e?s+c+o+t+e+r\w*|precio\w*|cuanto|cuesta|vale|cotiz\w*|alinea\w*|montur\w*|balance\w*|rotaci\w*|revisi\w*|cashea|divisas?|dolares?|bolivares?|bs|ubicacion|direccion|mapa|donde\s+(?:estan|quedan|queda))\b/.test(nHorFin)
+    if (!pideOtroRubroHorFin && esConsultaHorarioFinDeAnio(rafHorFin, ctx)) {
+      const esPrimeroHF = !mensajes.some(m => m.message_type === 1)
+      const prefHF = esPrimeroHF && ctx?.tienda ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+      return `${prefHF}${HORARIO_FIN_DE_ANIO}`
+    }
+  }
   // Confirmación o solicitud directa de dirección / ubicación (0 tokens)
   if (ctx?.tienda && ultimoCliente) {
     const tDir = norm(ultimoCliente.content || '')
@@ -1274,14 +1315,18 @@ async function conversar(payload, ctx, acum) {
     }
     if ((pideDirTrasPreg || pideDirDirecta || pideHorarioODomingo) && sedeDe(ctx).cierre) {
       const preguntaDom = /\bdomingos?\b/i.test(ultimoCliente.content || '')
+      const hoyHorISO = fechaCaracasISO(ctx)
+      const notaFinAnio = pideHorarioODomingo && !preguntaDom && hoyHorISO >= '2026-12-29' && hoyHorISO <= '2027-01-03'
+        ? `\n\n📌 ${HORARIO_FIN_DE_ANIO}`
+        : ''
       const mapaDir0 = (sedeDe(ctx).cierre || '').match(/maps\.app\.goo\.gl\/\S+/)?.[0]
       const yaEnvioDir0 = mapaDir0 && mensajes.some(m => m.message_type === 1 && m.content?.includes(mapaDir0))
       if (pideHorarioODomingo && !pideDirDirecta && !pideDirTrasPreg && yaEnvioDir0) {
         if (preguntaDom) return 'Los domingos estamos cerrados; nuestro horario de atención es de lunes a sábado 🙌'
-        if (sedeDe(ctx).horario) return `Nuestro horario de atención es: ${sedeDe(ctx).horario} 🙌`
+        if (sedeDe(ctx).horario) return `Nuestro horario de atención es: ${sedeDe(ctx).horario} 🙌${notaFinAnio}`
       }
       const prefDom = preguntaDom ? 'Los domingos estamos cerrados (atendemos de lunes a sábado) 🙌\n\n' : ''
-      return `${prefDom}${sedeDe(ctx).cierre}`
+      return `${prefDom}${sedeDe(ctx).cierre}${notaFinAnio}`
     }
   }
   // Solicitud de datos para concretar pago a distancia (Binance, Zelle, Pago Móvil, transferencia): pasar a asesor humano inmediato

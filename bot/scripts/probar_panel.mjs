@@ -2965,5 +2965,21 @@ try {
     assert.equal(atiendeHumano(histAsesor), true)
   })
 
+  // Horario especial de fin de año 2026 / inicio 2027 (31 de diciembre hasta las 2:00 pm; regreso lunes 4 de enero de 2027) tanto directo en 0 tokens como combinado con consulta de medida (caso real #12238)
+  const rFinAnioDir = await responder([{ message_type: 0, content: 'Buenas tardes, ¿trabajan el 31 de diciembre?' }], { conversationId: 12071, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29' })
+  const rEneroDir = await responder([{ message_type: 0, content: '¿Cuándo empiezan a trabajar en enero?' }], { conversationId: 12072, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29' })
+  const rCombo31 = await responder([
+    { message_type: 0, content: 'Tienes 235/75/15' },
+    { message_type: 0, content: 'Trabajan el 31 de diciembre' },
+  ], { conversationId: 12073, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29' })
+  ok('producción CM Maracay: horario especial 31 de diciembre (hasta 2:00 pm) y regreso 4 de enero 2027 directo y combinado con medida en 0 tokens', () => {
+    assert.match(rFinAnioDir, /31 de diciembre[\s\S]*2:00 pm[\s\S]*4 de enero/i)
+    assert.doesNotMatch(rFinAnioDir, /Oferta v[aá]lida por 12 horas/i)
+    assert.match(rEneroDir, /31 de diciembre[\s\S]*2:00 pm[\s\S]*4 de enero/i)
+    assert.match(rCombo31, /🛞\s*235\/75\/15/)
+    assert.match(rCombo31, /31 de diciembre[\s\S]*2:00 pm[\s\S]*4 de enero/i)
+    assert.equal(extraerCantidadCauchosTurno('Marca Sportrak, ¿trabajan el 4 de enero?', false), null)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

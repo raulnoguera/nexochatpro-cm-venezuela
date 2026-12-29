@@ -624,6 +624,9 @@ export function extraerCantidadCauchosTurno(texto, tieneMedidaEnMsg = false) {
     .replace(/\b(?:nivel|sport|primacy|maximus|pilot|contact|eagle)\s*\d+\b/gi, ' ')
     .replace(/\b\d+[.,]\d+\b/g, ' ')
     .replace(/\b(19[6-9]\d|20[0-2]\d)\b/g, ' ')
+    .replace(/\b\d{1,2}\s*(?::\d{2})?\s*(?:am|pm)\b/gi, ' ')
+    .replace(/\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|ene|dic)\b/gi, ' ')
+    .replace(/\b(?:abren|trabajan|laboran|atienden|empiezan|retoman)\s+(?:el\s+)?\d{1,2}\b/gi, ' ')
     .replace(/(?:=|\$)\s*\d+(?:[.,]\d+)?/g, ' ')
 
   const mExpl = limpio.match(/\b([1-9]|1\d|20)\s*(?:sol[oa]s?\s+)?(?:cauchos?|unidades?|llantas?|neum[aá]ticos?)\b/i)
