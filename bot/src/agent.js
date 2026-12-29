@@ -405,7 +405,7 @@ export function postProcesar(texto, payload = [], ctx = null) {
   return t
 }
 
-const DIV_CAMBIO_RE = /\b(comprando\s+(?:divisas?|d[o\u00f3]lares?|euros?|efectivo|verdes)|compran\s+(?:divisas?|d[o\u00f3]lares?|euros?|efectivo|verdes|[$])|cambian\s+(?:divisas?|d[o\u00f3]lares?|euros?|efectivo|verdes|[$])|compra\s+de\s+divisas?|(?:a|en)\s+c[o\u00f3]mo\s+(?:est[a\u00e1][ns]?\s+)?(?:comprando|compando|comparando|cambiando|el\s+\$)|(?:a|en)\s+cu[a\u00e1]nto\s+(?:est[a\u00e1][ns]?\s+)?(?:comprando|compando|comparando|cambiando)|(?:est[a\u00e1][ns]?|siguen|sigue|andan)\s+(?:comprando|compando|comparando|cambiando)|cambio\s+de\s+divisas?|cambiar\s+(?:\d+\s*(?:d[o\u00f3]lares?|euros?|usdt|verdes|\$)|divisas?|d[o\u00f3]lares?|euros?|usdt|efectivo|verdes)|disponen\s+para\s+cambiar|vendo\s+(?:\d+|divisas?|d[o\u00f3]lares?|usdt))/i
+const DIV_CAMBIO_RE = /\b(comprando\s+(?:divisas?|d[o\u00f3]lares?|euros?|usdt|efectivo|verdes)|compran\s+(?:divisas?|d[o\u00f3]lares?|euros?|usdt|efectivo|verdes|[$])|cambian\s+(?:divisas?|d[o\u00f3]lares?|euros?|usdt|efectivo|verdes|[$])|compra\s+de\s+divisas?|(?:a|en)\s+c[o\u00f3]mo\s+(?:est[a\u00e1][ns]?\s+)?(?:comprando|compando|comparando|cambiando|el\s+\$)|(?:a|en)\s+cu[a\u00e1]nto\s+(?:est[a\u00e1][ns]?\s+)?(?:comprando|compando|comparando|cambiando)|(?:est[a\u00e1][ns]?|siguen|sigue|andan)\s+(?:comprando|compando|comparando|cambiando)|cambio\s+de\s+divisas?|cambiar\s+(?:\d+\s*(?:d[o\u00f3]lares?|euros?|usdt|verdes|\$)|divisas?|d[o\u00f3]lares?|euros?|usdt|efectivo|verdes)|disponen\s+para\s+cambiar|vendo\s+(?:\d+|divisas?|d[o\u00f3]lares?|usdt))/i
 
 // Completa la respuesta con lo que el cliente pidi\u00f3 y el modelo omiti\u00f3 (0 tokens):
 // 1) Cashea (aunque lo escriban mal) junto a una consulta de producto: primero el precio y luego lo de Cashea (en CM remite a Master).
@@ -521,7 +521,8 @@ export function quiereListaDivisas(textoCliente, mensajes = []) {
   const ofrecioDivisas = turnoBot.some(m => /pagos\s+(?:en\s+)?divisas(?:\s+al\s+contado)?\?/i.test(m.content || ''))
   if (/\b(ambas\s+listas|las\s+dos\s+listas)\b/.test(n) && ofrecioDivisas) return true
   if (/\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(n) && !/\bno\b/.test(n) && !/\b(bolivares?|bs)\b/.test(n) && !/\b(\d+\s+(?:cauchos?|unidades?|litros?)|(?:un|el|ese|este)\s+par|(?:un|el|ese|este)\s+juego|juego\s+completo)\b/.test(n)) {
-    if (!/\blista\b/.test(n) && /\b(cuanto\s+(?:sale|salen|queda|quedan|cuesta|cuestan|vale|valen)|dos|tres|cuatro)\b/.test(n)) return false
+    if (/\bmod(?:elo)?\s*[a-z0-9]+\b/.test(n)) return false
+    if (!/\blista\b/.test(n) && (/\b(dos|tres|cuatro|cinco|seis|siete|ocho)\b/.test(n) || (!ofrecioDivisas && /\bcuanto\s+(?:sale|salen|queda|quedan|cuesta|cuestan|vale|valen)\b/.test(n)))) return false
     return ofrecioDivisas || turnoBot.some(m => /(?:🛞|🔋|🛢|🚲)/u.test(m.content || '')) || ((/\blista\b/.test(n) || pideRepetirDiv) && previos.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢|🚲)/u.test(m.content || '')))
   }
   if (/\d/.test(txt) || /\b(no|bolivares?|bs|pago movil|punto)\b/.test(n) || !ofrecioDivisas) return false
@@ -945,14 +946,23 @@ async function conversar(payload, ctx, acum) {
     const esMaster = /master/i.test(ctx.marca || '')
     const txtM = String(ultimoCliente.content || '').trim()
     const esPregPoliticaCupon = /\b(incluye\w*|cubre\w*|aplica\w*|condicion\w*|validez|vence|dura|mano\s+de\s+obra|alineaci[oó]n)\b/i.test(txtM)
-    if (!esPregPoliticaCupon && /^\s*¿?\s*(?:(?:hola|buenas|y|tambi[eé]n|por\s*favor|porfa|amigo)[,\s]+)*(?:(?:quiero|dame|p[aá]same|env[ií]ame|m[aá]ndame|me\s+(?:das|pasas|env[ií]as|mandas|regalas)|tienen|tienes)\s+)?(?:(?:el|mi|un)\s+)?cup[oó]n(?:\s+de)?\s+servicios?\s*(?:por\s*favor|porfa|gracias)?[.!?🙌✨\s]*$/i.test(txtM)) {
+    const sinOtroRubroCupon = !TIENE_MEDIDA_CAUCHO.test(txtM) && !/\b(cauch\w*|llant\w*|bateri\w*|biciclet\w*|monopat[ií]n\w*|\d{1,2}\s*w\s*-?\s*\d{2}|[4-8]\s*litros)\b/i.test(txtM)
+    const pideCuponServicio = !esPregPoliticaCupon && sinOtroRubroCupon && (
+      /^\s*¿?\s*(?:(?:hola|buenas|y|tambi[eé]n|por\s*favor|porfa|amigo)[,\s]+)*(?:(?:quiero|dame|p[aá]same|env[ií]ame|m[aá]ndame|me\s+(?:das|pasas|env[ií]as|mandas|regalas)|tienen|tienes)\s+)?(?:(?:el|mi|un)\s+)?cup[oó]n(?:\s+de)?\s+servicios?\s*(?:por\s*favor|porfa|gracias)?[.!?🙌✨\s]*$/i.test(txtM) ||
+      (/\bcup[oó]n\w*\b/i.test(txtM) && /\b(servicios?(?:\s+de\s+taller)?|20%|montura|balanceo|rotaci[oó]n|taller)\b/i.test(txtM) && !/\baceit\w*\b/i.test(txtM))
+    )
+    if (pideCuponServicio) {
       ctx.adjunto = path.resolve('assets/cupones', esMaster ? 'master-cupon-servicio.jpg' : 'cm-cupon-servicio.jpg')
       const sp = '\n\u200B\n'
       return esMaster
         ? `🛞 EN MASTER CAUCHOS 🛞\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón:${sp}20% DE DESCUENTO EN SERVICIOS 🔥🔥🔥${sp}🛑 Válido por 60 días 🛑${sp}¡Síguenos en Instagram!\n@MASTERCAUCHOS\n👉 https://goo.su/aU2Yj`
         : `🛞 C⚡M MARACAY 🏁${sp}Queremos cuidar de tu vehículo. Por eso, te damos un cupón para:${sp}20% DE DESCUENTO EN SERVICIOS ✨${sp}🛑 Válido por 60 días 🛑${sp}¡Síguenos en Instagram!\n@CMMARACAY\n👉 https://goo.su/1KUAK3`
     }
-    if (!esPregPoliticaCupon && /^\s*¿?\s*(?:(?:hola|buenas|y|tambi[eé]n|por\s*favor|porfa|amigo)[,\s]+)*(?:(?:quiero|dame|p[aá]same|env[ií]ame|m[aá]ndame|me\s+(?:das|pasas|env[ií]as|mandas|regalas)|tienen|tienes)\s+)?(?:(?:el|mi|un)\s+)?cup[oó]n(?:\s+(?:de\s+)?(?:cambio\s+de\s+)?aceite)?\s*(?:por\s*favor|porfa|gracias)?[.!?🙌✨\s]*$/i.test(txtM)) {
+    const pideCuponAceite = !esPregPoliticaCupon && sinOtroRubroCupon && (
+      /^\s*¿?\s*(?:(?:hola|buenas|y|tambi[eé]n|por\s*favor|porfa|amigo)[,\s]+)*(?:(?:quiero|dame|p[aá]same|env[ií]ame|m[aá]ndame|me\s+(?:das|pasas|env[ií]as|mandas|regalas)|tienen|tienes)\s+)?(?:(?:el|mi|un)\s+)?cup[oó]n(?:\s+(?:de\s+)?(?:cambio\s+de\s+)?aceite)?\s*(?:por\s*favor|porfa|gracias)?[.!?🙌✨\s]*$/i.test(txtM) ||
+      (/\bcup[oó]n\w*\b/i.test(txtM) && (/\baceit\w*\b/i.test(txtM) || /\b(vengo\s+por|publicidad|anuncio|promo(?:cional)?|instagram|redes|obtener\w*|conseguir\w*|solicitar\w*)\b/i.test(txtM)))
+    )
+    if (pideCuponAceite) {
       ctx.adjunto = path.resolve('assets/cupones', esMaster ? 'master-cupon-aceite.jpg' : 'cm-cupon-aceite.jpg')
       const sp = '\n\u200B\n'
       return esMaster
@@ -977,7 +987,8 @@ async function conversar(payload, ctx, acum) {
     const esPreguntaAceptacionMetodo = /\b(aceptan|reciben|puedo\s+(?:pagar|cancelar)|se\s+puede\s+(?:pagar|cancelar)|trabajan\s+con|m[eé]todos?\s+de\s+pago|qu[eé]\s+reciben)\b/i.test(txtM)
     const esConsultaMetodoPago = !DIV_CAMBIO_RE.test(txtM) && (!hayCotizSeleccionada || esPreguntaAceptacionMetodo) && /\b(pagar|pago|cancelar|aceptan|reciben|trabajan\s+con|puedo\s+pagar|m[eé]todos?\s+de\s+pago)\b/i.test(txtM) && /\b(zelle|binance|efectivo|usdt|m[eé]todos?\s+de\s+pago)\b/i.test(txtM) && !/\b(cu[aá]nto|queda|sale|cuesta|vale|total|precio\w*|monto|cambi\w*|vend(?:o|en|er|iendo)|a\s+c[oó]mo|en\s+c[oó]mo|venden\s+(?:divisas?|d[oó]lares?|zelle|usdt)|compr\w*\s+(?:divisas?|d[oó]lares?|zelle|usdt)|por\s+(?:bs|bol[ií]vares))\b/i.test(txtM)
     const noCambiamosEso = !TIENE_MEDIDA_CAUCHO.test(txtM) && !tieneProductoDiv && !esConsultaMetodoPago && (
-      (/\b(paypal|zelle|usdt|zinli|wally)\b/i.test(txtM) && /\b(cambi\w*|compr\w*\s+(?:paypal|zinli|wally|zelle|usdt|divisas?|d[oó]lares?)|vend(?:o|en|er|iendo)(?:\s+(?:paypal|zinli|wally|zelle|usdt|\d))?|por\s+(?:bs|bol[ií]vares|efectivo|f[ií]sico|divisas?))\b/i.test(txtM))
+      (/\b(paypal|zelle|zinli|wally)\b/i.test(txtM) && /\b(cambi\w*|compr\w*\s+(?:paypal|zinli|wally|zelle|divisas?|d[oó]lares?)|vend(?:o|en|er|iendo)(?:\s+(?:paypal|zinli|wally|zelle|\d))?|por\s+(?:bs|bol[ií]vares|efectivo|f[ií]sico|divisas?))\b/i.test(txtM)) ||
+      (/\busdt\b/i.test(txtM) && /\bpor\s+(?:efectivo|f[ií]sico|divisas?(?:\s+en\s+f[ií]sico)?|d[oó]lares?\s+en\s+(?:efectivo|f[ií]sico))\b/i.test(txtM))
     )
     if (noCambiamosEso) {
       return 'No realizamos cambios de Zelle ni PayPal por bolívares, ni cambiamos Zelle o USDT por divisas en físico 🙌\n\nÚnicamente cambiamos divisas en físico (Dólar y Euro) y USDT por bolívares (Bs).'
@@ -1114,6 +1125,18 @@ async function conversar(payload, ctx, acum) {
       return `No aceptamos transferencias por ${listaNo} 🙌\n\nPara pagos en divisas recibimos efectivo en tienda, Zelle y Binance (USDT); y en bolívares contamos con punto de venta en tienda (tarjetas de débito y crédito nacionales e internacionales), Pago Móvil y transferencia ✨`
     }
   }
+  // Consulta general de métodos / formas de pago aceptados en tienda (incluso combinada con pregunta de tarjeta) -> 0 tokens
+  if (
+    ctx?.tienda && ultimoCliente &&
+    /\b((?:qu[eé]|cu[aá]les)\s+(?:son\s+(?:los|sus)\s+)?(?:m[eé]todos?|formas?|medios?)\s+de\s+pago|m[eé]todos?\s+de\s+pago\s+(?:que\s+)?(?:reciben|aceptan|manejan|tienen)|c[oó]mo\s+se\s+puede\s+pagar)\b/i.test(ultimoCliente.content || '') &&
+    !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '') &&
+    !/\b(cu[aá]nto|precio|cuesta|vale|cotiz|datos?|correo|cuenta|n[uú]mero|tel[eé]fono|iva)\b/i.test(ultimoCliente.content || '')
+  ) {
+    const tieneCasheaSede = ctx.tienda === 'caracas' || (ctx.tienda === 'maracay' && /master/i.test(ctx.marca || ''))
+    return tieneCasheaSede
+      ? 'Para pagos en divisas recibimos efectivo en tienda, Zelle y Binance (USDT); y en bolívares contamos con punto de venta en tienda (tarjetas de débito y crédito nacionales e internacionales), Pago Móvil, transferencia y Cashea presencial en tienda ✨'
+      : 'Para pagos en divisas recibimos efectivo en tienda, Zelle y Binance (USDT); y en bolívares contamos con punto de venta en tienda (tarjetas de débito y crédito nacionales e internacionales), Pago Móvil y transferencia ✨\n\nNo contamos con financiamiento directo.'
+  }
   // Tarjetas de crédito (0 tokens): SÍ se aceptan (nacionales e internacionales, por punto de venta en tienda); financiamiento directo NO
   if (ultimoCliente && /\btarjetas?\b/i.test(ultimoCliente.content) && !/\b(cashea|financiam\w*|cuotas?|krece|chollo|lysto)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(ultimoCliente.content)) {
     return 'Sí, aceptamos tarjetas de crédito nacionales e internacionales a través de nuestro punto de venta en la tienda ✨\n\nNo contamos con financiamiento directo.'
@@ -1219,10 +1242,23 @@ async function conversar(payload, ctx, acum) {
     const pideDirDirecta = /\b(ubicacion|direccion(?!\s+(?:hidraulic\w*|automatic\w*|asistid\w*|mecanic\w*|electrohidraulic\w*))|mapa|donde\s+(?:estan|quedan|queda\s+la\s+tienda)|como\s+llego)\b/.test(tDir) &&
       !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|mono\s*pat[ií]n\w*|patineta\w*|precio|cuanto|cuesta|vale|cotiz\w*|alineacion|montura|balanceo|garantia|caracas|hidraulic\w*|caja|transmisi\w*|sincronic\w*|atf)\b/.test(tDir) &&
       !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')
+    const pideHorarioODomingo = /\b(cual\s+es\s+(?:el|su)\s+horario|a\s+que\s+hora\s+(?:abren|cierran|trabajan)|hasta\s+que\s+hora\s+(?:trabajan|abren|atienden)|(?:abren|trabajan|laboran|atienden)\s+(?:hoy|(?:los\s+)?domingos?|(?:los\s+)?sabados?)|domingos?\s+(?:abren|trabajan|laboran|atienden))\b/.test(tDir) &&
+      !/\b(cauch\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|mono\s*pat[ií]n\w*|patineta\w*|precio|cuanto|cuesta|vale|cotiz\w*|alineacion|montura|balanceo|rotacion|revision|garantia|reclam\w*|caracas|hidraulic\w*|caja|transmisi\w*|sincronic\w*|atf|cita|orden\s+de\s+llegada)\b/.test(tDir) &&
+      !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')
     if (veniaDeRefMaster && (pideDirTrasPreg || pideDirDirecta)) {
       return 'Nuestra tienda aliada Master Cauchos está ubicada en:\n\nLa Pirelli de Parque Aragua. Av. Bolívar Este #150, diagonal al C.C. Parque Aragua, Maracay Edo. Aragua.\n🕒 Lunes a Sábado: 8:00 am - 5:30 pm\n📲 WhatsApp: https://wa.me/584144885724\n📍 https://maps.app.goo.gl/R27ovfXRWT6QmL5W7'
     }
-    if ((pideDirTrasPreg || pideDirDirecta) && sedeDe(ctx).cierre) return sedeDe(ctx).cierre
+    if ((pideDirTrasPreg || pideDirDirecta || pideHorarioODomingo) && sedeDe(ctx).cierre) {
+      const preguntaDom = /\bdomingos?\b/i.test(ultimoCliente.content || '')
+      const mapaDir0 = (sedeDe(ctx).cierre || '').match(/maps\.app\.goo\.gl\/\S+/)?.[0]
+      const yaEnvioDir0 = mapaDir0 && mensajes.some(m => m.message_type === 1 && m.content?.includes(mapaDir0))
+      if (pideHorarioODomingo && !pideDirDirecta && !pideDirTrasPreg && yaEnvioDir0) {
+        if (preguntaDom) return 'Los domingos estamos cerrados; nuestro horario de atención es de lunes a sábado 🙌'
+        if (sedeDe(ctx).horario) return `Nuestro horario de atención es: ${sedeDe(ctx).horario} 🙌`
+      }
+      const prefDom = preguntaDom ? 'Los domingos estamos cerrados (atendemos de lunes a sábado) 🙌\n\n' : ''
+      return `${prefDom}${sedeDe(ctx).cierre}`
+    }
   }
   // Solicitud de datos para concretar pago a distancia (Binance, Zelle, Pago Móvil, transferencia): pasar a asesor humano inmediato
   const rafagaCliente = mensajes.slice(mensajes.map(m => m.message_type).lastIndexOf(1) + 1).filter(m => m.message_type === 0).map(m => m.content || '').join('\n')
@@ -1460,7 +1496,7 @@ async function conversar(payload, ctx, acum) {
     ultimoCliente &&
     msgCauActivo &&
     /\b(garant[ií]a|nuevos?|usados?|reencauchad\w*|chinos?)\b/i.test(txtSinDeNuevo) &&
-    !/\b(reclam\w*|da[nñ]\w*|deform\w*|explot\w*|abomb\w*|compr[eé]|factura\s+de\s+compra|falla\w*|reenvi\w*|repite|repetir|lista)\b/i.test(ultimoCliente.content || '') &&
+    !/\b(reclam\w*|da[nñ]\w*|deform\w*|explot\w*|abomb\w*|compr[eé]|factura\s+de\s+compra|falla\w*|reenvi\w*|repite|repetir|(?:env[ií]a\w*|p[aá]sa\w*|m[aá]nda\w*|dame|quiero)\s+(?:la\s+|otra\s+)?lista)\b/i.test(ultimoCliente.content || '') &&
     !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')
   ) {
     const mAniosGar = msgCauActivo.match(/(\d+\s*a[nñ]os?)\s+de\s+garant[ií]a|Garant[ií]a\s+de\s+(\d+\s*a[nñ]os?)/i)

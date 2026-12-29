@@ -1753,11 +1753,16 @@ export function construirEstadoTaller(mensajes = []) {
             : c
           estado.esperandoRinOVehiculo = false
         }
+        const pideMontEnMsg = /\bmont(?:ar|ura|aje)\w*\b/i.test(c)
+        const pideBalEnMsg = /\bbalance\w*\b/i.test(c)
+        const pideRotEnMsg = /\brot(?:ar|aci[oó]n)\w*\b/i.test(c)
         const mMont = c.match(/\b(\d+)\s*monturas?\b/i)?.[1] || c.match(/\bmontar(?:\s+(?:los|las|mis|sus))?\s+(\d+)\b/i)?.[1]
         const mBal = c.match(/\b(\d+)\s*balanceos?\b/i)?.[1] || c.match(/\bbalancear(?:\s+(?:los|las|mis|sus))?\s+(\d+)\b/i)?.[1]
         const mRot = c.match(/\b(\d+)\s*rotaci[oó]n(?:es)?\b/i)?.[1] || c.match(/\brotar(?:\s+(?:los|las|mis|sus))?\s+(\d+)\b/i)?.[1]
-        const mAmb = c.match(/\b(\d+)\s*monturas?\s+y\s+balanceos?\b/i)?.[1] || c.match(/\bmontar\s+y\s+balancear(?:\s+(?:los|las|mis|sus))?\s+(\d+)\b/i)?.[1]
-        const qM = Number(mMont || mAmb || 0), qB = Number(mBal || mAmb || 0), qR = Number(mRot || 0)
+        const mCoord = c.match(/\b(?:mont(?:ar|ura|aje)\w*|balance\w*|rot(?:ar|aci[oó]n)\w*)(?:\s*(?:,|y)\s*(?:mont(?:ar|ura|aje)\w*|balance\w*|rot(?:ar|aci[oó]n)\w*))+\s+(?:de\s+|para\s+)?(?:los\s+|las\s+|mis\s+|sus\s+)?(\d+)\b/i)?.[1]
+        const qM = Number(mMont || (pideMontEnMsg && mCoord) || 0)
+        const qB = Number(mBal || (pideBalEnMsg && mCoord) || 0)
+        const qR = Number(mRot || (pideRotEnMsg && mCoord) || 0)
         if (qM + qB + qR > 0) {
           estado.cantMontura = qM
           estado.cantBalanceo = qB

@@ -2831,5 +2831,35 @@ try {
     assert.doesNotMatch(rPruebaMid, /Solo atiendo consultas/i)
   })
 
+  // Tanda 42 (29/12, CM Maracay + Master Cauchos): 1) lista coordinada "montar, balancear y rotar los 4 cauchos" conserva los 3 servicios en 2 pasos, 2) "están comprando dólares o USDT?" envía canal WhatsApp de la sede (mientras "cambian USDT por efectivo?" aclara que solo por Bs), 3) solicitud natural de cupón ("vengo por el cupón promocional de cambio de aceite") adjunta imagen del cupón en 0 tokens, 4) "¿Qué métodos de pago reciben? ¿Pasa tarjeta internacional?" lista todos los métodos + tarjetas, y 5) ubicación + domingos aclara que domingos está cerrado
+  await api('POST', '/servicios_vehiculos/items', { marca: 'ROTACION', rin: '15', tipo_carro: 'VEHÍCULO', usd: 3, usd_bs: 3 })
+  const histRued3 = [{ message_type: 0, content: 'Buenas cuánto cobran por montar, balancear y rotar los 4 cauchos?' }]
+  const rRued3_1 = await responder(histRued3, { conversationId: 12010, tienda: 'maracay', marca: 'CM Maracay' })
+  histRued3.push({ message_type: 1, content: rRued3_1 }, { message_type: 0, content: 'Es un Toyota Corolla rin 15' })
+  const rRued3_2 = await responder(histRued3, { conversationId: 12010, tienda: 'maracay', marca: 'CM Maracay' })
+  const rCompraUsdtMc = await responder([{ message_type: 0, content: 'Hola amigos ustedes están comprando dólares o USDT?' }], { conversationId: 12011, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rUsdtEfectivo = await responder([{ message_type: 0, content: 'Cambian USDT por efectivo?' }], { conversationId: 12012, tienda: 'maracay', marca: 'Master Cauchos' })
+  const ctxCupPromoMc = { conversationId: 12013, tienda: 'maracay', marca: 'Master Cauchos' }
+  const rCupPromoMc = await responder([{ message_type: 0, content: 'Hola vengo por el cupón promocional de cambio de aceite' }], ctxCupPromoMc)
+  const rMetodosCm = await responder([{ message_type: 0, content: '¿Qué métodos de pago reciben en la tienda? ¿Pasa tarjeta internacional?' }], { conversationId: 12014, tienda: 'maracay', marca: 'CM Maracay' })
+  const rMetodosMc = await responder([{ message_type: 0, content: '¿Cuáles son sus métodos de pago?' }], { conversationId: 12015, tienda: 'maracay', marca: 'Master Cauchos' })
+  const ctxUbiDom = { conversationId: 12016, tienda: 'maracay', marca: 'CM Maracay' }
+  const rUbiDom = await responder([{ message_type: 0, content: '¿Dónde están ubicados exactamente y cuál es su horario los domingos?' }], ctxUbiDom)
+  const histBiciDivMc = [{ message_type: 0, content: 'Bicicleta rin 16' }]
+  const rBiciBsMc = await responder(histBiciDivMc, { conversationId: 12017, tienda: 'maracay', marca: 'Master Cauchos' })
+  histBiciDivMc.push({ message_type: 1, content: rBiciBsMc }, { message_type: 0, content: '¿Y si la pago en divisas efectivo en cuánto queda?' })
+  const rBiciDivMc = await responder(histBiciDivMc, { conversationId: 12017, tienda: 'maracay', marca: 'Master Cauchos' })
+  ok('tanda 42 (CM Maracay + Master Cauchos): 3 servicios coordinados de ruedas, compra de USDT->canal, cupón natural->imagen, métodos de pago completos, domingos cerrado y lista divisas bicis con $', () => {
+    assert.match(rRued3_2, /4 MONTURAS[\s\S]*4 BALANCEOS[\s\S]*4 ROTACIONES[\s\S]*EL TOTAL SERIA = 40/i)
+    assert.match(rCompraUsdtMc, /0029VavDr40AO7RBT442ap0z/)
+    assert.match(rUsdtEfectivo, /ni cambiamos Zelle o USDT por divisas en físico/i)
+    assert.match(String(ctxCupPromoMc.adjunto || ''), /master-cupon-aceite\.jpg$/)
+    assert.match(rCupPromoMc, /MASTER CAUCHOS[\s\S]*CAMBIO DE ACEITE GRATIS/i)
+    assert.match(rMetodosCm, /Zelle y Binance[\s\S]*tarjetas de débito y crédito nacionales e internacionales[\s\S]*Pago Móvil/i)
+    assert.match(rMetodosMc, /Zelle y Binance[\s\S]*Cashea presencial en tienda/i)
+    assert.match(rUbiDom, /domingos estamos cerrados/i)
+    assert.match(rBiciDivMc, /🚲 BICICLETAS DISPONIBLES[\s\S]*=\s*\d+(?:,\d+)?\$[\s\S]*OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
