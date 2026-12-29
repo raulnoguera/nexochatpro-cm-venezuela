@@ -80,8 +80,10 @@ export function extraerItemsDeLista(texto) {
 
 function detectarMarcaEnLista(texto, items) {
   if (!texto || !items?.length) return null
-  const n = norm(texto)
-  const toks = n.split(/[^a-z0-9]+/).filter(tk => tk.length >= 4)
+  const sinPagoMovil = String(texto || '').replace(/\bpago\s*m[oó]?[vb]il\b|\bpagom[oó]?[vb]il\b/gi, ' ')
+  const n = norm(sinPagoMovil)
+  const NO_MARCA_FUZZY = new Set(['movil', 'celular', 'telefono', 'pago', 'transferencia', 'cuenta', 'numero'])
+  const toks = n.split(/[^a-z0-9]+/).filter(tk => tk.length >= 4 && !NO_MARCA_FUZZY.has(tk))
   // Priorizar marcas más largas primero (ej. "sky evolub" antes que "sky")
   const bases = [...new Set(items.map(it => it.marcaBase).filter(Boolean))].sort((a, b) => b.length - a.length)
   for (const b of bases) {

@@ -3002,5 +3002,42 @@ try {
     assert.equal(atiendeHumano(histAsesorHoy), true)
   })
 
+  // Producción en vivo CM Maracay (29/12, reporte Engel): "Me puede dar le pago móvil para ir haciendo el pago" (sin confundir "pago móvil"/"Pago Mobil" con aceite Mobil) y cualquier intención de cancelar en línea con métodos válidos (Zelle, USDT/Binance, Pago Móvil, Transferencia) asigna asesor humano
+  const histAcPagoMovil = [
+    { message_type: 0, content: 'Combo 15w40 semisintético 4 litros' },
+    { message_type: 1, content: '🛢️ 15W-40 SEMISINTÉTICO\nIncluye: 4 Litros + filtro + servicio de cambio gratis\n\n-Lubrichampion = 36\n-Voltex = 40\n-Mobil = 55\n\nOferta válida por 12 horas' },
+    { message_type: 0, content: 'Lubrichampion con filtro Millard' },
+    { message_type: 1, content: '🛢️ 15W-40 SEMISINTÉTICO (4 Litros)\n\n-Lubrichampion = 38\nMonto en Bs = 38.514,90\n\nCON FILTRO MILLARD\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Me puede dar le pago móvil para ir haciendo el pago' },
+  ]
+  const ctxPm = { conversationId: 12090, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
+  const rPm = await responder(histAcPagoMovil, ctxPm)
+  const ctxZelle = { conversationId: 12091, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
+  const rZelle = await responder([...histAcPagoMovil.slice(0, 4), { message_type: 0, content: 'Quiero cancelar por Zelle' }], ctxZelle)
+  const ctxUsdt = { conversationId: 12092, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
+  const rUsdt = await responder([...histAcPagoMovil.slice(0, 4), { message_type: 0, content: 'Voy a cancelar por USDT Binance' }], ctxUsdt)
+  const ctxTransf = { conversationId: 12093, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
+  const rTransf = await responder([...histAcPagoMovil.slice(0, 4), { message_type: 0, content: 'Deseo cancelar por transferencia' }], ctxTransf)
+  const ctxZinli = { conversationId: 12094, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
+  const rZinli = await responder([...histAcPagoMovil.slice(0, 4), { message_type: 0, content: '¿Puedo cancelar por Zinli?' }], ctxZinli)
+  const ctxPregPrecioPm = { conversationId: 12095, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:50:00-04:00' }
+  const rPregPrecioPm = await responder([...histAcPagoMovil.slice(0, 4), { message_type: 0, content: '¿Cuánto queda pagando por Pago Mobil?' }], ctxPregPrecioPm)
+  ok('producción CM Maracay: querer cancelar o pedir datos de pago en línea (Pago Móvil/Pago Mobil, Zelle, USDT/Binance, Transferencia) asigna asesor sin confundir "móvil" con aceite Mobil', () => {
+    assert.equal(ctxPm.handoff, true)
+    assert.match(rPm, /te comunico de inmediato con un asesor/i)
+    assert.doesNotMatch(rPm, /Mobil\s*=/i)
+    assert.equal(ctxZelle.handoff, true)
+    assert.match(rZelle, /te comunico de inmediato con un asesor/i)
+    assert.equal(ctxUsdt.handoff, true)
+    assert.match(rUsdt, /te comunico de inmediato con un asesor/i)
+    assert.equal(ctxTransf.handoff, true)
+    assert.match(rTransf, /te comunico de inmediato con un asesor/i)
+    assert.equal(Boolean(ctxZinli.handoff), false)
+    assert.match(rZinli, /No aceptamos transferencias por Zinli/i)
+    assert.equal(Boolean(ctxPregPrecioPm.handoff), false)
+    assert.doesNotMatch(rPregPrecioPm, /-Mobil\s*=/i)
+    assert.match(rPregPrecioPm, /Lubrichampion/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

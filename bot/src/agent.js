@@ -538,7 +538,7 @@ export const sinCierreRepetido = (texto, payload, ctx) => {
   return texto.replace(/\n*Estamos a la orden[\s\S]*?maps\.app\.goo\.gl\/\S+/, '').replace(/\n{3,}/g, '\n\n').trim() || texto
 }
 
-const PALABRAS_ELECCION_O_SERVICIO = /\b(\d{3,4}\s*amp|amper\w*|grupo\s*\w+|alineacion|monturas?|balanceos?|rotacion|revision|fulgor|duncan|marussi|aokly|pgt|velko|durfen|energon|titan|ac\s*power|ac\s*delco|new\s*earth|supremo|everlite|navigator|quattro|haida|sportrak|milemax|bearway|vinmax|habilead|triangle|kumho|pirelli|pneus|alix|vendetta|firestone|maxtrek|cotechoo|rockblade|duringon|roatiger|sonix|charmhoo|timax|zextour|dovroad|goddard|arietis|aurunze|speed\s*7|bitoil|lubrichampion\w*|champion|teamlub|voltex|wolf|oilven|gonher|inca|sky|evolub|mexlub|valvoline|dauer|mobil|ultralub|shell|motul|preston|proelf\w*|chronus|motorcraft|chevron|marketlub)\b/
+const PALABRAS_ELECCION_O_SERVICIO = /\b(\d{3,4}\s*amp|amper\w*|grupo\s*\w+|alineacion|monturas?|balanceos?|rotacion|revision|fulgor|duncan|marussi|aokly|pgt|velko|durfen|energon|titan|ac\s*power|ac\s*delco|new\s*earth|supremo|everlite|navigator|quattro|haida|sportrak|milemax|bearway|vinmax|habilead|triangle|kumho|pirelli|pneus|alix|vendetta|firestone|maxtrek|cotechoo|rockblade|duringon|roatiger|sonix|charmhoo|timax|zextour|dovroad|goddard|arietis|aurunze|speed\s*7|bitoil|lubrichampion\w*|champion|teamlub|voltex|wolf|oilven|gonher|inca|sky|evolub|mexlub|valvoline|dauer|(?<!pago\s)mobil|ultralub|shell|motul|preston|proelf\w*|chronus|motorcraft|chevron|marketlub)\b/
 
 // Detecta si el cliente está pidiendo o aceptando expresamente la LISTA completa con descuento en divisas (y NO cotizando una marca ya elegida)
 export function quiereListaDivisas(textoCliente, mensajes = []) {
@@ -1329,14 +1329,37 @@ async function conversar(payload, ctx, acum) {
       return `${prefDom}${sedeDe(ctx).cierre}${notaFinAnio}`
     }
   }
-  // Solicitud de datos para concretar pago a distancia (Binance, Zelle, Pago Móvil, transferencia): pasar a asesor humano inmediato
+  // Solicitud de datos o intención de concretar/cancelar pago en línea con métodos válidos (Zelle, USDT/Binance, Pago Móvil/Pago Mobil o Transferencia): pasar a asesor humano inmediato
   const rafagaCliente = mensajes.slice(mensajes.map(m => m.message_type).lastIndexOf(1) + 1).filter(m => m.message_type === 0).map(m => m.content || '').join('\n')
   const nRaf = norm(rafagaCliente)
-  const pideDatosPago = /\b(correo|datos?|cuenta|id|numero|telefono|wallet|billetera)\b[\s\S]{0,45}\b(binance|zelle|pago\s*movil|transferencia|pagar|cancelar|abonar)\b/.test(nRaf) ||
-    /\b(binance|zelle|pago\s*movil|transferencia)\b[\s\S]{0,45}\b(correo|datos?|cuenta|numero|pas\w*|envi\w*|pagar|cancelar|concretar)\b/.test(nRaf)
-  const esConsultaPoliticaPago = /\biva\b/.test(nRaf) || (/\b(puedo|se\s+puede|aceptan|reciben|trabajan\s+con)\b/.test(nRaf) && !/\b(correo|datos?|cuenta|numero|telefono|pasam\w*|enviam\w*)\b/.test(nRaf))
-  if (ctx?.tienda && pideDatosPago && !esConsultaPoliticaPago && !TIENE_MEDIDA_CAUCHO.test(rafagaCliente)) {
-    await ejecutar('pasar_a_humano', { motivo: 'Cliente solicita datos para concretar pago a distancia' }, ctx).catch(() => {})
+  const METODO_ONLINE_VALIDO_RE = /\b(zelle|binance|usdt|pago\s*m[oó]?[vb]il|pagom[oó]?[vb]il|transferencia\w*|transferir\w*|transfiero)\b/i
+  const METODO_NO_VALIDO_ONLINE_RE = /\b(paypal|zinli|wally|pipol\s*pay|reserve|airtm|payoneer|cashea|krece|chollo|lysto)\b/i
+  const esCambioDivPago = DIV_CAMBIO_RE.test(rafagaCliente) || /\b(comprando|compando|comparando|compran|venden\s+(?:divisas?|d[oó]lares?|usdt|zelle)|vendo\s+(?:\d+|divisas?|d[oó]lares?|usdt)|cambi\w*\s+(?:de\s+)?(?:zelle|paypal|usdt|divisas?|d[oó]lares?|bol[ií]vares?|bs))\b/i.test(rafagaCliente)
+  const pideCredencialesPago =
+    /\b(correo|datos?(?:\s+bancarios?|\s+de\s+pago)?|cuenta(?:\s+bancaria)?|id|numero|telefono|rif|cedula|wallet|billetera|qr)\b[\s\S]{0,55}\b(binance|usdt|zelle|pago\s*mo[vb]il|pagomo[vb]il|transferencia\w*|transferir\w*|pagar|cancelar|abonar)\b/.test(nRaf) ||
+    /\b(binance|usdt|zelle|pago\s*mo[vb]il|pagomo[vb]il|transferencia\w*)\b[\s\S]{0,55}\b(correo|datos?|cuenta|numero|telefono|rif|cedula|pas\w*|envi\w*|mand\w*|facilit\w*|indic\w*|regal\w*|concretar|hacer\s+el\s+pago|haciendo\s+el\s+pago|realizar\s+el\s+pago|ir\s+pagando|ir\s+cancelando)\b/.test(nRaf) ||
+    /\b(dame|deme|dar(?:me)?|(?:me\s+)?pued(?:e[ns]?|as?)\s+(?:dar|pasar|enviar|mandar|facilitar|indicar|compartir)|pasa\w*|envia\w*|manda\w*|facilit\w*|indic\w*|regal\w*|compart\w*|cual\s+es\s+(?:el|su|tu|la)|a\s+que\s+(?:cuenta|numero|correo)|a\s+donde\s+(?:transfiero|pago|cancelo|hago\s+el\s+pago))\b[\s\S]{0,35}\b(binance|usdt|zelle|pago\s*mo[vb]il|pagomo[vb]il|transferencia\w*|datos?\s+(?:de\s+pago|bancarios?|para\s+(?:pagar|cancelar|transferir))|cuenta(?:\s+bancaria)?)\b/.test(nRaf)
+  const esPreguntaPrecioOListaPago = /\b(en\s+cuanto|cuanto\s+(?:me\s+|le\s+|nos\s+)?(?:queda\w*|sale\w*|seria\w*|cuesta\w*|vale\w*|es|son)|precio\w*|lista\w*|cotiz\w*|descuento\w*)\b/.test(nRaf)
+  const esPreguntaAceptacionSimple = !pideCredencialesPago && (
+    /\b(aceptan|reciben|manejan|trabajan\s+con|tienen)\b/.test(nRaf) ||
+    (/\b(puedo|se\s+puede)\s+(?:pagar|cancelar|transferir)\b/.test(nRaf) && !/\b(ir\s+(?:pagando|cancelando|haciendo\s+el\s+pago)|para\s+(?:ir\s+retirando|pasar\s+retirando|retirar)|de\s+una\s+vez|ahorita|ya\s+mismo)\b/.test(nRaf))
+  )
+  const quiereCancelarEnLinea =
+    METODO_ONLINE_VALIDO_RE.test(rafagaCliente) &&
+    !METODO_NO_VALIDO_ONLINE_RE.test(rafagaCliente) &&
+    !esPreguntaPrecioOListaPago &&
+    !esPreguntaAceptacionSimple && (
+      /\b((?:quiero|deseo|voy\s+a|vamos\s+a|quisiera|me\s+gustaria|para\s+ir|como\s+hago\s+para|listo\s+para|procedo\s+a)\s+(?:ir\s+)?(?:pagar\w*|pagando|cancelar\w*|cancelando|transferir\w*|transfiriendo|abonar\w*|hacer\s+(?:el\s+)?pago|haciendo\s+(?:el\s+)?pago|realizar\s+(?:el\s+)?pago|concretar(?:\s+la\s+compra|\s+el\s+pago)?))\b/.test(nRaf) ||
+      /\b(para\s+(?:ir\s+)?(?:haciendo\s+(?:el\s+)?pago|hacer\s+(?:el\s+)?pago|realizar\s+(?:el\s+)?pago|pagar(?:lo|los|la|las|le|te)?|pagando|cancelar(?:lo|los|la|las|le|te)?|cancelando|transferir(?:le|te)?|concretar))\b/.test(nRaf) ||
+      /\b(?:te|le|les)\s+(?:voy\s+a\s+)?(?:pagar|cancelar|transferir)\s+(?:por|con|en|via)\b/.test(nRaf) ||
+      /\b(?:lo|los|la|las)\s+(?:quiero|voy\s+a)\s+(?:pagar|cancelar)\s+(?:por|con|en|via)\b/.test(nRaf)
+    )
+  const pideDatosPago = !esCambioDivPago && !/\biva\b/.test(nRaf) && (
+    (pideCredencialesPago && (!METODO_NO_VALIDO_ONLINE_RE.test(rafagaCliente) || METODO_ONLINE_VALIDO_RE.test(rafagaCliente))) ||
+    quiereCancelarEnLinea
+  )
+  if (ctx?.tienda && pideDatosPago && !TIENE_MEDIDA_CAUCHO.test(rafagaCliente)) {
+    await ejecutar('pasar_a_humano', { motivo: 'Cliente solicita datos o desea cancelar en línea (Zelle / Binance USDT / Pago Móvil / Transferencia)' }, ctx).catch(() => {})
     if (ctx?.fueraDeHorarioHandoff) {
       return `Se ha asignado tu consulta a un asesor, quien te responderá dentro de nuestro horario laboral 🙌\n\n🕒 Horario de atención:\n${ctx.fueraDeHorarioHandoff}`
     }
@@ -1738,7 +1761,7 @@ async function conversar(payload, ctx, acum) {
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const ultListaCombo = [...mensajes].reverse().find(m => m.message_type === 1 && /🛢️/.test(m.content || '') && /^\s*-[^=\n]+=\s*\d/m.test(m.content || '') && !/CON FILTRO\s+/i.test(m.content || '') && !/no contamos con disponibilidad/i.test(m.content || '') && (/\b[4-8]\s*litros\b|combo/i.test(m.content || '')))
     if (ultListaCombo && turnoBotPrevio.some(m => /🛢️|pagos\s+(?:en\s+)?divisas(?:\s+al\s+contado)?\?|cu[aá]l\s+opci[oó]n\s+le\s+interesa|De esa marca tenemos disponible|cu[aá]l\s+prefiere/i.test(m.content || ''))) {
-      const tEl = ultimoCliente.content || '', nEl = norm(tEl)
+      const tEl = ultimoCliente.content || '', nEl = norm(tEl.replace(/\bpago\s*m[oó]?[vb]il\b|\bpagom[oó]?[vb]il\b/gi, ' '))
       const marcasLista = [...String(ultListaCombo.content).matchAll(/^\s*-?\s*([^\n=]{2,45}?)\s*=\s*\d/gm)]
         .map(m => m[1].trim())
         .filter(m => norm(m).length >= 2)
