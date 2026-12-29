@@ -3087,5 +3087,58 @@ try {
     assert.equal(recortarSesionActiva(histSoloBot2h).length, 3)
   })
 
+  // Producción en vivo CM Maracay (29/12, chat #12307 +584128840959): "Si pago por 2 cauchos de 45$ en físico. En cuanto me saldria el descuento con ese 13% ?" pide el precio en divisas (NO regateo), envía lista en divisas + cálculo exacto sin disparar política de precios fijos; el regateo real sigue devolviendo política de precios fijos
+  await api('POST', '/cauchos/items', { codigo: 'CM-1956015-MIL', marca: 'Milemax HT', medida: '195/60R15', rin: 15, usd: 39, bs: 45, cm: 8, mc: 8, garantia: 5 })
+  await api('POST', '/cauchos/items', { codigo: 'CM-1956015-HAI', marca: 'Haida HT', medida: '195/60R15', rin: 15, usd: 39, bs: 45, cm: 8, mc: 8, garantia: 5 })
+  await api('POST', '/cauchos/items', { codigo: 'CM-1956015-ROC', marca: 'Rockblade HT', medida: '195/60R15', rin: 15, usd: 40, bs: 46, cm: 8, mc: 8, garantia: 5 })
+  const ctx12307 = { conversationId: 9999101, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T18:30:00-04:00' }
+  const h12307_1 = [{ message_type: 0, content: 'Hola , buenas tardes ! Por favor precios de los cauchos 195/60 R15' }]
+  const r12307_1 = await responder(h12307_1, ctx12307)
+  const pBsMil = (r12307_1.match(/-Milemax HT = (\d+)/) || [])[1] || '45'
+  const h12307_2 = [...h12307_1, { message_type: 1, content: r12307_1 }, { message_type: 0, content: `Si pago por 2 cauchos  de ${pBsMil}$ en físico. En cuanto me saldria el descuento con ese 13% ?` }]
+  const r12307_2 = await responder(h12307_2, ctx12307)
+  const r12307_solo13 = await responder([...h12307_1, { message_type: 1, content: r12307_1 }, { message_type: 0, content: '¿En cuánto queda con ese 13% de descuento?' }], { ...ctx12307, conversationId: 9999102 })
+  const rRegateoReal = await responder([...h12307_1, { message_type: 1, content: r12307_1 }, { message_type: 0, content: '¿Me haces un descuento si llevo los 4?' }], { ...ctx12307, conversationId: 9999103 })
+  const rRegateoExtra = await responder([...h12307_1, { message_type: 1, content: r12307_1 }, { message_type: 0, content: '¿Además del 13% en divisas hacen otro descuento por llevar 4?' }], { ...ctx12307, conversationId: 9999104 })
+  ok('producción CM Maracay (#12307): consultar cuánto queda con "ese 13% / en físico / 45$" envía lista en divisas + cálculo exacto sin confundirlo con regateo', () => {
+    assert.doesNotMatch(r12307_2, /precios son fijos|no son negociables/i)
+    assert.match(r12307_2, /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i)
+    assert.match(r12307_2, /quedan en 39 cada una \(78 en total por los 2 cauchos\)/i)
+    assert.match(r12307_2, /Milemax HT[\s\S]*Haida HT/i)
+    assert.doesNotMatch(r12307_solo13, /precios son fijos|no son negociables/i)
+    assert.match(r12307_solo13, /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i)
+    assert.match(rRegateoReal, /Nuestros precios son fijos y no son negociables/i)
+    assert.match(rRegateoExtra, /Nuestros precios son fijos y no son negociables/i)
+  })
+
+  // Producción en vivo CM Maracay (29/12, chat #12226 Transporte Ejecutivo): 1) repetir la misma medida dos veces ("195/60/15" -> "195/60/R15") indica en 0 tokens que los precios son los indicados anteriormente arriba sin repetir la lista ni caer al LLM, y 2) postProcesar elimina cualquier URL 404 inventada de cmvenezuela.com (ej. https://cmvenezuela.com/195-60R15)
+  const ctx12226 = { conversationId: 9999105, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T18:20:00-04:00' }
+  const h12226_1 = [{ message_type: 0, content: '195/60/15' }]
+  const r12226_1 = await responder(h12226_1, ctx12226)
+  const h12226_2 = [...h12226_1, { message_type: 1, content: r12226_1 }, { message_type: 0, content: '195/60/R15' }]
+  const r12226_2 = await responder(h12226_2, ctx12226)
+  const h12226_3 = [...h12226_2, { message_type: 1, content: r12226_2 }, { message_type: 0, content: 'Sí' }]
+  const r12226_3 = await responder(h12226_3, ctx12226)
+  const salidaUrl404 = postProcesar(
+    '🛞 195/60/15\n\n-Milemax HT = 45\n\nOferta válida por 12 horas\n---\nMira estas opciones con su foto y detalles en nuestra página 👉 https://cmvenezuela.com/195-60R15\n---\nSi desea cancelar en divisas podemos realizarle un descuento adicional de 13%✨',
+    [{ message_type: 0, content: '195/60/R15' }],
+    ctx12226
+  )
+  const salidaUrlBiciOk = postProcesar(
+    '🚲 BICICLETAS RIN 20\n\n-Modelo X = 120$\n---\nMira estas opciones con su foto y detalles en nuestra página 👉 https://cmvenezuela.com/catalogo.html?ciudad=maracay&cat=bicicletas&rin=20',
+    [{ message_type: 0, content: 'Bicicleta rin 20' }],
+    { tienda: 'maracay', marca: 'Master Cauchos' }
+  )
+  ok('producción CM Maracay (#12226 Transporte Ejecutivo): repetir la misma medida indica que los precios son los enviados arriba (0 tokens, sin link) y postProcesar bloquea rutas 404 inventadas de cmvenezuela.com', () => {
+    assert.match(r12226_2, /Para la medida 195\/60\/15, los precios disponibles son los indicados anteriormente en la lista enviada arriba/i)
+    assert.doesNotMatch(r12226_2, /-Milemax HT = 45/)
+    assert.doesNotMatch(r12226_2, /cmvenezuela\.com/i)
+    assert.match(r12226_3, /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i)
+    assert.doesNotMatch(salidaUrl404, /cmvenezuela\.com/i)
+    assert.doesNotMatch(salidaUrl404, /\n---\n/)
+    assert.match(salidaUrl404, /Si desea cancelar en divisas/i)
+    assert.match(salidaUrlBiciOk, /cmvenezuela\.com\/catalogo\.html\?ciudad=maracay&cat=bicicletas/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

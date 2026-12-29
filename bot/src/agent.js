@@ -304,9 +304,9 @@ PROTOCOLO DE RESPUESTA (textos oficiales de la tienda: cópialos tal cual, con s
 7. Dirección, horario y despedida: NO los des al principio ni mientras atiendes la consulta, aunque los pidan antes: primero resuelve lo que pregunta (o haz la pregunta del protocolo) y envía el texto CIERRE del contexto, tal cual, al final de la conversación (cuando ya diste el precio y el cliente se despide, agradece o no necesita más). Si solo pregunta dirección u horario y no busca nada más, responde directo con el CIERRE.
 FORMATO DE LISTAS EN DOS PASOS (CAUCHOS 🛞, BATERÍAS 🔋, ACEITES 🛢️ Y BICICLETAS 🚲):
 PROHIBIDO poner --- entre las líneas de productos (todas las opciones van juntas dentro de UN SOLO mensaje). Copia mensaje_lista_bs o mensaje_lista_divisas carácter por carácter sin alterar ninguna línea y sin agregar frases introductorias encima de 🛞, 🔋, 🛢️ o 🚲.
-Paso 1 — Consulta inicial (cuando el cliente aún no pidió precios en divisas): copia EXACTAMENTE mensaje_lista_bs, luego una sola línea con --- y EXACTAMENTE mensaje_oferta_divisas (el sistema inserta automáticamente el enlace «Mira estas opciones con su foto y detalles en nuestra página 👉 …» entre ambos mensajes).
-Paso 2 — Solo cuando el cliente responda que SÍ quiere la lista con descuento en divisas (o pida expresamente precios en divisas / Zelle / Binance): copia EXACTAMENTE mensaje_lista_divisas, luego una sola línea con --- e invítalo a revisar las opciones en el enlace enviado arriba e indicarnos cuál marca le interesa (y solo en cauchos cuántas unidades necesita; si en cauchos algún resultado trae venta_minima="solo_en_par", indícalo en esa pregunta final, nunca dentro de la lista).
-Si el cliente responde que NO desea divisas o elige directamente una marca: en baterías confírmale la opción elegida sin repetir la lista de precios e indícale que puede acercarse directamente a nuestra tienda para su compra e instalación (solo da el monto si el cliente pide expresamente el precio en Bs, en divisas o en ambos); en combos de aceite (4 a 8 litros) confírmale que el aceite está disponible y pregúntale para qué vehículo y año es el cambio de aceite para verificar la disponibilidad del filtro incluido (cuando responda con el vehículo y año, llama buscar_filtros para confirmarle que está disponible el aceite y el filtro en las marcas disponibles, sin precios individuales); en cauchos, si aún no dijo la marca pídele que indique qué marca del enlace le interesa, y cuando tengas marca + cantidad llama buscar_cauchos con medida, marca y cantidad para confirmar disponibilidad y total. Al enviar listas de precios el sistema inserta el enlace a la web automáticamente; si el cliente pregunta expresamente cuál es el enlace o la página web, nunca digas que no puedes compartir enlaces: comparte https://cmvenezuela.com/catalogo.html.
+Paso 1 — Consulta inicial (cuando el cliente aún no pidió precios en divisas): copia EXACTAMENTE mensaje_lista_bs, luego una sola línea con --- y EXACTAMENTE mensaje_oferta_divisas. PROHIBIDO escribir enlaces web de cmvenezuela.com o frases como «Mira estas opciones con su foto y detalles en nuestra página» por tu cuenta (en cauchos y aceites NO se envían enlaces web, y nunca inventes rutas como cmvenezuela.com/195-60R15 que no existen).
+Paso 2 — Solo cuando el cliente responda que SÍ quiere la lista con descuento en divisas (o pida expresamente precios en divisas / Zelle / Binance / efectivo): copia EXACTAMENTE mensaje_lista_divisas, luego una sola línea con --- e invítalo a indicarnos cuál marca le interesa (y solo en cauchos cuántas unidades necesita; si en cauchos algún resultado trae venta_minima="solo_en_par", indícalo en esa pregunta final, nunca dentro de la lista).
+Si el cliente responde que NO desea divisas o elige directamente una marca: en baterías confírmale la opción elegida sin repetir la lista de precios e indícale que puede acercarse directamente a nuestra tienda para su compra e instalación (solo da el monto si el cliente pide expresamente el precio en Bs, en divisas o en ambos); en combos de aceite (4 a 8 litros) confírmale que el aceite está disponible y pregúntale para qué vehículo y año es el cambio de aceite para verificar la disponibilidad del filtro incluido (cuando responda con el vehículo y año, llama buscar_filtros para confirmarle que está disponible el aceite y el filtro en las marcas disponibles, sin precios individuales); en cauchos, si aún no dijo la marca pídele que indique qué marca de la lista le interesa, y cuando tengas marca + cantidad llama buscar_cauchos con medida, marca y cantidad para confirmar disponibilidad y total.
 `
 
 // Dirección y horario salen de data/tiendas.json: la sede se deduce de la bandeja (Master Cauchos, CM Maracay o CM Caracas)
@@ -385,6 +385,29 @@ export function postProcesar(texto, payload = [], ctx = null) {
     t = t.replace(/(\d+(?:[.,]\d+)?)\s*\$/g, '$1').replace(/\$\s*(\d+(?:[.,]\d+)?)/g, '$1')
   }
   const enlaceCauchosActivo = process.env.ENLACE_CAUCHOS_ACEITES === 'true'
+  if (/cmvenezuela\.com/i.test(t)) {
+    const ultCliPost = Array.isArray(payload) ? ([...payload].reverse().find(m => m && !m.private && m.message_type === 0 && m.content)?.content || '') : ''
+    const pidioEnlaceWebPost = /\b(enlace|link|p[aá]gina\s+web|sitio\s+web|cat[aá]logo\s+(?:web|online|digital))\b/i.test(ultCliPost)
+    const esRespCauchoOAcPost = /🛞|🛢/.test(t) || /cat=(?:cauchos|aceites)\b/i.test(t)
+    const bloquesUrlLim = t.split(/\n[ \t]*-{3,}[ \t]*\n/).map(b => {
+      const urlsCm = [...b.matchAll(/https?:\/\/(?:www\.)?cmvenezuela\.com(\/[^\s)]*)?/gi)]
+      if (!urlsCm.length) return b
+      const tieneRutaInvalida = urlsCm.some(u => {
+        const ruta = u[1] || ''
+        return ruta && ruta !== '/' && !/^\/catalogo\.html(?:$|\?)/i.test(ruta)
+      })
+      const bloquearPorPausa = !enlaceCauchosActivo && !pidioEnlaceWebPost && (
+        esRespCauchoOAcPost || urlsCm.some(u => /cat=(?:cauchos|aceites)\b/i.test(u[1] || ''))
+      )
+      if (!tieneRutaInvalida && !bloquearPorPausa) return b
+      return b
+        .replace(/^[ \t]*(?:Mira estas opciones[^\n]*?|Puede(?:s)?\s+(?:ver|revisar)[^\n]*?|Aqu[ií]\s+tiene\s+el\s+enlace[^\n]*?)?[ \t]*👉?[ \t]*https?:\/\/(?:www\.)?cmvenezuela\.com\S*[ \t]*$/gim, '')
+        .replace(/[ \t]*👉?[ \t]*https?:\/\/(?:www\.)?cmvenezuela\.com\S*/gi, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+    }).filter(Boolean)
+    t = bloquesUrlLim.join('\n---\n').replace(OFERTA_DIVISAS_INICIO, '\n\n')
+  }
   const esTextoCauchoOAc = /🛞|🛢/.test(t) || (!/🔋|🚲|🛴|modelos y colores/.test(t) && /qu[eé]\s+marca\s+le\s+interesa|cu[aá]l\s+marca\s+le\s+interesa|cu[aá]ntas\s+unidades/i.test(t))
   const hayEnlaceEnHist = Array.isArray(payload) && payload.some(m => {
     if (m.message_type !== 1 || !/catalogo\.html/.test(m.content || '')) return false
@@ -540,13 +563,30 @@ export const sinCierreRepetido = (texto, payload, ctx) => {
 
 const PALABRAS_ELECCION_O_SERVICIO = /\b(\d{3,4}\s*amp|amper\w*|grupo\s*\w+|alineacion|monturas?|balanceos?|rotacion|revision|fulgor|duncan|marussi|aokly|pgt|velko|durfen|energon|titan|ac\s*power|ac\s*delco|new\s*earth|supremo|everlite|navigator|quattro|haida|sportrak|milemax|bearway|vinmax|habilead|triangle|kumho|pirelli|pneus|alix|vendetta|firestone|maxtrek|cotechoo|rockblade|duringon|roatiger|sonix|charmhoo|timax|zextour|dovroad|goddard|arietis|aurunze|speed\s*7|bitoil|lubrichampion\w*|champion|teamlub|voltex|wolf|oilven|gonher|inca|sky|evolub|mexlub|valvoline|dauer|(?<!pago\s)mobil|ultralub|shell|motul|preston|proelf\w*|chronus|motorcraft|chevron|marketlub)\b/
 
+// Distingue cuando el cliente menciona "descuento" refiriéndose al descuento propio de la tienda por pago en divisas / físico / $ / 13%-23% (NO regateo)
+function esConsultaDescuentoDivisas(texto, mensajes = []) {
+  const txt = String(texto || '').trim()
+  if (!txt) return false
+  if (/\b(rebaj\w*|negoci\w*|me\s+lo\s+dejas|lo\s+menos|precio\s+al\s+mayor|otro\s+descuento|m[aá]s\s+descuento|descuento\s+(?:adicional|extra)|descuento\s+por\s+(?:cantidad|llevar|comprar))\b/i.test(txt)) {
+    return false
+  }
+  if (/\$/.test(txt) || /\b(divisas?|zelle|binance|usdt|usd|efectivo|en\s+f[ií]sico|f[ií]sico|dolares?|d[oó]lares?|verdes)\b/i.test(txt)) {
+    return true
+  }
+  const botOfrecioDesc = Array.isArray(mensajes) && mensajes.some(m => m && !m.private && m.message_type === 1 && /descuento\s+adicional|precio\s+de\s+descuento/i.test(m.content || ''))
+  if (botOfrecioDesc && !/\b(bol[ií]vares?|bs|pago\s*m[oó]vil|punto|cashea)\b/i.test(txt) && /\b((?:ese|el|su)\s+descuento|con\s+descuento|precio\s+de\s+descuento|(?:ese|el|del?)\s*\d{1,2}\s*%|\d{1,2}\s*%\s+de\s+descuento)\b/i.test(txt)) {
+    return true
+  }
+  return false
+}
+
 // Detecta si el cliente está pidiendo o aceptando expresamente la LISTA completa con descuento en divisas (y NO cotizando una marca ya elegida)
 export function quiereListaDivisas(textoCliente, mensajes = []) {
   const txt = String(textoCliente || '').trim()
   if (!txt) return false
   const n = norm(txt)
   if (TIENE_MEDIDA_CAUCHO.test(txt) || PALABRAS_ELECCION_O_SERVICIO.test(n)) return false
-  if (/\b(ubicacion|direccion|mapa|horario|donde\s+(?:estan|quedan|queda)|enlace|link|cashea|tarjeta\w*|garanti\w*|envio\w*|delivery|iva|bcv|pago\s*movil|transferencia|punto)\b/.test(n)) return false
+  if (/\b(ubicacion|direccion|mapa|horario|donde\s+(?:estan|quedan|queda)|enlace|link|cashea|tarjeta\w*|garanti\w*|envio\w*|delivery|iva|bcv|pago\s*movil|transferencia|punto|rebaj\w*|negoci\w*|otro\s+descuento|mas\s+descuento)\b/.test(n)) return false
   const idxUltCliente = mensajes.map(m => m.message_type).lastIndexOf(0)
   const previos = idxUltCliente > 0 ? mensajes.slice(0, idxUltCliente) : []
   const idxPrevCliente = previos.map(m => m.message_type).lastIndexOf(0)
@@ -555,7 +595,11 @@ export function quiereListaDivisas(textoCliente, mensajes = []) {
   if (!pideRepetirDiv && turnoBot.some(m => /OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i.test(m.content || ''))) return false
   const ofrecioDivisas = turnoBot.some(m => /pagos\s+(?:en\s+)?divisas(?:\s+al\s+contado)?\?/i.test(m.content || ''))
   if (/\b(ambas\s+listas|las\s+dos\s+listas)\b/.test(n) && ofrecioDivisas) return true
-  if (/\b(divisas?|dolares?|dolar|usd|zelle|binance)\b/.test(n) && !/\bno\b/.test(n) && !/\b(bolivares?|bs)\b/.test(n) && !/\b(\d+\s+(?:cauchos?|unidades?|litros?)|(?:un|el|ese|este)\s+par|(?:un|el|ese|este)\s+juego|juego\s+completo)\b/.test(n)) {
+  const mencionaCantLista = /\b(\d+\s+(?:cauchos?|unidades?|litros?)|(?:un|el|ese|este)\s+par|(?:un|el|ese|este)\s+juego|juego\s+completo)\b/.test(n)
+  const mencionaDivOFisico = /\b(divisas?|dolares?|dolar|usd|usdt|zelle|binance|efectivo|en\s+fisico|fisico|verdes)\b/.test(n) ||
+    (ofrecioDivisas && /\b((?:ese|el|su)\s+descuento|con\s+descuento|precio\s+de\s+descuento)\b/.test(n)) ||
+    (ofrecioDivisas && /\b(?:(?:ese|el|del?)\s*\d{1,2}\s*%|\d{1,2}\s*%\s+de\s+descuento)\b/i.test(txt))
+  if (mencionaDivOFisico && !/\bno\b/.test(n) && !/\b(bolivares?|bs)\b/.test(n) && !mencionaCantLista) {
     if (/\bmod(?:elo)?\s*[a-z0-9]+\b/.test(n)) return false
     if (!/\blista\b/.test(n) && (/\b(dos|tres|cuatro|cinco|seis|siete|ocho)\b/.test(n) || (!ofrecioDivisas && /\bcuanto\s+(?:sale|salen|queda|quedan|cuesta|cuestan|vale|valen)\b/.test(n)))) return false
     return ofrecioDivisas || turnoBot.some(m => /(?:🛞|🔋|🛢|🚲)/u.test(m.content || '')) || ((/\blista\b/.test(n) || pideRepetirDiv) && previos.some(m => m.message_type === 1 && /(?:🛞|🔋|🛢|🚲)/u.test(m.content || '')))
@@ -1125,8 +1169,8 @@ async function conversar(payload, ctx, acum) {
       : ''
     return `${notaNoApart}La oferta publicada tiene validez de 12 horas (los precios y la tasa BCV pueden variar); sin embargo, puede escribirnos en cualquier momento y con gusto le actualizamos los precios ✨`
   }
-  // Política de precios fijos (0 tokens): evita respuestas tibias cuando piden descuento o rebaja
-  if (ultimoCliente && /\b(descuento|rebaja|negociar|negociables?|me lo dejas|lo menos|precio al mayor)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !/\b(divisas?|zelle|binance|efectivo|dolares?|d[oó]lares?)\b/i.test(ultimoCliente.content)) {
+  // Política de precios fijos (0 tokens): evita respuestas tibias cuando piden descuento o rebaja (sin confundir con el descuento propio de la tienda por pago en divisas / físico / $ / 13%-23%)
+  if (ultimoCliente && /\b(descuento|rebaja|negociar|negociables?|me lo dejas|lo menos|precio al mayor)\b/i.test(ultimoCliente.content) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && !esConsultaDescuentoDivisas(ultimoCliente.content, mensajes)) {
     return 'Nuestros precios son fijos y no son negociables (son los indicados en lista). Con gusto le atendemos en tienda con cualquiera de las opciones disponibles 🙌'
   }
   // Sin envíos nacionales / agencias / delivery (0 tokens)
@@ -2048,6 +2092,64 @@ async function conversar(payload, ctx, acum) {
       if (respEstCau) return respEstCau
     }
   }
+  // Consulta en divisas / efectivo / físico / % de descuento sobre lista activa de cauchos cuando el cliente aún NO eligió marca (ej. "Si pago por 2 cauchos de 45$ en físico. En cuanto me saldria el descuento con ese 13% ?") -> enviar lista en divisas + cálculo exacto en 0 tokens
+  if (
+    ctx?.tienda && ultimoCliente && estadoCauchos.activo && estadoCauchos.medida &&
+    !estadoCauchos.marca && !estadoCauchos.marcaNoDisponiblePedida &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    !PALABRAS_ELECCION_O_SERVICIO.test(norm(txtTurnoCliente || '')) &&
+    !esPreguntaPoliticaOAislada(txtTurnoCliente, 'cauchos') &&
+    (estadoCauchos.moneda === 'divisas' && (estadoCauchos.cambioMonedaEnTurno || esConsultaDescuentoDivisas(txtTurnoCliente, mensajes)))
+  ) {
+    const listasDivCau = await recuperarListaDivisas(mensajes, ctx)
+    if (listasDivCau?.length) {
+      const lAct = listasDivCau.at(-1)
+      const parseLineasPrecio = s => [...String(s || '').matchAll(/^\s*-([^=\n]+?)\s*=\s*(\d+(?:[.,]\d+)?)/gm)].map(x => ({
+        marca: x[1].replace(/\s*\(venta en pares[^)]*\)/i, '').trim(),
+        precio: Number(x[2].replace(',', '.')),
+      }))
+      const itemsBsL = parseLineasPrecio(lAct.bs)
+      const itemsDivL = parseLineasPrecio(lAct.divisas)
+      const mRefPed = String(txtTurnoCliente || '').match(/\b(?:de|a|el\s+de|los\s+de|las\s+de|opci[oó]n\s+de)\s*\$?\s*(\d+(?:[.,]\d+)?)\s*\$?(?!\s*%)/i)
+      const refNum = mRefPed ? Number(mRefPed[1].replace(',', '.')) : null
+      const coincBs = refNum > 0 ? itemsBsL.filter(it => Math.abs(it.precio - refNum) < 0.01) : []
+      const mapDiv = new Map(itemsDivL.map(it => [norm(it.marca.replace(/\s+(?:HT|AT|MT|LT|AT\/LT)\b.*$/i, '')), it]))
+      const mapDivExact = new Map(itemsDivL.map(it => [norm(it.marca), it]))
+      let paresMatch = coincBs
+        .map(it => ({ bs: it, div: mapDivExact.get(norm(it.marca)) || mapDiv.get(norm(it.marca.replace(/\s+(?:HT|AT|MT|LT|AT\/LT)\b.*$/i, ''))) }))
+        .filter(x => x.div && x.div.precio > 0)
+      if (!paresMatch.length && refNum > 0) {
+        paresMatch = itemsDivL
+          .filter(it => Math.abs(it.precio - refNum) < 0.01)
+          .map(it => ({ bs: it, div: it }))
+      }
+      const preciosDivUnicos = [...new Set(paresMatch.map(x => x.div.precio))]
+      const esM = /master/i.test(ctx?.marca || '')
+      const sMon = esM ? '$' : ''
+      const fmtN = n => { const r = Math.round(n * 100) / 100; return Number.isInteger(r) ? String(r) : r.toFixed(2).replace('.', ',') }
+      if (paresMatch.length >= 1 && preciosDivUnicos.length === 1) {
+        const pDiv = preciosDivUnicos[0]
+        const cantCalc = estadoCauchos.cantidad > 0 ? estadoCauchos.cantidad : 1
+        const totDiv = pDiv * cantCalc
+        const marcasMatch = paresMatch.map(x => x.bs.marca)
+        const resumenCalc = marcasMatch.length === 1
+          ? (cantCalc > 1
+              ? `Con el descuento para pagos en divisas, la opción de ${fmtN(refNum)}${sMon} (${marcasMatch[0]}) queda en ${fmtN(pDiv)}${sMon} cada una (${fmtN(totDiv)}${sMon} en total por los ${cantCalc} cauchos) ✨\n\n¿Desea que le confirme disponibilidad de las ${cantCalc} unidades de ${marcasMatch[0]}? 🙌`
+              : `Con el descuento para pagos en divisas, la opción de ${fmtN(refNum)}${sMon} (${marcasMatch[0]}) queda en ${fmtN(pDiv)}${sMon} ✨\n\n¿Cuántas unidades de ${marcasMatch[0]} necesita? 🙌`)
+          : (cantCalc > 1
+              ? `Con el descuento para pagos en divisas, las opciones de ${fmtN(refNum)}${sMon} quedan en ${fmtN(pDiv)}${sMon} cada una (${fmtN(totDiv)}${sMon} en total por los ${cantCalc} cauchos) ✨\n\n¿Cuál marca prefiere (${marcasMatch.join(' o ')}) para confirmarle disponibilidad? 🙌`
+              : `Con el descuento para pagos en divisas, las opciones de ${fmtN(refNum)}${sMon} quedan en ${fmtN(pDiv)}${sMon} cada una ✨\n\n¿Cuál marca prefiere (${marcasMatch.join(' o ')}) y cuántas unidades necesita? 🙌`)
+        if (!yaEnvioDivReciente) {
+          const notaF = pidioFacturaEnChat(payload) ? `\n\n${NOTA_LISTA_FACTURA}` : ''
+          return `${lAct.divisas}${notaF}${SEP}${resumenCalc}`
+        }
+        return resumenCalc
+      }
+      if (!yaEnvioDivReciente) {
+        return formatearListasCauchos(listasDivCau, true, payload)
+      }
+    }
+  }
   // Consulta directa de lista de cauchos por medida exacta (ej. "14 175 65", "Precio 175/65/14 en Bs y divisas", "175/70/13 con factura") -> buscar_cauchos en 0 tokens
   if (
     ctx?.tienda && ultimoCliente &&
@@ -2073,19 +2175,28 @@ async function conversar(payload, ctx, acum) {
         }
       }
       const pideAmbasCau0 = pidioAmbasListasEnChat(payload)
-      const pideDivCau0 = !pideAmbasCau0 && ((/\b(divisas?|d[oó]lares?|d[oó]lar|usd|zelle|binance|usdt|efectivo)\b/i.test(txtTurnoCliente || '') || /\$/.test(txtTurnoCliente || '')) && !/\b(bs|bol[ií]vares?|bcv|cashea)\b/i.test(txtTurnoCliente || ''))
+      const pideDivCau0 = !pideAmbasCau0 && ((/\b(divisas?|d[oó]lares?|d[oó]lar|usd|zelle|binance|usdt|efectivo|en\s+f[ií]sico)\b/i.test(txtTurnoCliente || '') || /\$/.test(txtTurnoCliente || '')) && !/\b(bs|bol[ií]vares?|bcv|cashea)\b/i.test(txtTurnoCliente || ''))
+      const pidioRepetirCau0 = /\b(reenvi\w*|repite|repetir|vuelve\s+a\s+enviar|otra\s+vez)\b/i.test(txtTurnoCliente || '')
+      const pideFactCau0 = pidioFacturaEnChat(payload)
+      const cumpleFactCau0 = m => !pideFactCau0 || /debe cancelar el IVA correspondiente/i.test(m.content || '')
       if (ctxCau0.listasCauchos.length) {
-        const yaMostroCau0 = ctxCau0.listasCauchos.every(l =>
-          pideAmbasCau0
-            ? (mensajes.some(m => m.message_type === 1 && m.content?.includes(l.bs)) && mensajes.some(m => m.message_type === 1 && m.content?.includes(l.divisas)))
-            : mensajes.some(m => m.message_type === 1 && m.content?.includes(pideDivCau0 ? l.divisas : l.bs))
-        )
-        if (!yaMostroCau0) {
-          guardarUltimasListas(ctx.conversationId, ctxCau0.listasCauchos)
-          let outCau0 = formatearListasCauchos(ctxCau0.listasCauchos, pideAmbasCau0 ? 'ambas' : pideDivCau0, payload)
+        const yaMostroListaCau0 = l => pideAmbasCau0
+          ? (mensajes.some(m => m.message_type === 1 && m.content?.includes(l.bs) && cumpleFactCau0(m)) && mensajes.some(m => m.message_type === 1 && m.content?.includes(l.divisas)))
+          : mensajes.some(m => m.message_type === 1 && m.content?.includes(pideDivCau0 ? l.divisas : l.bs) && cumpleFactCau0(m))
+        const nuevasCau0 = pidioRepetirCau0 ? ctxCau0.listasCauchos : ctxCau0.listasCauchos.filter(l => !yaMostroListaCau0(l))
+        guardarUltimasListas(ctx.conversationId, ctxCau0.listasCauchos)
+        if (nuevasCau0.length) {
+          let outCau0 = formatearListasCauchos(nuevasCau0, pideAmbasCau0 ? 'ambas' : pideDivCau0, payload)
           if (avisosSinCau0.length) outCau0 += `\n\n${avisosSinCau0.join('\n\n')}`
           return outCau0
         }
+        const etqMedsYa = ctxCau0.listasCauchos.map(l => (String(l.bs || '').match(/🛞\s*([^\n]+)/)?.[1] || '').trim()).filter(Boolean)
+        const txtMedYa = etqMedsYa.length > 1 ? `las medidas ${etqMedsYa.join(' y ')}` : `la medida ${etqMedsYa[0] || medsCau0[0]}`
+        const yaVioDivMisma = ctxCau0.listasCauchos.every(l => mensajes.some(m => m.message_type === 1 && m.content?.includes(l.divisas)))
+        const cuerpoYa = yaVioDivMisma
+          ? `Para ${txtMedYa}, los precios disponibles son los indicados anteriormente en la lista enviada arriba 🛞🙌\n\nIndíquenos qué marca le interesa y cuántas unidades necesita.`
+          : `Para ${txtMedYa}, los precios disponibles son los indicados anteriormente en la lista enviada arriba 🛞🙌\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?`
+        return avisosSinCau0.length ? `${avisosSinCau0.join('\n\n')}\n\n${cuerpoYa}` : cuerpoYa
       } else if (avisosSinCau0.length === 1 && medsCau0.length === 1) {
         return avisosSinCau0[0]
       }
@@ -2565,7 +2676,7 @@ async function conversar(payload, ctx, acum) {
       if (ctx?.mensajeTotalCauchos && !ctx.guardoClienteEnTurno && !ctx.citaOk && !ctx.handoff) {
         const tPol = ultimoCliente?.content || ''
         const notasPol = []
-        if (/\b(descuent\w*|rebaj\w*|negoci\w*|mejor\s+precio)\b/i.test(tPol)) {
+        if (/\b(descuent\w*|rebaj\w*|negoci\w*|mejor\s+precio)\b/i.test(tPol) && !esConsultaDescuentoDivisas(tPol, mensajes)) {
           notasPol.push('Los precios no son negociables y son los indicados en la lista (el único descuento vigente es el precio publicado para pagos en divisas, Binance o Zelle).')
         }
         if (/\b(apart\w*|reserv\w*)\b/i.test(tPol)) {

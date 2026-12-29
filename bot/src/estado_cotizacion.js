@@ -336,8 +336,11 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
 
       if (!esPreguntaPoliticaMoneda(c)) {
         const cMonAc = limpiarMencionBcv(c)
+        const esRegateoAc = /\b(rebaj\w*|negoci\w*|me\s+lo\s+dejas|lo\s+menos|precio\s+al\s+mayor|otro\s+descuento|m[aá]s\s+descuento|descuento\s+por\s+(?:cantidad|llevar|comprar))\b/i.test(cMonAc)
         const pideBsCli = /\b(bs|bol[ií]vares|bcv|pago\s*m[oó]vil|transferencia|punto)\b/i.test(cMonAc)
-        const pideDivCli = /\b(divisas?|d[oó]lares?|d[oó]lar|usd|zelle|binance|usdt)\b/i.test(cMonAc)
+        const pideDivCli = /\$/.test(cMonAc) ||
+          /\b(divisas?|d[oó]lares?|d[oó]lar|usd|zelle|binance|usdt|efectivo|en\s+f[ií]sico|f[ií]sico|verdes)\b/i.test(cMonAc) ||
+          (!esRegateoAc && estado.activo && /\b((?:ese|el|su)\s+descuento|precio\s+de\s+descuento|(?:ese|el)\s+\d{1,2}\s*%|\d{1,2}\s*%\s+de\s+descuento)\b/i.test(cMonAc))
         if (pideBsCli && !pideDivCli) { estado.moneda = 'bs'; estado.cambioMonedaEnTurno = true }
         else if (pideDivCli && !pideBsCli) { estado.moneda = 'divisas'; estado.cambioMonedaEnTurno = true }
       }
@@ -629,7 +632,7 @@ export function extraerCantidadCauchosTurno(texto, tieneMedidaEnMsg = false) {
     .replace(/\b\d{1,2}\s*(?::\d{2})?\s*(?:am|pm)\b/gi, ' ')
     .replace(/\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|ene|dic)\b/gi, ' ')
     .replace(/\b(?:abren|trabajan|laboran|atienden|empiezan|retoman)\s+(?:el\s+)?\d{1,2}\b/gi, ' ')
-    .replace(/(?:=|\$)\s*\d+(?:[.,]\d+)?/g, ' ')
+    .replace(/(?:=|\$)\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?\s*\$/g, ' ')
 
   const mExpl = limpio.match(/\b([1-9]|1\d|20)\s*(?:sol[oa]s?\s+)?(?:cauchos?|unidades?|llantas?|neum[aá]ticos?)\b/i)
   if (mExpl) return Number(mExpl[1])
@@ -743,7 +746,13 @@ export function esPreguntaPoliticaOAislada(texto, rubroActual = 'cauchos') {
   if (rubroActual === 'baterias' && !/\bbornes?\b/.test(n) && /\b(instalaci\w*|instalan|colocaci\w*|montaje)\b/.test(n)) return true
   // Políticas generales, ubicación, horario, servicios, garantías o explicación
   const pideRecalculoConCashea = /\b(cashea|cachea|caschea|kashea)\b/.test(n) && /\b(en\s+(?:bs|bolivares|divisas|dolares)|cuanto\s+(?:queda|sale|seria|cuesta|es|vale)|precio\s+en)\b/.test(n) && !/\b(inicial|nivel\s*\d|cuotas?)\b/.test(n)
-  const pideDescuentoDivisas = /\bdescuent\w*\b/.test(n) && /\b(divisas?|dolares?|dolar|usd|efectivo|zelle|binance)\b/.test(n)
+  const pideDescuentoDivisas = /\bdescuent\w*\b/.test(n) &&
+    !/\b(rebaj\w*|negoci\w*|me\s+lo\s+dejas|lo\s+menos|precio\s+al\s+mayor|otro\s+descuento|mas\s+descuento|descuento\s+por\s+(?:cantidad|llevar|comprar))\b/.test(n) &&
+    (
+      /\$/.test(texto) ||
+      /\b(divisas?|dolares?|dolar|usd|usdt|efectivo|en\s+fisico|fisico|zelle|binance|verdes)\b/.test(n) ||
+      /\b((?:ese|el|su)\s+descuento|con\s+descuento|precio\s+de\s+descuento|\d{1,2}\s*%)\b/.test(n)
+    )
   if (!pideRecalculoConCashea && !pideDescuentoDivisas && /\b(cashea|cachea|caschea|kashea|financiamiento|financiacion|inicial|cuotas?|nivel\s*(?:\d|uno|dos|tres|cuatro|cinco|seis)|tarjeta\w*|apart\w*|reserv\w*|citas?|agend\w*|descuent\w*|rebaj\w*|negoci\w*|ubicad\w*|ubicacion|direccion(?!\s+(?:hidraulic\w*|automatic\w*|asistid\w*))|donde\s+(?:estan|quedan|queda)|mapa|horari\w*|envio\w*|delivery|mrw|zoom|tealca|garanti\w*|reclam\w*|que\s+significa|significa\s+con\s+set|diferencia)\b/.test(n)) return true
   if (rubroActual !== 'taller' && /\b(alinea\w*|alienaci\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|tren\s+delantero|tren\s+trasero)\b/.test(n)) return true
   if (rubroActual !== 'aceites' && /\b(aceit\w*|lubricant\w*|viscosidad|\d{1,2}\s*w\s*-?\s*\d{2}|filtr\w*|millard)\b/.test(n)) return true
@@ -920,8 +929,11 @@ export function construirEstadoCauchos(mensajes = []) {
 
       if (!esPreguntaPoliticaMoneda(c)) {
         const cMon = limpiarMencionBcv(c)
+        const esRegateoMon = /\b(rebaj\w*|negoci\w*|me\s+lo\s+dejas|lo\s+menos|precio\s+al\s+mayor|otro\s+descuento|m[aá]s\s+descuento|descuento\s+por\s+(?:cantidad|llevar|comprar))\b/i.test(cMon)
         const pideBs = /\b(bs|bol[ií]vares|bcv|pago\s*m[oó]vil|transferencia|punto)\b/i.test(cMon)
-        const pideDiv = /\$/.test(cMon) || /\b(divisas?|d[oó]lares?|d[oó]lar|usd|zelle|binance|usdt|efectivo)\b/i.test(cMon)
+        const pideDiv = /\$/.test(cMon) ||
+          /\b(divisas?|d[oó]lares?|d[oó]lar|usd|zelle|binance|usdt|efectivo|en\s+f[ií]sico|f[ií]sico|verdes)\b/i.test(cMon) ||
+          (!esRegateoMon && estado.activo && /\b((?:ese|el|su)\s+descuento|precio\s+de\s+descuento|(?:ese|el)\s+\d{1,2}\s*%|\d{1,2}\s*%\s+de\s+descuento)\b/i.test(cMon))
         const pideAmbos = (pideBs && pideDiv) || /\b(las\s+dos\s+monedas|ambas\s+monedas)\b/i.test(cMon)
         if (pideAmbos) { estado.moneda = 'ambos'; estado.cambioMonedaEnTurno = true }
         else if (pideBs && !pideDiv) { estado.moneda = 'bs'; estado.cambioMonedaEnTurno = true }
@@ -1411,8 +1423,11 @@ export function construirEstadoBaterias(mensajes = []) {
 
       if (!esPreguntaPoliticaMoneda(c)) {
         const cMon = limpiarMencionBcv(c)
+        const esRegateoMon = /\b(rebaj\w*|negoci\w*|me\s+lo\s+dejas|lo\s+menos|precio\s+al\s+mayor|otro\s+descuento|m[aá]s\s+descuento|descuento\s+por\s+(?:cantidad|llevar|comprar))\b/i.test(cMon)
         const pideBs = /\b(bs|bol[ií]vares|bcv|pago\s*m[oó]vil|transferencia|punto)\b/i.test(cMon)
-        const pideDiv = /\$/.test(cMon) || /\b(divisas?|d[oó]lares?|d[oó]lar|usd|zelle|binance|usdt|efectivo)\b/i.test(cMon)
+        const pideDiv = /\$/.test(cMon) ||
+          /\b(divisas?|d[oó]lares?|d[oó]lar|usd|zelle|binance|usdt|efectivo|en\s+f[ií]sico|f[ií]sico|verdes)\b/i.test(cMon) ||
+          (!esRegateoMon && estado.activo && /\b((?:ese|el|su)\s+descuento|precio\s+de\s+descuento|(?:ese|el)\s+\d{1,2}\s*%|\d{1,2}\s*%\s+de\s+descuento)\b/i.test(cMon))
         const pideAmbos = (pideBs && pideDiv) || /\b(las\s+dos\s+monedas|ambas\s+monedas)\b/i.test(cMon)
         if (pideAmbos) { estado.moneda = 'ambos'; estado.cambioMonedaEnTurno = true }
         else if (pideBs && !pideDiv) { estado.moneda = 'bs'; estado.cambioMonedaEnTurno = true }
