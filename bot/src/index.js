@@ -30,9 +30,19 @@ const CLAVE_PRUEBA_MSG = (process.env.META_CLAVE_PRUEBA || '#prueba').toLowerCas
 const DESDE_UNIX = Number(process.env.BOT_DESDE_UNIX || 0)
 const SESION_NUEVA_SEG = Number(process.env.BOT_SESION_HORAS || 4) * 3600
 const etiquetaHumRevisada = new Map()
-const ALERTAS_TELEFONOS = (process.env.ALERTAS_WHATSAPP_TELEFONOS || '+584127577485,+584141902877').split(',').map(x => x.trim()).filter(Boolean)
+const reintentadoPorDemora = new Set()
+const ALERTAS_TELEFONOS = (process.env.ALERTAS_WHATSAPP_TELEFONOS || '+584141902877').split(',').map(x => x.trim()).filter(Boolean)
 const alertasEnviadas = new Map()
 const fallos = new Map()
+const salud = {
+  iniciadoEn: Math.floor(Date.now() / 1000),
+  ultimoPollOkEn: 0,
+  ultimoPollErrEn: 0,
+  ultimoPollErr: null,
+  fallosPollSeguidos: 0,
+  duracionUltimoPollMs: 0,
+  sinRespuesta: [],
+}
 
 async function alertarErrorEnvio(c, ult) {
   const err = ult.content_attributes?.external_error || 'Error de envío en WhatsApp'
@@ -97,7 +107,7 @@ export function atiendeHumano(payload) {
     if (m.message_type === 0) { ultCliente = m.created_at || 0; continue }
     if (m.message_type !== 1 || m.private || m.content_attributes?.bot) continue
     if (!String(m.content || '').trim() && !m.attachments?.length) continue
-    if (/^🚨\s*\*ALERTA ERROR DE ENV[IÍ]O\*/.test(m.content || '')) continue
+    if (/^(?:🚨|✅)\s*\*?ALERTA|^Aviso operativo del sistema Nexo para\b/i.test(m.content || '')) continue
     if (m.sender?.type === 'user') return true
     if (m.content_attributes?.external_echo) {
       if (/^Gracias por comunicarte con\s+(?:C\s*⚡?\s*M|Master\s+Cauchos)/i.test(String(m.content || '').trim())) continue
@@ -107,6 +117,8 @@ export function atiendeHumano(payload) {
   return false
 }
 async function revisar() {
+  const tInicio = Date.now()
+  const pendientes = []
   for (const c of await cw.abiertas()) {
     if (!PERMITIDAS.has(c.inbox_id)) continue
     if (esNumeroExcluido(c.meta?.sender?.phone_number || c.meta?.sender?.identifier)) continue
@@ -155,6 +167,17 @@ async function revisar() {
     if (ult && ult.message_type === 1 && !ult.private) { seguimiento(c, ult).catch(e => console.error('Seguimiento', c.id, e.message)); continue }
     if (!ult || ult.message_type !== 0 || ult.private) continue // solo si el último mensaje es del cliente
     if (DESDE_UNIX && (ult.created_at || 0) < DESDE_UNIX && !c.labels?.includes('prueba') && !CONTACTOS_PRUEBA.has(c.meta?.sender?.id)) continue
+    const esperaSeg = ult.created_at ? Math.round(Date.now() / 1000 - ult.created_at) : 0
+    if (!SOLO_PRUEBA.has(c.inbox_id) && esperaSeg >= 150 && !procesando.has(c.id)) {
+      const histPend = await cw.history(c.id).catch(() => null)
+      if (histPend && !atiendeHumano(histPend)) {
+        pendientes.push({ id: c.id, inbox_id: c.inbox_id, msg_id: ult.id, espera_seg: esperaSeg })
+        if (intentado.get(c.id) === ult.id && !reintentadoPorDemora.has(ult.id)) {
+          reintentadoPorDemora.add(ult.id)
+          intentado.delete(c.id)
+        }
+      }
+    }
     if (intentado.get(c.id) === ult.id) continue
     intentado.set(c.id, ult.id)
     procesando.add(c.id)
@@ -171,6 +194,11 @@ async function revisar() {
       })
       .finally(() => procesando.delete(c.id))
   }
+  salud.ultimoPollOkEn = Math.floor(Date.now() / 1000)
+  salud.fallosPollSeguidos = 0
+  salud.ultimoPollErr = null
+  salud.duracionUltimoPollMs = Date.now() - tInicio
+  salud.sinRespuesta = pendientes
 }
 
 // La tienda se deduce del nombre de la bandeja ("WhatsApp Caracas", "WhatsApp Maracay"...). Si no dice cuál, el bot pregunta.
@@ -263,10 +291,24 @@ async function atender(c) {
 
 if (process.argv[1]?.endsWith('index.js')) {
   const ciclo = async () => {
-    try { await revisar() } catch (e) { console.error('Poll:', e.message) }
+    try {
+      await revisar()
+    } catch (e) {
+      salud.fallosPollSeguidos++
+      salud.ultimoPollErrEn = Math.floor(Date.now() / 1000)
+      salud.ultimoPollErr = e.message
+      console.error('Poll:', e.message)
+    }
     setTimeout(ciclo, 2500)
   }
   ciclo()
+
+  app.get('/api/salud', (_req, res) => {
+    const ahoraSeg = Math.floor(Date.now() / 1000)
+    const edadPollSeg = salud.ultimoPollOkEn ? ahoraSeg - salud.ultimoPollOkEn : ahoraSeg - salud.iniciadoEn
+    const ok = salud.fallosPollSeguidos < 4 && edadPollSeg < 90
+    res.status(ok ? 200 : 503).json({ ok, ahoraSeg, edadPollSeg, procesando: procesando.size, ...salud })
+  })
 
   app.get('/api/estado', async (_req, res) => {
     const t = { usd: await tasaPara('USD'), eur: await tasaPara('EUR') }
