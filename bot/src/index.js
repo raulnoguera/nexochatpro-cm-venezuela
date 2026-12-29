@@ -280,14 +280,24 @@ async function atender(c) {
   if (ultAgeMs >= 0 && ultAgeMs < 1500) await new Promise(r => setTimeout(r, 1500 - ultAgeMs))
   for (let ronda = 0; ronda < 3; ronda++) {
     ctx.ficha = (await cw.contacto(ctx.contactId).catch(() => ({}))).custom_attributes || {}
-    const payload = recortarSesionActiva(await cw.history(c.id))
+    const historialCompleto = await cw.history(c.id)
+    const idxPrHist = historialCompleto.findLastIndex(m => m && !m.private && m.message_type === 0 && /#prueba\b/i.test(m.content || ''))
+    const histDesdePr = idxPrHist >= 0 ? historialCompleto.slice(idxPrHist) : historialCompleto
+    const hoyCcs = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Caracas' })
+    const yaSaludoHoy = histDesdePr.some(m =>
+      m && !m.private && m.message_type === 1 &&
+      (String(m.content || '').trim() || m.attachments?.length) &&
+      m.created_at &&
+      new Date(Number(m.created_at) * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Caracas' }) === hoyCcs
+    )
+    const payload = recortarSesionActiva(historialCompleto)
     if (atiendeHumano(payload)) return // ya lo atiende un humano (desde Chatwoot o desde el teléfono)
     const ultCliente = [...payload].reverse().find(m => m.message_type === 0 && !m.private)
     if (!ultCliente) return
     intentado.set(c.id, ultCliente.id)
     const freno = motivoDeFreno(payload)
     if (freno) return frenar(c, ctx, freno)
-    const ctxTurno = { ...ctx }
+    const ctxTurno = { ...ctx, yaSaludoHoy }
     const texto = await responder(payload, ctxTurno)
     if (!texto) throw new Error('respuesta vacía del modelo')   // se reintenta; nunca dejamos al cliente sin respuesta
     // Si el cliente envió otro mensaje mientras Nexo pensaba, descartamos la respuesta parcial y contestamos todo junto

@@ -466,7 +466,7 @@ try {
   })
   const respTarjeta = await responder([{ message_type: 0, content: 'Tarjeta de crédito' }], { conversationId: 931, tienda: 'maracay', marca: 'CM Venezuela' })
   ok('tarjetas de crédito: sí se aceptan (nacionales e internacionales por punto de venta) y no se confunde con financiamiento', () => {
-    assert.match(respTarjeta, /^Sí, aceptamos tarjetas de crédito nacionales e internacionales a través de nuestro punto de venta en la tienda ✨\n\nNo contamos con financiamiento directo\.$/)
+    assert.match(respTarjeta, /^(?:(?:Buenos días 👋|Buenas tardes 👋|Buenas noches✨)\n---\n)?Sí, aceptamos tarjetas de crédito nacionales e internacionales a través de nuestro punto de venta en la tienda ✨\n\nNo contamos con financiamiento directo\.$/u)
     assert.ok(!/Cashea|No aceptamos/i.test(respTarjeta))
   })
   ok('bicicletas: si no hay el rin pedido, informa los rines disponibles y pregunta si le interesa otro rin', () => {
@@ -1005,7 +1005,7 @@ try {
     assert.match(rDivMc, /0029VavDr40AO7RBT442ap0z/)
     assert.match(rGarCau, /Para reclamos por garantía de cauchos[\s\S]*Lunes a Viernes\n9:00 am - 3:00 pm/)
     assert.match(ctxGarCau.adjuntoDespues, /master-garantia-cauchos\.jpg$/)
-    assert.equal(rGarBat1, '¿Qué marca de batería compró? 🔋')
+    assert.match(rGarBat1, /^(?:(?:Buenos días 👋|Buenas tardes 👋|Buenas noches✨)\n---\n)?¿Qué marca de batería compró\? 🔋$/u)
     assert.match(rGarBat2, /AMBOS DOCUMENTOS SON INDISPENSABLES[\s\S]*Lunes a Viernes\n9:00 am - 3:00 pm/)
     assert.match(ctxGarBat2.adjuntoDespues, /cm-garantia-baterias\.jpg$/)
     assert.match(rGarBatExt, /acercarse al centro de garantía[\s\S]*---\nMaracay - CAUCHOS EXPRESS LAS DELICIAS SA[\s\S]*DISTRIBUIDORA BATFUL/)
@@ -1016,7 +1016,7 @@ try {
     assert.match(rGarPrueba, /Gracias por comunicarte con C⚡M MARACAY 🏁\n\n¿El reclamo de garantía es por caucho o por batería\? 🙌/)
     assert.match(rGarPruebaCau, /Para reclamos por garantía de cauchos[\s\S]*Lunes a Viernes\n9:00 am - 3:00 pm/)
     assert.match(ctxGarPruebaCau.adjuntoDespues, /cm-garantia-cauchos\.jpg$/)
-    assert.equal(rGarBatCorta, '¿Qué marca de batería compró? 🔋')
+    assert.match(rGarBatCorta, /^(?:(?:Buenos días 👋|Buenas tardes 👋|Buenas noches✨)\n---\n)?¿Qué marca de batería compró\? 🔋$/u)
     assert.match(ctxMarcaSinCant.mensajeTotalCauchos, /¿Cuántas unidades necesita/)
     assert.ok(!/1 unidad disponible/.test(ctxMarcaSinCant.mensajeTotalCauchos))
     assert.match(ctxCauOk.mensajeTotalCauchos, /^Sí disponemos la cantidad requerida ✅\n---\n🛞 235\/75\/15 \(2 unidades\)/)
@@ -3138,6 +3138,20 @@ try {
     assert.doesNotMatch(salidaUrl404, /\n---\n/)
     assert.match(salidaUrl404, /Si desea cancelar en divisas/i)
     assert.match(salidaUrlBiciOk, /cmvenezuela\.com\/catalogo\.html\?ciudad=maracay&cat=bicicletas/)
+  })
+
+  // Producción en vivo CM Maracay (29/12, +584243102...): saludo de cortesía según la hora (Buenos días 👋 / Buenas tardes 👋 / Buenas noches✨) en la primera consulta directa del día sin duplicarlo en turnos siguientes ni cuando ya lleva "Gracias por comunicarte con..."
+  const rMananaDir = await responder([{ message_type: 0, content: 'Precio de caucho 205/55/16' }], { conversationId: 9999110, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T09:15:00-04:00' })
+  const rTardeDir = await responder([{ message_type: 0, content: 'Precio de caucho caucho 205/55/16' }], { conversationId: 9999111, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T18:45:00-04:00' })
+  const rNocheDir = await responder([{ message_type: 0, content: 'Precio de caucho 205/55/16' }], { conversationId: 9999112, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T20:10:00-04:00' })
+  const rYaSaludoHoy = await responder([{ message_type: 0, content: 'Precio de caucho 205/55/16' }], { conversationId: 9999113, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T16:00:00-04:00', yaSaludoHoy: true })
+  const rSoloHola = await responder([{ message_type: 0, content: 'Hola buenas tardes' }], { conversationId: 9999114, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T15:00:00-04:00' })
+  ok('producción CM Maracay: primera consulta directa del día antepone saludo de cortesía según la hora (Buenos días 👋 / Buenas tardes 👋 / Buenas noches✨) una sola vez al día', () => {
+    assert.match(rMananaDir, /^Buenos días 👋\n---\n🛞 205\/55\/16/u)
+    assert.match(rTardeDir, /^Buenas tardes 👋\n---\n🛞 205\/55\/16/u)
+    assert.match(rNocheDir, /^Buenas noches✨\n---\n🛞 205\/55\/16/u)
+    assert.match(rYaSaludoHoy, /^🛞 205\/55\/16/u)
+    assert.match(rSoloHola, /^Gracias por comunicarte con C⚡M MARACAY 🏁/u)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

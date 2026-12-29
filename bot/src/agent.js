@@ -505,6 +505,20 @@ export function completarRespuesta(resp, payload, ctx) {
   return out
 }
 
+export function saludoCortesiaHora(ctx = null) {
+  let h = null
+  if (ctx?.ahoraPrueba) {
+    const mHora = String(ctx.ahoraPrueba).match(/T(\d{2}):\d{2}/)
+    if (mHora) h = Number(mHora[1])
+  }
+  if (h === null || !Number.isFinite(h)) {
+    h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Caracas' })) % 24
+  }
+  if (h >= 5 && h < 12) return 'Buenos días 👋'
+  if (h >= 12 && h < 19) return 'Buenas tardes 👋'
+  return 'Buenas noches✨'
+}
+
 export async function responder(payload, ctx) {
   if (Array.isArray(payload)) {
     const idxPr = payload.findLastIndex(m => m && !m.private && m.message_type === 0 && /#prueba\b/i.test(m.content || ''))
@@ -528,7 +542,20 @@ export async function responder(payload, ctx) {
         else if (!esMaster && tieneDirCm && !esRefMaster) ctx.adjuntoDespues = path.resolve('assets/ubicacion', 'cm-ubicacion.jpg')
       }
     }
-    return postProcesar(resp, payload, ctx)
+    const finalPost = postProcesar(resp, payload, ctx)
+    if (typeof finalPost === 'string' && finalPost && !ctx?.adjunto && !ctx?.handoff) {
+      const hoyIso = fechaCaracasISO(ctx)
+      const yaHuboBotHoy = Boolean(ctx?.yaSaludoHoy) || (Array.isArray(payload) && payload.some(m => {
+        if (!m || m.private || m.message_type !== 1 || (!String(m.content || '').trim() && !m.attachments?.length)) return false
+        if (!m.created_at) return true
+        return new Date(Number(m.created_at) * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Caracas' }) === hoyIso
+      }))
+      const yaTieneSaludo = /^\s*\*?(?:Gracias por comunicarte|Buenos d[ií]as|Buenas tardes|Buenas noches|¡?Hola\b)/i.test(finalPost)
+      if (!yaHuboBotHoy && !yaTieneSaludo) {
+        return `${saludoCortesiaHora(ctx)}${SEP}${finalPost}`
+      }
+    }
+    return finalPost
   } finally { registrarConversacion(ctx?.conversationId, acum, ctx?.canal) }
 }
 
