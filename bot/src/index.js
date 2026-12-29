@@ -28,6 +28,8 @@ const SOLO_PRUEBA = new Set((process.env.BOT_PRUEBA_INBOX_IDS || '').split(',').
 const CONTACTOS_PRUEBA = new Set((process.env.BOT_PRUEBA_CONTACT_IDS || '').split(',').map(x => x.trim()).filter(Boolean).map(Number))
 const CLAVE_PRUEBA_MSG = (process.env.META_CLAVE_PRUEBA || '#prueba').toLowerCase()
 const DESDE_UNIX = Number(process.env.BOT_DESDE_UNIX || 0)
+const SESION_NUEVA_SEG = Number(process.env.BOT_SESION_HORAS || 4) * 3600
+const etiquetaHumRevisada = new Map()
 const ALERTAS_TELEFONOS = (process.env.ALERTAS_WHATSAPP_TELEFONOS || '+584127577485,+584141902877').split(',').map(x => x.trim()).filter(Boolean)
 const alertasEnviadas = new Map()
 const fallos = new Map()
@@ -58,19 +60,40 @@ async function alertarErrorEnvio(c, ult) {
   }
 }
 
+// En Chatwoot las conversaciones suelen quedar abiertas semanas sin marcarse "Resueltas": si el cliente vuelve a escribir
+// tras >= 4 horas de silencio, recortamos el historial a la nueva sesión para que ni mensajes viejos de asesores de días
+// anteriores bloqueen a Nexo, ni cotizaciones antiguas contaminen la consulta actual.
+export function recortarSesionActiva(payload, ventanaSeg = SESION_NUEVA_SEG) {
+  if (!Array.isArray(payload) || payload.length < 2 || !(ventanaSeg > 0)) return payload
+  let inicio = 0
+  let ultTs = 0
+  for (let i = 0; i < payload.length; i++) {
+    const m = payload[i]
+    if (!m || m.private || (m.message_type !== 0 && m.message_type !== 1)) continue
+    if (!String(m.content || '').trim() && !m.attachments?.length) continue
+    const ts = Number(m.created_at || 0)
+    if (ultTs > 0 && ts > 0 && m.message_type === 0 && ts - ultTs >= ventanaSeg) {
+      inicio = i
+    }
+    if (ts > 0) ultTs = ts
+  }
+  return inicio > 0 ? payload.slice(inicio) : payload
+}
+
 // Un asesor ya intervino: mensaje saliente escrito en Chatwoot (sender user sin marca bot) o desde la app de WhatsApp Business del teléfono
 // (Chatwoot lo guarda como external_echo, sin sender). Los ecos que llegan a menos de 5 s del cliente son saludos automáticos de la app, no un asesor.
 export function atiendeHumano(payload) {
+  const sesion = recortarSesionActiva(payload)
   let inicio = 0
-  for (let i = payload.length - 1; i >= 0; i--) {
-    const m = payload[i]
+  for (let i = sesion.length - 1; i >= 0; i--) {
+    const m = sesion[i]
     if (m.message_type === 0 && !m.private && String(m.content || '').toLowerCase().includes(CLAVE_PRUEBA_MSG)) {
       inicio = i
       break
     }
   }
   let ultCliente = 0
-  for (const m of payload.slice(inicio)) {
+  for (const m of sesion.slice(inicio)) {
     if (m.message_type === 0) { ultCliente = m.created_at || 0; continue }
     if (m.message_type !== 1 || m.private || m.content_attributes?.bot) continue
     if (!String(m.content || '').trim() && !m.attachments?.length) continue
@@ -101,14 +124,32 @@ async function revisar() {
     }
     if (procesando.has(c.id)) continue
     if (c.labels?.includes(HUMANO)) {
-      if (ultMsg?.message_type === 0 && !ultMsg.private && ultMsg.attachments?.some(a => a?.file_type === 'audio') && intentado.get(c.id) !== ultMsg.id) {
-        intentado.set(c.id, ultMsg.id)
-        cw.history(c.id).then(hist => {
-          const humano = atiendeHumano(hist)
-          if (!humano) return cw.sendMessage(c.id, 'En este momento no tenemos disposición de escuchar audios; para poder atenderle, por favor indíquenos su solicitud por escrito 🙌')
-        }).catch(() => {})
+      if (
+        ultMsg?.message_type === 0 && !ultMsg.private &&
+        (!DESDE_UNIX || (ultMsg.created_at || 0) >= DESDE_UNIX || c.labels?.includes('prueba') || CONTACTOS_PRUEBA.has(c.meta?.sender?.id)) &&
+        etiquetaHumRevisada.get(c.id) !== ultMsg.id
+      ) {
+        etiquetaHumRevisada.set(c.id, ultMsg.id)
+        const histHum = await cw.history(c.id).catch(() => null)
+        if (histHum) {
+          const sesionHum = recortarSesionActiva(histHum)
+          if (sesionHum.length < histHum.length && !atiendeHumano(sesionHum)) {
+            const limpiar = [HUMANO, 'limite-hora', 'limite-dia', 'seguimiento-enviado', 'seguimiento']
+            await cw.removeLabels(c.id, limpiar).catch(e => console.error('No se pudo limpiar etiqueta humano', c.id, e.message))
+            c.labels = (c.labels || []).filter(l => !limpiar.includes(l))
+          }
+        }
       }
-      continue
+      if (c.labels?.includes(HUMANO)) {
+        if (ultMsg?.message_type === 0 && !ultMsg.private && ultMsg.attachments?.some(a => a?.file_type === 'audio') && intentado.get(c.id) !== ultMsg.id) {
+          intentado.set(c.id, ultMsg.id)
+          cw.history(c.id).then(hist => {
+            const humano = atiendeHumano(hist)
+            if (!humano) return cw.sendMessage(c.id, 'En este momento no tenemos disposición de escuchar audios; para poder atenderle, por favor indíquenos su solicitud por escrito 🙌')
+          }).catch(() => {})
+        }
+        continue
+      }
     }
     const ult = c.last_non_activity_message
     if (ult && ult.message_type === 1 && !ult.private) { seguimiento(c, ult).catch(e => console.error('Seguimiento', c.id, e.message)); continue }
@@ -157,7 +198,7 @@ async function seguimiento(c, ult) {
   if (horas < SEGUIMIENTO_MIN_H || horas > SEGUIMIENTO_MAX_H || horaCaracas() < 8 || horaCaracas() >= 20) return
   enSeguimiento.add(c.id)
   try {
-    const payload = await cw.history(c.id)
+    const payload = recortarSesionActiva(await cw.history(c.id))
     const clienteEscribio = payload.filter(m => m.message_type === 0 && m.content).length >= 2     // hubo interés real, no solo un saludo
     const humano = atiendeHumano(payload)
     if (!clienteEscribio || humano) { descartado.set(c.id, ult.id); return }                        // sin interés real o ya lo atiende un humano: se revisa de nuevo si hay mensaje nuevo
@@ -193,7 +234,7 @@ async function atender(c) {
   if (ultAgeMs >= 0 && ultAgeMs < 1500) await new Promise(r => setTimeout(r, 1500 - ultAgeMs))
   for (let ronda = 0; ronda < 3; ronda++) {
     ctx.ficha = (await cw.contacto(ctx.contactId).catch(() => ({}))).custom_attributes || {}
-    const payload = await cw.history(c.id)
+    const payload = recortarSesionActiva(await cw.history(c.id))
     if (atiendeHumano(payload)) return // ya lo atiende un humano (desde Chatwoot o desde el teléfono)
     const ultCliente = [...payload].reverse().find(m => m.message_type === 0 && !m.private)
     if (!ultCliente) return
@@ -204,7 +245,7 @@ async function atender(c) {
     const texto = await responder(payload, ctxTurno)
     if (!texto) throw new Error('respuesta vacía del modelo')   // se reintenta; nunca dejamos al cliente sin respuesta
     // Si el cliente envió otro mensaje mientras Nexo pensaba, descartamos la respuesta parcial y contestamos todo junto
-    const antesDeEnviar = await cw.history(c.id).catch(() => payload)
+    const antesDeEnviar = recortarSesionActiva(await cw.history(c.id).catch(() => payload))
     const nuevoClienteAntes = [...antesDeEnviar].reverse().find(m => m.message_type === 0 && !m.private)
     if (nuevoClienteAntes && nuevoClienteAntes.id > ultCliente.id && ronda < 2) continue
     const partes = texto.split(/\n\s*-{3,}\s*\n/).map(x => x.trim()).filter(Boolean)     // «---» separa mensajes distintos (precios en divisa, precios en bolívares, enlace)

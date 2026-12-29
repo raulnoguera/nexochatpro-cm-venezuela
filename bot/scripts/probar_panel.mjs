@@ -20,7 +20,7 @@ const { montarLista, aCatalogo, leerExcel } = await import(pathToFileURL(path.jo
 const { ejecutar, normMed, TIENE_MEDIDA_CAUCHO, expandirMedidasCompartidas, extraerVehiculoConocidoCompat, extraerVehiculoConocidoFiltros, extraerVehiculoConocidoAlineacion } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
 const { extraerCantidadCauchosTurno, construirEstadoBaterias, construirEstadoCauchos, construirEstadoTaller } = await import(pathToFileURL(path.join(aqui, '../src/estado_cotizacion.js')).href)
 const { conEnlace, formatearListasCauchos, quiereListaDivisas, responder, postProcesar, completarRespuesta } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
-const { atiendeHumano } = await import(pathToFileURL(path.join(aqui, '../src/index.js')).href)
+const { atiendeHumano, recortarSesionActiva } = await import(pathToFileURL(path.join(aqui, '../src/index.js')).href)
 const app = express(); app.use(express.json()); montarLista(app)
 const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`
 const auth = 'Basic ' + Buffer.from('x:clave-de-prueba').toString('base64')
@@ -2979,6 +2979,27 @@ try {
     assert.match(rCombo31, /🛞\s*235\/75\/15/)
     assert.match(rCombo31, /31 de diciembre[\s\S]*2:00 pm[\s\S]*4 de enero/i)
     assert.equal(extraerCantidadCauchosTurno('Marca Sportrak, ¿trabajan el 4 de enero?', false), null)
+  })
+
+  // Producción en vivo CM Maracay (29/12, casos reales #10337, #4492 y #7351): clientes recurrentes cuya conversación quedó abierta desde días/semanas anteriores con mensajes viejos de asesores arrancan nueva sesión limpia tras >=4h de silencio
+  const histRecurrente = [
+    { message_type: 0, created_at: 1000, content: '500$ fue a esta cuenta' },
+    { message_type: 1, created_at: 1060, content: 'Ya revisamos', content_attributes: { external_echo: true } },
+    { message_type: 0, created_at: 1060 + 6 * 86400, content: 'Buenas tardes a qué tasa están cambiando ahorita amigos' },
+  ]
+  const sesionRec = recortarSesionActiva(histRecurrente)
+  const rRecDiv = await responder(sesionRec, { conversationId: 12080, tienda: 'maracay', marca: 'CM Venezuela' })
+  ok('producción CM Maracay: cliente recurrente en conversación abierta antigua (>=4h silencio) arranca nueva sesión limpia sin bloquear por asesor de días previos', () => {
+    assert.equal(sesionRec.length, 1)
+    assert.equal(atiendeHumano(histRecurrente), false)
+    assert.match(rRecDiv, /0029VavRFXcFi8xUIHhhvS43/)
+    // En cambio, si el asesor respondió hace 10 minutos en la misma sesión activa, atiendeHumano sigue siendo true
+    const histAsesorHoy = [
+      ...histRecurrente,
+      { message_type: 1, created_at: 1060 + 6 * 86400 + 120, content: 'Buenas tardes, ya le confirmo', content_attributes: { external_echo: true } },
+      { message_type: 0, created_at: 1060 + 6 * 86400 + 180, content: 'Ok gracias' },
+    ]
+    assert.equal(atiendeHumano(histAsesorHoy), true)
   })
 
   console.log(`\n${n} comprobaciones correctas`)
