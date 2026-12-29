@@ -448,6 +448,13 @@ export function completarRespuesta(resp, payload, ctx) {
 }
 
 export async function responder(payload, ctx) {
+  if (Array.isArray(payload)) {
+    const idxPr = payload.findLastIndex(m => m && !m.private && m.message_type === 0 && /#prueba\b/i.test(m.content || ''))
+    if (idxPr > 0 && payload.slice(0, idxPr).some(m => m && !m.private && m.message_type === 1)) {
+      payload = payload.slice(idxPr)
+      if (payload.length === 1 && ctx?.conversationId) ultimasListasPorChat.delete(ctx.conversationId)
+    }
+  }
   const acum = { llamadas: 0, entrada: 0, cache: 0, salida: 0, pensando: 0, usd: 0 }
   try {
     let resp = await conversar(payload, ctx, acum)
@@ -571,24 +578,28 @@ function pidioAmbasListasEnChat(payload = []) {
 
 // Ensambla de forma 100 % determinística en código las burbujas de lista de cauchos, baterías o aceites
 export function formatearListasCauchos(listas, enDivisas, payload = []) {
-  const notaFact = pidioFacturaEnChat(payload) ? `\n\n${NOTA_LISTA_FACTURA}` : ''
-  const ambas = enDivisas === 'ambas' || pidioAmbasListasEnChat(payload)
+  const idxPr = Array.isArray(payload)
+    ? payload.findLastIndex(m => m && !m.private && m.message_type === 0 && /#prueba\b/i.test(m.content || ''))
+    : -1
+  const histActivo = Array.isArray(payload) ? (idxPr >= 0 ? payload.slice(idxPr + 1) : payload) : []
+  const notaFact = pidioFacturaEnChat(histActivo) ? `\n\n${NOTA_LISTA_FACTURA}` : ''
+  const ambas = enDivisas === 'ambas' || pidioAmbasListasEnChat(histActivo)
   const bloques = []
   for (const l of listas) {
     const ultima = l === listas.at(-1)
     if (ambas) {
-      const yaEnvioBs = Array.isArray(payload) && payload.some(m => m?.message_type === 1 && m.content?.includes(l.bs))
+      const yaEnvioBs = histActivo.some(m => m?.message_type === 1 && m.content?.includes(l.bs))
       if (!yaEnvioBs) {
         bloques.push(ultima ? `${l.bs}${notaFact}` : l.bs)
       }
       bloques.push(ultima ? `${l.divisas}${notaFact}` : l.divisas)
-      if (l.enlace && !(Array.isArray(payload) && payload.some(m => m?.content?.includes(l.enlace)))) {
+      if (l.enlace && !histActivo.some(m => m?.content?.includes(l.enlace))) {
         bloques.push(TEXTO_ENLACE(l.enlace))
       }
       if (l.preguntaUnidades) bloques.push(l.preguntaUnidades)
     } else if (enDivisas) {
       bloques.push(ultima ? `${l.divisas}${notaFact}` : l.divisas)
-      if (l.enlace && !payload.some(m => m.content?.includes(l.enlace))) {
+      if (l.enlace && !histActivo.some(m => m?.content?.includes(l.enlace))) {
         bloques.push(TEXTO_ENLACE(l.enlace))
       }
       bloques.push(l.preguntaUnidades)

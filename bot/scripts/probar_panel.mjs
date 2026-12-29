@@ -2808,5 +2808,28 @@ try {
     assert.match(rBatAusenteSinChat, /no contamos con bater[ií]a marca Duncan[\s\S]*Fulgor/i)
   })
 
+  // Tanda 41 (29/12): 1) sugerirMedidasCercanas exige precio en esa ciudad (usdDe > 0) y nunca sugiere la misma medida agotada, 2) servicio de ruedas en 2 pasos ("montar y balancear 4 cauchos" -> "Corolla rin 15") conserva cantidades y calcula EL TOTAL SERIA, y 3) #prueba en mitad de chat recorta todo el historial anterior y da bienvenida limpia
+  await api('POST', '/cauchos/items', { marca: 'Habilead', medida: '195/65R15', usd: 50, cm: 4, mc: 0, cc: 3 }) // stock Caracas sin usd_c
+  await api('POST', '/cauchos/items', { marca: 'Habilead', medida: '195/60R15', usd: 48, usd_c: 52, cm: 4, mc: 0, cc: 4 })
+  await api('POST', '/servicios_vehiculos/items', { marca: 'MONTURA', rin: '15', tipo_carro: 'VEHÍCULO', usd: 3, usd_bs: 3 })
+  await api('POST', '/servicios_vehiculos/items', { marca: 'BALANCEO', rin: '15', tipo_carro: 'VEHÍCULO', usd: 4, usd_bs: 4 })
+  const sugCcsSinPrecio = sugerirMedidasCercanas('195/65/15', 'caracas', 2)
+  const histRuedas2Pasos = [{ message_type: 0, content: 'Buenas cuánto cobran por montar y balancear 4 cauchos?' }]
+  const rRued1 = await responder(histRuedas2Pasos, { conversationId: 12001, tienda: 'maracay', marca: 'CM Maracay' })
+  histRuedas2Pasos.push({ message_type: 1, content: rRued1 }, { message_type: 0, content: 'Es un Toyota Corolla rin 15' })
+  const rRued2 = await responder(histRuedas2Pasos, { conversationId: 12001, tienda: 'maracay', marca: 'CM Maracay' })
+  const rPruebaMid = await responder([
+    { message_type: 0, content: '185/65/14 con factura' },
+    { message_type: 1, content: '🛞 185/65/14\n\n-Vinmax = 40\n\n*Con factura fiscal, debe cancelar el IVA correspondiente (16%) 🙌*' },
+    { message_type: 0, content: '#prueba' },
+  ], { conversationId: 12002, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('tanda 41: sugerirMedidasCercanas no sugiere medida sin precio en Caracas ni a sí misma, ruedas 2 pasos conserva cantidades y #prueba a mitad de chat resetea limpio', () => {
+    assert.ok(!sugCcsSinPrecio.medidas.includes('195/65/15'))
+    assert.ok(sugCcsSinPrecio.medidas.includes('195/60/15'))
+    assert.match(rRued2, /4 MONTURAS[\s\S]*4 BALANCEOS[\s\S]*EL TOTAL SERIA = 28/i)
+    assert.match(rPruebaMid, /Gracias por comunicarte con C⚡M MARACAY 🏁[\s\S]*Tenemos variedad en cauchos/i)
+    assert.doesNotMatch(rPruebaMid, /Solo atiendo consultas/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

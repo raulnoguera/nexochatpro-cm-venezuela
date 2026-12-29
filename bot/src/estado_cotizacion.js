@@ -1735,6 +1735,7 @@ export function construirEstadoTaller(mensajes = []) {
       const mRinTurno = c.match(/\brin(?:gs?)?\s*(\d{2}(?:[.,]5)?)\b/i)
         || ((mencionaRuedas || estado.esperandoRinOVehiculo) ? c.match(/\b(1[2-9](?:[.,]5)?|2[0-4](?:[.,]5)?)\b/) : null)
       if (mencionaRuedas || (estado.activo && estado.modo === 'ruedas' && estado.esperandoRinOVehiculo && mRinTurno)) {
+        const estabaEsperandoRin = estado.esperandoRinOVehiculo
         estado.activo = true
         estado.modo = 'ruedas'
         estado.moneda = /\b(divisas?|d[oó]lares?|usd)\b/i.test(c) ? 'divisas' : 'bs'
@@ -1761,7 +1762,7 @@ export function construirEstadoTaller(mensajes = []) {
           estado.cantMontura = qM
           estado.cantBalanceo = qB
           estado.cantRotacion = qR
-        } else if (mRinTurno) {
+        } else if (mRinTurno && !estabaEsperandoRin) {
           estado.cantMontura = 0
           estado.cantBalanceo = 0
           estado.cantRotacion = 0

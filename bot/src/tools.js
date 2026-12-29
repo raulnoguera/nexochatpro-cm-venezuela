@@ -43,11 +43,13 @@ export function sugerirMedidasCercanas(medidaTexto, tienda, max = 2) {
   else if (m2) { ancho = Number(m2[1]); rin = Number(m2[2]) }
   else if (mr) { rin = Number(mr[1]) }
   if (!rin || !tienda) return { rin: null, medidas: [] }
+  const medNormBuscada = TIENE_MEDIDA_CAUCHO.test(s) ? normMed(s) : ''
   const unicas = new Map()
   for (const x of inventario()) {
     if (!enCiudad(x, tienda) || Number(x.rin) !== rin) continue
-    if (disponibilidad(x.stock, tienda).estado === 'agotado') continue
+    if (!(usdDe(x, tienda) > 0) || disponibilidad(x.stock, tienda).estado === 'agotado') continue
     if (!x.medida || unicas.has(x.medida)) continue
+    if (medNormBuscada && normMed(x.medida) === medNormBuscada) continue
     const pm = String(x.medida).match(/^(\d{3})\/(\d{2})/)
     const a = pm ? Number(pm[1]) : null, p = pm ? Number(pm[2]) : null
     const dist = (ancho ? (a ? Math.abs(a - ancho) * 2 : 9999) : 0) + (perfil ? (p ? Math.abs(p - perfil) : 500) : 0)
@@ -78,7 +80,7 @@ export function sugerirMedidaMalEscrita(texto, tienda) {
   const cands = []
   const vistos = new Set()
   for (const x of inventario()) {
-    if (!enCiudad(x, tienda) || disponibilidad(x.stock, tienda).estado === 'agotado') continue
+    if (!enCiudad(x, tienda) || !(usdDe(x, tienda) > 0) || disponibilidad(x.stock, tienda).estado === 'agotado') continue
     const pm = String(x.medida || '').toUpperCase().match(/^(\d{3})\/(\d{2})R(\d{2}(?:\.5)?)$/)
     if (!pm) continue
     const [, ax, bx, cx] = pm
