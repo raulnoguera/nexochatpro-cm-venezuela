@@ -2893,5 +2893,19 @@ try {
     assert.doesNotMatch(rSedeCcs, /medida exacta de cauchos/i)
   })
 
+  // Tanda 44 (29/12, solo cauchos CM Maracay + Master Cauchos): 1) medida inicial pidiendo pagar por Zelle o Binance ("185/65/14 pagando por Binance", "175/70/13 para pagar por Zelle") envía directo la lista de divisas en 0 tokens, y 2) al elegir un submodelo oculto desambiguado en lista (ej. "Maxtrek Maximus M9" vs "Maximus M1") conserva el submodelo en la cotización final
+  await api('POST', '/cauchos/items', { marca: 'Maxtrek', modelo: 'Maximus M1', modelo_oculto: true, medida: '185/65R14', usd: 44, cm: 4, mc: 0 })
+  await api('POST', '/cauchos/items', { marca: 'Maxtrek', modelo: 'Maximus M9', modelo_oculto: true, medida: '185/65R14', usd: 49, cm: 4, mc: 0 })
+  const rCauZelleMc = await responder([{ message_type: 0, content: 'Dame precio de cauchos 185/65/14 para pagar por Zelle' }], { conversationId: 12030, tienda: 'maracay', marca: 'Master Cauchos' })
+  const rCauBinanceCm = await responder([{ message_type: 0, content: 'Precio de 185/65/14 pagando por Binance' }], { conversationId: 12031, tienda: 'maracay', marca: 'CM Maracay' })
+  const histM9 = [{ message_type: 0, content: 'Precio de 185/65/14 pagando por Binance' }]
+  histM9.push({ message_type: 1, content: rCauBinanceCm }, { message_type: 0, content: 'Dame 2 Maxtrek Maximus M9' })
+  const rCotizM9 = await responder(histM9, { conversationId: 12031, tienda: 'maracay', marca: 'CM Maracay' })
+  ok('tanda 44 (solo cauchos CM Maracay + Master Cauchos): medida directa con Zelle/Binance envía lista divisas en 0 tokens y conserva submodelo oculto elegido (Maximus M9)', () => {
+    assert.match(rCauZelleMc, /🛞 185\/65\/14[\s\S]*44\$[\s\S]*OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i)
+    assert.match(rCauBinanceCm, /🛞 185\/65\/14[\s\S]*Maxtrek Maximus M9 = 49[\s\S]*OFERTA EXCLUSIVA PARA CON PAGOS EN DIVISAS/i)
+    assert.match(rCotizM9, /-Maxtrek Maximus M9 = 49[\s\S]*Monto total = 98/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

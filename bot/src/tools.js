@@ -1354,13 +1354,18 @@ export async function ejecutar(nombre, input, ctx) {
       gruposNom.set(k, [...(gruposNom.get(k) || []), x])
     }
     const pidioLonasMarca = /\b\d{1,2}\s*(?:lonas?|pr)\b/i.test(String(input.marca || ''))
+    const normMarcaPedida = norm(String(input.marca || ''))
     const nomSinGar = x => {
       const base = nomBase(x)
       const col = gruposNom.get(norm(base)) || []
-      if (col.length <= 1) return (pidioLonasMarca && x.lonas) ? `${base} ${fmtLonas(x.lonas)}` : base
+      const mr = modRealPorIdx.get(x)
+      if (col.length <= 1) {
+        const incMod = mr && normMarcaPedida && normMarcaPedida.includes(norm(mr)) && !norm(base).includes(norm(mr))
+        const baseConMod = incMod ? [x.marca, mr, x.tipo].filter(Boolean).join(' ') : base
+        return (pidioLonasMarca && x.lonas) ? `${baseConMod} ${fmtLonas(x.lonas)}` : baseConMod
+      }
       const difLonas = new Set(col.map(y => String(y.lonas || ''))).size > 1
       if (difLonas && x.lonas) return `${base} ${fmtLonas(x.lonas)}`
-      const mr = modRealPorIdx.get(x)
       const difMod = new Set(col.map(y => norm(modRealPorIdx.get(y) || ''))).size > 1
       if (difMod && mr && !norm(base).includes(norm(mr))) return [x.marca, mr, x.tipo, difLonas && x.lonas ? fmtLonas(x.lonas) : ''].filter(Boolean).join(' ')
       return x.lonas ? `${base} ${fmtLonas(x.lonas)}` : base

@@ -1981,7 +1981,7 @@ async function conversar(payload, ctx, acum) {
     !PALABRAS_ELECCION_O_SERVICIO.test(norm(txtTurnoCliente || '')) &&
     !analizarConsultaAtributosCaucho(txtTurnoCliente || '', { enHiloCauchos: true }).pideCalidad &&
     !analizarConsultaAtributosCaucho(txtTurnoCliente || '', { enHiloCauchos: true }).pideFechaFab &&
-    !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|cashea|financiam\w*|cuotas?|garant[ií]a|reclam\w*|env[ií]o|delivery|apart\w*|reserv\w*|horari\w*|direcci[oó]n|ubicaci[oó]n|ubicad\w*|mapa|donde\s+(?:est[aá]n|quedan)|incluye\w*|trae\w*|entregan|emiten|descuent\w*|rebaj\w*|negoci\w*|correo|zelle|binance|pdf|empresa|usad\w*|reencauch\w*|espich\w*|vulcaniz\w*|motos?|con\s+set|sin\s+set)\b/i.test(txtTurnoCliente || '')
+    !/\b(bateri\w*|aceit\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|revisi\w*|cashea|financiam\w*|cuotas?|garant[ií]a|reclam\w*|env[ií]o|delivery|apart\w*|reserv\w*|horari\w*|direcci[oó]n|ubicaci[oó]n|ubicad\w*|mapa|donde\s+(?:est[aá]n|quedan)|incluye\w*|trae\w*|entregan|emiten|descuent\w*|rebaj\w*|negoci\w*|correo|datos\s+de|wallet|billetera|(?:aceptan|reciben|cambian)\s+(?:zelle|binance|usdt)|pdf|empresa|usad\w*|reencauch\w*|espich\w*|vulcaniz\w*|motos?|con\s+set|sin\s+set)\b/i.test(txtTurnoCliente || '')
   ) {
     const tExpCau0 = expandirMedidasCompartidas(txtTurnoCliente || '')
     const medsCau0 = [...new Set([...tExpCau0.matchAll(new RegExp(TIENE_MEDIDA_CAUCHO.source, 'gi'))].map(m => m[0]))]
@@ -1997,7 +1997,7 @@ async function conversar(payload, ctx, acum) {
         }
       }
       const pideAmbasCau0 = pidioAmbasListasEnChat(payload)
-      const pideDivCau0 = !pideAmbasCau0 && ((/\b(divisas?|d[oó]lares?|d[oó]lar|usd)\b/i.test(txtTurnoCliente || '') || /\$/.test(txtTurnoCliente || '')) && !/\b(bs|bol[ií]vares?|bcv|cashea)\b/i.test(txtTurnoCliente || ''))
+      const pideDivCau0 = !pideAmbasCau0 && ((/\b(divisas?|d[oó]lares?|d[oó]lar|usd|zelle|binance|usdt|efectivo)\b/i.test(txtTurnoCliente || '') || /\$/.test(txtTurnoCliente || '')) && !/\b(bs|bol[ií]vares?|bcv|cashea)\b/i.test(txtTurnoCliente || ''))
       if (ctxCau0.listasCauchos.length) {
         const yaMostroCau0 = ctxCau0.listasCauchos.every(l =>
           pideAmbasCau0
