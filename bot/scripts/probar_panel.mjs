@@ -3396,5 +3396,77 @@ try {
     assert.doesNotMatch(rDirecto3Opt, /Excelente elección: tenemos 3 opciones disponibles/i)
   })
 
+  // Producción Día 2 CM Maracay (30/12 9:00 a. m.):
+  // 1) Viscosidad inexistente ("15w30 semi sintético") aclara en T1 sugiriendo 15W-40 o 10W-30
+  const r15w30 = await responder([
+    { message_type: 0, content: 'Buen dia precio de aceite 15w30 semi sintético' },
+  ], { conversationId: 9999310, tienda: 'maracay', marca: 'CM Venezuela' })
+
+  // 2) César Peralta: "5w30 sintético que marca y precio" + "De 6 para un motor 1gr" no repite "¿Lo necesita sintético?" y envía lista de 6 Litros
+  await api('POST', '/aceites/items', { marca: 'Valvoline', tipo: '5W-30 FULL SINTETICO', presentacion: '4 Litros', usd: 50, bs: 56, cm: 5, mc: 0 })
+  await api('POST', '/aceites/items', { marca: 'Valvoline', tipo: '5W-30 FULL SINTETICO', presentacion: '6 Litros', usd: 72, bs: 82, cm: 5, mc: 0 })
+  await api('POST', '/aceites/items', { marca: 'Mobil', tipo: '5W-30 SINTETICO', presentacion: '6 Litros', usd: 78, bs: 88, cm: 5, mc: 0 })
+  const r5w30_1 = await responder([
+    { message_type: 0, content: '5w30 sintético que marca y precio' },
+  ], { conversationId: 9999311, tienda: 'maracay', marca: 'CM Venezuela' })
+  const r5w30_2 = await responder([
+    { message_type: 0, content: '5w30 sintético que marca y precio' },
+    { message_type: 1, content: r5w30_1 },
+    { message_type: 0, content: 'De 6 para un motor 1gr' },
+  ], { conversationId: 9999311, tienda: 'maracay', marca: 'CM Venezuela' })
+
+  // 3) Excepciones de chatarra (normal, 30H/30HCT -> 2 pequeñas, 4D -> 3 pequeñas)
+  const rChatNorm = await responder([
+    { message_type: 1, content: '🔋BATERIAS PARA MAZDA 3 (2008) NUEVAS🔋' },
+    { message_type: 0, content: 'La batería de cambio puede ser de cualquier tipo?' },
+  ], { conversationId: 9999312, tienda: 'maracay', marca: 'CM Venezuela' })
+  const rChat30H = await responder([
+    { message_type: 1, content: '🔋BATERIAS GRUPO 30H NUEVAS🔋' },
+    { message_type: 0, content: 'La batería de cambio puede ser de cualquier tipo?' },
+  ], { conversationId: 9999313, tienda: 'maracay', marca: 'CM Venezuela' })
+  const rChat4D = await responder([
+    { message_type: 1, content: '🔋BATERIAS GRUPO 4D NUEVAS🔋' },
+    { message_type: 0, content: 'La chatarra puede ser cualquier batería?' },
+  ], { conversationId: 9999314, tienda: 'maracay', marca: 'CM Venezuela' })
+
+  // 4) Cliente pide medida más ancha tras ver 185/65/14 -> responde con opciones del mismo rin + advertencia ⚠️ en vez de repetir "¿Qué medida exacta...?"
+  await api('POST', '/cauchos/items', { codigo: 'CM-1956014-HA', medida: '195/60R14', marca: 'Haida', usd: 42, bs: 48, cm: 4, mc: 0 })
+  const rMasAncho = await responder([
+    { message_type: 0, content: '185/65/14' },
+    { message_type: 1, content: '🛞 185/65/14\n\n-Rockblade = 35' },
+    { message_type: 0, content: 'Que medida tiene que sea un poco más ancho?' },
+  ], { conversationId: 9999315, tienda: 'maracay', marca: 'CM Venezuela' })
+
+  // 5) Ráfaga de foto + audio en un mismo turno -> un solo aviso combinado, y "Perfecto" tras recomendación responde breve sin bombardear con preguntas
+  const rFotoYAudio = await responder([
+    { message_type: 0, content: null, attachments: [{ file_type: 'image' }] },
+    { message_type: 0, content: null, attachments: [{ file_type: 'audio' }] },
+  ], { conversationId: 9999316, tienda: 'maracay', marca: 'CM Venezuela' })
+  const rAcusePerf = await responder([
+    { message_type: 0, content: 'Quiero un modelo parecido a ese taco' },
+    { message_type: 1, content: 'En la medida 265/70/17, los modelos más parecidos son Rockblade AT, Habilead AT y Arietis AT.' },
+    { message_type: 0, content: 'Perfecto' },
+  ], { conversationId: 9999317, tienda: 'maracay', marca: 'CM Venezuela' })
+  const rSepRaro = await responder([
+    { message_type: 0, content: 'Buenos días por favor precio de cauchos R# 195 _60_15.' },
+  ], { conversationId: 9999318, tienda: 'maracay', marca: 'CM Venezuela' })
+
+  ok('producción Día 2 CM Maracay (9:00 a. m.): 15W-30 inexistente, 5W-30 sintético + "De 6 para motor 1gr", excepciones chatarra 30H/4D, medida más ancha con advertencia, aviso único foto+audio, acuse breve y separadores "175 _70_13"', () => {
+    assert.match(r15w30, /15W-30 no existe[\s\S]*(15W-40|10W-30)/i)
+    assert.doesNotMatch(r5w30_1, /¿Lo necesita sintético/i)
+    assert.match(r5w30_1, /De cuántos litros necesita/i)
+    assert.match(r5w30_2, /🛢️[\s\S]*5W-30[\s\S]*6 Litros/i)
+    assert.match(rChatNorm, /cualquier batería[\s\S]*30H\/30HCT[\s\S]*4D/i)
+    assert.match(rChat30H, /30H o 30HCT[\s\S]*dos \(2\) baterías usadas de modelos pequeños/i)
+    assert.match(rChat4D, /4D[\s\S]*tres \(3\) baterías usadas de modelos pequeños/i)
+    assert.match(rMasAncho, /195\/60\/14[\s\S]*⚠️[\s\S]*dañar los cauchos antes de tiempo/i)
+    assert.doesNotMatch(rMasAncho, /¿Qué medida exacta de cauchos necesita\?/i)
+    assert.match(rFotoYAudio, /no podemos revisar fotos ni escuchar audios/i)
+    assert.match(rAcusePerf, /¡Estamos a la orden!/i)
+    assert.doesNotMatch(rAcusePerf, /\?/)
+    assert.equal(normMed('175 _70_13'), '17570R13')
+    assert.match(rSepRaro, /🛞 195\/60\/15/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

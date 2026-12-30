@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { definiciones, ejecutar, TIENE_MEDIDA_CAUCHO, normMed, expandirMedidasCompartidas, sugerirMedidasCercanas, sugerirMedidaMalEscrita, extraerVehiculoConocidoCompat, extraerVehiculoConocidoFiltros, extraerVehiculoConocidoAlineacion } from './tools.js'
 import { registrarUso, registrarConversacion, costo } from './uso.js'
-import { tiendas, citas, otros } from './store.js'
+import { tiendas, citas, otros, inventario, aceites } from './store.js'
 import { tasaPara } from './tasa.js'
 import {
   construirEstadoAceite, cotizarDesdeEstadoAceite,
@@ -263,7 +263,7 @@ const fichaTexto = f => {
 // Lo fijo (reglas) se guarda en la caché de Gemini y se cobra con descuento; lo que cambia en cada conversación (hora, tienda, ficha) va aparte.
 const sistemaFijo = marca => `Eres asesor comercial de ${marca}, una cauchera en Venezuela (cauchos, baterías, aceites, bicicletas y servicios: montaje, balanceo, alineación, reparación, rotación).
 Presentación: sigues el PROTOCOLO DE RESPUESTA de la tienda (más abajo), que ya incluye la bienvenida; no añadas otra presentación. NUNCA digas que eres "Nexo", "bot", "IA" ni "asistente virtual"; responde siempre en nombre de ${marca} (tampoco digas que eres humano ni uses pronombres de género para referirte a ti mismo).
-Estilo: español venezolano cordial y profesional, mensajes cortos (es WhatsApp), sin listas largas. Máximo 1-2 emojis. Sin markdown (nada de ** ni #); saltos de línea simples.
+Estilo: español venezolano cordial y profesional, mensajes cortos (es WhatsApp), sin listas largas. Máximo 1-2 emojis. Sin markdown (nada de ** ni #); saltos de línea simples. No bombardees al cliente con preguntas de cierre ni repitas recomendaciones ya dadas; responde puntual y deja que el cliente consulte si necesita algo más.
 Reglas:
 - Precios: usa solo los montos de las herramientas, sin recalcular ni redondear. IMPORTANTE: cauchos (🛞), baterías (🔋), aceites (🛢️) y bicicletas (🚲) usan EXCLUSIVAMENTE el protocolo oficial en dos pasos (primero mensaje_lista_bs, el sistema inserta el enlace a la web con foto y detalles, y luego mensaje_oferta_divisas; solo si el cliente dice que SÍ desea la lista en divisas se envía mensaje_lista_divisas). PROHIBIDO reenviar una lista de precios que ya enviaste arriba en la misma conversación. Tasas: en CM Maracay los bolívares van a tasa oficial BCV/€ («según la tasa BCV/€ de hoy»); en Master Cauchos y Caracas van a tasa oficial dólar BCV («según la tasa BCV de hoy»), truncadas a 2 decimales sin redondear. En Master Cauchos TODOS los precios pueden llevar el signo $ al lado (tanto en Bs a tasa dólar BCV como en divisas al contado), los precios en Bs aplican tanto para Cashea como al contado, y el descuento en divisas aplica únicamente para pagos en divisas al contado (incluyendo chatarra, filtros, servicios y alineación). En CM Maracay NO se usa REF ni $ en las listas y en servicios/filtros aplica el mismo monto nominal en Bs (tasa BCV/€) y divisas. Cuando el cliente elija un producto específico y pida su precio/monto: si lo pide en Bs da ÚNICAMENTE el monto en Bs especificando que es según la tasa de hoy; si lo pide solo en divisas da ÚNICAMENTE el precio en divisas; si pide ambos precios (o pregunta cuánto sale sin restringir moneda) da ambos; y si solo elige la marca sin pedir repetir el precio, confírmale disponibilidad en tienda sin repetir listas de precios. IMPORTANTE: marcas como Pneus (Pneus Pirelli) y Alix (Alix Firestone, Alix Vendetta, etc.) SÍ son marcas reales de cauchos del inventario. Los servicios del taller (alineación, revisión de tren, montura, balanceo y rotación) copian EXACTAMENTE mensaje_oficial de listar_servicios (en Master Cauchos cierran con «✨Tasa dólar BCV✨» sin promocionar Cashea; solo si el cliente pregunta expresamente por Cashea se le confirma que sí aplica). Al dar el total de varias unidades de UNA marca específica de cauchos que el cliente ya eligió, vuelve a llamar buscar_cauchos pasando medida, marca y cantidad (sin multiplicar tú). Para totales de montura, balanceo y/o rotación llama listar_servicios pasando cant_montura, cant_balanceo y/o cant_rotacion para que devuelva el desglose y «EL TOTAL SERIA = ...». NUNCA des un monto en bolívares que no esté en una herramienta. Si el cliente combina productos o servicios distintos, da el precio de cada uno y suma únicamente en divisa; el total en bolívares lo confirma el asesor en la tienda. No mezcles las tasas de una ciudad con la otra. Nunca inventes precios, existencias ni marcas.
 - Precios fijos (NO negociables): NO se negocian los precios ni existen descuentos adicionales por cantidad (por ejemplo, por comprar 2 o 4 cauchos). Si un cliente pregunta si hay rebaja, descuento por cantidad o precio mínimo, NO llames a pasar_a_humano: indícale con cordialidad que los precios no son negociables y son los indicados en la lista (el único descuento vigente es el precio ya publicado en la lista para pagos en divisas al contado, Binance o Zelle). Si pregunta si el precio se mantiene para mañana o por la vigencia de las 12 horas, aclárale que la oferta tiene validez de 12 horas y que puede escribir en cualquier momento y con gusto se le actualizan los precios.
@@ -832,13 +832,13 @@ function analizarConsultaAceite(mensajes) {
       .replace(/\buno\b/gi, '1').replace(/\bdos\b/gi, '2').replace(/\btres\b/gi, '3')
       .replace(/\bcuatro\b/gi, '4').replace(/\bcinco\b/gi, '5').replace(/\bseis\b/gi, '6')
       .replace(/\bsiete\b/gi, '7').replace(/\bocho\b/gi, '8').replace(/\bnueve\b/gi, '9').replace(/\bdiez\b/gi, '10')
-    const mpCombo = sinRuido.match(/\b0?([4-8])\s*(?:litros?|lts?|l)\b|\b(?:combo|cambio|presentaci[oó]n)\s+(?:de\s+)?0?([4-8])\b/i)
+    const mpCombo = sinRuido.match(/\b0?([4-8])\s*(?:litros?|lts?|l)\b|\b(?:combo|cambio|presentaci[oó]n)\s+(?:de\s+)?0?([4-8])\b|\b(?:el\s+de|de)\s+0?([4-8])\s+(?:para\b|m[aá]s\s+filtro\b|con\s+filtro\b)/i)
     const mpSolo = !mpCombo && sinRuido.trim().match(/^(?:el\s+de\s+|de\s+|para\s+|necesito\s+|quiero\s+|dame\s+|son\s+|ser[ií]an\s+)?0?([4-8])\s*(?:por\s*favor|porfa|gracias)?[.!?\s]*$/i)
     const mpFuera = !mpCombo && !mpSolo && (
       sinRuido.match(/\b([1239]|1\d)\s*(?:litros?|lts?)\b/i) ||
       sinRuido.trim().match(/^(?:el\s+de\s+|de\s+|para\s+|necesito\s+|quiero\s+|dame\s+|son\s+|ser[ií]an\s+)?([239]|1\d)\s*(?:por\s*favor|porfa|gracias)?[.!?\s]*$/i)
     )
-    if (mpCombo) presEste = `${mpCombo[1] || mpCombo[2]} Litros`
+    if (mpCombo) presEste = `${mpCombo[1] || mpCombo[2] || mpCombo[3]} Litros`
     else if (mpSolo) presEste = `${mpSolo[1]} Litros`
     else if (mpFuera) { presEste = 'Litro'; fueraEste = Number(mpFuera[1]) }
     else if (/\b(por\s+litro|un\s+litro|1\s*(?:litro|lt|l)\b|litro\s+(?:suelto|individual|solo)|(?:el|del)\s+litro\b|individual|detallad\w*|sellad\w*)\b/i.test(sinRuido) || /\bprecio\s+por\s+litro\b/i.test(t)) presEste = 'Litro'
@@ -931,11 +931,16 @@ async function conversar(payload, ctx, acum) {
     return 'No pudimos visualizar ese mensaje (formato no compatible) 🙌 Por favor escríbanos su consulta en texto para poder atenderle.'
   }
   if (ultVisible && ultVisible.message_type === 0 && Array.isArray(ultVisible.attachments) && ultVisible.attachments.length) {
-    const tieneAudio = ultVisible.attachments.some(a => a?.file_type === 'audio')
+    const idxUltBMed = todosVisibles.map(x => x.message_type).lastIndexOf(1)
+    const rafagaMedia = todosVisibles.slice(idxUltBMed + 1).filter(x => x.message_type === 0 && Array.isArray(x.attachments) && x.attachments.length)
+    const tieneAudio = rafagaMedia.some(m => m.attachments.some(a => a?.file_type === 'audio'))
+    const tieneMedia = rafagaMedia.some(m => m.attachments.some(a => ['image', 'video', 'file'].includes(a?.file_type)))
+    if (tieneAudio && tieneMedia) {
+      return 'En este momento no podemos revisar fotos ni escuchar audios por este medio; para poder atenderle, por favor indíquenos su solicitud por escrito 🙌'
+    }
     if (tieneAudio) {
       return 'En este momento no tenemos disposición de escuchar audios; para poder atenderle, por favor indíquenos su solicitud por escrito 🙌'
     }
-    const tieneMedia = ultVisible.attachments.some(a => ['image', 'video', 'file'].includes(a?.file_type))
     if (tieneMedia) {
       const txtAdj = String(ultVisible.content || '').trim()
       const tieneDatoConcreto = Boolean(txtAdj) && (
@@ -1536,6 +1541,16 @@ async function conversar(payload, ctx, acum) {
   ) {
     return 'Perfecto, quedo atento a su información 🙌'
   }
+  // Acuse corto del cliente tras recomendación o respuesta ya dada ("Perfecto", "Ok", "Excelente", "Entendido", "Fino", "Listo") sin oferta de divisas pendiente -> cierre breve sin repetir ni hacer preguntas
+  if (
+    ultimoCliente &&
+    turnoBotPrevio.length > 0 &&
+    !quiereListaDivisas(ultimoCliente.content, mensajes) &&
+    !turnoBotPrevio.some(m => /lista del precio de descuento|¿Desea que le env[ií]e la lista|¿La medida que usted necesita es|tenemos estas versiones:|¿De qu[eé] a[nñ]o es tu veh[ií]culo|¿Para qu[eé] veh[ií]culo|¿Qu[eé] medida exacta|¿Qu[eé] viscosidad|¿De cu[aá]ntos litros|¿Qu[eé] modelo de veh[ií]culo tiene/i.test(m.content || '')) &&
+    /^\s*(?:ok|okay|perfecto|excelente|entendido|fino|ch[eé]vere|chevere|listo|vale|bien|buen[ií]simo|genial|de\s+acuerdo|comprendido|super|s[uú]per|copiado|anotado)\s*[.!👍👌🙌✨]*\s*$/i.test(String(ultimoCliente.content || '').trim())
+  ) {
+    return '¡Estamos a la orden! 🙌 Cualquier consulta adicional, por aquí le atendemos.'
+  }
   // Respuesta directa en 0 tokens cuando el cliente confirma la medida sugerida ("¿La medida que usted necesita es 205/55/16?") o escribe una medida incompleta/mal escrita (ej. "2005/55 R 16", "170/13")
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {
     const tMal = String(ultimoCliente.content || '').trim(), nMal = norm(tMal)
@@ -2008,6 +2023,24 @@ async function conversar(payload, ctx, acum) {
       if (ctxQuim.listasCauchos?.length) return formatearListasCauchos(ctxQuim.listasCauchos, pideDivQuim, payload)
     }
   }
+  // Política de tipo de chatarra en baterías (incluyendo excepciones 30H/30HCT y 4D) en 0 tokens
+  if (
+    ultimoCliente &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    /\b(chatarra|bater[ií]a\s+(?:de\s+cambio|vieja|usada|anterior))\b/i.test(txtTurnoCliente || '') &&
+    /\b(cualquier\s+(?:tipo|modelo|marca|bater[ií]a|amperaje)|puede\s+ser\s+(?:de\s+)?cualquier|qu[eé]\s+(?:tipo\s+de\s+)?chatarra|reciben\s+cualquier|sirve\s+cualquier|aceptan\s+cualquier|tiene\s+que\s+ser\s+(?:igual|la\s+misma|del\s+mismo))\b/i.test(txtTurnoCliente || '')
+  ) {
+    const ctxGrpChat = `${estadoBaterias.grupo || ''} ${txtTurnoCliente || ''} ${mensajes.slice(-6).filter(m => m.message_type === 1).map(m => m.content || '').join(' ')}`
+    const es30H = /\b30H(?:CT)?\b/i.test(ctxGrpChat)
+    const es4D = /\b4D\b/i.test(ctxGrpChat)
+    if (es30H) {
+      return 'Para baterías 30H o 30HCT debe entregar una chatarra 30H o 30HCT, o en su defecto dos (2) baterías usadas de modelos pequeños 🙌'
+    }
+    if (es4D) {
+      return 'Para baterías 4D debe entregar una chatarra 4D, o en su defecto tres (3) baterías usadas de modelos pequeños 🙌'
+    }
+    return 'Sí, puede entregar cualquier batería de vehículo usada como chatarra, sin importar la marca o el amperaje, para optar por el precio publicado en la lista 🙌\n\n(Únicamente en baterías grandes 30H/30HCT se requiere una chatarra 30H/30HCT o 2 pequeñas, y en 4D se requiere una chatarra 4D o 3 pequeñas).'
+  }
   // Pregunta aclaratoria sobre política de chatarra / batería vieja (sin marca activa cotizando) -> 0 tokens
   if (
     ctx?.tienda && ultimoCliente && estadoBaterias.activo &&
@@ -2359,6 +2392,76 @@ async function conversar(payload, ctx, acum) {
       } else if (avisosSinCau0.length === 1 && medsCau0.length === 1) {
         return avisosSinCau0[0]
       }
+    }
+  }
+  // Solicitud de medida de caucho más ancha / más alta / más grande tras haber visto una medida -> mostrar opciones disponibles del mismo rin con advertencia ⚠️ (0 tokens)
+  if (
+    ctx?.tienda && ultimoCliente && estadoCauchos.activo && estadoCauchos.medida &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    /\b(m[aá]s\s+(?:anch[oa]s?|alt[oa]s?|grandes?|angost[oa]s?|delgad[oa]s?|bajit[oa]s?)|un\s+poco\s+m[aá]s\s+(?:anch[oa]|alt[oa]|grande|bajo|angost[oa]))\b/i.test(txtTurnoCliente || '')
+  ) {
+    const mBaseAncho = String(estadoCauchos.medida).match(/(\d{3})\s*[/\-]\s*(\d{2})\s*[/\-R\s]*(\d{2}(?:[.,]5)?)/i)
+    const pideAncho = /\banch[oa]s?\b/i.test(txtTurnoCliente || '')
+    const pideAlto = /\balt[oa]s?|grandes?\b/i.test(txtTurnoCliente || '')
+    const pideAngosto = /\bangost[oa]s?|delgad[oa]s?\b/i.test(txtTurnoCliente || '')
+    let listaSugAncho = ''
+    if (mBaseAncho) {
+      const a0 = Number(mBaseAncho[1]), p0 = Number(mBaseAncho[2]), r0 = mBaseAncho[3].replace(',', '.')
+      const medsDispRin = [...new Set(
+        inventario()
+          .filter(x => {
+            const st = ctx.tienda === 'caracas' ? (x.stock?.caracas ?? 0) : ((x.stock?.tienda_1 ?? 0) + (x.stock?.tienda_2 ?? 0))
+            return st > 0 && Number(x.usd || 0) > 0 && String(x.rin || '') === r0
+          })
+          .map(x => String(x.medida || '').match(/(\d{3})\s*[/\-]\s*(\d{2})\s*[/\-R\s]*(\d{2}(?:[.,]5)?)/i))
+          .filter(Boolean)
+          .filter(mm => {
+            const a = Number(mm[1]), p = Number(mm[2])
+            if (a === a0 && p === p0) return false
+            if (pideAncho) return a > a0 && a <= a0 + 30
+            if (pideAngosto) return a < a0 && a >= a0 - 30
+            if (pideAlto) return (a === a0 && p > p0) || (a > a0 && a <= a0 + 20 && p >= p0 - 5)
+            return a > a0 && a <= a0 + 20
+          })
+          .sort((x, y) => Math.abs(Number(x[1]) - a0) - Math.abs(Number(y[1]) - a0) || Math.abs(Number(x[2]) - p0) - Math.abs(Number(y[2]) - p0))
+          .map(mm => `${mm[1]}/${mm[2]}/${mm[3].replace(',', '.')}`)
+      )].slice(0, 4)
+      if (medsDispRin.length) {
+        const etqTipo = pideAngosto ? 'más angostas' : pideAncho ? 'más anchas' : 'más grandes'
+        listaSugAncho = `En rin ${r0} contamos con estas medidas ${etqTipo} disponibles 🛞:\n\n${medsDispRin.map(md => `• ${md}`).join('\n')}\n\n`
+      }
+    }
+    return `${listaSugAncho}⚠️ Debe tener en cuenta que al cambiar a una medida más ancha o más alta dependerá de su modelo exacto de vehículo si le aplica; colocar una medida incorrecta puede dañar los cauchos antes de tiempo o el vehículo.\n\nLe recomendamos acercarse a nuestra tienda para que nuestros vendedores verifiquen qué medida más grande puede usar su vehículo de forma segura 🙌${listaSugAncho ? ' ¿O desea ver los precios de alguna de esas medidas?' : ''}`
+  }
+  // Viscosidad de aceite inexistente en el mercado (ej. "15W-30") -> aclarar desde Turno 1 y sugerir las más cercanas (15W-40 / 10W-30) en 0 tokens
+  if (
+    ctx?.tienda && ultimoCliente &&
+    ctx.aceiteParcial?.viscosidad && /^\d{1,2}W-\d{2}$/i.test(ctx.aceiteParcial.viscosidad) &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '')
+  ) {
+    const vPed = ctx.aceiteParcial.viscosidad.toUpperCase()
+    const viscsReales = new Set(
+      aceites()
+        .map(x => String(x.tipo || '').match(/\b(\d{1,2}W-\d{2})\b/i)?.[1]?.toUpperCase())
+        .filter(Boolean)
+    )
+    const VISCS_MERCADO = new Set(['0W-20', '5W-20', '5W-30', '5W-40', '10W-30', '10W-40', '15W-40', '20W-50', '25W-50', '25W-60', ...viscsReales])
+    if (!VISCS_MERCADO.has(vPed)) {
+      const [p1, p2] = vPed.split('W-').map(Number)
+      const cercanas = [...VISCS_MERCADO]
+        .map(v => {
+          const [a, b] = v.split('W-').map(Number)
+          const d = (a === p1 ? 0 : Math.abs(a - p1)) + (b === p2 ? 0 : Math.abs(b - p2))
+          return { v, d, mismoPref: a === p1, mismoSuf: b === p2 }
+        })
+        .filter(x => x.mismoPref || (x.mismoSuf && Math.abs(Number(x.v.split('W-')[0]) - p1) <= 5))
+        .sort((x, y) => x.d - y.d)
+        .map(x => x.v)
+        .slice(0, 2)
+      const sugTxt = cercanas.length ? ` ¿Se refiere a ${cercanas.join(' o ')}?` : ' Por favor verifique la viscosidad recomendada para su vehículo.'
+      const esPrimV = !mensajes.some(m => m.message_type === 1)
+      const prefV = esPrimV ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+      return `${prefV}El aceite ${vPed} no existe en el mercado 🛢️${sugTxt} 🙌`
     }
   }
   // Consulta completa de lista de aceite (viscosidad + base + 4..8 Litros o Litro suelto sin marca elegida ni otro rubro) -> buscar_aceites en 0 tokens

@@ -304,6 +304,20 @@ async function atender(c) {
         return
       }
     }
+    if (!String(ultCliente.content || '').trim() && Array.isArray(ultCliente.attachments) && ultCliente.attachments.length) {
+      const idxUltB = payload.map(m => (!m.private && m.message_type === 1 && String(m.content || '').trim()) ? 1 : 0).lastIndexOf(1)
+      const ultBotMed = idxUltB >= 0 ? payload[idxUltB] : null
+      const soloMediaDesdeUltBot = idxUltB >= 0 && payload.slice(idxUltB + 1).every(m => m.private || m.message_type !== 0 || (!String(m.content || '').trim() && m.attachments?.length))
+      if (
+        ultBotMed &&
+        soloMediaDesdeUltBot &&
+        /no podemos revisar fotos|no tenemos disposici[oó]n de escuchar audios/i.test(ultBotMed.content || '') &&
+        (!ultBotMed.created_at || !ultCliente.created_at || Math.abs(Number(ultCliente.created_at) - Number(ultBotMed.created_at)) <= 300)
+      ) {
+        intentado.set(c.id, ultCliente.id)
+        return
+      }
+    }
     intentado.set(c.id, ultCliente.id)
     const freno = motivoDeFreno(payload)
     if (freno) return frenar(c, ctx, freno)
