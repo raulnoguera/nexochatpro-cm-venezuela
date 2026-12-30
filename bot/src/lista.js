@@ -1212,10 +1212,90 @@ const paginaUso = fs.readFileSync(new URL('./uso.html', import.meta.url), 'utf8'
 
 export function montarLista(app) {
   fs.mkdirSync(carpetaImg, { recursive: true })
-  app.get('/catalogo.json', (_req, res) => {
+  const archVisitas = path.join(dir, 'visitas_web.json')
+  let visitasWeb = {}
+  try { visitasWeb = JSON.parse(fs.readFileSync(archVisitas, 'utf8')) } catch {}
+  let timerVisitas = null
+  const guardarVisitas = () => {
+    if (timerVisitas) return
+    timerVisitas = setTimeout(() => {
+      timerVisitas = null
+      try {
+        fs.mkdirSync(dir, { recursive: true })
+        fs.writeFileSync(archVisitas + '.tmp', JSON.stringify(visitasWeb))
+        fs.renameSync(archVisitas + '.tmp', archVisitas)
+      } catch (e) { console.error('Visitas web:', e.message) }
+    }, 500)
+    timerVisitas.unref?.()
+  }
+  const infoVisitante = req => {
+    const xff = String(req.get('x-forwarded-for') || '').split(',')[0].trim()
+    const ip = xff || req.ip || req.socket?.remoteAddress || ''
+    const ua = String(req.get('user-agent') || '')
+    const ref = String(req.get('referer') || req.get('origin') || '')
+    let host = '', rutaRef = ''
+    try { if (ref) { const u = new URL(ref); host = u.hostname.toLowerCase(); rutaRef = u.pathname + u.search } } catch {}
+    const diaCcs = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Caracas' })
+    const horaCcs = String(Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Caracas' })) % 24).padStart(2, '0')
+    const ahoraCcs = new Date().toLocaleString('sv-SE', { timeZone: 'America/Caracas' })
+    const hash = crypto.createHash('sha256').update(`${diaCcs}|${ip}|${ua}`).digest('hex').slice(0, 12)
+    const esBot = /bot|spider|crawler|slurp|facebookexternalhit|whatsapp|telegrambot|curl|wget|python-requests|headless|lighthouse/i.test(ua)
+    const esMovil = /android|iphone|ipad|ipod|mobile/i.test(ua)
+    const desdeWeb = /(?:^|\.)cmvenezuela\.com$/i.test(host)
+    return { diaCcs, horaCcs, ahoraCcs, hash, esBot, esMovil, desdeWeb, host, rutaRef }
+  }
+  const asegurarDiaVis = d => (visitasWeb[d] ??= {
+    visitas: 0,
+    unicos: 0,
+    movil: 0,
+    escritorio: 0,
+    visitas_directas: 0,
+    bots: 0,
+    imagenes_vistas: 0,
+    unicos_con_fotos: 0,
+    por_hora: {},
+    paginas: {},
+    ultima_visita: null,
+    _hashes: [],
+    _hashes_fotos: [],
+  })
+  const registrarVisitaCatalogo = req => {
+    const v = infoVisitante(req)
+    const reg = asegurarDiaVis(v.diaCcs)
+    if (v.esBot) { reg.bots++; guardarVisitas(); return }
+    if (!v.desdeWeb) { reg.visitas_directas++; guardarVisitas(); return }
+    reg.visitas++
+    if (v.esMovil) reg.movil++; else reg.escritorio++
+    reg.por_hora[v.horaCcs] = (reg.por_hora[v.horaCcs] || 0) + 1
+    if (v.rutaRef) {
+      const clavePag = v.rutaRef.slice(0, 120)
+      reg.paginas[clavePag] = (reg.paginas[clavePag] || 0) + 1
+    }
+    if (!reg._hashes.includes(v.hash)) {
+      if (reg._hashes.length < 5000) reg._hashes.push(v.hash)
+      reg.unicos = reg._hashes.length
+    }
+    reg.ultima_visita = v.ahoraCcs
+    guardarVisitas()
+  }
+  const registrarVistaImagen = req => {
+    const v = infoVisitante(req)
+    if (v.esBot || !v.desdeWeb) return
+    const reg = asegurarDiaVis(v.diaCcs)
+    reg.imagenes_vistas++
+    if (!reg._hashes_fotos.includes(v.hash)) {
+      if (reg._hashes_fotos.length < 5000) reg._hashes_fotos.push(v.hash)
+      reg.unicos_con_fotos = reg._hashes_fotos.length
+    }
+    if (!reg.ultima_visita) reg.ultima_visita = v.ahoraCcs
+    guardarVisitas()
+  }
+
+  app.get('/catalogo.json', (req, res) => {
     const f = path.join(dir, 'catalogo.json')
     if (!fs.existsSync(f)) return res.status(404).end()
-    res.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=60' }).type('json').send(fs.readFileSync(f))
+    try { registrarVisitaCatalogo(req) } catch {}
+    res.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=0, must-revalidate' }).type('json').send(fs.readFileSync(f))
   })
   const imgHosts = new Set((process.env.IMG_ORIGENES || 'cmvenezuela.com,www.cmvenezuela.com,crm.nexochatpro.cloud,localhost,127.0.0.1').split(',').map(s => s.trim().toLowerCase()).filter(Boolean))
   app.use('/img', (req, res, next) => {
@@ -1225,6 +1305,7 @@ export function montarLista(app) {
     try { host = ref ? new URL(ref).hostname.toLowerCase() : '' } catch {}
     // Bloquea descarga directa por URL, apertura en pestaña nueva (Sec-Fetch-Dest: document) y hotlinking desde otros sitios
     if (dest === 'document' || !imgHosts.has(host)) return res.status(403).end()
+    try { registrarVistaImagen(req) } catch {}
     res.set({ 'X-Robots-Tag': 'noindex, noimageindex, noarchive', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Vary': 'Referer, Origin, Sec-Fetch-Dest' })
     next()
   }, express.static(carpetaImg, { maxAge: '30d', immutable: true, index: false }))
@@ -1240,6 +1321,14 @@ export function montarLista(app) {
   api.get('/uso', (_req, res) => res.json(usoPorDia()))
   api.get('/uso/conversaciones', (_req, res) => res.json(usoPorConversacion()))
   api.get('/uso/presupuesto', (_req, res) => res.json({ ...estadoPresupuesto(), limite_hora: LIMITE_HORA, limite_dia: LIMITE_DIA }))
+  api.get('/visitas-web', (_req, res) => {
+    const resumen = {}
+    for (const [d, v] of Object.entries(visitasWeb)) {
+      const { _hashes, _hashes_fotos, ...publico } = v
+      resumen[d] = publico
+    }
+    res.json(resumen)
+  })
 
   // ---- tasa del día: la que usan Nexo y la web, lo que dice la API del BCV y la que el administrador fija a mano para hoy
   api.get('/tasas', async (_req, res) => res.json(await estadoTasas()))

@@ -3213,5 +3213,23 @@ try {
     assert.doesNotMatch(r12324_3, /67,86/)
   })
 
+  // Contador interno de visitas a cmvenezuela.com (sin exponerse en admin.html ni uso.html): registra visitas humanas únicas/totales, móvil/escritorio y excluye bots
+  await fetch(`${base}/catalogo.json`, { headers: { Referer: 'https://cmvenezuela.com/catalogo.html?ciudad=maracay&cat=baterias', 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile', 'X-Forwarded-For': '190.73.10.1' } })
+  await fetch(`${base}/catalogo.json`, { headers: { Referer: 'https://cmvenezuela.com/', 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile', 'X-Forwarded-For': '190.73.10.1' } })
+  await fetch(`${base}/catalogo.json`, { headers: { Origin: 'https://www.cmvenezuela.com', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'X-Forwarded-For': '200.44.20.2' } })
+  await fetch(`${base}/catalogo.json`, { headers: { Origin: 'https://cmvenezuela.com', 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)', 'X-Forwarded-For': '66.249.66.1' } })
+  const rVisWeb = await api('GET', '/visitas-web')
+  const diaHoyTest = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Caracas' })
+  ok('contador interno de visitas web: contabiliza visitas reales de cmvenezuela.com, deduplica visitantes únicos por día y separa crawlers/bots sin mostrarse en UI de admin', () => {
+    const regHoy = rVisWeb.j?.[diaHoyTest]
+    assert.ok(regHoy)
+    assert.equal(regHoy.visitas, 3)
+    assert.equal(regHoy.unicos, 2)
+    assert.equal(regHoy.movil, 2)
+    assert.equal(regHoy.escritorio, 1)
+    assert.equal(regHoy.bots >= 1, true)
+    assert.equal(regHoy._hashes, undefined)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
