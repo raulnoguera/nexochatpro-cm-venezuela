@@ -462,7 +462,7 @@ export function esConsultaHorarioFinDeAnio(texto, ctx = null) {
   if (/\b(?:1|1ro|1ero|primero|2|3|4)\s+de\s+enero\b/i.test(raw)) return true
   if (/\b(enero|2027)\b/.test(n) && (verbosHor || /\b(cuando|que\s+dia)\b/.test(n))) return true
   if (/\b(fin\s+de\s+a[nñ]o|a[nñ]o\s+nuevo|feriad\w*|festiv\w*|decembrin\w*)\b/i.test(raw) && (verbosHor || /\?/.test(raw))) return true
-  if (/\b(?:hasta\s+qu[eé]\s+d[ií]a|hasta\s+cu[aá]ndo)\s+(?:trabajan|abren|laboran|atienden)\b/i.test(raw)) return true
+  if (/\b(?:hasta\s+(?:qu[eé]|q)\s+(?:d[ií]a|fecha)|hasta\s+cu[aá]ndo)\s+(?:van\s+a\s+)?(?:trabaj\w*|abr\w*|labor\w*|atend\w*)\b/i.test(raw)) return true
   const hoyISO = fechaCaracasISO(ctx)
   if (hoyISO === '2026-12-30' && /\bmanana\b/.test(n) && verbosHor) return true
   if (hoyISO === '2026-12-31' && /\b(hoy|manana)\b/.test(n) && verbosHor) return true
@@ -1072,7 +1072,7 @@ async function conversar(payload, ctx, acum) {
     ctx.filtroYaConfirmado = mensajes.some(m => m.message_type === 1 && /disponemos del aceite y del filtro|filtro de aceite disponible|filtros? disponibles? para su/i.test(m.content || ''))
   }
   if (!mensajes.some(m => m.message_type === 1) && mensajes.length && soloSaluda(mensajes.at(-1).content) && mensajes.every(m => m.message_type === 0 && soloSaluda(m.content))) return bienvenida(ctx)
-  if (ultimoCliente && esAbusoIA(ultimoCliente.content)) return respuestaSoloTienda(ctx)
+  if (ultimoCliente && (esAbusoIA(ultimoCliente.content) || /\b(exporto\s+(?:neum[aá]ticos?|cauchos?|llantas?|bater[ií]as?)|exportador\w*\s+de\s+(?:neum[aá]ticos?|cauchos?|llantas?)|fabricante\s+de\s+(?:neum[aá]ticos?|cauchos?)|tire\s+manufacturer|departamento\s+de\s+compras|long-term\s+(?:and\s+reliable\s+)?partner)\b/i.test(ultimoCliente.content || ''))) return respuestaSoloTienda(ctx)
   // Cupones («cupón» / «cupón servicio») y canal de compra de divisas — exclusivos para Maracay (0 tokens)
   if (ctx?.tienda === 'maracay' && ultimoCliente) {
     const esMaster = /master/i.test(ctx.marca || '')
@@ -2022,6 +2022,18 @@ async function conversar(payload, ctx, acum) {
       await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: tipoQuimico }, ctxQuim).catch(() => {})
       if (ctxQuim.listasCauchos?.length) return formatearListasCauchos(ctxQuim.listasCauchos, pideDivQuim, payload)
     }
+  }
+  // Baterías no automotrices (carros eléctricos infantiles, juguetes, UPS, 12V 4Ah / 7Ah / 9Ah) -> aclarar en 0 tokens
+  if (
+    ultimoCliente &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    (estadoBaterias.activo || /\bbater[ií]a\w*\b/i.test(txtTurnoCliente || '') || /\b(?:[46]|12)\s*v\s*[1-9]\d?\s*ah\b/i.test(txtTurnoCliente || '')) &&
+    (
+      /\b(?:[46]|12)\s*v\s*[1-9]\d?\s*ah\b/i.test(txtTurnoCliente || '') ||
+      /\b(carro\s+(?:de\s+bater[ií]a|el[eé]ctrico)|juguete|montable|ups\b|alarma|cerco\s+el[eé]ctrico|silla\s+de\s+ruedas)\b/i.test(txtTurnoCliente || '')
+    )
+  ) {
+    return 'Por los momentos manejamos únicamente baterías automotrices (para carros, camionetas y camiones); no trabajamos con baterías pequeñas de carros eléctricos infantiles, motos o UPS 🙌'
   }
   // Política de tipo de chatarra en baterías (incluyendo excepciones 30H/30HCT y 4D) en 0 tokens
   if (

@@ -248,8 +248,9 @@ async function seguimiento(c, ult) {
   try {
     const payload = recortarSesionActiva(await cw.history(c.id))
     const clienteEscribio = payload.filter(m => m.message_type === 0 && m.content).length >= 2     // hubo interés real, no solo un saludo
+    const esFueraDeAlcance = payload.some(m => m.message_type === 1 && /Solo atiendo consultas de clientes|solo podemos ayudarte con precios y disponibilidad/i.test(m.content || ''))
     const humano = atiendeHumano(payload)
-    if (!clienteEscribio || humano) { descartado.set(c.id, ult.id); return }                        // sin interés real o ya lo atiende un humano: se revisa de nuevo si hay mensaje nuevo
+    if (!clienteEscribio || humano || esFueraDeAlcance) { descartado.set(c.id, ult.id); return }                        // sin interés real, spam o ya lo atiende un humano: se revisa de nuevo si hay mensaje nuevo
     await cw.addLabels(c.id, [ENVIADO]).catch(() => {})                                            // marcamos primero: nunca se envía dos veces
     const ctx = await contextoDeBandeja(c.inbox_id)
     const ficha = (await cw.contacto(c.meta?.sender?.id).catch(() => ({}))).custom_attributes || {}

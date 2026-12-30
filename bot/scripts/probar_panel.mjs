@@ -3468,5 +3468,31 @@ try {
     assert.match(rSepRaro, /🛞 195\/60\/15/)
   })
 
+  // Revisión 9:31 a. m. Día 2 CM Maracay (#3858 "Hasta q fecha van a trabajar?", #12343 spam exportador y #12394 batería 12v 4ah carro eléctrico)
+  const r3858 = await responder([
+    { message_type: 0, content: 'Buen día precio del cambio de aceite semi sintético 15/40 para un Orinoco x favor. Hasta q fecha van a trabajar?' },
+  ], { conversationId: 9999320, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-30T07:25:00-04:00' })
+  const r12343 = await responder([
+    { message_type: 0, content: 'Exporto neumáticos' },
+  ], { conversationId: 9999321, tienda: 'maracay', marca: 'CM Venezuela' })
+  const r12394 = await responder([
+    { message_type: 0, content: 'Es 12v 4ah para un carro eléctrico' },
+  ], { conversationId: 9999322, tienda: 'maracay', marca: 'CM Venezuela' })
+  ok('revisión 9:31 a. m. Día 2 CM Maracay (#3858 "Hasta q fecha van a trabajar?", #12343 proveedor/exportador y #12394 batería 12V 4Ah carro eléctrico)', () => {
+    assert.match(r3858, /31 de diciembre[\s\S]*2:00 pm[\s\S]*4 de enero/i)
+    assert.match(r12343, /solo podemos ayudarte con precios y disponibilidad/i)
+    assert.doesNotMatch(r12343, /medida exacta de cauchos/i)
+    assert.match(r12394, /únicamente baterías automotrices[\s\S]*carros eléctricos infantiles/i)
+  })
+
+  // Cantidad impar 5 en caucho solo_en_par nunca dice "(mínimo 4 unidades)" sino "(mínimo 2 unidades)"
+  await api('POST', '/cauchos/items', { codigo: 'CM-31X105-HA', medida: '31X10.5R15', marca: 'Haida', tipo: 'AT', cant_minima: 'PAR', usd: 100, bs: 115, cm: 6, mc: 0 })
+  const ctxPar5 = { conversationId: 9999325, tienda: 'maracay', marca: 'CM Venezuela', ultimoTextoCliente: '5 cauchos haida en divisas', monedaPreferidaCliente: 'divisas' }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '31X10.5R15', marca: 'Haida', cantidad: 5 }, ctxPar5)
+  ok('caucho solo_en_par con cantidad impar 5 indica mínimo 2 unidades y nunca "mínimo 4 unidades"', () => {
+    assert.match(ctxPar5.mensajeTotalCauchos || '', /cantidades pares \(mínimo 2 unidades\)[\s\S]*Total por 4 unidades:/i)
+    assert.doesNotMatch(ctxPar5.mensajeTotalCauchos || '', /mínimo 4 unidades/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

@@ -1449,7 +1449,7 @@ export async function ejecutar(nombre, input, ctx) {
           : soloDivP
             ? `Precio unitario = ${u.pagando_en_dolares_usd}${esMaster ? '$' : ''}\nMonto total = ${fmtUsdIva(op0.pagando_en_dolares_usd * multP)}${esMaster ? '$' : ''}`
             : bloquePrecioCotizacion({ modo: modoCau, montoUsd: op0.pagando_en_dolares_usd, refBs: totBsP, tasaHoy, t, conFactura })
-        ctx.mensajeTotalCauchos = `El caucho ${nom(u)} en medida ${medTxt} está disponible únicamente para venta en cantidades pares (mínimo ${qPar} unidades).\n\nTotal por ${qPar} unidades:\n\n${lp}${pieDivP}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaP}\n---\nAtendemos por orden de llegada, puede consultar disponibilidad en cualquier momento por esta vía 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
+        ctx.mensajeTotalCauchos = `El caucho ${nom(u)} en medida ${medTxt} está disponible únicamente para venta en cantidades pares (mínimo 2 unidades).\n\nTotal por ${qPar} unidades:\n\n${lp}${pieDivP}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaP}\n---\nAtendemos por orden de llegada, puede consultar disponibilidad en cualquier momento por esta vía 🙌 ¿Desea nuestra dirección y horario o consultar algo más?`
       } else if (disp.length <= 8) {
         const lineasP = disp.map(u => {
           const op = u.cantidad_impar_no_permitida.opciones_en_par[0]
@@ -1461,7 +1461,7 @@ export async function ejecutar(nombre, input, ctx) {
           return `-${nom(u)}: ${lp}`
         }).join('\n\n')
         const tieneLonas = disp.some(u => /lonas/i.test(nom(u)))
-        ctx.mensajeTotalCauchos = `El caucho ${nomBase(disp[0])} en medida ${medTxt} está disponible únicamente para venta en cantidades pares (mínimo ${qPar} unidades).\n\nTotal por ${qPar} unidades${tieneLonas ? ' según las lonas' : ''}:\n\n${lineasP}${pieDivP}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaP}\n---\n¿Cuál de estas opciones prefiere? 🙌`
+        ctx.mensajeTotalCauchos = `El caucho ${nomBase(disp[0])} en medida ${medTxt} está disponible únicamente para venta en cantidades pares (mínimo 2 unidades).\n\nTotal por ${qPar} unidades${tieneLonas ? ' según las lonas' : ''}:\n\n${lineasP}${pieDivP}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaP}\n---\n¿Cuál de estas opciones prefiere? 🙌`
       }
     } else if ((input.marca || input.codigo) && cantCauchos && disp.length === 1 && disp[0].disponibilidad_cantidad === 'confirmada') {
       const u = disp[0], q = Math.floor(Number(cantCauchos))
