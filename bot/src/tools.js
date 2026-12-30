@@ -1999,11 +1999,27 @@ export async function ejecutar(nombre, input, ctx) {
       if (input.grupo) {
         const gLimpio = String(input.grupo).replace(/^\s*grupo\s+/i, '').trim()
         if (gLimpio) {
-          const rExact = r.filter(x => gruposDe(x.grupo).some(g => norm(g) === norm(gLimpio)) || norm(x.grupo).includes(norm(gLimpio)))
-          const gBase = gLimpio.replace(/(?:MR|R)$/i, '').trim()
-          r = rExact.length || !gBase || gBase === gLimpio
-            ? rExact
-            : r.filter(x => gruposDe(x.grupo).some(g => norm(g) === norm(gBase) || norm(g).replace(/(?:MR|R)$/i, '') === norm(gBase)) || norm(x.grupo).includes(norm(gBase)))
+          const es22NfPedido = /^22NF$/i.test(gLimpio)
+          const gBase = es22NfPedido
+            ? '22NF'
+            : gLimpio.replace(/^(22|24|26|27|34|35|36|41|42|43|45|47|48|49|51|58|65|75|78|86|94)(?:HPI|FXR|HP|MR|FA|FP|BI|BD|AI|AD|XA|XR|R|M|D|I|F)$/i, '$1').trim()
+          const coincideGrp = (xGrupo, objetivo) => {
+            const nObj = norm(objetivo)
+            if (!nObj) return false
+            if (!es22NfPedido && nObj === '22' && /22NF/i.test(xGrupo || '')) return false
+            return gruposDe(xGrupo).some(g => norm(g) === nObj || norm(g).replace(/(?:MR|R)$/i, '') === nObj) ||
+              (nObj === '24' && /^24[AB]?$/i.test(norm(xGrupo)))
+          }
+          const rExact = r.filter(x => coincideGrp(x.grupo, gLimpio))
+          if (norm(gBase) === '22' && !es22NfPedido) {
+            const equiv22 = new Set(['22', '42', '86'])
+            const rFam22 = r.filter(x => !/22NF/i.test(x.grupo || '') && gruposDe(x.grupo).some(g => equiv22.has(norm(g))))
+            r = rFam22.length ? rFam22 : rExact
+          } else {
+            r = rExact.length || !gBase || gBase === gLimpio
+              ? rExact
+              : r.filter(x => coincideGrp(x.grupo, gBase))
+          }
         }
       }
       if (input.amperaje) r = r.filter(x => x.amp === input.amperaje)
@@ -2100,7 +2116,16 @@ export async function ejecutar(nombre, input, ctx) {
     if (bat && !cantEfectiva && !input.marca && dispItems.length && (filasCompatBat.length || input.grupo)) {
       const modUnico = unico(filasCompatBat.map(c => ({ d: c.modelo })), 'd') || (filasCompatBat[0]?.modelo || '')
       const sufAnio = anioBat ? ` (${anioBat})` : ''
-      const gTxt = String(input.grupo || '').trim().toUpperCase().replace(/^GRUPO\s+/i, '')
+      const gRawT = String(input.grupo || '').trim().toUpperCase().replace(/^GRUPO\s+/i, '')
+      const gBaseT = /^22NF$/i.test(gRawT)
+        ? '22NF'
+        : gRawT.replace(/^(22|24|26|27|34|35|36|41|42|43|45|47|48|49|51|58|65|75|78|86|94)(?:HPI|FXR|HP|MR|FA|FP|BI|BD|AI|AD|XA|XR|R|M|D|I|F)$/i, '$1')
+      const grpsDispT = gBaseT === '22'
+        ? ['22', '42', '86'].filter(gk => dispItems.some(x => gruposDe(x.grupo).some(g => norm(g) === gk)))
+        : []
+      const gTxt = grpsDispT.length > 1
+        ? grpsDispT.join(', ').replace(/, ([^,]+)$/, ' Y $1')
+        : (gBaseT || gRawT)
       const tituloBat = modUnico
         ? `BATERIAS PARA ${modUnico}${sufAnio} NUEVAS`
         : gTxt

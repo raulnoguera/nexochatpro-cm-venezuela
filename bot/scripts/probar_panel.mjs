@@ -3154,5 +3154,47 @@ try {
     assert.match(rSoloHola, /^Gracias por comunicarte con C⚡M MARACAY 🏁/u)
   })
 
+  // Producción en vivo CM Maracay (29/12, chats #12320 y #12321):
+  // 1) "165/70 R13 sport track" detecta "Sportrak" separado, "2 unidades" tras marca agotada pide elegir marca sin inventar una en Bs, y "Y el alixfirestone" pegado conserva divisas en 0 tokens
+  // 2) "22M_800" tras pedir etiqueta de batería muestra familia equivalente Grupo 22, 42 y 86 sin desviarse a Grupo 24
+  await api('POST', '/cauchos/items', { codigo: 'CM-1657013-HAB', marca: 'Habilead', medida: '165/70R13', rin: 13, usd: 30, bs: 35, cm: 8, mc: 8, garantia: 5 })
+  await api('POST', '/cauchos/items', { codigo: 'CM-1657013-ALX', marca: 'Alix Firestone', medida: '165/70R13', rin: 13, usd: 42, bs: 49, cm: 8, mc: 8, garantia: 5 })
+  // Asegurar que Sportrak esté agotado en 165/70R13 para este escenario
+  for (const itSp of ((await api('GET', '/cauchos/items')).j || []).filter(x => x.medida === '165/70R13' && /sportrak/i.test(x.marca || ''))) {
+    await api('PATCH', `/cauchos/items/${encodeURIComponent(itSp.sku)}`, { cm: 0, mc: 0 })
+  }
+  const ctx12320 = { conversationId: 9999120, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T19:36:00-04:00' }
+  const h12320_1 = [{ message_type: 0, content: 'Saludos precio de los cauchos 165/70 R13' }]
+  const r12320_1 = await responder(h12320_1, ctx12320)
+  const h12320_2 = [...h12320_1, { message_type: 1, content: r12320_1 }, { message_type: 0, content: 'Saludos precio de los cauchos 165/70 R13 sport track' }]
+  const r12320_2 = await responder(h12320_2, ctx12320)
+  const h12320_div = [...h12320_1, { message_type: 1, content: r12320_1 }, { message_type: 0, content: 'Si' }]
+  const r12320_div = await responder(h12320_div, ctx12320)
+  const h12320_sp = [...h12320_div, { message_type: 1, content: r12320_div }, { message_type: 0, content: 'Sportrak' }]
+  const r12320_sp = await responder(h12320_sp, ctx12320)
+  const h12320_2u = [...h12320_sp, { message_type: 1, content: r12320_sp }, { message_type: 0, content: '2 unidades' }]
+  const r12320_2u = await responder(h12320_2u, ctx12320)
+  const h12320_alx = [...h12320_2u, { message_type: 1, content: r12320_2u }, { message_type: 0, content: 'Y el alixfirestone' }]
+  const r12320_alx = await responder(h12320_alx, ctx12320)
+
+  const ctx12321 = { conversationId: 9999121, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T19:46:00-04:00' }
+  const h12321 = [
+    { message_type: 0, content: 'Buenas noches precio de una batería de 800 amperios' },
+    { message_type: 1, content: 'Gracias por comunicarte con C⚡M MARACAY 🏁\n\n🔋 Si tenemos baterías disponibles, indiqueme:\n⚡¿Para qué vehículo la necesita?\n⚡ Año de su vehículo' },
+    { message_type: 0, content: 'Para una blazer año 97' },
+    { message_type: 1, content: 'Para ese vehículo y año no contamos con el registro exacto en nuestra tabla de compatibilidad 🔋\n\nPor favor, indíqueme el grupo o código que aparece en la etiqueta de su batería actual (ejemplo: Grupo 24, 34, 42) para verificar disponibilidad 🙌' },
+    { message_type: 0, content: '22M_800' },
+  ]
+  const r12321 = await responder(h12321, ctx12321)
+  ok('producción CM Maracay (#12320 y #12321): detecta "sport track" separado y "alixfirestone" pegado conservando divisas tras "2 unidades", y "22M_800" lista Grupo 22, 42 y 86', () => {
+    assert.match(r12320_2, /no contamos con (?:disponibilidad de cauchos marca|la marca) Sportrak en la medida 165\/70\/13/i)
+    assert.match(r12320_2u, /indíquenos cuál marca le interesa para confirmarle disponibilidad de las 2 unidades/i)
+    assert.doesNotMatch(r12320_2u, /Monto total en Bs/i)
+    assert.match(r12320_alx, /Alix Firestone[\s\S]*84[\s\S]*divisas/i)
+    assert.doesNotMatch(r12320_alx, /Monto total en Bs/i)
+    assert.match(r12321, /🔋BATERIAS GRUPO 22(?:,\s*42)?(?:\s*Y\s*86)? NUEVAS🔋/i)
+    assert.doesNotMatch(r12321, /GRUPO 24 NUEVAS/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

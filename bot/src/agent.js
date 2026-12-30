@@ -588,7 +588,7 @@ export const sinCierreRepetido = (texto, payload, ctx) => {
   return texto.replace(/\n*Estamos a la orden[\s\S]*?maps\.app\.goo\.gl\/\S+/, '').replace(/\n{3,}/g, '\n\n').trim() || texto
 }
 
-const PALABRAS_ELECCION_O_SERVICIO = /\b(\d{3,4}\s*amp|amper\w*|grupo\s*\w+|alineacion|monturas?|balanceos?|rotacion|revision|fulgor|duncan|marussi|aokly|pgt|velko|durfen|energon|titan|ac\s*power|ac\s*delco|new\s*earth|supremo|everlite|navigator|quattro|haida|sportrak|milemax|bearway|vinmax|habilead|triangle|kumho|pirelli|pneus|alix|vendetta|firestone|maxtrek|cotechoo|rockblade|duringon|roatiger|sonix|charmhoo|timax|zextour|dovroad|goddard|arietis|aurunze|speed\s*7|bitoil|lubrichampion\w*|champion|teamlub|voltex|wolf|oilven|gonher|inca|sky|evolub|mexlub|valvoline|dauer|(?<!pago\s)mobil|ultralub|shell|motul|preston|proelf\w*|chronus|motorcraft|chevron|marketlub)\b/
+const PALABRAS_ELECCION_O_SERVICIO = /\b(\d{3,4}\s*amp|amper\w*|grupo\s*\w+|alineacion|monturas?|balanceos?|rotacion|revision|fulgor|duncan|marussi|aokly|pgt|velko|durfen|energon|titan|ac\s*power|ac\s*delco|new\s*earth|supremo|everlite|navigator|quattro|haida|sport\s*trac?k|sportrak|mile\s*max|milemax|bearway|vin\s*max|vinmax|habilead|triangle|kumho|pirelli|pneus|alix\s*firestone|alix|vendetta|firestone|max\s*tre(?:k|ck)|maxtrek|cotechoo|roc?k\s*blade|rockblade|duringon|roa\s*tiger|roatiger|sonix|charmhoo|timax|zex\s*tour|zextour|dov\s*road|dovroad|goddard|arietis|aurunze|speed\s*7|bitoil|lubrichampion\w*|champion|teamlub|voltex|wolf|oilven|gonher|inca|sky|evolub|mexlub|valvoline|dauer|(?<!pago\s)mobil|ultralub|shell|motul|preston|proelf\w*|chronus|motorcraft|chevron|marketlub)\b/
 
 // Distingue cuando el cliente menciona "descuento" refiriéndose al descuento propio de la tienda por pago en divisas / físico / $ / 13%-23% (NO regateo)
 function esConsultaDescuentoDivisas(texto, mensajes = []) {
@@ -1698,10 +1698,10 @@ async function conversar(payload, ctx, acum) {
       return `${pref}¿Qué medida exacta de cauchos necesita? 🛞`
     }
   }
-  // Respuesta directa en 0 tokens cuando el cliente indica solo la cantidad ("Necesito 2") tras una lista de cauchos (incluso tras aclarar tasa/IVA/atributos, solo si el bot aún NO cotizó una marca elegida)
+  // Respuesta directa en 0 tokens cuando el cliente indica solo la cantidad ("Necesito 2", "2 unidades") tras una lista de cauchos o tras aviso de marca agotada (solo si el bot aún NO cotizó una marca elegida)
   const mSoloCant = ultimoCliente && String(ultimoCliente.content || '').trim().match(SOLO_CANTIDAD_CAUCHOS)
   const yaCotizoMarcaBot = turnoBotPrevio.some(m => /\bMARCA:|\(por unidad\)|Excelente elecci[oó]n|¿Cu[aá]ntas unidades necesita para confirmarle|¿Qu[eé] cantidad necesita/i.test(m.content || ''))
-  if (mSoloCant && !yaCotizoMarcaBot && (estadoCauchos.esListaMultimarcaActiva || turnoBotPrevio.some(m => /qué marca le interesa y cuántas unidades|🛞\s*[0-9]/.test(m.content || ''))) && !turnoBotPrevio.some(m => /cu[aá]ntos litros|viscosidad|🛢️|🔋|¿de qu[eé] a[nñ]o/i.test(m.content || ''))) {
+  if (mSoloCant && !yaCotizoMarcaBot && (estadoCauchos.esListaMultimarcaActiva || (estadoCauchos.activo && estadoCauchos.medida && !estadoCauchos.marca) || turnoBotPrevio.some(m => /qué marca le interesa y cuántas unidades|🛞\s*[0-9]/.test(m.content || ''))) && !turnoBotPrevio.some(m => /cu[aá]ntos litros|viscosidad|🛢️|🔋|¿de qu[eé] a[nñ]o/i.test(m.content || ''))) {
     const q = aNumCantCaucho(mSoloCant[1])
     if (q > 0) return `Perfecto 🙌 Por favor revise las opciones en el enlace enviado arriba e indíquenos cuál marca le interesa para confirmarle disponibilidad de ${q === 1 ? 'la unidad' : `las ${q} unidades`} y su monto total.`
   }
