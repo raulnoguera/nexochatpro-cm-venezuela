@@ -27,8 +27,8 @@ const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 export const expandirMedidasCompartidas = s => String(s || '')
   .replace(/\b([123]\d{2})\s*[\/.\-]\s*(\d{2})\s*(?:y|o|,)\s*([123]\d{2})\s*[\/.\-]\s*(\d{2})\s*[\/.\-R\s,*]*(?:(?:para|de|en)\s+)?(?:RINN?G?S?\b|R)\s*(1[2-9]|2[0-2](?:[.,]5)?)\b/gi, '$1/$2R$5 y $3/$4R$5')
   .replace(/\b([123]\d{2})\s*(?:y|o|,|\/)\s*([123]\d{2})\s*[\/.\-R\s,*]+(\d{2})\s*[\/.\-R\s,*]*(?:(?:para|de|en)\s+)?(?:RINN?G?S?\b|R)?\s*(1[2-9]|2[0-2](?:[.,]5)?)\b/gi, '$1/$3R$4 y $2/$3R$4')
-export const normMed = s => String(s || '').toUpperCase().replace(/[_:;|+#~]+/g, '/').replace(/\bLT(?=[123]\d{2})/g, '').replace(/\b(?:PARA|DE|EN)\s+(?=RINN?G?S?\b|R\s*[12]\d)/g, '').replace(/\bRINN?G?S?(?=[\s\d.,:]|$)/g, 'R').replace(/\b(1[2-9]|2[0-2])\s*[\/.\-*,]\s*([3-9]\d)\s*[\/.\-*,]\s*([123]\d[05])\b/g, '$3/$2R$1').replace(/\bR\s*(1[2-9]|2[0-2])\s*[\s\/.\-,*]\s*([3-9]\d)\s*[\s\/.\-,*]\s*([123]\d[05])\b/g, '$3/$2R$1').replace(/\b(?:R\s*)?(1[2-9]|2[0-2](?:[.,]5)?)\s*[\/.\-*,\s]\s*([123]\d{2})\s*[\/.\-*,\s]\s*([3-9]\d)\b/g, '$2/$3R$1').replace(/\bR\s*(1[2-9]|2[0-2](?:[.,]5)?)\b[\s\S]{0,25}?\b([123]\d{2})\s*[\/.\-*,]\s*(\d{2})\b/g, '$2/$3R$1').replace(/\b(3[0-9])\s*[xX*\/]\s*(\d{1,2})\s*[xX*\/ ]\s*R?\s*(1[4-9]|2[0-2])(?!\d)/g, '$1X$2R$3').replace(/\b(3[0-9])\s*[xX*\/ ]\s*(\d{1,2})\s*[.,\/]\s*([05])0?\s*[\/\-R\s]*R?\s*(1[4-9]|2[0-2])(?!\d)/g, '$1X$2$30R$4').replace(/\b([5-9]|1[0-2])\s*\/\s*([05])0?\s*\/\s*(1[2-9]|2[02])\b/g, '$1$20R$3').replace(/\b([123]\d5)([3-8][05])R?((?:1[2-9]|2[0-2])(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/\b([123]\d{2})\s*[\/.\-*]\s*([3-9]\d)(1[2-9]|2[0-2](?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/\b([123]\d{2})\s*[xX]\s*(\d{2})\s*[xX]\s*R?\s*(\d{2})(?!\d)/g, '$1/$2R$3').replace(/(\d{2,3})\s*[\/.\-R\s,*]+\s*(\d{2,3})[A-Z]?\s*[\/.\-R\s,*]+R?\s*(\d{2}(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/(\b1[789]5)\s*[\/\-R\s]+R?\s*(1[45])(?!\d)/g, '$1/$2').replace(/\b([5-9]|1[012])[.,]([05])\s*[\/\-R\s]+R?\s*(1[2-6]|20)(?!\d)/g, '$1$20R$3').replace(/\b((?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+R?\s*(1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/g, '$1R$2').replace(/[^A-Z0-9]/g, '')
-export const TIENE_MEDIDA_CAUCHO = /\b(?:LT)?[123]\d5[3-8][05]R?(?:1[2-9]|2[0-2])(?:[.,]5)?(?!\d)|\b(?:LT)?[123]\d{2}\s*[\/.\-R\s,*xX_:;|+#~]+\s*\d{2}[A-Z]?\s*(?:[\/.\-R\s,*xX_:;|+#~]*(?:(?:PARA|DE|EN)\s+)?(?:RINN?G?S?\b|R)\s*|[\/.\-R\s,*xX_:;|+#~]*)[12]\d(?:[.,]5)?(?!\d)|\b(?:RINN?G?S?|R)\s*(?:1[2-9]|2[0-2](?:[.,]5)?)\b[\s\S]{0,25}?\b(?:LT)?[123]\d{2}\s*[\/.\-,*_:;|+#~]+\s*\d{2}\b|\b(?:RINN?G?S?|R)\s*(?:1[2-9]|2[0-2])\s*[\s\/.\-,*_:;|+#~]+\s*[3-9]\d\s*[\s\/.\-,*_:;|+#~]+\s*[123]\d[05]\b|\b(?:RINN?G?S?)?\s*(?:1[2-9]|2[0-2])\s*[\/.\-*,\s_:;|+#~]+\s*[123]\d{2}\s*[\/.\-*,\s_:;|+#~]+\s*[3-9]\d\b|\b(?:1[2-9]|2[0-2])\s*[\/.\-*,_:;|+#~]+\s*[3-9]\d\s*[\/.\-*,_:;|+#~]+\s*[123]\d[05]\b|\b1[789]5\s*(?:[\/\-_:;|+#~]\s*1[45]|(?:(?:PARA|DE|EN)\s+)?(?:RINN?G?S?\b|R)\s*1[45])(?!\d)|\b3[0-9]\s*[xX*\/ ]\s*\d{1,2}(?:\s*[.,\/]\s*\d{1,2})?\s*[\/\-RxX*\s]*(?:RINN?G?S?\b|R)?\s*(?:1[4-9]|2[0-2])(?!\d)|\b(?:[5-9]|1[0-2])\s*\/\s*[05]0?\s*\/\s*(?:1[2-9]|2[02])\b|(?<![\/.\-\d])\b(?:(?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+(?:(?:PARA|DE|EN)\s+)?(?:RINN?G?S?\b|R)?\s*(?:1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/i
+export const normMed = s => String(s || '').toUpperCase().replace(/[_:;|+#~]+/g, '/').replace(/\bLT(?=[123]\d{2})/g, '').replace(/\b(?:PARA|DE|EN)\s+(?=RINN?G?S?\b|R\s*[12]\d)/g, '').replace(/\bRINN?G?S?(?=[\s\d.,:]|$)/g, 'R').replace(/\b(1[2-9]|2[0-2])\s*[\/.\-*,]\s*([3-9]\d)\s*[\/.\-*,]\s*([123]\d[05])\b/g, '$3/$2R$1').replace(/\bR\s*(1[2-9]|2[0-2])\s*[\s\/.\-,*]\s*([3-9]\d)\s*[\s\/.\-,*]\s*([123]\d[05])\b/g, '$3/$2R$1').replace(/\b(?:R\s*)?(1[2-9]|2[0-2](?:[.,]5)?)\s*[\/.\-*,\s]\s*([123]\d{2})\s*[\/.\-*,\s]\s*([3-9]\d)\b/g, '$2/$3R$1').replace(/\bR\s*(1[2-9]|2[0-2](?:[.,]5)?)\b[\s\S]{0,25}?\b([123]\d{2})\s*[\/.\-*,]\s*(\d{2})\b/g, '$2/$3R$1').replace(/\bR\s*(1[4-9]|2[0-2])\b[\s\S]{0,20}?\b(3[0-9])\s*[xX*\/\- ]\s*(\d{1,2})(?:\s*[.,\/]\s*([05])0?)?\b/g, (_, r, a, b, d) => (d ? `${a}X${b}${d}0R${r}` : `${a}X${b}R${r}`)).replace(/\b(3[0-9])\s*[xX*\/\-]\s*(\d{1,2})\s*[xX*\/\- ]\s*R?\s*(1[4-9]|2[0-2])(?!\d)/g, '$1X$2R$3').replace(/\b(3[0-9])\s*[xX*\/\- ]\s*(\d{1,2})\s*[.,\/]\s*([05])0?\s*[\/\-R\s*xX]*R?\s*(1[4-9]|2[0-2])(?!\d)/g, '$1X$2$30R$4').replace(/\b([5-9]|1[0-2])\s*\/\s*([05])0?\s*\/\s*(1[2-9]|2[02])\b/g, '$1$20R$3').replace(/\b([123]\d5)([3-8][05])R?((?:1[2-9]|2[0-2])(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/\b([123]\d{2})\s*[\/.\-*]\s*([3-9]\d)(1[2-9]|2[0-2](?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/\b([123]\d{2})\s*[xX]\s*(\d{2})\s*[xX]\s*R?\s*(\d{2})(?!\d)/g, '$1/$2R$3').replace(/(\d{2,3})\s*[\/.\-R\s,*]+\s*(\d{2,3})[A-Z]?\s*[\/.\-R\s,*]+R?\s*(\d{2}(?:[.,]5)?)(?!\d)/g, '$1/$2R$3').replace(/(\b1[789]5)\s*[\/\-R\s]+R?\s*(1[45])(?!\d)/g, '$1/$2').replace(/\b([5-9]|1[012])[.,]([05])\s*[\/\-R\s]+R?\s*(1[2-6]|20)(?!\d)/g, '$1$20R$3').replace(/\b((?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+R?\s*(1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/g, '$1R$2').replace(/[^A-Z0-9]/g, '')
+export const TIENE_MEDIDA_CAUCHO = /\b(?:LT)?[123]\d5[3-8][05]R?(?:1[2-9]|2[0-2])(?:[.,]5)?(?!\d)|\b(?:LT)?[123]\d{2}\s*[\/.\-R\s,*xX_:;|+#~]+\s*\d{2}[A-Z]?\s*(?:[\/.\-R\s,*xX_:;|+#~]*(?:(?:PARA|DE|EN)\s+)?(?:RINN?G?S?\b|R)\s*|[\/.\-R\s,*xX_:;|+#~]*)[12]\d(?:[.,]5)?(?!\d)|\b(?:RINN?G?S?|R)\s*(?:1[2-9]|2[0-2](?:[.,]5)?)\b[\s\S]{0,25}?\b(?:LT)?[123]\d{2}\s*[\/.\-,*_:;|+#~]+\s*\d{2}\b|\b(?:RINN?G?S?|R)\s*(?:1[4-9]|2[0-2])\b[\s\S]{0,20}?\b3[0-9]\s*[xX*\/\-_:;|+#~ ]\s*\d{1,2}(?:\s*[.,\/]\s*\d{1,2})?\b|\b(?:RINN?G?S?|R)\s*(?:1[2-9]|2[0-2])\s*[\s\/.\-,*_:;|+#~]+\s*[3-9]\d\s*[\s\/.\-,*_:;|+#~]+\s*[123]\d[05]\b|\b(?:RINN?G?S?)?\s*(?:1[2-9]|2[0-2])\s*[\/.\-*,\s_:;|+#~]+\s*[123]\d{2}\s*[\/.\-*,\s_:;|+#~]+\s*[3-9]\d\b|\b(?:1[2-9]|2[0-2])\s*[\/.\-*,_:;|+#~]+\s*[3-9]\d\s*[\/.\-*,_:;|+#~]+\s*[123]\d[05]\b|\b1[789]5\s*(?:[\/\-_:;|+#~]\s*1[45]|(?:(?:PARA|DE|EN)\s+)?(?:RINN?G?S?\b|R)\s*1[45])(?!\d)|\b3[0-9]\s*[xX*\/\-_:;|+#~ ]\s*\d{1,2}(?:\s*[.,\/]\s*\d{1,2})?\s*[\/\-RxX*_:;|+#~\s]*(?:RINN?G?S?\b|R)?\s*(?:1[4-9]|2[0-2])(?!\d)|\b(?:[5-9]|1[0-2])\s*\/\s*[05]0?\s*\/\s*(?:1[2-9]|2[02])\b|(?<![\/.\-\d])\b(?:(?:[5-9]|1[012])[.,]\d{1,2}|500|550|600|650|700|750|825|900|1000|1100|1200|11|12)\s*[\/\-R\s]+(?:(?:PARA|DE|EN)\s+)?(?:RINN?G?S?\b|R)?\s*(?:1[2-9](?:[.,]5)?|2[02](?:[.,]5)?)(?!\d)/i
 
 // Sugiere medidas disponibles más cercanas en el mismo rin cuando el cliente escribe una medida mal o agotada (ej. 170/13 o 170/65/13)
 export function sugerirMedidasCercanas(medidaTexto, tienda, max = 2) {
@@ -360,6 +360,7 @@ const ALIAS_VEHICULO = [
   [/\bTIGGER\b/g, 'TIGER'], [/\bSCAPE\b/g, 'ESCAPE'], [/\bSCORT\b/g, 'ESCORT'],
   [/\bSERATO\b/g, 'CERATO'], [/\bFORESTE\b/g, 'FORESTER'], [/\bBEATTLE\b/g, 'BEETLE'],
   [/\bTUAREG\b/g, 'TOUAREG'], [/\bSENDERO\b/g, 'SANDERO'], [/\bGETS\b/g, 'GETZ'],
+  [/\bGUEZ\b/g, 'GETZ'], [/\bGEZ\b/g, 'GETZ'], [/\bHIUND[AE]Y\b/g, 'HYUNDAI'], [/\bHYUND[AE]Y\b/g, 'HYUNDAI'],
   [/\bCOW\s+IN\b/g, 'COWIN'], [/\bCHEVI\b/g, 'CHEVY'], [/\bFAYRMONT\b/g, 'FAIRMONT'],
   [/\bFAIRLINE\b/g, 'FAIRLANE'], [/\bMAVERIC\b/g, 'MAVERICK'], [/\bESPEROS\b/g, 'ESPERO'],
   [/\bCOMANDER\b/g, 'COMMANDER'], [/\b4\s*-?\s*RUNNER\b/g, '4RUNNER'], [/\bCR\s*-?\s*V\b/g, 'CRV'],
@@ -881,7 +882,10 @@ const ALIAS_COMPAT_BAT = [
   [/\bCILINDROS?\b/g, 'CIL'],
 ]
 function canonCompatBat(s) {
-  let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[().,/]+/g, ' ')
+  let u = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+    .replace(/(19[6-9]\d|20[0-2]\d)(?=[A-Z])/g, '$1 ')
+    .replace(/(?<=[A-Z])(19[6-9]\d|20[0-2]\d)/g, ' $1')
+    .replace(/[().,/]+/g, ' ')
   for (const [re, rep] of ALIAS_COMPAT_BAT) u = u.replace(re, rep)
   return u.replace(/[^A-Z0-9]+/g, ' ').trim()
 }
@@ -1149,7 +1153,9 @@ function bloquePrecioCotizacion({ modo, montoUsd, refBs, tasaHoy, t, enLinea = f
   const lineaBs = tasaHoy?.rate > 0
     ? `${fmtBsHoy(rFin * tasaHoy.rate)} Bs ${etiqTasa}`
     : `Referencia ${fmtUsdIva(rFin)}${sufD} (${etiqTasa})`
-  if (modo === 'bs') return `Monto en Bs = ${lineaBs}`
+  if (modo === 'bs') return tasaHoy?.rate > 0
+    ? `Precio = ${fmtUsdIva(rFin)}${sufD}\nMonto en Bs = ${lineaBs}`
+    : `Monto en Bs = ${lineaBs}`
   if (modo === 'divisas') return `Precio = ${uFin}${sufD} (oferta para pagos en divisas${sufCont})`
   return enLinea
     ? `Precio = ${uFin}${sufD} (oferta en divisas${sufCont}) · ${lineaBs}`
@@ -1346,7 +1352,7 @@ export async function ejecutar(nombre, input, ctx) {
     conTotalesCauchos(resultados, cantCauchos)
     const disp = resultados.filter(x => x.disponibilidad?.estado === 'disponible' && x.pagando_en_dolares_usd !== undefined)
     // Garantía real de cada caucho (columna GARANTIA del inventario): si todos tienen la misma va en el bloque INCLUYE; si hay mezcla, se indica junto a cada marca
-    const garsDisp = [...new Set(disp.map(x => x.garantia_anios || null))]
+    const garsDisp = [...new Set(disp.map(x => x.garantia_anios).filter(Boolean))]
     const mixtoGar = garsDisp.length > 1
     const fmtGarantia = n => `${n} ${n === 1 ? 'año' : 'años'}`
     // Si dos o más opciones disponibles comparten el mismo nombre base (ej. dos "Haida AT/LT" de 6 y 10 lonas), mostramos las lonas (y/o modelo) para diferenciarlas
@@ -2078,7 +2084,7 @@ export async function ejecutar(nombre, input, ctx) {
           sin_disponibilidad_marca: true,
           resultados: [],
           nota: `No contamos con disponibilidad de la marca ${input.marca}${input.tipo ? ` en ${input.tipo}` : ''} por los momentos.`,
-          instruccion: `Informa exactamente al cliente que por los momentos no contamos con disponibilidad de la marca ${input.marca}${input.tipo ? ` en ${input.tipo}` : ''} en esta sede, y pregúntale si desea consultar por otra marca o producto.`,
+          instruccion: `Informa exactamente al cliente que por los momentos no contamos con disponibilidad de la marca ${input.marca}${input.tipo ? ` en ${input.tipo}` : ''}, y pregúntale si desea consultar por otra marca o producto.`,
         }
       }
       if (vendibles.length) r = vendibles
@@ -2124,14 +2130,14 @@ export async function ejecutar(nombre, input, ctx) {
       const modSinSt = unico(filasCompatBat.map(c => ({ d: c.modelo })), 'd') || (filasCompatBat[0]?.modelo || '')
       const gSinSt = String(input.grupo || '').trim().toUpperCase().replace(/^GRUPO\s+/i, '')
       const msgSinGrp = modSinSt
-        ? `Por los momentos no contamos con disponibilidad en stock de baterías para su ${modSinSt}${anioBat ? ` (${anioBat})` : ''} en nuestra sede 🔋\n\n¿Desea consultar por otro vehículo o producto? 🙌`
-        : `Por los momentos no contamos con disponibilidad de baterías Grupo ${gSinSt} en nuestra sede 🔋\n\nSi desea, indíqueme la marca, modelo y año de su vehículo para verificar si alguna otra opción disponible le aplica 🙌`
+        ? `Por los momentos no contamos con disponibilidad en stock de baterías para su ${modSinSt}${anioBat ? ` (${anioBat})` : ''} 🔋\n\n¿Desea consultar por otro vehículo o producto? 🙌`
+        : `Por los momentos no contamos con disponibilidad de baterías Grupo ${gSinSt} 🔋\n\nSi desea, indíqueme la marca, modelo y año de su vehículo para verificar si alguna otra opción disponible le aplica 🙌`
       if (ctx) ctx.mensajeTotalCauchos = msgSinGrp
       return { tienda: nombreTienda(tienda), sin_disponibilidad_grupo: true, ...(gSinSt && { grupo: gSinSt }), resultados: [], mensaje_oficial: msgSinGrp, instruccion: `Responde exactamente con: «${msgSinGrp}»` }
     }
     if (!bat && !dispItems.length && !input.marca && (input.tipo || input.presentacion)) {
       const detAc = [input.tipo, input.presentacion ? `(${input.presentacion})` : ''].filter(Boolean).join(' ')
-      const msgSinAc = `Por los momentos no contamos con disponibilidad en stock de aceite ${detAc} en nuestra sede 🛢️\n\n¿Desea consultar otra presentación, viscosidad o algún otro producto? 🙌`
+      const msgSinAc = `Por los momentos no contamos con disponibilidad en stock de aceite ${detAc} 🛢️\n\n¿Desea consultar otra presentación, viscosidad o algún otro producto? 🙌`
       if (ctx && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'aceites')) ctx.mensajeTotalCauchos = msgSinAc
       return { tienda: nombreTienda(tienda), sin_disponibilidad_aceite: true, resultados: [], mensaje_oficial: msgSinAc, instruccion: `Responde exactamente con: «${msgSinAc}»` }
     }

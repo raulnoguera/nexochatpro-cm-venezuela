@@ -13,7 +13,9 @@ const norm = s => String(s || '')
 
 // Evita que preguntas aclaratorias o de política muten banderas de cobro (moneda / +16% IVA)
 const esPreguntaPoliticaMoneda = c =>
-  (/\biva\b/i.test(c) && /\b(bol[ií]vares|bs|bcv|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c)) ||
+  (/\biva\b/i.test(c) && /\b(bol[ií]vares|bs|bcv|pago\s*m[oó]vil|transferencia|punto)\b/i.test(c) &&
+    (/\b(divisas?|d[oó]lares?|efectivo|zelle|binance|base(?:\s+imponible)?|puedo|se\s+puede|aceptan|reciben)\b/i.test(c) || /\b(?:pagar|cancelar)\s+(?:el\s+|solo\s+el\s+)?iva\s+en\s+(?:bs|bol[ií]vares)\b/i.test(c)) &&
+    !/\b(cu[aá]nto\s+(?:es|queda|sale|ser[ií]a)|total\s+en\s+(?:bs|bol[ií]vares)|en\s+(?:bs|bol[ií]vares)\s+con\s+(?:el\s+)?iva)\b/i.test(c)) ||
   (/\b(aceptan|reciben|trabajan\s+(?:con|a)|manejan|tienen\s+(?:punto|pago\s*m[oó]vil|zelle|binance))\b/i.test(c) && !/\b(cu[aá]nto|precio|queda|sale|ser[ií]a|dame|quiero|cotiz\w*)\b/i.test(c)) ||
   (/\b(esos\s+precios\s+son|eso\s+es\s+a|son\s+(?:para\s+(?:pagos?\s+)?)?(?:a|en)\b|a\s+qu[eé]\s+tasa|qu[eé]\s+tasa\s+(?:usan|manejan|trabajan))\b/i.test(c) && !/\b(cu[aá]nto|queda|sale|ser[ií]a|dame|quiero|necesito|llevo|cotiz\w*)\b/i.test(c))
 
@@ -101,7 +103,7 @@ function detectarMarcaEnLista(texto, items) {
 
 function extraerCambioAceiteEnTexto(t) {
   let viscosidad = null, base = null, litros = null
-  const mv = t.match(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)\b/i)
+  const mv = t.match(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)w?\b/i)
     || t.match(/\b(5|10|15|20|25)(20|30|40|50|60)\b/)
   if (mv && !/^20(2\d|30)$/.test(`${mv[1]}${mv[2]}`)) viscosidad = `${mv[1]}W-${mv[2]}`
 
@@ -111,7 +113,7 @@ function extraerCambioAceiteEnTexto(t) {
   else if (/\b(mineral\w*|muneral|minerla|minerl|minral|meneral|minereal)\b/i.test(t)) base = 'MINERAL'
 
   const sinRuido = t
-    .replace(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)\b/gi, ' ')
+    .replace(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)w?\b/gi, ' ')
     .replace(/\b(5|10|15|20|25)(20|30|40|50|60)\b/g, ' ')
     .replace(/\bcuatro\b/gi, '4').replace(/\bcinco\b/gi, '5').replace(/\bseis\b/gi, '6')
     .replace(/\bsiete\b/gi, '7').replace(/\bocho\b/gi, '8')
@@ -1352,10 +1354,16 @@ export function construirEstadoBaterias(mensajes = []) {
           const mMarS = c.match(/MARCA:\s*([^\n]+)/i)
           const mModS = c.match(/MODELO:\s*([^\n]+)/i)
           const mAmpS = c.match(/🔋\s*(\d{3,4})\s*AMP\b/i)
+          const mVehS = c.match(/🔋\s*(?:\d{3,4}\s*AMP|BATER[IÍ]A)\s+PARA\s+([^\n(]+?)(?:\s*\((\d{4})\))?(?=\s*$|\n)/i)
+          if (mVehS) {
+            estado.vehiculoModelo = mVehS[1].trim()
+            estado.modeloExacto = true
+            if (mVehS[2]) estado.anio = Number(mVehS[2])
+          }
           if (mMarS) {
             estado.esListaMultimarcaActiva = false
             const mLim = limpiarLineaMarcaBat(mMarS[1])
-            estado.marca = mModS ? `${mLim} ${mModS[1].trim()}`.trim() : mLim
+            estado.marca = mLim
             if (mAmpS) estado.amperaje = Number(mAmpS[1])
             if (/Con factura fiscal/i.test(c)) estado.conFactura = true
           }
@@ -1640,6 +1648,8 @@ export async function cotizarDesdeEstadoBaterias(estado, ctx, { tiendas, tasaPar
 
 export function extraerAnioDeTextoVehiculo(texto) {
   let txt = String(texto || '').trim()
+    .replace(/(19[6-9]\d|20[0-2]\d)(?=[a-zA-ZáéíóúñÁÉÍÓÚÑ])/g, '$1 ')
+    .replace(/(?<=[a-zA-ZáéíóúñÁÉÍÓÚÑ])(19[6-9]\d|20[0-2]\d)/g, ' $1')
   let anio = null
   const m4 = txt.match(/\b(19[6-9]\d|20[0-2]\d)\b/)
   if (m4) {

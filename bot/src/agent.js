@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { definiciones, ejecutar, TIENE_MEDIDA_CAUCHO, normMed, expandirMedidasCompartidas, sugerirMedidasCercanas, sugerirMedidaMalEscrita, extraerVehiculoConocidoCompat, extraerVehiculoConocidoFiltros, extraerVehiculoConocidoAlineacion } from './tools.js'
 import { registrarUso, registrarConversacion, costo } from './uso.js'
-import { tiendas, citas, otros, inventario, aceites } from './store.js'
+import { tiendas, citas, otros, inventario, aceites, compatibilidad } from './store.js'
 import { tasaPara } from './tasa.js'
 import {
   construirEstadoAceite, cotizarDesdeEstadoAceite,
@@ -811,7 +811,7 @@ function analizarConsultaAceite(mensajes) {
     const t = String(m.content || '')
     const esTurnoActual = absIdx > idxUltBot
     let presEste = null, fueraEste = null
-    const mv = t.match(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)\b/i)
+    const mv = t.match(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)w?\b/i)
       || t.match(/\b(5|10|15|20|25)(20|30|40|50|60)\b/)
     const mg = !mv && t.match(/\b(75|80|85|90)\s*w?\s*[-/ ]?\s*(90|140)\b/i)
     const me = !mv && !mg && t.match(/\b(dexron\s*[-+]?\s*(?:6|vi)|mercon\s*[-+]?\s*(?:5|v)|atf(?:\s*[- ]?\d+)?|hidr[aá]ulic\w*(?:\s*68)?|transmisi[oó]n|[24]\s*tiempos|[24]t|valvulina|(?:(?:sae|monogrado)\s+)*(?:40|50|140))\b/i)
@@ -824,7 +824,7 @@ function analizarConsultaAceite(mensajes) {
     else if (/\b(mineral\w*|muneral|minerla|minerl|minral|meneral|minereal)\b/i.test(t)) base = 'MINERAL'
 
     const sinRuido = t
-      .replace(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)\b/gi, ' ')
+      .replace(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)w?\b/gi, ' ')
       .replace(/\b(5|10|15|20|25)(20|30|40|50|60)\b/g, ' ')
       .replace(/\b(75|80|85|90)\s*w?\s*[-/ ]?\s*(90|140)\b/gi, ' ')
       .replace(/\b([24]\s*tiempos|[24]t|atf\s*[- ]?\d+|dexron\s*\d+|mercon\s*\w*|sae\s*\d+|monogrado\s*\d*|speed\s*7|hx\d+)\b/gi, ' ')
@@ -1923,7 +1923,7 @@ async function conversar(payload, ctx, acum) {
   }
   // Respuesta directa en código (0 tokens, sin riesgo de error) cuando el cliente dice "Sí" o "No" a la oferta de lista en divisas
   const eligioMarcaEnEstado = Boolean(estadoAceite.cambioMarcaEnTurno || estadoCauchos.cambioMarcaEnTurno || estadoBaterias.cambioMarcaEnTurno)
-  const yaEnvioDivReciente = mensajes.slice(-6).some(m => m.message_type === 1 && /OFERTA EXCLUSIVA PARA (?:CON )?PAGOS/i.test(m.content || '')) && !/\b(reenvi\w*|repite|repetir|otra vez)\b/i.test(ultimoCliente?.content || '')
+  const yaEnvioDivReciente = mensajes.slice(-6).some(m => m.message_type === 1 && /OFERTA EXCLUSIVA PARA (?:CON )?PAGOS|Oferta v[aá]lida para pagos en divisas/i.test(m.content || '')) && !/\b(reenvi\w*|repite|repetir|otra vez)\b/i.test(ultimoCliente?.content || '')
   if (ctx?.tienda && ultimoCliente && !eligioMarcaEnEstado && !yaEnvioDivReciente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content) && quiereListaDivisas(ultimoCliente.content, mensajes)) {
     const pideListaExp = /\blista\b/i.test(ultimoCliente.content || '')
     const ultAcNarrow = turnoBotPrevio.find(m => /🛢️/.test(m.content || ''))
@@ -2183,6 +2183,24 @@ async function conversar(payload, ctx, acum) {
         if (msgDirectoVB) {
           const esPrimVB = !mensajes.some(m => m.message_type === 1)
           return (esPrimVB && !/^Gracias por comunicarte/i.test(msgDirectoVB) ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : '') + msgDirectoVB
+        }
+      } else if (residuoDesconocido && (anioBat0 || respAPregVehBat)) {
+        const marcasSetBat = new Set(compatibilidad().map(c => norm(c.marca)))
+        const toksResBat = residuoDesconocido.split(/\s+/).filter(w => w.length >= 3 && !marcasSetBat.has(norm(w)) && !/^(midelo|model|ya|conteste|es|un|una)$/i.test(w))
+        if (toksResBat.length) {
+          const d1 = (a, b) => {
+            if (!a || !b || Math.abs(a.length - b.length) > 1) return false
+            if (a.length === b.length) { let df = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && ++df > 1) return false; return df === 1 }
+            const [s, l] = a.length < b.length ? [a, b] : [b, a]; let i = 0, j = 0, df = 0
+            while (i < s.length && j < l.length) { if (s[i] === l[j]) { i++; j++ } else { if (++df > 1) return false; j++ } }
+            return true
+          }
+          const modsUnicosBat = [...new Set(compatibilidad().map(c => String(c.modelo || '').trim()).filter(Boolean))]
+          const sugBat = modsUnicosBat.find(mod => toksResBat.some(tk => norm(mod).split(/\s+/).some(w => w.length >= 4 && d1(norm(tk), w))))
+          const txtModMal = toksResBat.join(' ')
+          return sugBat
+            ? `No encontramos registrado el modelo «${txtModMal}» en nuestra tabla de compatibilidad 🔋\n\nPor favor verifique cómo se escribe el modelo exacto de su vehículo (¿se refiere a *${sugBat}*?) o indíqueme el grupo/código que aparece en la etiqueta de su batería actual 🙌`
+            : `No encontramos registrado el modelo «${txtModMal}» en nuestra tabla de compatibilidad 🔋\n\nPor favor verifique cómo se escribe el modelo exacto de su vehículo o indíqueme el grupo/código que aparece en la etiqueta de su batería actual 🙌`
         }
       } else if (!residuoDesconocido && !anioBat0 && !respAPregVehBat && !estadoBaterias.vehiculoModelo && !estadoBaterias.versionesPendientes.length) {
         const esPrimGenB = !mensajes.some(m => m.message_type === 1)
@@ -2697,6 +2715,20 @@ async function conversar(payload, ctx, acum) {
   }
   // Elección o cambio de presentación ("Galón" / "Litro" / "Normal" / "En botella por litro") o cambio de cantidad de litros ("Mejor pónmelo de 5 litros") sobre marca de aceite activa -> recalcular total en 0 tokens desde estadoAceite
   if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && (estadoAceite.cambioVarianteEnTurno || estadoAceite.cambioLitrosEnTurno) && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(cauch\w*|bateri\w*|biciclet\w*|alinea\w*|balance\w*|montur\w*|horari\w*|direcci[oó]n|ubicaci[oó]n)\b/i.test(txtTurnoCliente || '')) {
+    const botPrevMostroAmbasVar = turnoBotPrevio.some(m =>
+      /gal[oó]n o por litro/i.test(m.content || '') ||
+      (/\(gal[oó]n\)\s*=\s*\d/i.test(m.content || '') && (String(m.content || '').match(/^\s*-[^=\n]+=\s*\d/gm) || []).length >= 2)
+    )
+    if (
+      estadoAceite.cambioVarianteEnTurno && !estadoAceite.cambioLitrosEnTurno &&
+      !estadoAceite.cambioMonedaEnTurno && !estadoAceite.cambioFacturaEnTurno &&
+      !estadoAceite.vehiculoConfirmado && !ctx.filtroYaConfirmado &&
+      botPrevMostroAmbasVar
+    ) {
+      const nomVar = estadoAceite.marca.replace(/\b\w/g, c => c.toUpperCase())
+      const etqVar = estadoAceite.variante === 'galon' ? 'galón' : 'por litro'
+      return await adjuntarFiltroOVehiculo(`Perfecto, anotado ${nomVar} (${etqVar}) 🙌`)
+    }
     const respFinalPres = await calcTotalComboAceite()
     if (respFinalPres) {
       return await adjuntarFiltroOVehiculo(respFinalPres)
@@ -2753,6 +2785,22 @@ async function conversar(payload, ctx, acum) {
   const preguntaSoloPoliticaIva = /\b(incluye\w*\s+iva|lleva\s+iva|tiene\s+iva)\b/i.test(txtTurnoCliente || '') && !/\b(cu[aá]nto|total|bs|bol[ií]vares|divisas?|con\s+factura|factura\s+fiscal)\b/i.test(txtTurnoCliente || '')
   const cambioMarcaConComboArmado = estadoAceite.cambioMarcaEnTurno && (estadoAceite.vehiculoConfirmado || Boolean(estadoAceite.filtroMarca) || estadoAceite.conFactura)
   if (ctx?.tienda && ultimoCliente && estadoAceite.activo && estadoAceite.marca && !preguntaSoloPoliticaIva && (cambioMarcaConComboArmado || /\b(total|precio\w*|cu[aá]nto|bs|bol[ií]vares|divisas?|d[oó]lares?|zelle|binance|con\s+factura|factura\s+fiscal|sin\s+factura|nota\s+de\s+entrega|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(txtTurnoCliente || '')) && !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') && !/\b(inicial|cuotas?|nivel\s*\d|nivel\s*(?:uno|dos|tres|cuatro|cinco|seis)|financiamiento|apartado|tarjeta)\b/i.test(txtTurnoCliente || '')) {
+    const soloConfirmaMoneda = !cambioMarcaConComboArmado && !estadoAceite.cambioVarianteEnTurno && !estadoAceite.cambioLitrosEnTurno && !estadoAceite.cambioFiltroEnTurno && !estadoAceite.cambioFacturaEnTurno &&
+      /^\s*(?:en\s+)?(?:divisas?|d[oó]lares?|efectivo|zelle|binance|usdt|bs|bol[ií]vares|bcv)\s*[.!?🙌✨]*$/i.test(txtTurnoCliente || '')
+    const prevYaEnMismaMoneda = soloConfirmaMoneda && (
+      (estadoAceite.moneda === 'divisas' && turnoBotPrevio.some(m => /Oferta v[aá]lida para pagos en divisas/i.test(m.content || ''))) ||
+      (estadoAceite.moneda === 'bs' && turnoBotPrevio.some(m => /Monto en Bs =|Precio en Bs seg[uú]n/i.test(m.content || '')))
+    )
+    if (prevYaEnMismaMoneda) {
+      const etqMon = estadoAceite.moneda === 'divisas' ? 'divisas' : 'bolívares'
+      const prevMostroDosVar = turnoBotPrevio.some(m => /\(gal[oó]n\)\s*=\s*\d/i.test(m.content || '') && (String(m.content || '').match(/^\s*-[^=\n]+=\s*\d/gm) || []).length >= 2)
+      if (/^[4-8]\s*Litros$/i.test(estadoAceite.presentacion || '') && !estadoAceite.vehiculoConfirmado && !ctx.filtroYaConfirmado) {
+        return prevMostroDosVar && !estadoAceite.variante
+          ? `Sí, esos precios ya corresponden a pagos en ${etqMon} 🙌 ¿Cuál opción prefiere (galón o por litro) y para qué vehículo y año es el cambio de aceite?`
+          : `Sí, ese precio ya corresponde a pagos en ${etqMon} 🙌 ¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido.`
+      }
+      return `Sí, el precio indicado arriba ya corresponde a pagos en ${etqMon} 🙌`
+    }
     const respEstado = await calcTotalComboAceite()
     if (respEstado) {
       return /^[4-8]\s*Litros$/i.test(estadoAceite.presentacion || '')

@@ -3494,5 +3494,67 @@ try {
     assert.doesNotMatch(ctxPar5.mensajeTotalCauchos || '', /mínimo 4 unidades/i)
   })
 
+  // Mensajes de sin disponibilidad de marca/aceite/batería no dicen "en esta sede" / "en nuestra sede"
+  const rSinMarcaAc = await ejecutar('buscar_aceites', { tienda: 'maracay', marca: 'Liqui Moly' }, { conversationId: 9999326, tienda: 'maracay', marca: 'CM Venezuela', ultimoTextoCliente: 'liqui moly' })
+  ok('sin disponibilidad de marca de aceite (Liqui Moly) no dice "en esta sede" ni "en nuestra sede"', () => {
+    assert.equal(rSinMarcaAc.sin_disponibilidad_marca, true)
+    assert.doesNotMatch(rSinMarcaAc.instruccion || '', /en (?:esta|nuestra) sede/i)
+  })
+
+  // Tanda reporte Engel mediodía Día 2 CM Maracay:
+  // 1) "Divisa" tardío y "Galon es mas economico" tras Valvoline (galón/litro) en divisas no repiten bloque de precios
+  // 2) "Marca Valvoline 15/40w semi sintético 4 litros" reconoce 15W-40
+  // 3) "Vehiculo chevrolet Spart año 2007" pide verificar modelo (sugiere SPARK) sin bucle; "2007spark" separa año y modelo
+  // 4) "tienes cauchos rin 15 31*10.5 y que precio" normaliza a 31X1050R15
+  // 5) Cotización de batería en Bs muestra Precio unitario sin conversión + Monto en Bs, y "Y en bolivares con IVA cuánto es el total" cambia de divisas a Bs con IVA
+  // 6) Un caucho sin garantía en Excel no fuerza "(5 años)" en todas las marcas
+  const rGenDivisa = await responder([
+    { message_type: 1, content: '🛢️ 15W-40 SEMISINTÉTICO (4 Litros)\n\n-Valvoline (galón) = 47\n\n-Valvoline = 49\n\nOferta válida por 12 horas.\n\nOferta válida para pagos en divisas al contado' },
+    { message_type: 1, content: '¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌' },
+    { message_type: 0, content: 'Divisa' },
+  ], { conversationId: 9999327, tienda: 'maracay', marca: 'CM Venezuela' })
+  const rGenGalon = await responder([
+    { message_type: 1, content: '🛢️ 15W-40 SEMISINTÉTICO (4 Litros)\n\n-Valvoline (galón) = 47\n\n-Valvoline = 49\n\nOferta válida por 12 horas.\n\nOferta válida para pagos en divisas al contado\n\n¿Cuál opción prefiere: galón o por litro? 🙌' },
+    { message_type: 1, content: '¿Para qué vehículo y año es el cambio de aceite? Así le confirmamos la disponibilidad del filtro incluido. 🙌' },
+    { message_type: 0, content: 'Galon es mas economico' },
+  ], { conversationId: 9999328, tienda: 'maracay', marca: 'CM Venezuela' })
+  const r1540w = await responder([
+    { message_type: 0, content: 'Buenos días costo de cambio de aceite Marca Valvoline 15/40w semi sintético 4 litros' },
+  ], { conversationId: 9999329, tienda: 'maracay', marca: 'CM Venezuela' })
+  await api('POST', '/compatibilidad/items', { marca: 'CHEVROLET', modelo: 'SPARK', desde: 2006, hasta: 2015, grupo: '42', polaridad: 'IZQUIERDA' })
+  const rSpart = await responder([
+    { message_type: 1, content: '¿Para qué marca y modelo de vehículo del año 2007 necesita la batería? 🔋' },
+    { message_type: 0, content: 'Vehiculo chevrolet Spart año 2007' },
+  ], { conversationId: 9999330, tienda: 'maracay', marca: 'CM Venezuela' })
+  const r2007Spark = await responder([
+    { message_type: 1, content: '🔋 Si tenemos baterías disponibles, indiqueme:\n⚡¿Para qué vehículo la necesita?\n⚡ Año de su vehículo' },
+    { message_type: 0, content: '2007spark' },
+  ], { conversationId: 9999331, tienda: 'maracay', marca: 'CM Venezuela' })
+  const rBatBsIva = await responder([
+    { message_type: 1, content: '🔋 800 AMP PARA SPARK (2007)\n\nMARCA: ⚡Duncan\nMODELO: 42\n\nPrecio = 80 (oferta para pagos en divisas)\n\nGarantía: 18 Meses Duncan\n\nOferta válida por 12 horas.\n\nDebe traer la chatarra al momento de la compra.\n\nCon nota de entrega\nNo incluye IVA' },
+    { message_type: 0, content: 'Y en bolivares con IVA cuánto es el total' },
+  ], { conversationId: 9999332, tienda: 'maracay', marca: 'CM Venezuela' })
+  await api('POST', '/cauchos/items', { codigo: 'CM-2657016-MM', medida: '265/70R16', marca: 'Milemax', tipo: 'HT', usd: 90, bs: 104, cm: 4, mc: 0 })
+  await api('POST', '/cauchos/items', { codigo: 'CM-2657016-HA', medida: '265/70R16', marca: 'Haida', tipo: 'AT', usd: 98, bs: 113, cm: 4, mc: 0, espec: [{ k: 'Garantía', v: '5 Años' }] })
+  const ctxGarMix = { conversationId: 9999333, tienda: 'maracay', marca: 'CM Venezuela', ultimoTextoCliente: '265/70/16', listasCauchos: [] }
+  await ejecutar('buscar_cauchos', { tienda: 'maracay', medida: '265/70R16' }, ctxGarMix)
+  ok('reportes Engel mediodía Día 2: sin duplicar en Divisa/Galón, 15/40w, Spart pide verificar modelo, 2007spark, rin 15 31*10.5, batería Bs con Precio unitario + cambio a Bs con IVA y garantía sin contaminar lista', () => {
+    assert.match(rGenDivisa, /ya corresponden? a pagos en divisas/i)
+    assert.doesNotMatch(rGenDivisa, /Oferta válida por 12 horas/i)
+    assert.match(rGenGalon, /Perfecto, anotado Valvoline \(galón\)/i)
+    assert.doesNotMatch(rGenGalon, /Oferta válida por 12 horas/i)
+    assert.doesNotMatch(r1540w, /Qué viscosidad necesita/i)
+    assert.match(rSpart, /verifique cómo se escribe el modelo[\s\S]*SPARK/i)
+    assert.doesNotMatch(rSpart, /Para qué marca y modelo de vehículo del año/i)
+    assert.match(r2007Spark, /SPARK \(2007\)/i)
+    assert.equal(TIENE_MEDIDA_CAUCHO.test('tienes cauchos rin 15 31*10.5 y que precio'), true)
+    assert.equal(normMed('tienes cauchos rin 15 31*10.5 y que precio'.match(TIENE_MEDIDA_CAUCHO)?.[0]), '31X1050R15')
+    assert.match(rBatBsIva, /Precio = [\d.,]+[\s\S]*Monto en Bs = [\d.,]+ Bs[\s\S]*Con factura fiscal \(incluye 16% de IVA\)/i)
+    assert.doesNotMatch(rBatBsIva, /oferta para pagos en divisas/i)
+    const bsListGar = ctxGarMix.listasCauchos?.[0]?.bs || ''
+    assert.match(bsListGar, /5 años de garantía/i)
+    assert.doesNotMatch(bsListGar, /Haida AT \(5 años\)/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
