@@ -2101,7 +2101,10 @@ async function conversar(payload, ctx, acum) {
       }
       if (ctxVerBat.mensajeTotalCauchos) return ctxVerBat.mensajeTotalCauchos
     }
-    const mutacionBat = Boolean(estadoBaterias.marcaNoDisponiblePedida) || estadoBaterias.cambioMarcaEnTurno || estadoBaterias.cambioAmperajeEnTurno || estadoBaterias.cambioMonedaEnTurno || estadoBaterias.cambioFacturaEnTurno || estadoBaterias.cambioChatarraEnTurno
+    const pidePrecioBatSeleccionada = !estadoBaterias.esListaMultimarcaActiva &&
+      Boolean(estadoBaterias.marca || estadoBaterias.amperaje) &&
+      /\b(precio\w*|cu[aá]nto|total|monto|sale|vale|cuesta|queda|cotiz\w*)\b/i.test(txtTurnoCliente || '')
+    const mutacionBat = Boolean(estadoBaterias.marcaNoDisponiblePedida) || estadoBaterias.cambioMarcaEnTurno || estadoBaterias.cambioAmperajeEnTurno || estadoBaterias.cambioMonedaEnTurno || estadoBaterias.cambioFacturaEnTurno || estadoBaterias.cambioChatarraEnTurno || pidePrecioBatSeleccionada
     if (mutacionBat && (estadoBaterias.vehiculoModelo || estadoBaterias.grupo) && (estadoBaterias.marca || estadoBaterias.amperaje || estadoBaterias.marcaNoDisponiblePedida)) {
       const respEstBat = await cotizarDesdeEstadoBaterias(estadoBaterias, ctx, { tiendas, tasaPara, ejecutar })
       if (respEstBat) return respEstBat
@@ -2113,7 +2116,10 @@ async function conversar(payload, ctx, acum) {
     !(estadoCauchos.cambioMedidaEnTurno && !estadoCauchos.cambioMarcaEnTurno && !estadoCauchos.marcaNoDisponiblePedida) &&
     !esPreguntaPoliticaOAislada(txtTurnoCliente, 'cauchos')
   ) {
-    const mutacionCau = Boolean(estadoCauchos.marcaNoDisponiblePedida) || estadoCauchos.cambioMarcaEnTurno || estadoCauchos.cambioCantidadEnTurno || estadoCauchos.cambioMonedaEnTurno || estadoCauchos.cambioFacturaEnTurno || estadoCauchos.cambioSetEnTurno
+    const pidePrecioCauSeleccionado = !estadoCauchos.esListaMultimarcaActiva &&
+      Boolean(estadoCauchos.marca) &&
+      /\b(precio\w*|cu[aá]nto|total|monto|sale|vale|cuesta|queda|cotiz\w*)\b/i.test(txtTurnoCliente || '')
+    const mutacionCau = Boolean(estadoCauchos.marcaNoDisponiblePedida) || estadoCauchos.cambioMarcaEnTurno || estadoCauchos.cambioCantidadEnTurno || estadoCauchos.cambioMonedaEnTurno || estadoCauchos.cambioFacturaEnTurno || estadoCauchos.cambioSetEnTurno || pidePrecioCauSeleccionado
     if (mutacionCau) {
       const respEstCau = await cotizarDesdeEstadoCauchos(estadoCauchos, ctx, { ejecutar })
       if (respEstCau) return respEstCau

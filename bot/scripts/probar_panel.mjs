@@ -3196,5 +3196,22 @@ try {
     assert.doesNotMatch(r12321, /GRUPO 24 NUEVAS/i)
   })
 
+  // Producción en vivo CM Maracay (29/12, chat #12324): clic desde catálogo web ("Hola, me interesa la batería AC Delco 750 AMP / HP / DERECHA (42)... ¿Hay disponible?") seguido de "Precio" y "Y en divisas?" usa el precio exacto del inventario en 0 tokens (sin decimales calculados como 67,86)
+  await api('POST', '/baterias/items', { codigo_cm: 'CM-ACD-42HP-750', marca: 'AC Delco', grupo: '42', amperaje: 750, descripcion: '750 AMP / HP / DERECHA', garantia: 15, usd: 67, usd_bs: 78, chatarra_usd: 10, chatarra_bs: 13, cm: 5, mc: 0 })
+  const ctx12324 = { conversationId: 9999124, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T20:44:00-04:00' }
+  const h12324_1 = [{ message_type: 0, content: 'Hola, me interesa la batería AC Delco 750 AMP / HP / DERECHA (42). Vi que está en CM Maracay (Maracay). ¿Hay disponible?' }]
+  const r12324_1 = await responder(h12324_1, ctx12324)
+  const h12324_2 = [...h12324_1, { message_type: 1, content: r12324_1 }, { message_type: 0, content: 'Precio' }]
+  const r12324_2 = await responder(h12324_2, ctx12324)
+  const h12324_3 = [...h12324_2, { message_type: 1, content: r12324_2 }, { message_type: 0, content: 'Y en divisas?' }]
+  const r12324_3 = await responder(h12324_3, ctx12324)
+  ok('producción CM Maracay (#12324): clic desde catálogo web de baterías + "Precio" + "Y en divisas?" cotiza montos exactos del inventario en 0 tokens', () => {
+    assert.match(r12324_1, /Excelente elección: batería ✨AC Delco.*750 AMP.*disponible en tienda/i)
+    assert.match(r12324_2, /MARCA: ✨AC Delco[\s\S]*Bs según la tasa BCV\/€ de hoy/i)
+    assert.doesNotMatch(r12324_2, /67,86/)
+    assert.match(r12324_3, /Precio = 67 \(oferta (?:para pagos )?en divisas\)/i)
+    assert.doesNotMatch(r12324_3, /67,86/)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

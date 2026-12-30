@@ -1378,6 +1378,7 @@ export function construirEstadoBaterias(mensajes = []) {
       const RE_NOMENCLATURA_BAT = /\b(30h(?:ct)?|[48]d|22nf|n40r?|ns40|ns60|(?:22|24|26|27|34|35|36|41|42|43|45|47|48|49|51|58|65|75|78|86|94)(?:hpi|fxr|hp|mr|fa|fp|bi|bd|ai|ad|xa|xr|r|m|d|i|f))\b/i
       const RE_GRUPO_NUM_BAT = /^\s*(?:es\s+|dice\s+|c[oó]digo\s+|modelo\s+)?(30h(?:ct)?|[48]d|22nf|n40r?|ns40|ns60|22|24|26|27|34|35|36|41|42|43|45|47|48|49|51|58|65|75|78|86|94)\b/i
       const mGrpExpl =
+        c.match(/me interesa la bater[ií]a\s+[^\n.]+?\(([0-9a-z]{2,6})\)/i) ||
         cCodBat.match(/\bgrupo\s+([0-9a-z]{2,6})\b/i) ||
         cCodBat.match(/\bbater[ií]as?\s+(?:grupo\s+|modelo\s+|c[oó]digo\s+)?(30h(?:ct)?|[48]d|22nf|24r|27r|34r|36r|51r|58r|n40r?|ns40|ns60|(?:22|24|26|27|34|35|36|41|42|43|45|47|48|49|51|58|65|75|78|86|94)(?:hpi|fxr|hp|mr|fa|fp|bi|bd|ai|ad|xa|xr|r|m|d|i|f)?)\b/i) ||
         ((estado.activo || /\b(amp\w*|[6-9]\d0|1[0-5]\d0)\b/i.test(cCodBat)) && !TIENE_MEDIDA_CAUCHO.test(c) && cCodBat.match(RE_NOMENCLATURA_BAT)) ||
