@@ -1033,7 +1033,7 @@ export function extraerVehiculoConocidoCompat(texto) {
   return extraerVehiculoDeTabla(texto, compatibilidad(), 'bat')
 }
 export function extraerVehiculoConocidoFiltros(texto) {
-  return extraerVehiculoDeTabla(texto, compatibilidadFiltros(), 'fil')
+  return extraerVehiculoDeTabla(String(texto || '').replace(/\bfx4\b/gi, 'F-150'), compatibilidadFiltros(), 'fil')
 }
 export function extraerVehiculoConocidoAlineacion(texto) {
   return extraerVehiculoDeTabla(texto, alineacion(), 'ali')
@@ -2458,6 +2458,7 @@ export async function ejecutar(nombre, input, ctx) {
         .replace(/\b(?:corolla\s+)?(?:avila|araya|sapito|pantallita|new\s+sensation|baby\s+camry)\b/gi, 'COROLLA')
         .replace(/\bfiesta\s+(?:power|max|move|titanium)\b/gi, 'FIESTA')
         .replace(/\bcorsa\s+(?:speed|evolution)\b/gi, 'CORSA')
+        .replace(/\bfx4\b/gi, 'F-150')
         .replace(/\b4\s*-\s*runner\b/gi, '4RUNNER')
         .trim()
       if (modCanonFil && modCanonFil !== input.vehiculo_modelo) {

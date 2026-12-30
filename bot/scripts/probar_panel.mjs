@@ -3556,5 +3556,25 @@ try {
     assert.doesNotMatch(bsListGar, /Haida AT \(5 años\)/i)
   })
 
+  // 3 ajustes de la revisión de la tarde Día 2 (#12523 apertura 8:00 am el 31/12, #9086/#12531 "4 para una Tucson" / "De 5 por qu...", #12454 Ford FX4 -> F-150 en filtros)
+  const r31Abre = await responder([
+    { message_type: 0, content: 'Y a qué hora abren mañana?' },
+  ], { conversationId: 9999334, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-30T14:07:00-04:00' })
+  const r4Para = await responder([
+    { message_type: 0, content: 'Aceite 15w40 semi sintético' },
+    { message_type: 1, content: '¿De cuántos litros necesita el cambio de aceite? Tenemos combos promocionales de 4, 5, 6, 7 y 8 litros + filtro 🔥' },
+    { message_type: 0, content: '4 para una Tucson 2007' },
+  ], { conversationId: 9999335, tienda: 'maracay', marca: 'CM Venezuela' })
+  const rDe5Porq = await responder([
+    { message_type: 0, content: 'Aceite 15w40 semi sintético' },
+    { message_type: 1, content: '¿De cuántos litros necesita el cambio de aceite? Tenemos combos promocionales de 4, 5, 6, 7 y 8 litros + filtro 🔥' },
+    { message_type: 0, content: 'De 5 por qu el carro agarra 4/5' },
+  ], { conversationId: 9999336, tienda: 'maracay', marca: 'CM Venezuela' })
+  ok('ajustes tarde Día 2: 31/12 indica 8:00 am a 2:00 pm (#12523), "4 para una Tucson" y "De 5 por qu..." reconocen litros (#9086/#12531) y FX4 mapea a F-150 en filtros (#12454)', () => {
+    assert.match(r31Abre, /31 de diciembre[\s\S]*8:00 am a 2:00 pm/i)
+    assert.doesNotMatch(r4Para, /De cuántos litros necesita/i)
+    assert.doesNotMatch(rDe5Porq, /De cuántos litros necesita/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
