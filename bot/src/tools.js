@@ -478,9 +478,11 @@ async function ejecutarServicios(input, tienda, ctx) {
     ? `En Master Cauchos los precios en bolívares llevan ${pctSrv}% sobre el precio en divisas (a tasa oficial dólar BCV). El descuento en divisas aplica únicamente para pagos al contado y solo se indica si el cliente pregunta por divisas.`
     : 'En todos los servicios del taller aplica exactamente el mismo monto nominal tanto en bolívares (a tasa oficial BCV/€) como para pagos en divisas (no hay descuento adicional en divisas).'
   let modo = input.tipo_consulta || ''
-  if (input.rin || input.cant_montura || input.cant_balanceo || input.cant_rotacion || /\brin\s*\d/i.test(txtUltSrv)) modo = 'ruedas'
-  else if (/\brevisi[oó]n\b/i.test(txtUltSrv) && !/\balineaci[oó]n\b/i.test(txtUltSrv)) modo = 'revision'
-  else if (/\b(monturas?|montar|montaje|balanceos?|balancear|rotaci[oó]n(?:es)?|rotar)\b/i.test(txtUltSrv) && !/\balineaci[oó]n\b/i.test(txtUltSrv)) modo = 'ruedas'
+  if (input.tipo_consulta !== 'alineacion' && input.tipo_consulta !== 'revision') {
+    if (input.rin || input.cant_montura || input.cant_balanceo || input.cant_rotacion || /\brin\s*\d/i.test(txtUltSrv)) modo = 'ruedas'
+    else if (/\brevisi[oó]n\b/i.test(txtUltSrv) && !/\balineaci[oó]n\b/i.test(txtUltSrv)) modo = 'revision'
+    else if (/\b(monturas?|montar|montaje|balanceos?|balancear|rotaci[oó]n(?:es)?|rotar)\b/i.test(txtUltSrv) && !/\balineaci[oó]n\b/i.test(txtUltSrv)) modo = 'ruedas'
+  }
   if (!modo && (input.vehiculo_marca || input.vehiculo_modelo)) modo = 'alineacion'
 
   // 1) REVISIÓN DE TREN DELANTERO / TRASERO
@@ -896,6 +898,8 @@ const SUBTRIM_VEHICULO = new Set([
 // Modelos cuyo nombre coincide con palabras comunes en español o marcas de aceite/batería/filtro/caucho: exigen que la marca del vehículo esté presente
 const MODELO_REQUIERE_MARCA = new Set([
   'AMIGO', 'PUNTO', 'COMBO', 'LINEA', 'TIPO', 'CARGA', 'SERIE', 'MODELO', 'NUEVO', 'NUEVA', 'USA',
+  'INDICA', 'VISTA', 'IDEA', 'PRIMERA', 'PREMIO', 'PASEO', 'RITMO', 'SIGNO', 'FUEGO', 'FUTURA', 'EXCEL',
+  'PANEL', 'BUS', 'CAMION', 'QUICK', 'SAFE', 'RICH', 'ARENA', 'BRISA',
   'POP', 'ONE', 'JOY', 'SKY', 'MOBIL', 'TITAN', 'VEGA', 'NAVIGATOR', 'OPTIMA', 'CONTINENTAL', 'BOSS', 'FC', 'QUATTRO',
   'EXPRESS', 'CARGO', 'VAN', 'CABINA', 'DOBLE', 'LARGO', 'GRANDE', 'PRO', 'MAX', 'PLUS', 'SPORT', 'TURBO',
   'GT', 'GL', 'GLS', 'LX', 'EX', 'DX', 'SE', 'LE', 'LS', 'LT', 'LTZ', 'XLT', 'SR5',
@@ -1554,7 +1558,10 @@ export async function ejecutar(nombre, input, ctx) {
         : `🛞 ${fmtMedSlash(dispCant[0].medida)} — opciones disponibles en ${nomBase(dispCant[0])}:`
       const pieTasaFinal = soloBsVarios ? `\n\nPrecio en Bs según la ${etqTasa} de hoy` : ''
       const pieDivVarios = soloDivVarios ? '\n\nOferta válida para pagos en divisas al contado' : ''
-      ctx.mensajeTotalCauchos = `${encab}\n\n${lineasC}${pieDivVarios}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaFinal}\n---\n¿Cuál de estas opciones prefiere? 🙌`
+      const cierreVarios = dispCant.length > 1
+        ? '¿Cuál de estas opciones prefiere? 🙌'
+        : 'Atendemos por orden de llegada, puede consultar disponibilidad en cualquier momento por esta vía 🙌 ¿Desea nuestra dirección y horario o consultar algo más?'
+      ctx.mensajeTotalCauchos = `${encab}\n\n${lineasC}${pieDivVarios}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaFinal}\n---\n${cierreVarios}`
     } else if ((input.marca || input.codigo) && !cantCauchos && disp.length === 1 && ctx) {
       const u = disp[0]
       const notaPar = u.venta_minima === 'solo_en_par' ? '\n(Este modelo está disponible para venta en cantidades pares: 2, 4, 6…).' : ''
@@ -1583,20 +1590,30 @@ export async function ejecutar(nombre, input, ctx) {
           : `\n\n(Venta en pares 2, 4, 6… en: ${enParU.map(nom).join(', ')})`
       ctx.enlace = null
       if (modoUnit) {
-        const tasaHoy = await tasaPara(t.moneda_bs)
-        const etqTasaU = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : (esMaster ? 'tasa dólar BCV' : 'tasa BCV')
-        const multU = conFactura ? 1.16 : 1
-        const soloBsU = modoUnit === 'bs' && tasaHoy?.rate > 0
-        const soloDivU = modoUnit === 'divisas'
-        const lineasU = disp.map(u => {
-          const refBs = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
-          if (soloBsU) return `-${nom(u)}\nPrecio unitario = ${refBs}${esMaster ? '$' : ''}\nMonto en Bs = ${fmtBsHoy(refBs * multU * tasaHoy.rate)}`
-          if (soloDivU) return `-${nom(u)} = ${fmtUsdIva(u.pagando_en_dolares_usd * multU)}${esMaster ? '$' : ''}`
-          return `-${nom(u)}: ${bloquePrecioCotizacion({ modo: modoUnit, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, enLinea: true, conFactura })}`
-        }).join(soloBsU ? '\n\n' : '\n')
-        const pieDivU = soloDivU ? '\n\nOferta válida para pagos en divisas al contado' : ''
-        const pieTasaU = soloBsU ? `\n\nPrecio en Bs según la ${etqTasaU} de hoy` : ''
-        ctx.mensajeTotalCauchos = `🛞 ${fmtMedSlash(disp[0].medida)} (por unidad)\n\n${lineasU}${notaParU}${pieDivU}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaU}\n---\n¿Qué cantidad necesita y cuál de los modelos prefiere? 🙌`
+        const esConsultaDirectaLista = modoUnit === 'bs' && !conFactura && !/\b(bol[ií]vares?|bs|bcv|tasa|monto\s+en\s+bs)\b/i.test(ctx.ultimoTextoCliente || '') &&
+          !(Array.isArray(ctx.mensajesBot) && ctx.mensajesBot.some(m => m.includes(`🛞 ${fmtMedSlash(disp[0].medida)}`)))
+        if (esConsultaDirectaLista) {
+          const sufD = esMaster ? '$' : ''
+          const subM = esMaster ? `\n${SUB_MASTER_BS}` : ''
+          const linsLista = disp.map(u => `-${nom(u)} = ${u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd}${sufD}`).join('\n')
+          const ofertaD = ofertaDivisasDe(disp, tienda, esMaster, 'cauchos')
+          ctx.mensajeTotalCauchos = `🛞 ${fmtMedSlash(disp[0].medida)}${subM}\n\n${linsLista}${notaParU}\n\n${incluyeCauchoBs}\n\n${pieListaBs(t, esMaster)}${ofertaD ? `\n\n${ofertaD}` : ''}`
+        } else {
+          const tasaHoy = await tasaPara(t.moneda_bs)
+          const etqTasaU = t.moneda_bs === 'EUR' ? 'tasa BCV/€' : (esMaster ? 'tasa dólar BCV' : 'tasa BCV')
+          const multU = conFactura ? 1.16 : 1
+          const soloBsU = modoUnit === 'bs' && tasaHoy?.rate > 0
+          const soloDivU = modoUnit === 'divisas'
+          const lineasU = disp.map(u => {
+            const refBs = u.pagando_en_bolivares_equivale_usd ?? u.pagando_en_dolares_usd
+            if (soloBsU) return `-${nom(u)}\nPrecio unitario = ${refBs}${esMaster ? '$' : ''}\nMonto en Bs = ${fmtBsHoy(refBs * multU * tasaHoy.rate)}`
+            if (soloDivU) return `-${nom(u)} = ${fmtUsdIva(u.pagando_en_dolares_usd * multU)}${esMaster ? '$' : ''}`
+            return `-${nom(u)}: ${bloquePrecioCotizacion({ modo: modoUnit, montoUsd: u.pagando_en_dolares_usd, refBs, tasaHoy, t, enLinea: true, conFactura })}`
+          }).join(soloBsU ? '\n\n' : '\n')
+          const pieDivU = soloDivU ? '\n\nOferta válida para pagos en divisas al contado' : ''
+          const pieTasaU = soloBsU ? `\n\nPrecio en Bs según la ${etqTasaU} de hoy` : ''
+          ctx.mensajeTotalCauchos = `🛞 ${fmtMedSlash(disp[0].medida)} (por unidad)\n\n${lineasU}${notaParU}${pieDivU}\n\n${incluyeCaucho}\n\nOferta válida por 12 horas.\n\n${pieFis}${pieTasaU}\n---\n¿Qué cantidad necesita y cuál de los modelos prefiere? 🙌`
+        }
       } else if (ctx.ultimoTextoCliente && !tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'cauchos')) {
         ctx.mensajeTotalCauchos = `Excelente elección: tenemos ${disp.length} opciones disponibles en ${nomBase(disp[0])} (${fmtMedSlash(disp[0].medida)}):\n\n${disp.map(u => `-${nom(u)}`).join('\n')}${notaParU}\n\n¿Cuál modelo le interesa y cuántas unidades necesita? 🙌`
       }

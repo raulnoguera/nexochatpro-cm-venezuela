@@ -401,8 +401,9 @@ export function postProcesar(texto, payload = [], ctx = null) {
       )
       if (!tieneRutaInvalida && !bloquearPorPausa) return b
       return b
-        .replace(/^[ \t]*(?:Mira estas opciones[^\n]*?|Puede(?:s)?\s+(?:ver|revisar)[^\n]*?|Aqu[ií]\s+tiene\s+el\s+enlace[^\n]*?)?[ \t]*👉?[ \t]*https?:\/\/(?:www\.)?cmvenezuela\.com\S*[ \t]*$/gim, '')
-        .replace(/[ \t]*👉?[ \t]*https?:\/\/(?:www\.)?cmvenezuela\.com\S*/gi, '')
+        .replace(/^[ \t]*(?:Mira estas opciones[^\n]*?|Puede(?:s)?\s+(?:ver|revisar)[^\n]*?(?:enlace|p[aá]gina|cat[aá]logo)[^\n]*?|Aqu[ií]\s+tiene\s+el\s+enlace[^\n]*?)[ \t]*:?\s*$/gim, '')
+        .replace(/^[ \t]*(?:Mira estas opciones[^\n]*?|Puede(?:s)?\s+(?:ver|revisar)[^\n]*?|Aqu[ií]\s+tiene\s+el\s+enlace[^\n]*?)?[ \t]*(?:👉)?[ \t]*https?:\/\/(?:www\.)?cmvenezuela\.com\S*[ \t]*$/gimu, '')
+        .replace(/[ \t]*(?:👉)?[ \t]*https?:\/\/(?:www\.)?cmvenezuela\.com\S*/giu, '')
         .replace(/\n{3,}/g, '\n\n')
         .trim()
     }).filter(Boolean)
@@ -1515,7 +1516,7 @@ async function conversar(payload, ctx, acum) {
     const url = ultUrl || `${baseWeb}/catalogo.html?ciudad=${ctx?.tienda || 'maracay'}`
     return `Aquí tiene el enlace a nuestro catálogo con fotos y detalles 👉 ${url}`
   }
-  if (ultimoCliente && /\b(fotos?|im[aá]gen\w*|silueta\w*|dibujo\w*|labrado\w*)\b/i.test(norm(ultimoCliente.content || '')) && !/\b(verific\w*|comprob\w*|transferencia|binance|zelle|pago)\b/i.test(norm(ultimoCliente.content || ''))) {
+  if (ultimoCliente && (/\b(fotos?|im[aá]gen\w*|silueta\w*|dibujo\w*|labrado\w*)\b/i.test(norm(ultimoCliente.content || '')) || /\b(?:(?:ver|enviar\w*|mostrar\w*|pasar\w*|mandar\w*)\s+(?:los\s+|algunos\s+|unos\s+)?modelos?|modelos?\s+para\s+ver)\b/i.test(norm(ultimoCliente.content || ''))) && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '') && !/\b(verific\w*|comprob\w*|transferencia|binance|zelle|pago)\b/i.test(norm(ultimoCliente.content || ''))) {
     const esCauchoOAc = /\b(cauch\w*|llant\w*|silueta\w*|dibujo\w*|labrado\w*|aceit\w*|lubricant\w*)\b/i.test(norm(ultimoCliente.content || '')) || mensajes.some(m => m.message_type === 1 && /(?:🛞|🛢)/u.test(m.content || ''))
     if (esCauchoOAc && process.env.ENLACE_CAUCHOS_ACEITES !== 'true') {
       return 'Por los momentos no contamos con fotos disponibles de cauchos y aceites por este medio; puede acercarse directamente a nuestra tienda para ver los modelos disponibles 🙌'
@@ -1524,6 +1525,16 @@ async function conversar(payload, ctx, acum) {
     const baseWeb = (process.env.WEB_URL || 'https://cmvenezuela.com').replace(/\/$/, '')
     const url = ultUrl || `${baseWeb}/catalogo.html?ciudad=${ctx?.tienda || 'maracay'}`
     return `Puede ver las fotos y detalles de los modelos disponibles directamente en nuestro catálogo 👉 ${url}`
+  }
+  // Pausa / confirmación de espera del cliente ("Déjeme validar la batería porque no la tengo a la vista", "Voy a revisar y le aviso") -> responder breve sin reiniciar el ciclo
+  if (
+    ultimoCliente &&
+    mensajes.some(m => m.message_type === 1) &&
+    !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '') &&
+    !/\b(precio\w*|cu[aá]nto|cuesta|vale|sale|cotiz\w*|tienen|hay|divisas?|bs|bol[ií]vares|factura|iva|horario|direcci[oó]n|ubicaci[oó]n)\b/i.test(ultimoCliente.content || '') &&
+    /\b(d[eé]jeme\s+(?:validar|ver|revisar|chequear|verificar)|d[eé]jame\s+(?:validar|ver|revisar|chequear|verificar)|no\s+(?:la|lo)\s+tengo\s+a\s+la\s+vista|voy\s+a\s+(?:revisar|ver|validar|chequear)\s+y\s+(?:le|te)\s+(?:aviso|escribo|confirmo)|ya\s+(?:le|te)\s+(?:aviso|confirmo|escribo))\b/i.test(ultimoCliente.content || '')
+  ) {
+    return 'Perfecto, quedo atento a su información 🙌'
   }
   // Respuesta directa en 0 tokens cuando el cliente confirma la medida sugerida ("¿La medida que usted necesita es 205/55/16?") o escribe una medida incompleta/mal escrita (ej. "2005/55 R 16", "170/13")
   if (ctx?.tienda && ultimoCliente && !TIENE_MEDIDA_CAUCHO.test(ultimoCliente.content || '')) {

@@ -3339,5 +3339,62 @@ try {
     assert.match(r12267_cot, /Con factura fiscal \(incluye 16% de IVA\)/i)
   })
 
+  // Producción Día 2 CM Maracay (30/12 mañana):
+  // 1) Taller combinado ("Para cherokee kk rin 17 / Alineación / Balanceo / Montura / Precio xfa") envía AMBOS: alineación + montura/balanceo
+  await api('POST', '/alineacion/items', { marca: 'JEEP', modelo: 'CHEROKEE', delantera: 35, ambas: 0, laina: 0 })
+  const rTallerComb = await responder([
+    { message_type: 0, content: 'Saludos buen día\n\nPara cherokee kk rin 17\n\nAlineación\nBalanceo\nMontura (voltear los cauchos)\n\nPrecio xfa' },
+  ], { conversationId: 9999301, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-30T06:40:00-04:00' })
+
+  // 2) Chat César #6812: "Por favor me indica precios de las baterías" no confunde "indica" con TATA INDICA, y "Déjeme validar la batería porque no la tengo a la vista" no confunde "vista" con ZOTYE VISTA ni repite el ciclo de año
+  await api('POST', '/compatibilidad/items', { marca: 'TATA', modelo: 'INDICA', desde: 2007, hasta: 2011, grupo: '36', polaridad: 'DERECHA' })
+  await api('POST', '/compatibilidad/items', { marca: 'ZOTYE', modelo: 'VISTA', desde: 2012, hasta: 2014, grupo: '36', polaridad: 'DERECHA' })
+  const rCesar1 = await responder([
+    { message_type: 0, content: 'Buenos días' },
+    { message_type: 1, content: 'Gracias por comunicarte con C⚡M MARACAY 🏁\n\nTenemos variedad en cauchos, baterías y combos para cambio de aceite!\n\n¿En qué podemos ayudarte?' },
+    { message_type: 0, content: 'Por favor me indica precios de las baterías' },
+  ], { conversationId: 9999302, tienda: 'maracay', marca: 'CM Venezuela' })
+  const rCesar2 = await responder([
+    { message_type: 0, content: 'Fiat marea 2002' },
+    { message_type: 1, content: '🔋BATERIAS PARA MAREA (2002) NUEVAS🔋\n\n🔋 700 AMP\n🇩🇪Durfen 36MR = 46' },
+    { message_type: 0, content: 'Déjeme validar la batería porque no la tengo a la vista en estos momentos' },
+  ], { conversationId: 9999303, tienda: 'maracay', marca: 'CM Venezuela' })
+
+  // 3) Chat #12356: "Y me podría enviar modelos para ver" tras lista de cauchos responde sin enlace roto de cauchos, y postProcesar limpia frase+enlace /cauchos/265-70R16
+  const rModelosVer = await responder([
+    { message_type: 0, content: '265/70/16' },
+    { message_type: 1, content: '🛞 265/70/16\n\n-Milemax HT = 104\n-Haida AT = 113' },
+    { message_type: 0, content: 'Y me podría enviar modelos para ver' },
+  ], { conversationId: 9999304, tienda: 'maracay', marca: 'CM Venezuela' })
+  const rPostEnlaceCau = postProcesar(
+    'Puede ver los modelos de los cauchos ingresando al siguiente enlace, allí encontrará fotos y detalles:\n\nhttps://cmvenezuela.com/cauchos/265-70R16\n\nIndíquenos cuál marca le interesa 🙌',
+    [{ message_type: 0, content: 'Y me podría enviar modelos para ver' }],
+    { tienda: 'maracay', marca: 'CM Venezuela' }
+  )
+
+  // 4) Consulta directa de medida + marca con 3 modelos ("Precio de los cauchos 195/60 R15 sportrak") envía lista con los 3 precios
+  await api('POST', '/cauchos/items', { codigo: 'CM-1956015-SP758', medida: '195/60R15', marca: 'Sportrak', modelo: 'SP758', tipo: 'HT', usd: 44, bs: 51, cm: 4, mc: 0 })
+  await api('POST', '/cauchos/items', { codigo: 'CM-1956015-SP716', medida: '195/60R15', marca: 'Sportrak', modelo: 'SP716', tipo: 'HT', usd: 44, bs: 51, cm: 4, mc: 0 })
+  await api('POST', '/cauchos/items', { codigo: 'CM-1956015-SP778', medida: '195/60R15', marca: 'Sportrak', modelo: 'SP778', tipo: 'HT', usd: 44, bs: 51, cm: 4, mc: 0 })
+  const rDirecto3Opt = await responder([
+    { message_type: 0, content: 'Hola buen día\nPrecio de los cauchos 195/60 R15 sportrak' },
+  ], { conversationId: 9999305, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-30T08:19:00-04:00' })
+
+  ok('producción Día 2 CM Maracay: taller combinado (alineación + montura/balanceo), bloqueo TATA INDICA/ZOTYE VISTA (#6812), "modelos para ver" sin URL (#12356) y lista con precios en consulta directa medida+marca', () => {
+    assert.match(rTallerComb, /Alineación computarizada 3D[\s\S]*CHEROKEE/i)
+    assert.match(rTallerComb, /CADA MONTURA[\s\S]*RIN 17/i)
+
+    assert.match(rCesar1, /¿Para qué vehículo la necesita\?[\s\S]*Año de su vehículo/i)
+    assert.match(rCesar2, /Perfecto, quedo atento a su información/i)
+    assert.doesNotMatch(rCesar2, /¿de qué año es tu vehículo\?/i)
+
+    assert.match(rModelosVer, /no contamos con fotos disponibles de cauchos y aceites/i)
+    assert.doesNotMatch(rModelosVer, /cmvenezuela\.com/i)
+    assert.doesNotMatch(rPostEnlaceCau, /cmvenezuela\.com|ingresando al siguiente enlace/i)
+
+    assert.match(rDirecto3Opt, /🛞 195\/60\/15[\s\S]*-Sportrak SP758 HT = \d+[\s\S]*-Sportrak SP716 HT = \d+[\s\S]*-Sportrak SP778 HT = \d+/i)
+    assert.doesNotMatch(rDirecto3Opt, /Excelente elección: tenemos 3 opciones disponibles/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

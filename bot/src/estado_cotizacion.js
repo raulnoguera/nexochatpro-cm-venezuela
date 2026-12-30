@@ -1047,7 +1047,7 @@ export async function cotizarDesdeEstadoCauchos(estado, ctx, { ejecutar } = {}) 
   if (estado.moneda === 'bs') partesSint.push('precio en bolívares')
   else if (estado.moneda === 'divisas') partesSint.push('precio en divisas')
   else if (estado.moneda === 'ambos') partesSint.push('precio en las dos monedas')
-  else if (estado.cambioFacturaEnTurno) partesSint.push('precio')
+  else if (estado.cambioFacturaEnTurno || /\b(precio\w*|cu[aá]nto|cuesta|vale|sale|cotiz\w*)\b/i.test(ctx?.ultimoTextoCliente || '')) partesSint.push('precio')
   if (estado.conFactura) partesSint.push('con factura fiscal')
   if (estado.tipoSet === 'con_set') partesSint.push('con set')
   else if (estado.tipoSet === 'sin_set') partesSint.push('sin set')
@@ -1684,6 +1684,8 @@ export function construirEstadoTaller(mensajes = []) {
     cantRotacion: 0,
     esperandoRinOVehiculo: false,
     pideRuedasSinRin: false,
+    incluirAlineacionEnTurno: false,
+    incluirRevisionEnTurno: false,
     moneda: 'bs',
     cambioMonedaDivisasEnTurno: false,
     huboMutacionEnTurno: false,
@@ -1695,6 +1697,8 @@ export function construirEstadoTaller(mensajes = []) {
 
   const resetTurn = () => {
     estado.pideRuedasSinRin = false
+    estado.incluirAlineacionEnTurno = false
+    estado.incluirRevisionEnTurno = false
     estado.cambioMonedaDivisasEnTurno = false
     estado.huboMutacionEnTurno = false
   }
@@ -1834,6 +1838,18 @@ export function construirEstadoTaller(mensajes = []) {
         estado.activo = true
         estado.modo = 'ruedas'
         estado.moneda = /\b(divisas?|d[oó]lares?|usd)\b/i.test(c) ? 'divisas' : 'bs'
+        if (mencionaAli) {
+          estado.incluirAlineacionEnTurno = true
+          estado.eje = /\b(ambos|los\s+dos|las\s+dos|delanter[oa]\s+y\s+traser[oa])\b/i.test(c)
+            ? 'ambos'
+            : (/\btraser[oa]\b/i.test(c) ? 'trasero' : 'delantero')
+          if (vehConocidoMsg) estado.vehiculoModelo = vehConocidoMsg
+          else if (vehLim.length >= 2) estado.vehiculoModelo = vehLim
+          else if (!estado.vehiculoModelo && vehiculoChat) estado.vehiculoModelo = vehiculoChat
+        }
+        if (mencionaRev) {
+          estado.incluirRevisionEnTurno = true
+        }
         if (mRinTurno) {
           const nuevoRin = mRinTurno[1].replace(',', '.')
           if (estado.rin && estado.rin !== nuevoRin) {
@@ -1952,13 +1968,40 @@ export async function cotizarDesdeEstadoTaller(estado, ctx, { tiendas, ejecutar,
     return ctxRev.mensajeServicioOficial || null
   }
 
-  // 4) Montura, balanceo y rotación por rin
+  // 4) Montura, balanceo y rotación por rin (y alineación / revisión si se pidieron juntas en el mismo mensaje)
   if (estado.modo === 'ruedas') {
-    if (estado.pideRuedasSinRin && !estado.rin) {
-      const pref = !tieneBotPrevio && nombreSede ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
-      return `${pref}¿Qué modelo de vehículo tiene?\n¿Qué número de rin usa?`
+    let msgAliComb = null
+    if (estado.incluirAlineacionEnTurno) {
+      const ctxAliComb = {
+        ...ctx,
+        mensajeServicioOficial: null,
+        yaMostroAlineacion: Boolean(estado.ultimoVehiculoMostrado),
+        ultimoVehiculoAlineacion: estado.ultimoVehiculoMostrado,
+      }
+      await ejecutar('listar_servicios', {
+        tienda: ctx.tienda,
+        tipo_consulta: 'alineacion',
+        eje: estado.eje || 'delantero',
+        ...(estado.vehiculoModelo ? { vehiculo_modelo: estado.vehiculoModelo } : {}),
+      }, ctxAliComb).catch(() => null)
+      msgAliComb = ctxAliComb.mensajeServicioOficial || null
     }
-    if (!estado.rin) return null
+    let msgRevComb = null
+    if (estado.incluirRevisionEnTurno) {
+      const ctxRevComb = { ...ctx, mensajeServicioOficial: null }
+      await ejecutar('listar_servicios', {
+        tienda: ctx.tienda,
+        tipo_consulta: 'revision',
+        eje: estado.eje || 'delantero',
+      }, ctxRevComb).catch(() => null)
+      msgRevComb = ctxRevComb.mensajeServicioOficial || null
+    }
+    const combinarPartes = msgR => [msgAliComb, msgRevComb, msgR].filter(Boolean).join('\n---\n') || null
+    if (estado.pideRuedasSinRin && !estado.rin) {
+      const pref = !tieneBotPrevio && !msgAliComb && !msgRevComb && nombreSede ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
+      return combinarPartes(`${pref}¿Qué modelo de vehículo tiene?\n¿Qué número de rin usa?`)
+    }
+    if (!estado.rin) return combinarPartes(null)
     const ctxRued = { ...ctx, mensajeServicioOficial: null }
     await ejecutar('listar_servicios', {
       tienda: ctx.tienda,
@@ -1970,7 +2013,7 @@ export async function cotizarDesdeEstadoTaller(estado, ctx, { tiendas, ejecutar,
       ...(estado.cantBalanceo > 0 ? { cant_balanceo: estado.cantBalanceo } : {}),
       ...(estado.cantRotacion > 0 ? { cant_rotacion: estado.cantRotacion } : {}),
     }, ctxRued).catch(() => null)
-    return ctxRued.mensajeServicioOficial || null
+    return combinarPartes(ctxRued.mensajeServicioOficial || null)
   }
 
   return null
