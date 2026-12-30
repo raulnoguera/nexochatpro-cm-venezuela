@@ -1,6 +1,6 @@
 import express from 'express'
 import path from 'node:path'
-import { responder } from './agent.js'
+import { responder, esMensajeNoDisponibleWhatsApp } from './agent.js'
 import * as cw from './chatwoot.js'
 import { inventario, citas, servicios } from './store.js'
 import { tasaPara } from './tasa.js'
@@ -297,6 +297,13 @@ async function atender(c) {
     if (ultNoPriv?.message_type === 0 && !String(ultNoPriv.content || '').trim() && !ultNoPriv.attachments?.length) return
     const ultCliente = [...payload].reverse().find(m => m.message_type === 0 && !m.private && (String(m.content || '').trim() || m.attachments?.length))
     if (!ultCliente) return
+    if (!ultCliente.attachments?.length && esMensajeNoDisponibleWhatsApp(ultCliente.content)) {
+      const ultBotPrev = [...payload].reverse().find(m => !m.private && m.message_type === 1 && String(m.content || '').trim())
+      if (ultBotPrev && /No pudimos visualizar ese mensaje/i.test(ultBotPrev.content || '')) {
+        intentado.set(c.id, ultCliente.id)
+        return
+      }
+    }
     intentado.set(c.id, ultCliente.id)
     const freno = motivoDeFreno(payload)
     if (freno) return frenar(c, ctx, freno)

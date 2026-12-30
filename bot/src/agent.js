@@ -424,6 +424,11 @@ export function postProcesar(texto, payload = [], ctx = null) {
       .replace(/\s*(?:en\s+)?el enlace enviado arriba/gi, '')
       .replace(/\s*del enlace\b/gi, '')
   }
+  const ultMsgCliPost = Array.isArray(payload) ? [...payload].reverse().find(m => m && !m.private && m.message_type === 0) : null
+  const tieneAdjuntoEnTurnoPost = Array.isArray(ultMsgCliPost?.attachments) && ultMsgCliPost.attachments.length > 0
+  if (!tieneAdjuntoEnTurnoPost && /no podemos revisar fotos ni archivos|no tenemos disposici[oó]n de escuchar audios/i.test(t)) {
+    t = 'En nuestro sistema contamos con las opciones mostradas en la lista 🙌 Puede revisar sus detalles en el enlace del catálogo o acercarse directamente a nuestra sede para verificarlo en mostrador.'
+  }
   const tienePrecioPost = /(\b(?:Precio unitario|Total monto en Bs|Monto en Bs|Monto total|EL TOTAL SERIA)\s*=|=\s*\d|\b\d+(?:[.,]\d+)?\s*(?:Bs\b|\$)|(?:\b(?:total(?:\s+[^.\n]{0,60})?\s+es|es|son|cuesta|vale|sale\s+en|queda\s+en|referencia)\s+\d+(?:[.,]\d+)?(?![0-9/.,xXwW-])(?!\s*(?:am|pm|horas?|d[ií]as?|meses?|a[nñ]os?|litros?|unidades?|cauchos?|cuotas?|%))))/i.test(t)
   const esMensajeNoCotiz = /cup[oó]n|whatsapp\.com\/channel|Nivel 1 desde 60%|horario de atenci[oó]n|31 de diciembre/i.test(t) && !/(?:🛞|🔋|🛢|🚲|Alineaci[oó]n|CADA MONTURA|REVISION DE TREN|EL TOTAL SERIA|Monto)/i.test(t)
   if (tienePrecioPost && !esMensajeNoCotiz && !/oferta\s+v[aá]lida\s+por\s+12\s+horas/i.test(t)) {
@@ -485,6 +490,12 @@ export function completarRespuesta(resp, payload, ctx) {
   }
   if (esConsultaHorarioFinDeAnio(turno, ctx) && !/31 de diciembre[\s\S]{0,80}2(?::00)?\s*pm|lunes\s+4\s+de\s+enero/i.test(out)) {
     out += `${SEP}${HORARIO_FIN_DE_ANIO}`
+  }
+  if (
+    /\b(iva|factur\w*\s+(?:fiscal|jur[ií]dica|personalizada)|(?:emiten|entregan|dan|hacen|trabajan\s+con)\s+factura|requiero\s+factura(?:\s+(?:fiscal|jur[ií]dica))?)\b/i.test(turno) &&
+    !/\biva\b|factura\s+fiscal/i.test(out)
+  ) {
+    out += `${SEP}Los precios publicados no incluyen IVA. Entregamos nota de entrega; si requiere factura fiscal (personal o jurídica), debe cancelar el IVA correspondiente (16%) 🙌`
   }
   if (ctx?.tienda !== 'maracay') return out
   const esMaster = /master/i.test(ctx.marca || '')
@@ -647,7 +658,7 @@ function pidioFacturaEnChat(payload = []) {
       !/\b(cu[aá]nto|precio|queda|sale|ser[ií]a|dame|quiero|necesito|cotiz\w*|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva)\b/i.test(c)
     if (esPregPol) continue
     if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) conFact = false
-    else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|(?:quiero|necesito|dame|requiero|pido)\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) conFact = true
+    else if (/\b(con\s+factura(?:\s+(?:fiscal|jur[ií]dica|personalizada))?|factura\s+(?:fiscal|jur[ií]dica|personalizada)|(?:quiero|necesito|dame|requiero|pido)\s+factura(?:\s+(?:fiscal|jur[ií]dica|personalizada))?|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) conFact = true
   }
   return conFact
 }
@@ -904,11 +915,20 @@ function detectarMonedaPreferida(clientesPrevios) {
   return pref
 }
 
+export function esMensajeNoDisponibleWhatsApp(texto) {
+  const s = String(texto || '').trim()
+  if (!s) return false
+  return /^(?:This message is unavailable\.?|Message unavailable\.?|Unsupported message(?:\s+type)?\.?|Este mensaje no est[aá] disponible\.?)$/i.test(s)
+}
+
 async function conversar(payload, ctx, acum) {
   let corregido = false, corregidoLista = false, corregidoRepetida = false
   // Detectar audios y fotos/archivos sin datos concretos ANTES de filtrar mensajes sin texto (las notas de voz llegan con content=null)
   const todosVisibles = payload.filter(x => !x.private && (x.message_type === 0 || x.message_type === 1) && (x.content || x.attachments?.length))
   const ultVisible = todosVisibles.at(-1)
+  if (ultVisible && ultVisible.message_type === 0 && !ultVisible.attachments?.length && esMensajeNoDisponibleWhatsApp(ultVisible.content)) {
+    return 'No pudimos visualizar ese mensaje (formato no compatible) 🙌 Por favor escríbanos su consulta en texto para poder atenderle.'
+  }
   if (ultVisible && ultVisible.message_type === 0 && Array.isArray(ultVisible.attachments) && ultVisible.attachments.length) {
     const tieneAudio = ultVisible.attachments.some(a => a?.file_type === 'audio')
     if (tieneAudio) {
@@ -936,7 +956,7 @@ async function conversar(payload, ctx, acum) {
       }
     }
   }
-  const mensajes = payload.filter(x => !x.private && (x.message_type === 0 || x.message_type === 1) && x.content)
+  const mensajes = payload.filter(x => !x.private && (x.message_type === 0 || x.message_type === 1) && x.content && !(x.message_type === 0 && esMensajeNoDisponibleWhatsApp(x.content)))
   const ultimoCliente = [...mensajes].reverse().find(m => m.message_type === 0)
   const clientesPrevios = mensajes.filter(m => m.message_type === 0)
   const idxUltC = mensajes.map(m => m.message_type).lastIndexOf(0)
@@ -1054,7 +1074,7 @@ async function conversar(payload, ctx, acum) {
     const esPregPoliticaCupon = /\b(incluye\w*|cubre\w*|aplica\w*|condicion\w*|validez|vence|dura|mano\s+de\s+obra|alineaci[oó]n)\b/i.test(txtM)
     const sinOtroRubroCupon = !TIENE_MEDIDA_CAUCHO.test(txtM) && !/\b(cauch\w*|llant\w*|bateri\w*|biciclet\w*|monopat[ií]n\w*|\d{1,2}\s*w\s*-?\s*\d{2}|[4-8]\s*litros)\b/i.test(txtM)
     const pideCuponServicio = !esPregPoliticaCupon && sinOtroRubroCupon && (
-      /^\s*¿?\s*(?:(?:hola|buenas|y|tambi[eé]n|por\s*favor|porfa|amigo)[,\s]+)*(?:(?:quiero|dame|p[aá]same|env[ií]ame|m[aá]ndame|me\s+(?:das|pasas|env[ií]as|mandas|regalas)|tienen|tienes)\s+)?(?:(?:el|mi|un)\s+)?cup[oó]n(?:\s+de)?\s+servicios?\s*(?:por\s*favor|porfa|gracias)?[.!?🙌✨\s]*$/i.test(txtM) ||
+      /^\s*¿?\s*(?:(?:hola|buenas|y|tambi[eé]n|por\s*favor|porfa|amigo)[,\s]+)*(?:(?:quiero|dame|p[aá]same|env[ií]ame|m[aá]ndame|me\s+(?:das|pasas|env[ií]as|mandas|regalas)|tienen|tienes)\s+)?(?:(?:el|mi|un|los|mis|unos)\s+)?cup[oó]n(?:es)?(?:\s+de)?\s+servicios?\s*(?:por\s*favor|porfa|gracias)?[.!?🙌✨\s]*$/i.test(txtM) ||
       (/\bcup[oó]n\w*\b/i.test(txtM) && /\b(servicios?(?:\s+de\s+taller)?|20%|montura|balanceo|rotaci[oó]n|taller)\b/i.test(txtM) && !/\baceit\w*\b/i.test(txtM))
     )
     if (pideCuponServicio) {
@@ -1064,16 +1084,22 @@ async function conversar(payload, ctx, acum) {
         ? `🛞 EN MASTER CAUCHOS 🛞\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón:${sp}20% DE DESCUENTO EN SERVICIOS 🔥🔥🔥${sp}🛑 Válido por 60 días 🛑${sp}¡Síguenos en Instagram!\n@MASTERCAUCHOS\n👉 https://goo.su/aU2Yj`
         : `🛞 C⚡M MARACAY 🏁${sp}Queremos cuidar de tu vehículo. Por eso, te damos un cupón para:${sp}20% DE DESCUENTO EN SERVICIOS ✨${sp}🛑 Válido por 60 días 🛑${sp}¡Síguenos en Instagram!\n@CMMARACAY\n👉 https://goo.su/1KUAK3`
     }
+    const pideCuponPluralGenerico = !esPregPoliticaCupon && sinOtroRubroCupon &&
+      /^\s*¿?\s*(?:(?:hola|buenas|y|tambi[eé]n|por\s*favor|porfa|amigo)[,\s]+)*(?:(?:quiero|dame|p[aá]same|env[ií]ame|m[aá]ndame|me\s+(?:das|pasas|env[ií]as|mandas|regalas)|tienen|tienes)\s+)?(?:(?:los|mis|unos)\s+)?cupones\s*(?:por\s*favor|porfa|gracias)?[.!?🙌✨\s]*$/i.test(txtM)
     const pideCuponAceite = !esPregPoliticaCupon && sinOtroRubroCupon && (
-      /^\s*¿?\s*(?:(?:hola|buenas|y|tambi[eé]n|por\s*favor|porfa|amigo)[,\s]+)*(?:(?:quiero|dame|p[aá]same|env[ií]ame|m[aá]ndame|me\s+(?:das|pasas|env[ií]as|mandas|regalas)|tienen|tienes)\s+)?(?:(?:el|mi|un)\s+)?cup[oó]n(?:\s+(?:de\s+)?(?:cambio\s+de\s+)?aceite)?\s*(?:por\s*favor|porfa|gracias)?[.!?🙌✨\s]*$/i.test(txtM) ||
+      pideCuponPluralGenerico ||
+      /^\s*¿?\s*(?:(?:hola|buenas|y|tambi[eé]n|por\s*favor|porfa|amigo)[,\s]+)*(?:(?:quiero|dame|p[aá]same|env[ií]ame|m[aá]ndame|me\s+(?:das|pasas|env[ií]as|mandas|regalas)|tienen|tienes)\s+)?(?:(?:el|mi|un|los|mis|unos)\s+)?cup[oó]n(?:es)?(?:\s+(?:de\s+)?(?:cambio\s+de\s+)?aceite)?\s*(?:por\s*favor|porfa|gracias)?[.!?🙌✨\s]*$/i.test(txtM) ||
       (/\bcup[oó]n\w*\b/i.test(txtM) && (/\baceit\w*\b/i.test(txtM) || /\b(vengo\s+por|publicidad|anuncio|promo(?:cional)?|instagram|redes|obtener\w*|conseguir\w*|solicitar\w*)\b/i.test(txtM)))
     )
     if (pideCuponAceite) {
       ctx.adjunto = path.resolve('assets/cupones', esMaster ? 'master-cupon-aceite.jpg' : 'cm-cupon-aceite.jpg')
       const sp = '\n\u200B\n'
-      return esMaster
+      const msgCuponAc = esMaster
         ? `🛞 EN MASTER CAUCHOS 🛞\nQueremos cuidar de tu vehículo. Por eso, te damos un cupón:${sp}PARA 1 SERVICIO DE CAMBIO DE ACEITE GRATIS 🔥🔥🔥${sp}🛑 Válido por 60 días 🛑\n❗SOLO MANO DE OBRA❗${sp}¡Síguenos en Instagram!\n@MASTERCAUCHOS\n👉 https://goo.su/aU2Yj`
         : `🛞 C⚡M MARACAY 🏁${sp}Queremos cuidar de tu vehículo. Por eso, te damos un cupón para:${sp}1 SERVICIO DE CAMBIO DE ACEITE GRATIS\n❗SOLO MANO DE OBRA❗${sp}🛑 Válido por 60 días 🛑${sp}¡Síguenos en Instagram!\n@CMMARACAY\n👉 https://goo.su/1KUAK3`
+      return pideCuponPluralGenerico
+        ? `${msgCuponAc}${SEP}También contamos con un cupón de 20% de descuento en servicios de taller (montura, balanceo, calibración y rotación); si desea ese cupón, escríbanos «Cupón servicio» 🙌`
+        : msgCuponAc
     }
     const veniaDeCupon = turnoBotPrevio.some(m => /te damos un cup[oó]n/i.test(m.content || ''))
     if ((/\bcup[oó]n\w*\b/i.test(txtM) || veniaDeCupon) && /\b(incluye\w*|cubre\w*|aplica\w*|condicion\w*|validez|vence|dura|mano\s+de\s+obra|alineaci[oó]n)\b/i.test(txtM)) {
@@ -2021,9 +2047,31 @@ async function conversar(payload, ctx, acum) {
       }
       if (ctxGrpBat.mensajeTotalCauchos) return ctxGrpBat.mensajeTotalCauchos
     }
-    // Si el vehículo tiene versiones pendientes (ej. FORTUNER / FORTUNER DIESEL) y el cliente pide lista/precios/divisas sin indicar versión aún -> recordar elegir versión en 0 tokens
-    if (estadoBaterias.versionesPendientes.length > 0 && !estadoBaterias.cambioVersionEnTurno && !estadoBaterias.grupo && /\b(lista|precios?|divisas?|d[oó]lares?|bol[ií]vares?|bs|env[ií]am\w*|m[aá]ndam\w*|p[aá]sam\w*)\b/i.test(txtTurnoCliente || '')) {
-      return `Con gusto le enviamos la lista${estadoBaterias.moneda === 'divisas' ? ' con descuento en divisas' : ''} 🙌 Primero confírmeme cuál de estas versiones tiene su vehículo (${estadoBaterias.versionesPendientes.join(', ')}) para mostrarle la batería exacta 🔋`
+    // Si el vehículo tiene versiones pendientes (ej. FORTUNER / FORTUNER DIESEL o RIO / RIO STYLUS) y el cliente aún no indicó versión (pidió lista/precios, o respondió un amperaje como "Es 700" / marca / "no sé") -> resolver o recordar elegir versión en 0 tokens
+    if (estadoBaterias.versionesPendientes.length > 0 && !estadoBaterias.cambioVersionEnTurno && !estadoBaterias.grupo) {
+      if (/\b(no\s+(?:s[eé]|estoy\s+segur\w*|recuerdo)|cualquiera|la\s+que\s+sea)\b/i.test(txtTurnoCliente || '')) {
+        const verBase = [...estadoBaterias.versionesPendientes].sort((a, b) => a.length - b.length)[0]
+        const ctxVerAuto = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, clienteDioAnio: Boolean(estadoBaterias.anio) }
+        await ejecutar('buscar_baterias', {
+          tienda: ctx.tienda,
+          ...(estadoBaterias.vehiculoMarca ? { vehiculo_marca: estadoBaterias.vehiculoMarca } : {}),
+          vehiculo_modelo: verBase,
+          modelo_exacto: true,
+          ...(estadoBaterias.anio ? { anio: estadoBaterias.anio } : {}),
+        }, ctxVerAuto).catch(() => {})
+        if (ctxVerAuto.listasCauchos?.length) {
+          guardarUltimasListas(ctx.conversationId, ctxVerAuto.listasCauchos)
+          return formatearListasCauchos(ctxVerAuto.listasCauchos, estadoBaterias.moneda === 'divisas', payload)
+        }
+      }
+      if (
+        estadoBaterias.cambioAmperajeEnTurno ||
+        estadoBaterias.cambioMarcaEnTurno ||
+        /\b(lista|precios?|divisas?|d[oó]lares?|bol[ií]vares?|bs|env[ií]am\w*|m[aá]ndam\w*|p[aá]sam\w*)\b/i.test(txtTurnoCliente || '')
+      ) {
+        const detAmp = estadoBaterias.amperaje ? ` de ${estadoBaterias.amperaje} AMP` : ''
+        return `Con gusto le confirmamos las opciones${detAmp}${estadoBaterias.moneda === 'divisas' ? ' con descuento en divisas' : ''} 🙌 Primero indíqueme cuál de estas versiones tiene su vehículo (${estadoBaterias.versionesPendientes.join(' o ')}) para verificar la batería exacta 🔋`
+      }
     }
     // Consulta directa de batería con vehículo explícito (ej. "Batería para Toyota 4Runner 2016", "Chevrolet Optra" tras pedir vehículo, o "2009" tras pedir año) -> 0 tokens
     const respAPregVehBat = turnoBotPrevio.some(m => /Para qu[eé] (?:marca y modelo de )?veh[ií]culo(?:\s+la\s+necesita|[\s\S]{0,50}necesita la bater[ií]a)|¿de qu[eé] a[nñ]o es tu veh[ií]culo/i.test(m.content || ''))
@@ -2109,6 +2157,73 @@ async function conversar(payload, ctx, acum) {
       const respEstBat = await cotizarDesdeEstadoBaterias(estadoBaterias, ctx, { tiendas, tasaPara, ejecutar })
       if (respEstBat) return respEstBat
     }
+  }
+  // Consulta directa de qué marcas tienen disponible una cantidad específica (ej. "Las que tenga las 12 unds", "¿Cuál marca tiene disponible las 8 unidades?") -> filtrar stock real en 0 tokens usando cantPedidaSinMarca nativo de buscar_cauchos
+  if (
+    ctx?.tienda && ultimoCliente && estadoCauchos.activo && estadoCauchos.medida &&
+    !estadoCauchos.cambioMarcaEnTurno && !estadoCauchos.marcaNoDisponiblePedida &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    (estadoCauchos.cantidad >= 2) &&
+    /\b(la(?:s)?\s+que\s+tenga\w*|cualquiera\s+que\s+tenga\w*|(?:qu[eé]|cu[aá]l(?:es)?)\s+(?:marcas?\s+)?(?:tienen?|hay|cuentan\s+con)\b[\s\S]{0,40}\b(?:\d+|esa\s+cantidad|unidades?|unds?|completas?)|marcas?\s+con\s+(?:las?\s+|los?\s+)?\d+|que\s+tenga\w*\s+(?:las?\s+|los?\s+|esa\s+)(?:\d+|cantidad))\b/i.test(txtTurnoCliente || '')
+  ) {
+    const qReq = estadoCauchos.cantidad
+    const ctxSt = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, mensajesBot: [], clienteDioCantidadCauchos: true, ultimoTextoCliente: `${qReq} unidades` }
+    await ejecutar('buscar_cauchos', { tienda: ctx.tienda, medida: estadoCauchos.medida, cantidad: qReq }, ctxSt).catch(() => null)
+    if (ctxSt.listasCauchos?.length) {
+      const l0St = ctxSt.listasCauchos[0]
+      const usarDivSt = estadoCauchos.moneda === 'divisas'
+      const textoListaSt = usarDivSt ? l0St.divisas : l0St.bs
+      if (/^Por los momentos en\b/i.test(textoListaSt || '')) return textoListaSt
+      const medFmtSt = String(estadoCauchos.medida)
+        .replace(/\s*[/\-R\s]+\s*(?:RIN\s*|R\s*)?(\d{2}(?:[.,]5)?)$/i, '/$1')
+        .replace(/(\d)R(?=\d)/i, '$1/')
+      return `Para la medida ${medFmtSt}, las marcas que cuentan con las ${qReq} unidades completas disponibles son 🛞✅\n\n${textoListaSt}\n\n¿Cuál de estas opciones desea cotizar? 🙌`
+    }
+  }
+  // Pregunta de urgencia / cierre ("¿Me dará chance de comprar 2 cauchos y que le hagan la montura de una vez?", "¿Todavía da tiempo de ir?") -> responder horario de cierre + margen 20 min en 0 tokens
+  if (
+    ctx?.tienda && ultimoCliente &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    !/\b(\d{1,2}\s*w\s*-?\s*\d{2}|bater[ií]a\s+para)\b/i.test(txtTurnoCliente || '') &&
+    /\b(me\s+da(?:r[aá])?\s+chance|da(?:r[aá])?\s+tiempo|todav[ií]a\s+(?:hay|da|tienen)\s+(?:chance|tiempo)|alcanz\w*\s+a\s+llegar)\b/i.test(txtTurnoCliente || '')
+  ) {
+    const hoyIsoCh = fechaCaracasISO(ctx)
+    const es31DicCh = hoyIsoCh === '2026-12-31'
+    const horTxtCh = es31DicCh
+      ? 'Hoy 31 de diciembre trabajamos hasta las 2:00 pm'
+      : (ctx.tienda === 'caracas' ? 'Nuestro horario es de lunes a viernes de 8:00 am a 5:00 pm y sábados de 8:00 am a 3:00 pm' : 'Nuestro horario es de lunes a sábado de 8:00 am a 5:30 pm')
+    const notaMontCh = (estadoCauchos.activo || /\b(cauch\w*|montur\w*|instal\w*)\b/i.test(txtTurnoCliente || ''))
+      ? ' Si llega dentro de ese margen, con gusto realizamos la venta y la montura de una vez.'
+      : ''
+    return `${horTxtCh} 🕖 Atendemos por orden de llegada y debe llegar al menos 20 minutos antes de nuestra hora de cierre para poder ser atendido(a).${notaMontCh} 🙌`
+  }
+  // Consulta directa de liga de freno (incluyendo "Tienen liga de freno DOT 4" / "DOT 3") -> buscar_aceites en 0 tokens con aclaratoria de especificación disponible
+  if (
+    ctx?.tienda && ultimoCliente &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    /\b(ligas?\s+de\s+frenos?|l[ií]quidos?\s+de\s+frenos?|\bdot\s*[-.]?\s*[34]\b)\b/i.test(txtTurnoCliente || '') &&
+    !/\b(pastillas?|bandas?|discos?|cambio\s+de\s+frenos|revisi[oó]n\s+de\s+frenos)\b/i.test(txtTurnoCliente || '')
+  ) {
+    const ctxLiga = { ...ctx, listasCauchos: [], mensajeTotalCauchos: null, clienteDioViscosidadAceite: true, clienteDioBaseAceite: true, clienteDioPresentacionAceite: true, ultimoTextoCliente: txtTurnoCliente }
+    await ejecutar('buscar_aceites', { tienda: ctx.tienda, tipo: 'Ligas de freno' }, ctxLiga).catch(() => null)
+    if (ctxLiga.listasCauchos?.length) {
+      guardarUltimasListas(ctx.conversationId, ctxLiga.listasCauchos)
+      const pideDivLiga = (/\b(divisas?|d[oó]lares?|usd)\b/i.test(txtTurnoCliente || '') || /\$/.test(txtTurnoCliente || '')) && !/\b(bs|bol[ií]vares?|cashea)\b/i.test(txtTurnoCliente || '')
+      return formatearListasCauchos(ctxLiga.listasCauchos, pideDivLiga, payload)
+    }
+  }
+  // Seguimiento en texto puro sobre especificación física de "Artículos disponibles ✅" (ej. "Tuercas para Rines" -> "Revolde" / "con reborde" / "rosca 12x1.5") -> aclarar opciones sin disparar aviso de fotos
+  if (
+    ctx?.tienda && ultimoCliente &&
+    !(Array.isArray(ultVisible?.attachments) && ultVisible.attachments.length > 0) &&
+    turnoBotPrevio.some(m => /Artículos disponibles ✅|cat=otros/i.test(m.content || '')) &&
+    !quiereListaDivisas(ultimoCliente.content, mensajes) &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    !PALABRAS_ELECCION_O_SERVICIO.test(norm(txtTurnoCliente || '')) &&
+    !/\b(cauch\w*|llant\w*|bateri\w*|aceit\w*|filtr\w*|biciclet\w*|monopat[ií]n\w*|cupon\w*|cashea|factura|iva|horario|direcci[oó]n|ubicaci[oó]n|mapa|zelle|binance|pago\s*m[oó]vil|transferencia|datos\s+bancarios|divisas?|d[oó]lares?|bol[ií]vares?|bs|si|no|gracias|ok)\b/i.test(norm(txtTurnoCliente || '')) &&
+    String(txtTurnoCliente || '').trim().split(/\s+/).length <= 8
+  ) {
+    return 'En nuestro sistema figuran únicamente con las descripciones mostradas en la lista enviada arriba 🙌 Puede revisar sus fotos en el enlace del catálogo o acercarse directamente a nuestro mostrador en tienda para verificar la pieza física.'
   }
   // Motor unificado de estado de CAUCHOS (selección/cambio de marca, marca no disponible, cantidad, moneda Bs <-> divisas, factura fiscal +16% y CON/SIN SET en 0 tokens)
   if (

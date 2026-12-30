@@ -1124,7 +1124,7 @@ function pideFacturaFiscal(ctx) {
       !/\b(cu[aá]nto|precio|queda|sale|ser[ií]a|dame|quiero|necesito|cotiz\w*|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva)\b/i.test(t)
     if (esPregPol) continue
     if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(t)) fac = false
-    else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|quiero\s+factura|necesito\s+factura|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva|incluy\w*\s+(?:el\s+)?iva|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva)\b/i.test(t)) fac = true
+    else if (/\b(con\s+factura(?:\s+(?:fiscal|jur[ií]dica|personalizada))?|factura\s+(?:fiscal|jur[ií]dica|personalizada)|(?:quiero|necesito|requiero|pido|dame)\s+factura(?:\s+(?:fiscal|jur[ií]dica|personalizada))?|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva|incluy\w*\s+(?:el\s+)?iva|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva)\b/i.test(t)) fac = true
   }
   return fac
 }
@@ -1974,7 +1974,7 @@ export async function ejecutar(nombre, input, ctx) {
           instruccion: `PROHIBIDO mostrar baterías sin conocer el año del vehículo${modelosUnicos.length > 1 ? ` y su versión específica (${modelosUnicos.join(', ')})` : ''}, y PROHIBIDO ofrecer asesor. Responde exactamente con: «${prefBat}${pregBat}»`,
         }
       }
-      if (modelosUnicos.length > 1) {
+      if (modelosUnicos.length > 1 && new Set(filas.map(firmaGrupos)).size > 1) {
         const pregVer = `Para ese vehículo${anioBat ? ' del año ' + anioBat : ''} tenemos estas versiones: ${modelosUnicos.join(', ')}. ¿Cuál versión específica tiene para confirmarle la batería exacta? 🔋`
         if (ctx) {
           if (!tieneOtraConsultaEnTexto(ctx.ultimoTextoCliente, 'baterias')) ctx.mensajeTotalCauchos = pregVer
@@ -1987,6 +1987,11 @@ export async function ejecutar(nombre, input, ctx) {
           versiones_disponibles: modelosUnicos,
           instruccion: `Para ese vehículo${anioBat ? ' del año ' + anioBat : ''} existen varias versiones en la tabla: ${modelosUnicos.join(', ')}. Pregúntale brevemente al cliente cuál versión específica tiene antes de recomendar y mostrar la lista de baterías. PROHIBIDO mostrar precios todavía y PROHIBIDO ofrecer asesor.`,
         }
+      }
+      if (modelosUnicos.length > 1) {
+        const modeloBaseCorto = [...modelosUnicos].sort((a, b) => a.length - b.length)[0]
+        const filaBase = filas.find(c => c.modelo === modeloBaseCorto)
+        if (filaBase) filas = [filaBase]
       }
       filasCompatBat = filas
       const conDatos = marcasConGrupos(compatibilidad())
@@ -2200,6 +2205,23 @@ export async function ejecutar(nombre, input, ctx) {
       const [presUnica] = presDisp
       if (tipoUnico && presUnica) {
         listas = armarListasAceites(dispItems, tienda, t, tipoUnico, presUnica, esMaster)
+        if (/^ligas?\s+de\s+freno/i.test(tipoUnico)) {
+          const txtDot = `${input.tipo || ''} ${input.marca || ''} ${ctx?.ultimoTextoCliente || ''}`
+          const pideDot4 = /\bdot\s*[-.]?\s*4\b/i.test(txtDot) && !/\bdot\s*[-.]?\s*3\b/i.test(txtDot)
+          const pideDot3 = /\bdot\s*[-.]?\s*3\b/i.test(txtDot) && !/\bdot\s*[-.]?\s*4\b/i.test(txtDot)
+          const txtDispDot = dispItems.map(x => `${x.marca || ''} ${x.linea || ''} ${x.codigo_cm || ''} ${x.codigo_mc || ''}`).join(' ')
+          const hayDot4 = /\bdot\s*[-.]?\s*4\b/i.test(txtDispDot)
+          const hayDot3 = /\bdot\s*[-.]?\s*3\b/i.test(txtDispDot)
+          if (pideDot4 && !hayDot4 && hayDot3) {
+            const avisoDot = 'Por los momentos no contamos con liga de freno DOT 4 disponible; únicamente tenemos disponible en DOT 3:\n\n'
+            listas.mensaje_lista_bs = `${avisoDot}${listas.mensaje_lista_bs}`
+            listas.mensaje_lista_divisas = `${avisoDot}${listas.mensaje_lista_divisas}`
+          } else if (pideDot3 && !hayDot3 && hayDot4) {
+            const avisoDot = 'Por los momentos no contamos con liga de freno DOT 3 disponible; únicamente tenemos disponible en DOT 4:\n\n'
+            listas.mensaje_lista_bs = `${avisoDot}${listas.mensaje_lista_bs}`
+            listas.mensaje_lista_divisas = `${avisoDot}${listas.mensaje_lista_divisas}`
+          }
+        }
         const clave = `aceites:${tipoUnico}|${presUnica}`
         const marcasUnicasAc = new Set(dispItems.map(x => normSrv(`${x.marca} ${x.linea || ''}`))).size
         const pregAc = marcasUnicasAc === 1

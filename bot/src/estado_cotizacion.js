@@ -352,7 +352,7 @@ export function construirEstadoAceite(mensajes = [], ctx = null) {
         if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
           estado.conFactura = false
           estado.cambioFacturaEnTurno = true
-        } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|(?:quiero|necesito|requiero|pido|dame)\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
+        } else if (/\b(con\s+factura(?:\s+(?:fiscal|jur[ií]dica|personalizada))?|factura\s+(?:fiscal|jur[ií]dica|personalizada)|(?:quiero|necesito|requiero|pido|dame)\s+factura(?:\s+(?:fiscal|jur[ií]dica|personalizada))?|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
           estado.conFactura = true
           estado.cambioFacturaEnTurno = true
         }
@@ -964,7 +964,7 @@ export function construirEstadoCauchos(mensajes = []) {
         if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
           estado.conFactura = false
           estado.cambioFacturaEnTurno = true
-        } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|(?:quiero|necesito|requiero|pido|dame)\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
+        } else if (/\b(con\s+factura(?:\s+(?:fiscal|jur[ií]dica|personalizada))?|factura\s+(?:fiscal|jur[ií]dica|personalizada)|(?:quiero|necesito|requiero|pido|dame)\s+factura(?:\s+(?:fiscal|jur[ií]dica|personalizada))?|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
           estado.conFactura = true
           estado.cambioFacturaEnTurno = true
         }
@@ -1479,7 +1479,7 @@ export function construirEstadoBaterias(mensajes = []) {
         if (/\b(sin\s+factura|con\s+nota\s+de\s+entrega|solo\s+nota)\b/i.test(c)) {
           estado.conFactura = false
           estado.cambioFacturaEnTurno = true
-        } else if (/\b(con\s+factura(?:\s+fiscal)?|factura\s+fiscal|(?:quiero|necesito|requiero|pido|dame)\s+factura|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
+        } else if (/\b(con\s+factura(?:\s+(?:fiscal|jur[ií]dica|personalizada))?|factura\s+(?:fiscal|jur[ií]dica|personalizada)|(?:quiero|necesito|requiero|pido|dame)\s+factura(?:\s+(?:fiscal|jur[ií]dica|personalizada))?|con\s+(?:el\s+)?iva|m[aá]s\s+(?:el\s+)?iva|incluyendo\s+(?:el\s+)?iva|sum[aá](?:le|ndo)?\s+(?:el\s+)?iva)\b/i.test(c)) {
           estado.conFactura = true
           estado.cambioFacturaEnTurno = true
         }
@@ -1498,6 +1498,10 @@ export function construirEstadoBaterias(mensajes = []) {
       }
 
       const mAmpCli = c.match(/\b(\d{3,4})\s*amp\w*\b/i)
+        || (estado.activo && !estado.esperandoGrupo ? (
+          c.match(/\b(?:es(?:\s+de)?|de|una\s+de)\s*(450|500|550|600|650|700|750|800|850|900|950|1000|1050|1100)\b/i) ||
+          c.match(/^\s*(450|500|550|600|650|700|750|800|850|900|950|1000|1050|1100)\s*[.!?🙌✨]*$/)
+        ) : null)
       if (esPreguntaReposicionStock(c)) continue
       const ausenteBat = estado.opcionesDisponibles.length > 0 ? detectarMarcaBateriaAusente(c, estado.opcionesDisponibles) : null
       const mBatCli = ausenteBat ? null : detectarMarcaBateriaEnTexto(c, estado.opcionesDisponibles)
@@ -1687,6 +1691,7 @@ export function construirEstadoTaller(mensajes = []) {
 
   let vehiculoChat = null
   let botTurnoTexto = ''
+  let huboCauchosPrevios = false
 
   const resetTurn = () => {
     estado.pideRuedasSinRin = false
@@ -1703,6 +1708,7 @@ export function construirEstadoTaller(mensajes = []) {
 
     if (m.message_type === 1) {
       botTurnoTexto += `\n${c}`
+      if (/🛞\s*[0-9]|cat=cauchos/iu.test(c)) huboCauchosPrevios = true
       if (/(?:🛞|🔋|🛢|🚲)/u.test(c) || /cat=(?:cauchos|baterias|aceites|bicicletas)/i.test(c)) {
         estado.activo = false
         estado.esperandoRinOVehiculo = false
@@ -1752,6 +1758,7 @@ export function construirEstadoTaller(mensajes = []) {
       resetTurn()
       if (/#prueba\b/i.test(c)) {
         vehiculoChat = null
+        huboCauchosPrevios = false
         estado.activo = false
         estado.modo = null
         estado.vehiculoModelo = null
@@ -1766,7 +1773,12 @@ export function construirEstadoTaller(mensajes = []) {
       const mencionaAli = /\b(alineaci[oó]n|alienaci[oó]n|alinear)\b/i.test(c)
       const mencionaRuedas = /\b(monturas?|montar|montaje|balanceos?|balancear|rotaci[oó]n(?:es)?|rotar)\b/i.test(c)
       const mencionaRev = /\brevisi[oó]n\s+de\s+tren\b/i.test(c)
-      const hablaCauchosSinServicioRuedas = !mencionaRuedas && /\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(cSinCauchoMt)
+      const pidePrecioServicioRuedas = /\b(precio\w*|cu[aá]nto\s+(?:cuesta\w*|cobra\w*|sale\w*|vale\w*|es|ser[ií]a)|costo)\b[\s\S]{0,35}\b(monturas?|montar|balanceos?|balancear|rotaci[oó]n(?:es)?|rotar)\b/i.test(c)
+      const compraCauchosConMontura = !pidePrecioServicioRuedas && (
+        /\b(compr\w*|llev\w*|adquir\w*)\b[\s\S]{0,45}\b(cauch\w*|llant\w*|neumatic\w*)\b/i.test(c) ||
+        (huboCauchosPrevios && /\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(cSinCauchoMt) && /\b(me\s+da(?:r[aá])?\s+chance|da(?:r[aá])?\s+tiempo|de\s+una\s+vez|hoy\s+mismo|antes\s+de\s+cerrar|compr\w*)\b/i.test(c))
+      )
+      const hablaCauchosSinServicioRuedas = (!mencionaRuedas && /\b(cauch\w*|llant\w*|neumatic\w*)\b/.test(cSinCauchoMt)) || compraCauchosConMontura
       const mencionaOtroRubro = TIENE_MEDIDA_CAUCHO.test(c) ||
         hablaCauchosSinServicioRuedas ||
         /\b(bateri\w*|acumulador\w*|aceit\w*|lubricant\w*|filtr\w*|biciclet\w*|bicis?|monopatin\w*|scooter\w*|bornes?|buji\w*|tuerc\w*|esparrag\w*|valvul\w*)\b/.test(cSinCauchoMt)
@@ -1776,7 +1788,8 @@ export function construirEstadoTaller(mensajes = []) {
         continue
       }
 
-      const esPregServicioIncluido = /\b(cup[oó]n\w*|incluy\w*|incluid[oa]s?|trae\w*|viene\w*|gratis|horari\w*|citas?|agend\w*|factura|iva|cashea|cachea|kashea)\b/i.test(c)
+      const esPregServicioIncluido = /\b(cup[oó]n\w*|incluy\w*|incluid[oa]s?|trae\w*|viene\w*|gratis|horari\w*|citas?|agend\w*|factura|iva|cashea|cachea|kashea)\b/i.test(c) ||
+        (!pidePrecioServicioRuedas && /\b(me\s+da(?:r[aá])?\s+chance|da(?:r[aá])?\s+tiempo|alcanz\w*\s+a\s+llegar|antes\s+de\s+(?:que\s+)?cierr\w*)\b/i.test(c))
       if (esPregServicioIncluido) continue
 
       const botOfrecioAli = /cotizar tambi[eé]n la alineaci[oó]n|cotice tambi[eé]n la alineaci[oó]n/i.test(prevBotTexto)

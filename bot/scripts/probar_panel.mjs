@@ -3231,5 +3231,113 @@ try {
     assert.equal(regHoy._hashes, undefined)
   })
 
+  // Auditoría Día 1 CM Maracay (8 mejoras: #12299 Revolde sin foto, #3697 This message is unavailable, #12272 Cupones plural, #12282 Me dará chance + Montura, #12284 Las que tenga las 12 unds, #12309 Es 700 con versiones pendientes + fusión versiones idénticas, #12283 DOT 4 vs DOT 3 y #12267 factura jurídica)
+  // 1) #12299: texto puro "Revolde" tras lista de Tuercas nunca responde "no podemos revisar fotos ni archivos"
+  const r12299 = await responder([
+    { message_type: 0, content: 'Tuercas para Rines venden?' },
+    { message_type: 1, content: 'Artículos disponibles ✅\n\n-Tuercas Individuales = 4\n-Tuercas de seguridad Set de 4 Tuercas + 1 llave = 12' },
+    { message_type: 1, content: 'Mira estas opciones con su foto y detalles en nuestra página 👉 https://cmvenezuela.com/catalogo.html?ciudad=maracay&cat=otros' },
+    { message_type: 0, content: 'Revolde' },
+  ], { conversationId: 9999201, tienda: 'maracay', marca: 'CM Venezuela' })
+  const rPostSinFoto = postProcesar(
+    'En este momento no podemos revisar fotos ni archivos por este medio; para poder atenderle, por favor indíquenos su solicitud por escrito 🙌',
+    [{ message_type: 0, content: 'Con reborde' }],
+    { tienda: 'maracay', marca: 'CM Venezuela' }
+  )
+
+  // 2) #3697: placeholder "This message is unavailable." de WhatsApp no inventa preguntas de cauchos
+  const r3697 = await responder([
+    { message_type: 0, content: 'This message is unavailable.' },
+    { message_type: 1, content: 'No pudimos visualizar ese mensaje (formato no compatible) 🙌 Por favor escríbanos su consulta en texto para poder atenderle.' },
+    { message_type: 0, content: 'This message is unavailable.' },
+  ], { conversationId: 9999202, tienda: 'maracay', marca: 'CM Venezuela' })
+
+  // 3) #12272: "Cupones" en plural adjunta imagen del cupón de aceite y menciona opción "Cupón servicio"
+  const ctx12272 = { conversationId: 9999203, tienda: 'maracay', marca: 'CM Venezuela' }
+  const r12272 = await responder([{ message_type: 0, content: 'Cupones' }], ctx12272)
+
+  // 4) #12282: "¿Me dará chance de comprar 2 Cauchos y q le hagan la Montura de una vez?" responde horario + 20 min en vez de pedir modelo/rin
+  const r12282 = await responder([
+    { message_type: 0, content: 'Buenas tardes en cuanto salen los cauchos 235/75 R15' },
+    { message_type: 1, content: '🛞 235/75/15\n\n-Sportrak = 98\n\n✅ INCLUYE: Montura + Balanceo + válvulas + Calibración + 5 años de garantía.' },
+    { message_type: 0, content: 'Me dará chance de comprar 2 Cauchos y q le hagan la Montura de una vez?' },
+  ], { conversationId: 9999204, tienda: 'maracay', marca: 'CM Venezuela', ahoraPrueba: '2026-12-29T17:10:00-04:00' })
+
+  // 5) #12284: "Las que tenga las 12 unds" filtra directo las marcas con stock >= 12 en 0 tokens
+  const items295 = ((await api('GET', '/cauchos/items')).j || []).filter(x => x.medida === '295/80R22.5')
+  for (const itSp of items295.filter(x => /sportrak/i.test(x.marca || ''))) {
+    await api('PATCH', `/cauchos/items/${encodeURIComponent(itSp.sku)}`, { cm: 10, mc: 0 })
+  }
+  for (const itOk of items295.filter(x => /dovroad|roadking/i.test(x.marca || ''))) {
+    await api('PATCH', `/cauchos/items/${encodeURIComponent(itOk.sku)}`, { cm: 14, mc: 0 })
+  }
+  if (!items295.some(x => /dovroad/i.test(x.marca || ''))) {
+    await api('POST', '/cauchos/items', { codigo: 'CM-29580-DV', medida: '295/80R22.5', marca: 'Dovroad Direccional', usd: 177, bs: 204, cm: 12, mc: 0 })
+  }
+  if (!items295.some(x => /roadking/i.test(x.marca || ''))) {
+    await api('POST', '/cauchos/items', { codigo: 'CM-29580-RK', medida: '295/80R22.5', marca: 'Roadking Direccional', usd: 183, bs: 210, cm: 14, mc: 0 })
+  }
+  const r12284 = await responder([
+    { message_type: 0, content: 'Favor cotizar 12 cauchos 295/80 R 22.5' },
+    { message_type: 1, content: '🛞 295/80/22.5\n\n-Dovroad Direccional = 204\n-Sportrak Direccional = 205\n-Roadking Direccional = 210' },
+    { message_type: 0, content: 'Las que tenga las 12 unds' },
+  ], { conversationId: 9999205, tienda: 'maracay', marca: 'CM Venezuela' })
+
+  // 6) #12309: "Es 700" tras pregunta de versiones (RIO, RIO STYLUS) recuerda elegir versión sin decir que no existe en tabla; y versiones con idéntico grupo/polaridad no preguntan versión
+  const r12309 = await responder([
+    { message_type: 0, content: 'Precio de batería para Kia río año 2009' },
+    { message_type: 1, content: 'Para ese vehículo del año 2009 tenemos estas versiones: RIO, RIO STYLUS. ¿Cuál versión específica tiene para confirmarle la batería exacta? 🔋' },
+    { message_type: 0, content: 'Es 700' },
+  ], { conversationId: 9999206, tienda: 'maracay', marca: 'CM Venezuela' })
+  await api('POST', '/compatibilidad/items', { marca: 'HYUNDAI', modelo: 'GETZ GL', desde: 2006, hasta: 2011, grupo: '42', polaridad: 'IZQUIERDA' })
+  await api('POST', '/compatibilidad/items', { marca: 'HYUNDAI', modelo: 'GETZ GLS', desde: 2006, hasta: 2011, grupo: '42', polaridad: 'IZQUIERDA' })
+  const rGetzMismoGrp = await ejecutar('buscar_baterias', { tienda: 'maracay', vehiculo_marca: 'Hyundai', vehiculo_modelo: 'Getz', anio: 2008 }, { conversationId: 9999207, tienda: 'maracay', listasCauchos: [] })
+
+  // 7) #12283: "Tienen liga de freno DOT 4" avisa que no hay DOT 4 antes de mostrar DOT 3
+  await api('POST', '/aceites/items', { marca: 'Dot 3 Lubrichampios 250ml', tipo: 'Ligas de freno', presentacion: 'Litro', usd: 3, bs: 4, cm: 10, mc: 0 })
+  const r12283 = await responder([
+    { message_type: 0, content: 'Tienen liga de freno DOT 4?' },
+  ], { conversationId: 9999208, tienda: 'maracay', marca: 'CM Venezuela' })
+
+  // 8) #12267: "factura jurídica" aclara IVA al seleccionar marca y aplica +16% cuando se pide cotización con factura jurídica
+  const r12267_preg = await responder([
+    { message_type: 0, content: 'Batería para Aveo 2007' },
+    { message_type: 1, content: batAveo.mensaje_lista_bs },
+    { message_type: 0, content: 'Si requiero factura jurídica? Para la Marussi de 800AMP, ya incluye el iva?' },
+  ], { conversationId: 9999209, tienda: 'maracay', marca: 'CM Venezuela' })
+  const r12267_cot = await responder([
+    { message_type: 0, content: 'Batería para Aveo 2007' },
+    { message_type: 1, content: batAveo.mensaje_lista_bs },
+    { message_type: 0, content: 'Dame el precio en divisas de la Marussi de 800AMP con factura jurídica' },
+  ], { conversationId: 9999210, tienda: 'maracay', marca: 'CM Venezuela' })
+
+  ok('auditoría Día 1 CM Maracay (8 hallazgos: #12299, #3697, #12272, #12282, #12284, #12309, #12283 y #12267)', () => {
+    assert.doesNotMatch(r12299, /no podemos revisar fotos ni archivos/i)
+    assert.match(r12299, /mostrador|enlace del catálogo/i)
+    assert.doesNotMatch(rPostSinFoto, /no podemos revisar fotos ni archivos/i)
+
+    assert.match(r3697, /No pudimos visualizar ese mensaje/i)
+    assert.doesNotMatch(r3697, /medida exacta de cauchos/i)
+
+    assert.match(ctx12272.adjunto || '', /cm-cupon-aceite\.jpg$/i)
+    assert.match(r12272, /1 SERVICIO DE CAMBIO DE ACEITE GRATIS[\s\S]*Cupón servicio/i)
+
+    assert.match(r12282, /20 minutos antes de nuestra hora de cierre[\s\S]*venta y la montura/i)
+    assert.doesNotMatch(r12282, /¿Qué modelo de vehículo tiene\?/i)
+
+    assert.match(r12284, /cuentan con las 12 unidades completas disponibles[\s\S]*Dovroad Direccional[\s\S]*Roadking Direccional/i)
+    assert.doesNotMatch(r12284, /Sportrak Direccional/)
+
+    assert.match(r12309, /700 AMP[\s\S]*RIO o RIO STYLUS/i)
+    assert.doesNotMatch(r12309, /no contamos con el registro exacto en nuestra tabla/i)
+    assert.equal(rGetzMismoGrp.falta_version_vehiculo, undefined)
+    assert.match(rGetzMismoGrp.mensaje_lista_bs, /BATERIAS PARA GETZ GL \(2008\) NUEVAS/i)
+
+    assert.match(r12283, /no contamos con liga de freno DOT 4 disponible; únicamente tenemos disponible en DOT 3:[\s\S]*Dot 3 Lubrichampios 250ml/i)
+
+    assert.match(r12267_preg, /Marussi[\s\S]*no incluyen IVA[\s\S]*16%/i)
+    assert.match(r12267_cot, /Con factura fiscal \(incluye 16% de IVA\)/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
