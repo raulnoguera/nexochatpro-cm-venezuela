@@ -3598,5 +3598,24 @@ try {
     assert.doesNotMatch(rBcvSinMarca, /Rockblade\s*=/i)
   })
 
+  // Cierre automático de fin de año (31/12 desde 2:00 pm hasta 3/01): primer mensaje siempre saluda avisando cierre hasta 4/01 + responde producto, y al despedirse recuerda el cierre; el 4/01 se apaga solo
+  const rCierre31Prod = await responder([
+    { message_type: 0, content: 'Precio cauchos 195/60/15' },
+  ], { conversationId: 9999339, tienda: 'maracay', marca: 'Master Cauchos', ahoraPrueba: '2026-12-31T14:05:00-04:00' })
+  const rCierre01Desp = await responder([
+    { message_type: 0, content: 'Precio cauchos 195/60/15' },
+    { message_type: 1, content: '¡Feliz Año Nuevo! ✨ Por festividades de fin de año nos encontramos cerrados y retomamos nuestra atención en tienda el lunes 4 de enero de 2027 🙌' },
+    { message_type: 1, content: '🛞 195/60/15\n\n-Sportrak SP758 HT = 51$' },
+    { message_type: 0, content: 'Muchas gracias' },
+  ], { conversationId: 9999340, tienda: 'maracay', marca: 'Master Cauchos', ahoraPrueba: '2027-01-01T10:00:00-04:00' })
+  const rAbierto04 = await responder([
+    { message_type: 0, content: 'Precio cauchos 195/60/15' },
+  ], { conversationId: 9999341, tienda: 'maracay', marca: 'Master Cauchos', ahoraPrueba: '2027-01-04T09:00:00-04:00' })
+  ok('cierre automático fin de año (31/12 2:00 pm – 3/01): saluda avisando cierre hasta 4 de enero en el 1er mensaje + cotiza producto, recuerda al despedirse y se apaga solo el 4/01', () => {
+    assert.match(rCierre31Prod, /^¡Feliz Año Nuevo![\s\S]*4 de enero de 2027[\s\S]*---[\s\S]*🛞 195\/60\/15/i)
+    assert.match(rCierre01Desp, /Recuerde que nos encontramos cerrados[\s\S]*4 de enero de 2027/i)
+    assert.doesNotMatch(rAbierto04, /Feliz Año Nuevo|nos encontramos cerrados/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

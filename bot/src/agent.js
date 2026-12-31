@@ -451,11 +451,25 @@ const DIV_CAMBIO_RE = /\b(comprando\s+(?:divisas?|d[o\u00f3]lares?|euros?|usdt|e
 // 1) Cashea (aunque lo escriban mal) junto a una consulta de producto: primero el precio y luego lo de Cashea (en CM remite a Master).
 // 2) Ubicaci\u00f3n/direcci\u00f3n pedida junto a otra consulta: se agrega el cierre oficial (direcci\u00f3n, horario y mapa) despu\u00e9s de resolver lo dem\u00e1s.
 const HORARIO_FIN_DE_ANIO = 'El 31 de diciembre trabajaremos de 8:00 am a 2:00 pm, y en enero de 2027 empezaremos a trabajar el lunes 4 de enero (del 1 al 3 de enero estaremos cerrados) 🙌'
+const HORARIO_CERRADO_FIN_DE_ANIO = 'Por festividades de fin de año nos encontramos cerrados y volvemos a atender en tienda el lunes 4 de enero de 2027 en nuestro horario habitual (lunes a sábado, 8:00 am - 5:30 pm) 🙌'
+const SALUDO_CIERRE_FIN_DE_ANIO = '¡Feliz Año Nuevo! ✨ Por festividades de fin de año nos encontramos cerrados y retomamos nuestra atención en tienda el lunes 4 de enero de 2027 🙌'
+const RECORDATORIO_CIERRE_FIN_DE_ANIO = 'Recuerde que nos encontramos cerrados por festividades de fin de año y volvemos a atender en tienda el lunes 4 de enero de 2027 🙌'
 function fechaCaracasISO(ctx) {
   const p = String(ctx?.ahoraPrueba || '').slice(0, 10)
   if (/^\d{4}-\d{2}-\d{2}$/.test(p)) return p
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Caracas' })
 }
+function horaCaracasNum(ctx) {
+  const m = String(ctx?.ahoraPrueba || '').match(/T(\d{2}):/)
+  if (m) return Number(m[1])
+  return Number(new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Caracas', hour: '2-digit', hour12: false }))
+}
+function enCierreFinDeAnio(ctx) {
+  const hoyISO = fechaCaracasISO(ctx)
+  if (hoyISO === '2026-12-31') return horaCaracasNum(ctx) >= 14
+  return hoyISO >= '2027-01-01' && hoyISO <= '2027-01-03'
+}
+const textoHorarioFinDeAnio = ctx => (enCierreFinDeAnio(ctx) ? HORARIO_CERRADO_FIN_DE_ANIO : HORARIO_FIN_DE_ANIO)
 export function esConsultaHorarioFinDeAnio(texto, ctx = null) {
   const raw = String(texto || '').trim()
   if (!raw) return false
@@ -469,9 +483,9 @@ export function esConsultaHorarioFinDeAnio(texto, ctx = null) {
   if (/\b(?:hasta\s+(?:qu[eé]|q)\s+(?:d[ií]a|fecha)|hasta\s+cu[aá]ndo)\s+(?:van\s+a\s+)?(?:trabaj\w*|abr\w*|labor\w*|atend\w*)\b/i.test(raw)) return true
   const hoyISO = fechaCaracasISO(ctx)
   if (hoyISO === '2026-12-30' && /\bmanana\b/.test(n) && verbosHor) return true
-  if (hoyISO === '2026-12-31' && /\b(hoy|manana)\b/.test(n) && verbosHor) return true
+  if (hoyISO === '2026-12-31' && (/\b(hoy|manana)\b/.test(n) || /\b(horari\w*|abiert\w*|abren|cierran|hasta\s+qu[eé]\s+hora)\b/.test(n)) && verbosHor) return true
   if (hoyISO >= '2026-12-29' && hoyISO <= '2027-01-03' && /\b(viernes|sabado|este\s+sabado)\b/.test(n) && verbosHor) return true
-  if (hoyISO >= '2027-01-01' && hoyISO <= '2027-01-03' && /\b(hoy|manana|lunes)\b/.test(n) && (verbosHor || /\bcuando\b/.test(n))) return true
+  if (hoyISO >= '2027-01-01' && hoyISO <= '2027-01-03' && (/\b(hoy|manana|lunes)\b/.test(n) || /\b(horari\w*|abiert\w*|abren|trabaj\w*|labor\w*|atienden)\b/.test(n)) && (verbosHor || /\bcuando\b/.test(n))) return true
   return false
 }
 
@@ -494,7 +508,7 @@ export function completarRespuesta(resp, payload, ctx) {
     out += `${SEP}Contamos con gran rotación de mercancía, por lo que siempre tenemos cauchos de fechas recientes; la fecha exacta de cada caucho se indica directamente en la tienda 🛞🙌`
   }
   if (esConsultaHorarioFinDeAnio(turno, ctx) && !/31 de diciembre[\s\S]{0,80}2(?::00)?\s*pm|lunes\s+4\s+de\s+enero/i.test(out)) {
-    out += `${SEP}${HORARIO_FIN_DE_ANIO}`
+    out += `${SEP}${textoHorarioFinDeAnio(ctx)}`
   }
   if (
     /\b(iva|factur\w*\s+(?:fiscal|jur[ií]dica|personalizada)|(?:emiten|entregan|dan|hacen|trabajan\s+con)\s+factura|requiero\s+factura(?:\s+(?:fiscal|jur[ií]dica))?)\b/i.test(turno) &&
@@ -558,7 +572,7 @@ export async function responder(payload, ctx) {
         else if (!esMaster && tieneDirCm && !esRefMaster) ctx.adjuntoDespues = path.resolve('assets/ubicacion', 'cm-ubicacion.jpg')
       }
     }
-    const finalPost = postProcesar(resp, payload, ctx)
+    let finalPost = postProcesar(resp, payload, ctx)
     if (typeof finalPost === 'string' && finalPost && !ctx?.adjunto && !ctx?.handoff) {
       const hoyIso = fechaCaracasISO(ctx)
       const yaHuboBotHoy = Boolean(ctx?.yaSaludoHoy) || (Array.isArray(payload) && payload.some(m => {
@@ -566,6 +580,15 @@ export async function responder(payload, ctx) {
         if (!m.created_at) return true
         return new Date(Number(m.created_at) * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Caracas' }) === hoyIso
       }))
+      const cerradoFestivo = enCierreFinDeAnio(ctx)
+      if (cerradoFestivo) {
+        if (!yaHuboBotHoy && !/4 de enero/i.test(finalPost)) {
+          finalPost = `${SALUDO_CIERRE_FIN_DE_ANIO}${SEP}${finalPost}`
+        } else if (yaHuboBotHoy && !/4 de enero/i.test(finalPost) && /Estamos a la orden|Con gusto, estamos a la orden|Excelente, le esperamos|Visitanos de lunes a S[aá]bado|Puede acercarse directamente/i.test(finalPost)) {
+          finalPost = `${finalPost}\n\n${RECORDATORIO_CIERRE_FIN_DE_ANIO}`
+        }
+        return finalPost
+      }
       const yaTieneSaludo = /^\s*\*?(?:Gracias por comunicarte|Buenos d[ií]as|Buenas tardes|Buenas noches|¡?Hola\b)/i.test(finalPost)
       if (!yaHuboBotHoy && !yaTieneSaludo) {
         return `${saludoCortesiaHora(ctx)}${SEP}${finalPost}`
@@ -1401,7 +1424,7 @@ async function conversar(payload, ctx, acum) {
     if (!pideOtroRubroHorFin && esConsultaHorarioFinDeAnio(rafHorFin, ctx)) {
       const esPrimeroHF = !mensajes.some(m => m.message_type === 1)
       const prefHF = esPrimeroHF && ctx?.tienda ? `Gracias por comunicarte con ${nombreSede(ctx)} 🏁\n\n` : ''
-      return `${prefHF}${HORARIO_FIN_DE_ANIO}`
+      return `${prefHF}${textoHorarioFinDeAnio(ctx)}`
     }
   }
   // Confirmación o solicitud directa de dirección / ubicación (0 tokens)
@@ -1424,7 +1447,7 @@ async function conversar(payload, ctx, acum) {
       const preguntaDom = /\bdomingos?\b/i.test(ultimoCliente.content || '')
       const hoyHorISO = fechaCaracasISO(ctx)
       const notaFinAnio = pideHorarioODomingo && !preguntaDom && hoyHorISO >= '2026-12-29' && hoyHorISO <= '2027-01-03'
-        ? `\n\n📌 ${HORARIO_FIN_DE_ANIO}`
+        ? `\n\n📌 ${textoHorarioFinDeAnio(ctx)}`
         : ''
       const mapaDir0 = (sedeDe(ctx).cierre || '').match(/maps\.app\.goo\.gl\/\S+/)?.[0]
       const yaEnvioDir0 = mapaDir0 && mensajes.some(m => m.message_type === 1 && m.content?.includes(mapaDir0))
