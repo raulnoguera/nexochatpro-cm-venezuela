@@ -103,8 +103,8 @@ function detectarMarcaEnLista(texto, items) {
 
 function extraerCambioAceiteEnTexto(t) {
   let viscosidad = null, base = null, litros = null
-  const mv = t.match(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)w?\b/i)
-    || t.match(/\b(5|10|15|20|25)(20|30|40|50|60)\b/)
+  const mv = t.match(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)w?(?=$|[^0-9a-zA-Z]|y(?:\s|$))/i)
+    || t.match(/\b(5|10|15|20|25)(20|30|40|50|60)(?=$|[^0-9a-zA-Z]|y(?:\s|$))/)
   if (mv && !/^20(2\d|30)$/.test(`${mv[1]}${mv[2]}`)) viscosidad = `${mv[1]}W-${mv[2]}`
 
   if (/\b(full\s*sint[eé]tic\w*)\b/i.test(t)) base = 'FULL SINTETICO'
@@ -113,7 +113,7 @@ function extraerCambioAceiteEnTexto(t) {
   else if (/\b(mineral\w*|muneral|minerla|minerl|minral|meneral|minereal)\b/i.test(t)) base = 'MINERAL'
 
   const sinRuido = t
-    .replace(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)w?\b/gi, ' ')
+    .replace(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)w?(?=$|[^0-9a-zA-Z]|y(?:\s|$))/gi, ' ')
     .replace(/\b(5|10|15|20|25)(20|30|40|50|60)\b/g, ' ')
     .replace(/\bcuatro\b/gi, '4').replace(/\bcinco\b/gi, '5').replace(/\bseis\b/gi, '6')
     .replace(/\bsiete\b/gi, '7').replace(/\bocho\b/gi, '8')

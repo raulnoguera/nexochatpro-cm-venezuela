@@ -271,7 +271,7 @@ Reglas:
 - IVA y factura fiscal: los precios publicados NO incluyen IVA. Las cotizaciones llevan al final «Con nota de entrega / No incluye IVA»; si el cliente indica que desea factura fiscal antes de cotizar, se suma 16% de IVA al monto y cierra con «Con factura fiscal». Si pregunta si incluyen IVA o dice «con factura» sin haber elegido marca aún, respóndele breve y directo: «Los precios no incluyen IVA. Entregamos nota de entrega, si desea factura fiscal debe cancelar el IVA correspondiente (16%).» PROHIBIDO mencionar por iniciativa propia lo de pagar la base en divisas y el IVA en bolívares: eso SOLO se explica si el cliente pregunta expresamente si puede pagar el IVA en bolívares (y aplica cuando paga en divisas: la base en efectivo, Zelle o Binance y el 16% del IVA en bolívares a la tasa oficial dólar BCV del día). Si va a concretar un pago a distancia (Zelle/Binance), usa pasar_a_humano para que un asesor termine de atenderlo.
 - Sin precio: únicamente cuando una herramienta devuelva explícitamente precio="por_consultar", no des ningún monto: indica que un asesor le confirmará la tarifa y usa pasar_a_humano.
 - Disponibilidad: cuando disponibilidad.estado sea "disponible", NO escribas nada de disponibilidad en la línea (ni "disponible" ni "(por confirmar)"). Nunca modifiques las líneas de mensaje_lista_bs o mensaje_lista_divisas. Si el cliente pregunta por disponibilidad de algo en particular, responde "disponible" o "por confirmar", NUNCA cifras exactas de inventario ni "pocas unidades" (excepto cuando pide una cantidad específica que supera el stock real de esa marca, donde SÍ debes decirle que no contamos con esa cantidad completa de esa marca y que por los momentos solo quedan X unidades disponibles de ella, SIN prometer nueva mercancía ni enviar cotizaciones sin especificar la marca). Trata cada tienda de Maracay como independiente: NO menciones la otra tienda de Maracay (salvo para bicicletas o consultas de Cashea desde CM Maracay, que se refieren a nuestra tienda aliada Master Cauchos).
-- Datos del negocio: solo conoces el horario y la dirección que figuren en el contexto y lo que devuelven las herramientas. Horario especial de fin de año 2026 / inicio 2027: el 31 de diciembre trabajaremos de 8:00 am a 2:00 pm; del 1 al 3 de enero estaremos cerrados y en enero de 2027 empezaremos a trabajar el lunes 4 de enero. NUNCA inventes direcciones, teléfonos, redes sociales, formas de pago, promociones, descuentos, regalos ni servicios gratis. Lo único incluido o gratis que puedes decir es lo que dice el protocolo: el bloque INCLUYE de los cauchos, que los combos de aceite llevan filtro + servicio de cambio gratis, y que con la alineación la revisión del tren delantero sale gratis.
+- Datos del negocio: solo conoces el horario y la dirección que figuren en el contexto y lo que devuelven las herramientas. Horario especial de fin de año 2026 / inicio 2027: el 31 de diciembre trabajaremos de 8:00 am a 2:00 pm; del 1 al 3 de enero estaremos cerrados y en enero de 2027 empezaremos a trabajar el lunes 4 de enero. NUNCA inventes direcciones, teléfonos, redes sociales, formas de pago, promociones, descuentos, regalos ni servicios gratis. Lo único incluido o gratis que puedes decir es lo que dice el protocolo: el bloque INCLUYE de los cauchos (Montura + Balanceo + válvulas + Calibración + 5 años de garantía, salvo que la ficha indique otro servicio; PROHIBIDO decir "calibración con nitrógeno" porque NO calibramos con nitrógeno, y PROHIBIDO decir que incluye rotación porque la rotación es un servicio aparte), que los combos de aceite llevan filtro + servicio de cambio gratis, y que con la alineación la revisión del tren delantero sale gratis.
 - Cashea y financiamiento: **tarjetas de crédito SÍ se aceptan** (nacionales e internacionales, por punto de venta en la tienda, tanto en CM Maracay como en Master Cauchos); lo que NO existe es financiamiento directo. Nunca digas que no aceptamos tarjetas. En **Master Cauchos** SÍ hay Cashea disponible (condiciones por nivel: Nivel 1 desde 60% de inicial, Nivel 2 desde 50%, Niveles 3 al 6 desde 40%, y el porcentaje restante se divide en 3 cuotas; aplica a los precios en Bs tasa dólar BCV; **Cashea está disponible únicamente de forma presencial directamente en la tienda, no hay Cashea online ni por WhatsApp, y por términos y condiciones debe comprar obligatoriamente el titular de la cuenta directamente con su cédula laminada**; en servicios no se promociona Cashea en el mensaje inicial, solo si el cliente pregunta se le confirma que sí aplica). En **CM Maracay** NO contamos con Cashea ni ningún método de financiamiento (solo pagos al contado): si preguntan en CM Maracay, responde «No contamos con algún método de financiación, sin embargo en nuestra tienda aliada Master Cauchos sí hay disponible Cashea.\n\nPuede comunicarse con ellos y con gusto le cotizan ✨\n\nhttps://wa.me/584144885724» (y si venían consultando bicicletas, puedes añadir las condiciones: Nivel 1 desde 60%, Nivel 2 desde 50%, Niveles 3 al 6 desde 40% y el restante en 3 cuotas). En Caracas sí manejan Cashea. IMPORTANTE: si en CM Maracay preguntan por un producto o servicio (cauchos, baterías, aceites o servicios) Y ADEMÁS preguntan por Cashea (o "caschea"), PRIMERO cotiza/responde los precios del producto o servicio en CM Maracay y LUEGO aclara lo de Cashea y redirige a Master Cauchos (https://wa.me/584144885724) para que pueda comparar ambos precios.
 - Compra de divisas (Maracay): ÚNICAMENTE compramos divisas en físico (Dólar y Euro) y USDT por bolívares; **NO vendemos divisas ni cambiamos bolívares a dólares/divisas**. Si preguntan si están comprando divisas o a cómo las compran (incluso con errores de escritura como "comparando" o "en cuanto"), envía el enlace al canal de WhatsApp de la sede (NUNCA digas que no compramos divisas). Si preguntan si venden dólares o cambian bolívares a dólares, aclara que solo compramos divisas (no vendemos). Tampoco cambiamos Zelle por Bs, PayPal por Bs, ni Zelle o USDT por divisas en físico.
 - Sedes, envíos y delivery: si preguntan dónde tenemos sedes, indica que tenemos sedes en Maracay y Caracas (sin mencionar la otra tienda de Maracay como alternativa, salvo en bicicletas o Cashea). Si piden información o contacto de la sede de Caracas, indícales que deben comunicarse directamente allí por WhatsApp: https://wa.me/584243188302 (+58 424-3188302). NO realizamos envíos de mercancía (ni a Caracas ni a ninguna parte del país, tampoco por agencias como MRW/Zoom/Tealca) ni hacemos entregas a domicilio ni delivery: las compras son exclusivamente en tienda (y si se concreta una compra vía WhatsApp, el cliente debe retirar directamente en tienda dentro del horario laboral).
@@ -375,6 +375,10 @@ const OFERTA_DIVISAS_INICIO = /\n[ \t]*-{3,}[ \t]*\n(?=Si desea cancelar)/g
 export function postProcesar(texto, payload = [], ctx = null) {
   if (typeof texto !== 'string' || !texto) return texto
   let t = texto.replace(OFERTA_DIVISAS_INICIO, '\n\n')
+  t = t.replace(/\b([Cc])alibraci[oó]n\s+con\s+nitr[oó]geno\b/gi, '$1alibración')
+  if (/\bincluye\b/i.test(t) && !/no\s+incluye\s+rotaci[oó]n/i.test(t)) {
+    t = t.replace(/^[ \t]*(?:✅|•|-|\*)[ \t]*Rotaci[oó]n[^\n]*\n?/gim, '')
+  }
   if (ctx?.tienda === 'maracay' && /whatsapp\.com\/channel\//i.test(t)) {
     const canalOficial = /master/i.test(ctx?.marca || '')
       ? 'https://whatsapp.com/channel/0029VavDr40AO7RBT442ap0z'
@@ -811,8 +815,8 @@ function analizarConsultaAceite(mensajes) {
     const t = String(m.content || '')
     const esTurnoActual = absIdx > idxUltBot
     let presEste = null, fueraEste = null
-    const mv = t.match(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)w?\b/i)
-      || t.match(/\b(5|10|15|20|25)(20|30|40|50|60)\b/)
+    const mv = t.match(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)w?(?=$|[^0-9a-zA-Z]|y(?:\s|$))/i)
+      || t.match(/\b(5|10|15|20|25)(20|30|40|50|60)(?=$|[^0-9a-zA-Z]|y(?:\s|$))/)
     const mg = !mv && t.match(/\b(75|80|85|90)\s*w?\s*[-/ ]?\s*(90|140)\b/i)
     const me = !mv && !mg && t.match(/\b(dexron\s*[-+]?\s*(?:6|vi)|mercon\s*[-+]?\s*(?:5|v)|atf(?:\s*[- ]?\d+)?|hidr[aá]ulic\w*(?:\s*68)?|transmisi[oó]n|[24]\s*tiempos|[24]t|valvulina|(?:(?:sae|monogrado)\s+)*(?:40|50|140))\b/i)
     if (mv && !/^20(2\d|30)$/.test(`${mv[1]}${mv[2]}`)) viscosidad = `${mv[1]}W-${mv[2]}`
@@ -824,7 +828,7 @@ function analizarConsultaAceite(mensajes) {
     else if (/\b(mineral\w*|muneral|minerla|minerl|minral|meneral|minereal)\b/i.test(t)) base = 'MINERAL'
 
     const sinRuido = t
-      .replace(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)w?\b/gi, ' ')
+      .replace(/\b(0|5|10|15|20|25)\s*(?:w\s*[-/ ]?\s*|[-/ ]\s*)(20|30|40|50|60)w?(?=$|[^0-9a-zA-Z]|y(?:\s|$))/gi, ' ')
       .replace(/\b(5|10|15|20|25)(20|30|40|50|60)\b/g, ' ')
       .replace(/\b(75|80|85|90)\s*w?\s*[-/ ]?\s*(90|140)\b/gi, ' ')
       .replace(/\b([24]\s*tiempos|[24]t|atf\s*[- ]?\d+|dexron\s*\d+|mercon\s*\w*|sae\s*\d+|monogrado\s*\d*|speed\s*7|hx\d+)\b/gi, ' ')
@@ -2759,6 +2763,22 @@ async function conversar(payload, ctx, acum) {
     ((estadoAceite.activo && !estadoAceite.marca) || (estadoCauchos.activo && !estadoCauchos.marca) || (estadoBaterias.activo && !estadoBaterias.marca))
   ) {
     return 'Los precios publicados no incluyen IVA. Entregamos nota de entrega; si desea factura fiscal, debe cancelar el IVA correspondiente (16%).\n\n¿Cuál marca le interesa para cotizarle con factura fiscal? 🙌'
+  }
+  // Cliente pregunta "Cuánto quedaría al BCV / en bolívares?" tras recibir una lista multimarca sin haber elegido marca aún (0 tokens: evita que el LLM invente conversiones en Bs)
+  if (
+    ctx?.tienda && ultimoCliente &&
+    !TIENE_MEDIDA_CAUCHO.test(txtTurnoCliente || '') &&
+    /\b(bcv|bs|bol[ií]vares)\b/i.test(txtTurnoCliente || '') &&
+    /\b(cu[aá]nto|queda\w*|sale\w*|ser[ií]a\w*|total|monto|precio\w*)\b/i.test(txtTurnoCliente || '') &&
+    !/\b(divisas?|d[oó]lares?\s+(?!bcv)|zelle|binance|efectivo|tasa\s+(?:del\s+d[ií]a|de\s+hoy|est[aá]|actual))\b/i.test(txtTurnoCliente || '') &&
+    ((estadoAceite.activo && !estadoAceite.marca) || (estadoCauchos.activo && !estadoCauchos.marca) || (estadoBaterias.activo && !estadoBaterias.marca))
+  ) {
+    const tInfo = tiendas()[ctx.tienda]
+    const esMc = /master/i.test(ctx.marca || '')
+    const etqTasaBcv = esMc || tInfo?.moneda_bs !== 'EUR' ? 'tasa dólar BCV' : 'tasa oficial BCV/€'
+    return estadoCauchos.activo && !estadoCauchos.marca
+      ? `Los precios de la lista enviada arriba se calculan a la ${etqTasaBcv} del día de hoy. ¿Cuál marca le interesa y cuántas unidades necesita para calcularle el monto exacto en bolívares? 🙌`
+      : `Los precios de la lista enviada arriba se calculan a la ${etqTasaBcv} del día de hoy. ¿Cuál marca le interesa para calcularle el monto exacto en bolívares? 🙌`
   }
   // Consulta directa de financiamiento / Cashea / inicial por nivel (0 tokens — no intercepta en Master Cauchos si ya hay cotización activa y piden cuánto queda en Bs con Cashea)
   const hayCotizActivaParaCashea = /master/i.test(ctx?.marca || '') && Boolean((estadoAceite.activo && estadoAceite.marca) || (estadoCauchos.activo && estadoCauchos.marca) || (estadoBaterias.activo && estadoBaterias.marca)) && /\b(en\s+(?:bs|bol[ií]vares)|cu[aá]nto\s+(?:queda|sale|ser[ií]a|cuesta|es|vale))\b/i.test(txtTurnoCliente || '') && !/\b(inicial|nivel\s*\d|cuotas?)\b/i.test(txtTurnoCliente || '')

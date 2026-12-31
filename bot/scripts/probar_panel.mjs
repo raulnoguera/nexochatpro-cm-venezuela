@@ -3576,5 +3576,27 @@ try {
     assert.doesNotMatch(rDe5Porq, /De cuántos litros necesita/i)
   })
 
+  // Reportes noche 30/12 Engel: sin nitrógeno ni rotación incluida en postProcesar, "20w50y filtro..." y "Cuanto quedaría al BCV ?" sin marca en 0 tokens
+  const postSinNitro = postProcesar('Nuestro servicio incluye:\n✅ Montura\n✅ Balanceo\n✅ Válvulas nuevas\n✅ Calibración con Nitrógeno\n✅ Rotación (cada 5.000km)', [], { tienda: 'maracay', marca: 'CM Maracay' })
+  const r20w50y = await responder([
+    { message_type: 0, content: '5 litros' },
+    { message_type: 1, content: '¿Qué viscosidad necesita (por ejemplo 20W-50, 15W-40 o 5W-30) y si lo busca mineral, semi sintético o sintético?' },
+    { message_type: 0, content: 'Mineral y filtro de Explorer 98 ford' },
+    { message_type: 1, content: '¿Qué viscosidad necesita? (por ejemplo 20W-50 o 15W-40)' },
+    { message_type: 0, content: '20w50y filtro para Explorer 98 Ford' },
+  ], { conversationId: 9999337, tienda: 'maracay', marca: 'CM Venezuela' })
+  const rBcvSinMarca = await responder([
+    { message_type: 1, content: '🛞 185/65/14\n\n-Rockblade = 41\n-Zextour = 41\n\n✅ INCLUYE: Montura + Balanceo + válvulas + Calibración + 5 años de garantía.\n\nOferta válida por 12 horas\nPara con el tipo de cambio oficial de la moneda extranjera de mayor valor publicada por el BCV/€.' },
+    { message_type: 1, content: 'Si desea cancelar en divisas podemos realizarle un descuento adicional de 13%✨\n\n¿Desea que le envíe la lista del precio de descuento para con pagos en divisas?' },
+    { message_type: 0, content: 'Cuanto quedaría al BCV ?' },
+  ], { conversationId: 9999338, tienda: 'maracay', marca: 'CM Venezuela' })
+  ok('reportes noche 30/12: sin nitrógeno ni rotación incluida, "20w50y filtro..." reconoce 20W-50 y "Cuanto quedaría al BCV ?" sin marca pide marca/unidades sin inventar Bs', () => {
+    assert.doesNotMatch(postSinNitro, /nitr[oó]geno|rotaci[oó]n/i)
+    assert.match(postSinNitro, /✅ Calibración\b/)
+    assert.doesNotMatch(r20w50y, /Qué viscosidad necesita/i)
+    assert.match(rBcvSinMarca, /tasa oficial BCV\/€[\s\S]*Cuál marca le interesa y cuántas unidades/i)
+    assert.doesNotMatch(rBcvSinMarca, /Rockblade\s*=/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
