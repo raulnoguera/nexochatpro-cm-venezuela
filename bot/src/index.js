@@ -185,7 +185,14 @@ async function revisar() {
     const ult = c.last_non_activity_message
     if (ult && ult.message_type === 1 && !ult.private) { seguimiento(c, ult).catch(e => console.error('Seguimiento', c.id, e.message)); continue }
     if (!ult || ult.message_type !== 0 || ult.private) continue // solo si el último mensaje es del cliente
-    if (!String(ult.content || '').trim() && !ult.attachments?.length) continue // ignorar reacciones/eventos vacíos de WhatsApp sin texto ni adjuntos
+    if (!String(ult.content || '').trim() && !ult.attachments?.length) {
+      if (intentado.get(c.id) === ult.id) continue
+      const histVac = await cw.history(c.id).catch(() => null)
+      const ultReal = Array.isArray(histVac)
+        ? [...histVac].reverse().find(m => m && !m.private && (m.message_type === 0 || m.message_type === 1) && (String(m.content || '').trim() || m.attachments?.length))
+        : null
+      if (!ultReal || ultReal.message_type !== 0) { intentado.set(c.id, ult.id); continue }
+    }
     if (DESDE_UNIX && (ult.created_at || 0) < DESDE_UNIX && !c.labels?.includes('prueba') && !CONTACTOS_PRUEBA.has(c.meta?.sender?.id)) continue
     const esperaSeg = ult.created_at ? Math.round(Date.now() / 1000 - ult.created_at) : 0
     if (!SOLO_PRUEBA.has(c.inbox_id) && esperaSeg >= 150 && !procesando.has(c.id)) {
@@ -294,8 +301,8 @@ async function atender(c) {
     )
     const payload = recortarSesionActiva(historialCompleto)
     if (atiendeHumano(payload)) return // ya lo atiende un humano (desde Chatwoot o desde el teléfono)
-    const ultNoPriv = [...payload].reverse().find(m => !m.private && (m.message_type === 0 || m.message_type === 1))
-    if (ultNoPriv?.message_type === 0 && !String(ultNoPriv.content || '').trim() && !ultNoPriv.attachments?.length) return
+    const ultReal = [...payload].reverse().find(m => !m.private && (m.message_type === 0 || m.message_type === 1) && (String(m.content || '').trim() || m.attachments?.length))
+    if (!ultReal || ultReal.message_type !== 0) return
     const ultCliente = [...payload].reverse().find(m => m.message_type === 0 && !m.private && (String(m.content || '').trim() || m.attachments?.length))
     if (!ultCliente) return
     if (!ultCliente.attachments?.length && esMensajeNoDisponibleWhatsApp(ultCliente.content)) {
