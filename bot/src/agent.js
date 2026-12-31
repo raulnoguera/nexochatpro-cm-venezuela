@@ -1365,6 +1365,9 @@ async function conversar(payload, ctx, acum) {
       if (/\b(titular|c[eé]dul\w*|laminad\w*|otra\s+persona|tercero|espos[oa]|familiar|amigo|prest\w*|a\s+nombre\s+de|abierto\s+en\s+mi\s+(?:tlf|tel[eé]fono))\b/i.test(ultimoCliente.content)) {
         return 'Por términos y condiciones de Cashea, la compra debe realizarla obligatoriamente el titular de la cuenta directamente en la tienda, presentando su cédula de identidad laminada vigente 🙌'
       }
+      if (/\b(divisas?|d[oó]lares?|efectivo|zelle|binance|descuento)\b/i.test(ultimoCliente.content) && /\b(cuotas?|inicial|primera\s+cuota)\b/i.test(ultimoCliente.content)) {
+        return 'El precio con descuento en divisas aplica únicamente pagando el monto completo al contado (en efectivo, Zelle o Binance) 🙌\n\nSi compra con Cashea (inicial + 3 cuotas), aplica el precio publicado en la lista general (✨Cashea y tasa dólar BCV✨).'
+      }
       return '¡Sí! En Master Cauchos contamos con Cashea disponible ✨\n\nCondiciones de inicial por nivel:\n• Nivel 1: desde 60%\n• Nivel 2: desde 50%\n• Niveles 3 al 6: desde 40%\n(El % restante se divide en 3 cuotas).\nCashea está disponible únicamente directamente en la tienda (no manejamos Cashea online ni por WhatsApp) y debe comprar el titular de la cuenta con su cédula laminada.\n(Los descuentos en divisas aplican únicamente para pagos al contado).\n\n¿Qué producto desea cotizar?'
     }
     const veniaDeBici = turnoBotPrevio.some(m => /bicicleta|tienda aliada Master Cauchos/i.test(m.content || ''))

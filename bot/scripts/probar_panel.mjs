@@ -3617,5 +3617,15 @@ try {
     assert.doesNotMatch(rAbierto04, /Feliz Año Nuevo|nos encontramos cerrados/i)
   })
 
+  // Ajustes monitoreo 31/12 mediodía (#5666 Master Cauchos divisas vs primera cuota Cashea y #12665 medida flotante 27x8/50/R14)
+  const rDivCuotaMc = await responder([
+    { message_type: 0, content: 'Cuando me quieres decir pagos en divisas, es solamente la primera cuota?' },
+  ], { conversationId: 9999342, tienda: 'maracay', marca: 'Master Cauchos', ahoraPrueba: '2026-12-31T12:10:00-04:00' })
+  ok('monitoreo 31/12: aclara descuento divisas al contado vs Cashea (#5666) y reconoce flotante 27x8/50/R14 (#12665)', () => {
+    assert.match(rDivCuotaMc, /descuento en divisas aplica únicamente pagando el monto completo al contado[\s\S]*Cashea/i)
+    assert.equal(TIENE_MEDIDA_CAUCHO.test('27x8/50/R14'), true)
+    assert.equal(normMed('27x8/50/R14'), '27X850R14')
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
