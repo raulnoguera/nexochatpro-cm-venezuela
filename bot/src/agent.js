@@ -464,7 +464,8 @@ function horaCaracasNum(ctx) {
   if (m) return Number(m[1])
   return Number(new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Caracas', hour: '2-digit', hour12: false }))
 }
-function enCierreFinDeAnio(ctx) {
+export function enCierreFinDeAnio(ctx = null) {
+  if (process.env.BOT_IGNORA_CIERRE_PRUEBA === 'true' && !ctx?.ahoraPrueba) return false
   const hoyISO = fechaCaracasISO(ctx)
   if (hoyISO === '2026-12-31') return horaCaracasNum(ctx) >= 14
   return hoyISO >= '2027-01-01' && hoyISO <= '2027-01-03'
@@ -582,9 +583,10 @@ export async function responder(payload, ctx) {
       }))
       const cerradoFestivo = enCierreFinDeAnio(ctx)
       if (cerradoFestivo) {
-        if (!yaHuboBotHoy && !/4 de enero/i.test(finalPost)) {
+        const yaAvisoCierre = Array.isArray(payload) && payload.some(m => m && !m.private && m.message_type === 1 && /4 de enero/i.test(m.content || ''))
+        if (!yaAvisoCierre && !/4 de enero/i.test(finalPost)) {
           finalPost = `${SALUDO_CIERRE_FIN_DE_ANIO}${SEP}${finalPost}`
-        } else if (yaHuboBotHoy && !/4 de enero/i.test(finalPost) && /Estamos a la orden|Con gusto, estamos a la orden|Excelente, le esperamos|Visitanos de lunes a S[aá]bado|Puede acercarse directamente/i.test(finalPost)) {
+        } else if (yaAvisoCierre && !/4 de enero/i.test(finalPost) && /Estamos a la orden|Con gusto, estamos a la orden|Excelente, le esperamos|Visitanos de lunes a S[aá]bado|Puede acercarse directamente|Atendemos por orden de llegada/i.test(finalPost)) {
           finalPost = `${finalPost}\n\n${RECORDATORIO_CIERRE_FIN_DE_ANIO}`
         }
         return finalPost

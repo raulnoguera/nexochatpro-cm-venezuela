@@ -8,6 +8,8 @@ import { pathToFileURL } from 'node:url'
 import express from 'express'
 import ExcelJS from 'exceljs'
 
+process.env.BOT_IGNORA_CIERRE_PRUEBA = 'true'
+
 const aqui = path.dirname(new URL(import.meta.url).pathname)
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'panel-'))
 fs.mkdirSync(path.join(tmp, 'data'))
@@ -3625,6 +3627,16 @@ try {
     assert.match(rDivCuotaMc, /descuento en divisas aplica únicamente pagando el monto completo al contado[\s\S]*Cashea/i)
     assert.equal(TIENE_MEDIDA_CAUCHO.test('27x8/50/R14'), true)
     assert.equal(normMed('27x8/50/R14'), '27X850R14')
+  })
+
+  // Cierre festivo 31/12 >= 2pm: chats iniciados antes de las 2pm también reciben el aviso de cierre al responder después de las 2pm
+  const rCierrePrevio = await responder([
+    { message_type: 0, content: 'Precio 195/60/15' },
+    { message_type: 1, content: '🛞 195/60/15\n✨Cashea y tasa dólar BCV✨\n\n-Sportrak SP758 HT = 51$' },
+    { message_type: 0, content: 'Gracias' },
+  ], { conversationId: 9999343, tienda: 'maracay', marca: 'Master Cauchos', ahoraPrueba: '2026-12-31T15:30:00-04:00' })
+  ok('cierre festivo: chats iniciados antes de las 2pm reciben aviso de cierre hasta 4 de enero al escribir después de las 2pm', () => {
+    assert.match(rCierrePrevio, /¡Feliz Año Nuevo![\s\S]*4 de enero de 2027/i)
   })
 
   console.log(`\n${n} comprobaciones correctas`)

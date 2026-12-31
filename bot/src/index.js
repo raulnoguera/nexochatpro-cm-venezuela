@@ -1,6 +1,6 @@
 import express from 'express'
 import path from 'node:path'
-import { responder, esMensajeNoDisponibleWhatsApp } from './agent.js'
+import { responder, esMensajeNoDisponibleWhatsApp, enCierreFinDeAnio } from './agent.js'
 import * as cw from './chatwoot.js'
 import { inventario, citas, servicios } from './store.js'
 import { tasaPara } from './tasa.js'
@@ -247,6 +247,7 @@ const SEGUIMIENTO_MIN_H = Number(process.env.SEGUIMIENTO_MINUTOS || 120) / 60, S
 const enSeguimiento = new Set(), descartado = new Map()
 const horaCaracas = () => Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Caracas' })) % 24
 async function seguimiento(c, ult) {
+  if (enCierreFinDeAnio()) return
   if (DESDE_UNIX && (ult.created_at || 0) < DESDE_UNIX) return
   if (enSeguimiento.has(c.id) || descartado.get(c.id) === ult.id || c.labels?.some(l => [ENVIADO, HUMANO, 'cita-agendada'].includes(l))) return
   const horas = (Date.now() / 1000 - ult.created_at) / 3600
