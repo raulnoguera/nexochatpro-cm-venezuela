@@ -1105,7 +1105,7 @@ async function conversar(payload, ctx, acum) {
     ctx.filtroYaConfirmado = mensajes.some(m => m.message_type === 1 && /disponemos del aceite y del filtro|filtro de aceite disponible|filtros? disponibles? para su/i.test(m.content || ''))
   }
   if (!mensajes.some(m => m.message_type === 1) && mensajes.length && soloSaluda(mensajes.at(-1).content) && mensajes.every(m => m.message_type === 0 && soloSaluda(m.content))) return bienvenida(ctx)
-  if (ultimoCliente && (esAbusoIA(ultimoCliente.content) || /\b(exporto\s+(?:neum[aá]ticos?|cauchos?|llantas?|bater[ií]as?)|exportador\w*\s+de\s+(?:neum[aá]ticos?|cauchos?|llantas?)|fabricante\s+de\s+(?:neum[aá]ticos?|cauchos?)|tire\s+manufacturer|departamento\s+de\s+compras|long-term\s+(?:and\s+reliable\s+)?partner)\b/i.test(ultimoCliente.content || ''))) return respuestaSoloTienda(ctx)
+  if (ultimoCliente && (esAbusoIA(ultimoCliente.content) || /\b(exporto\s+(?:neum[aá]ticos?|cauchos?|llantas?|bater[ií]as?)|exportador\w*\s+de\s+(?:neum[aá]ticos?|cauchos?|llantas?)|fabricante\s+de\s+(?:neum[aá]ticos?|cauchos?)|tire\s+manufacturer|departamento\s+de\s+compras|long-term\s+(?:and\s+reliable\s+)?partner|(?:no\s+)?necesitan\s+(?:un\s+)?(?:cauchero|mec[aá]nico|personal|empleado|vendedor|ayudante|t[eé]cnico)|busc\w*\s+(?:empleo|trabajo|vacante)|tienen\s+(?:vacantes?|empleo|puesto\s+de\s+trabajo)|curr[ií]culum|hoja\s+de\s+vida|trabajar\s+con\s+ustedes)\b/i.test(ultimoCliente.content || ''))) return respuestaSoloTienda(ctx)
   // Cupones («cupón» / «cupón servicio») y canal de compra de divisas — exclusivos para Maracay (0 tokens)
   if (ctx?.tienda === 'maracay' && ultimoCliente) {
     const esMaster = /master/i.test(ctx.marca || '')

@@ -3648,5 +3648,14 @@ try {
     assert.doesNotMatch(rRevElec, /Qué desea verificar exactamente/i)
   })
 
+  // Solicitud de empleo ("no necesitan cauchero") (#12708) no dispara protocolo de cauchos
+  const rCaucheroEmp = await responder([
+    { message_type: 0, content: 'Hola buenos dias saludos bendiciones .... una pregunta no necesitan cauchero' },
+  ], { conversationId: 9999345, tienda: 'maracay', marca: 'CM Venezuela' })
+  ok('solicitud de empleo ("no necesitan cauchero", #12708) responde fuera de alcance sin pedir medida de cauchos', () => {
+    assert.match(rCaucheroEmp, /solo podemos ayudarte con precios y disponibilidad/i)
+    assert.doesNotMatch(rCaucheroEmp, /medida exacta de cauchos/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
