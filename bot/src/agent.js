@@ -1009,7 +1009,11 @@ async function conversar(payload, ctx, acum) {
     const hablaDePago = /\b(un\s+pago|pago\s*movil|pagomovil|binance|zelle|transferencia\w*|usdt|deposito\w*|voucher|comprobante\s+de\s+pago|pago)\b/.test(nVer)
     const esPasadoPropio = /\b(?:ya\s+)?(?:revis[eé]|cheque[eé]|verifiqu[eé])\b/i.test(tVer) && !hablaDePago
     const pideVerif = !esPasadoPropio && /\b(verific\w*|confirm\w*|chequ\w*|revis\w*|validar?)\b/.test(nVer)
-    const otroRubroVerif = TIENE_MEDIDA_CAUCHO.test(tVer) || /\b(cupon\w*|aceit\w*|filtr\w*|cauch\w*|llant\w*|bateri\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|mono\s*pat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|tren\b|delanter\w*|traser\w*|vehicul\w*|carro\w*|camionet\w*|motor\w*|frenos?|suspension|amortiguador\w*|cuanto|precio\w*|cuesta|vale|\d{1,2}\s*w\s*-?\s*\d{2}|grupo\s*\w+|\d{3,4}\s*amp|19\d{2}|20[0-2]\d)\b/.test(nVer)
+    const esRevSistemaElectrico = /\b(sistema\s+el[eé]ctric\w*|revisi[oó]n\s+el[eé]ctric\w*)\b/i.test(tVer)
+    if (esRevSistemaElectrico && !TIENE_MEDIDA_CAUCHO.test(tVer)) {
+      return 'La revisión del sistema eléctrico incluida con la compra de la batería consiste en medir el voltaje de la batería y verificar la carga del alternador al momento de la instalación en tienda (es totalmente gratis al comprar la batería) 🔋✅'
+    }
+    const otroRubroVerif = TIENE_MEDIDA_CAUCHO.test(tVer) || /\b(cupon\w*|aceit\w*|filtr\w*|cauch\w*|llant\w*|bateri\w*|biciclet\w*|bicis?|e?s+c+o+t+e+r\w*|e?scuter\w*|mono\s*pat[ií]n\w*|alinea\w*|balance\w*|montur\w*|rotaci\w*|tren\b|delanter\w*|traser\w*|vehicul\w*|carro\w*|camionet\w*|motor\w*|frenos?|suspension|amortiguador\w*|electric\w*|alternador|voltaje|cuanto|precio\w*|cuesta|vale|\d{1,2}\s*w\s*-?\s*\d{2}|grupo\s*\w+|\d{3,4}\s*amp|19\d{2}|20[0-2]\d)\b/.test(nVer)
     if (!otroRubroVerif && ((pideVerif && hablaDePago) || (pregQueVerif && (hablaDePago || /^(por favor|xf|ayuda|si|eso)$/i.test(nVer))))) {
       return 'No verificamos pagos por esta vía, debe acercarse a caja para que le verifiquen 🙌'
     }

@@ -3639,5 +3639,14 @@ try {
     assert.match(rCierrePrevio, /¡Feliz Año Nuevo![\s\S]*4 de enero de 2027/i)
   })
 
+  // Revisión del sistema eléctrico en baterías (#12700 Gabriela) no dispara "¿Qué desea verificar exactamente?"
+  const rRevElec = await responder([
+    { message_type: 0, content: 'Y qué es la revisión del sistema eléctrico?' },
+  ], { conversationId: 9999344, tienda: 'maracay', marca: 'Master Cauchos' })
+  ok('revisión del sistema eléctrico (#12700) explica medición de voltaje y carga del alternador sin preguntar qué desea verificar', () => {
+    assert.match(rRevElec, /voltaje[\s\S]*alternador[\s\S]*gratis al comprar la batería/i)
+    assert.doesNotMatch(rRevElec, /Qué desea verificar exactamente/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
