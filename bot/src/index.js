@@ -197,7 +197,8 @@ async function revisar() {
     const esperaSeg = ult.created_at ? Math.round(Date.now() / 1000 - ult.created_at) : 0
     if (!SOLO_PRUEBA.has(c.inbox_id) && esperaSeg >= 150 && !procesando.has(c.id)) {
       const histPend = await cw.history(c.id).catch(() => null)
-      if (histPend && !atiendeHumano(histPend)) {
+      const sesionPend = histPend ? recortarSesionActiva(histPend) : null
+      if (histPend && !atiendeHumano(histPend) && !esMensajeOmitidoIntencional(sesionPend, ult)) {
         pendientes.push({ id: c.id, inbox_id: c.inbox_id, msg_id: ult.id, espera_seg: esperaSeg })
         if (intentado.get(c.id) === ult.id && !reintentadoPorDemora.has(ult.id)) {
           reintentadoPorDemora.add(ult.id)
@@ -284,6 +285,26 @@ async function frenar(c, ctx, motivo) {
   await traspasar(c.id, ctx.equipo, `⛔ Nexo dejó de responder: ${FRENOS[motivo].nota}. Conviene que un asesor revise la conversación.`)
 }
 
+export function esMensajeOmitidoIntencional(payload, ultCliente) {
+  if (!Array.isArray(payload) || !ultCliente) return false
+  if (!ultCliente.attachments?.length && esMensajeNoDisponibleWhatsApp(ultCliente.content)) {
+    const ultBotPrev = [...payload].reverse().find(m => !m.private && m.message_type === 1 && String(m.content || '').trim())
+    if (ultBotPrev && /No pudimos visualizar ese mensaje/i.test(ultBotPrev.content || '')) return true
+  }
+  if (!String(ultCliente.content || '').trim() && Array.isArray(ultCliente.attachments) && ultCliente.attachments.length) {
+    const idxUltB = payload.map(m => (!m.private && m.message_type === 1 && String(m.content || '').trim()) ? 1 : 0).lastIndexOf(1)
+    const ultBotMed = idxUltB >= 0 ? payload[idxUltB] : null
+    const soloMediaDesdeUltBot = idxUltB >= 0 && payload.slice(idxUltB + 1).every(m => m.private || m.message_type !== 0 || (!String(m.content || '').trim() && m.attachments?.length))
+    if (
+      ultBotMed &&
+      soloMediaDesdeUltBot &&
+      /no podemos revisar fotos|no tenemos disposici[oó]n de escuchar audios/i.test(ultBotMed.content || '') &&
+      (!ultBotMed.created_at || !ultCliente.created_at || Math.abs(Number(ultCliente.created_at) - Number(ultBotMed.created_at)) <= 300)
+    ) return true
+  }
+  return false
+}
+
 async function atender(c) {
   const ctx = { conversationId: c.id, contactId: c.meta?.sender?.id, telefono: c.meta?.channel === 'Channel::Whatsapp' ? c.meta?.sender?.phone_number : undefined, ...(await contextoDeBandeja(c.inbox_id)) }
   const ultAgeMs = c.last_non_activity_message?.created_at ? Date.now() - c.last_non_activity_message.created_at * 1000 : 9999
@@ -306,26 +327,9 @@ async function atender(c) {
     if (!ultReal || ultReal.message_type !== 0) return
     const ultCliente = [...payload].reverse().find(m => m.message_type === 0 && !m.private && (String(m.content || '').trim() || m.attachments?.length))
     if (!ultCliente) return
-    if (!ultCliente.attachments?.length && esMensajeNoDisponibleWhatsApp(ultCliente.content)) {
-      const ultBotPrev = [...payload].reverse().find(m => !m.private && m.message_type === 1 && String(m.content || '').trim())
-      if (ultBotPrev && /No pudimos visualizar ese mensaje/i.test(ultBotPrev.content || '')) {
-        intentado.set(c.id, ultCliente.id)
-        return
-      }
-    }
-    if (!String(ultCliente.content || '').trim() && Array.isArray(ultCliente.attachments) && ultCliente.attachments.length) {
-      const idxUltB = payload.map(m => (!m.private && m.message_type === 1 && String(m.content || '').trim()) ? 1 : 0).lastIndexOf(1)
-      const ultBotMed = idxUltB >= 0 ? payload[idxUltB] : null
-      const soloMediaDesdeUltBot = idxUltB >= 0 && payload.slice(idxUltB + 1).every(m => m.private || m.message_type !== 0 || (!String(m.content || '').trim() && m.attachments?.length))
-      if (
-        ultBotMed &&
-        soloMediaDesdeUltBot &&
-        /no podemos revisar fotos|no tenemos disposici[oó]n de escuchar audios/i.test(ultBotMed.content || '') &&
-        (!ultBotMed.created_at || !ultCliente.created_at || Math.abs(Number(ultCliente.created_at) - Number(ultBotMed.created_at)) <= 300)
-      ) {
-        intentado.set(c.id, ultCliente.id)
-        return
-      }
+    if (esMensajeOmitidoIntencional(payload, ultCliente)) {
+      intentado.set(c.id, ultCliente.id)
+      return
     }
     intentado.set(c.id, ultCliente.id)
     const freno = motivoDeFreno(payload)

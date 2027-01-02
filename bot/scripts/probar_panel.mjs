@@ -24,7 +24,7 @@ const { montarLista, aCatalogo, leerExcel } = await import(pathToFileURL(path.jo
 const { ejecutar, normMed, TIENE_MEDIDA_CAUCHO, expandirMedidasCompartidas, extraerVehiculoConocidoCompat, extraerVehiculoConocidoFiltros, extraerVehiculoConocidoAlineacion } = await import(pathToFileURL(path.join(aqui, '../src/tools.js')).href)
 const { extraerCantidadCauchosTurno, construirEstadoBaterias, construirEstadoCauchos, construirEstadoTaller } = await import(pathToFileURL(path.join(aqui, '../src/estado_cotizacion.js')).href)
 const { conEnlace, formatearListasCauchos, quiereListaDivisas, responder, postProcesar, completarRespuesta } = await import(pathToFileURL(path.join(aqui, '../src/agent.js')).href)
-const { atiendeHumano, recortarSesionActiva } = await import(pathToFileURL(path.join(aqui, '../src/index.js')).href)
+const { atiendeHumano, recortarSesionActiva, esMensajeOmitidoIntencional } = await import(pathToFileURL(path.join(aqui, '../src/index.js')).href)
 const { prepararTraspasoEquipo } = await import(pathToFileURL(path.join(aqui, '../src/equipos.js')).href)
 const app = express(); app.use(express.json()); montarLista(app)
 const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`
@@ -3669,6 +3669,20 @@ try {
   ok('chatarra ("esos precios son llevando la bateria dañada?", #12741) responde política de chatarra y no reclamo de garantía', () => {
     assert.match(rChatDanada, /entregando su batería usada \(chatarra\)/i)
     assert.doesNotMatch(rChatDanada, /Qué marca de batería compró/i)
+  })
+
+  // Monitor sinRespuesta: ignora audios/fotos consecutivos ya avisados (#12776 José Rojas) y sí alerta si el cliente escribe texto
+  ok('monitor sinRespuesta (#12776): omite audio/foto consecutivo ya avisado pero sí detecta texto pendiente', () => {
+    const t0 = 1798907070
+    const ultAudio = { id: 82152, message_type: 0, private: false, content: null, attachments: [{ file_type: 'audio' }], created_at: t0 + 14 }
+    const histMedia = [
+      { id: 82150, message_type: 0, private: false, content: null, attachments: [{ file_type: 'image' }], created_at: t0 },
+      { id: 82151, message_type: 1, private: false, content: 'En este momento no podemos revisar fotos ni archivos por este medio; para poder atenderle, por favor indíquenos su solicitud por escrito 🙌', attachments: [], created_at: t0 },
+      ultAudio,
+    ]
+    assert.equal(esMensajeOmitidoIntencional(histMedia, ultAudio), true)
+    const ultTexto = { id: 82153, message_type: 0, private: false, content: 'Necesito 185/65/14', attachments: [], created_at: t0 + 30 }
+    assert.equal(esMensajeOmitidoIntencional([...histMedia, ultTexto], ultTexto), false)
   })
 
   console.log(`\n${n} comprobaciones correctas`)
