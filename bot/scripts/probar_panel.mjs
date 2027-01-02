@@ -3657,5 +3657,15 @@ try {
     assert.doesNotMatch(rCaucheroEmp, /medida exacta de cauchos/i)
   })
 
+  // Pregunta por chatarra ("esos precios son llevando la bateria dañada?", #12741) no dispara reclamo de garantía
+  const rChatDanada = await responder([
+    { message_type: 1, content: '🔋BATERIAS PARA SPARK (2007) NUEVAS🔋\n\n🔋 800 AMP\n⚡Duncan 42 = 92\n\nSin chatarra + 13\n\nOferta válida por 12 horas.' },
+    { message_type: 0, content: 'Amigo esos precios son llevando la bateria dañada?' },
+  ], { conversationId: 9999346, tienda: 'maracay', marca: 'CM Venezuela' })
+  ok('chatarra ("esos precios son llevando la bateria dañada?", #12741) responde política de chatarra y no reclamo de garantía', () => {
+    assert.match(rChatDanada, /entregando su batería usada \(chatarra\)/i)
+    assert.doesNotMatch(rChatDanada, /Qué marca de batería compró/i)
+  })
+
   console.log(`\n${n} comprobaciones correctas`)
 } finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }) }

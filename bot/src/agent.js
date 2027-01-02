@@ -1193,7 +1193,7 @@ async function conversar(payload, ctx, acum) {
   const txtTurnoCliente = mensajes.slice(idxUltBot + 1).filter(m => m.message_type === 0).map(m => String(m.content || '').replace(/#prueba\b/gi, '').trim()).filter(Boolean).join(' ').trim() || String(ultimoCliente?.content || '')
   if (ultimoCliente) {
     const txtGar = txtTurnoCliente.replace(/master\s+cauchos?/gi, 'master')
-    const sinPrecioNiMed = !TIENE_MEDIDA_CAUCHO.test(txtGar) && !/\b(cu[aá]nto|precio|cuesta|vale|cotiz)\b/i.test(txtGar)
+    const sinPrecioNiMed = !TIENE_MEDIDA_CAUCHO.test(txtGar) && !/\b(cu[aá]nto|precio\w*|cuesta|vale|cotiz\w*)\b/i.test(txtGar)
     const pidioRubroGar = turnoBotPrevio.some(m => !/(?:🛞|🔋|🛢|🚲)/u.test(m.content || '') && /reclamo de garant[ií]a[\s\S]{0,60}caucho[\s\S]{0,30}bater[ií]a/i.test(m.content || ''))
     const pidioMarcaGarBat = turnoBotPrevio.some(m => /qu[eé] marca de bater[ií]a compr[oó]|reclamos por garant[ií]a de bater[ií]a/i.test(m.content || ''))
     const mencionaCau = /\b(cauch\w*|llant\w*|neum[aá]tic\w*)\b/i.test(txtGar)
@@ -1218,7 +1218,8 @@ async function conversar(payload, ctx, acum) {
     const yaComproBatGar = /\b(compr[eé]|comprad[oa]|adquir[ií]|me\s+vendieron|certificado|nota\s+de\s+entrega|hace\s+\d+\s*(?:d[ií]as?|semanas?|meses?))\b/i.test(txtGar)
     const esConsultaCompraBat = !esIntencionGar && !pidioRubroGar && !yaComproBatGar &&
       /\b(qu[eé]\s+bater[ií]as?\s+(?:lleva|usa|utiliza|recomienda\w*|tiene\w*|hay|aplica)|comprar\w*|busc\w*|necesit\w*|quiero\s+(?:una|comprar\w*|ver|cambiar\w*)|opciones|bater[ií]as?\s+nuevas?|(?:para\s+)?(?:un|una|mi)\s+[a-záéíóúñ0-9]+(?:\s+[a-záéíóúñ0-9]+){0,2}\s+(?:19[6-9]\d|20[0-2]\d|a[nñ]o\s+\d{2,4}|del\s+\d{2,4}))\b/i.test(txtGar)
-    const esReclamoGarBat = sinPrecioNiMed && !esConsultaCompraBat && ((esIntencionGar && mencionaBat) || (pidioRubroGar && mencionaBat) || (mencionaBat && /\b(no\s+(?:funciona|sirve|carga|prende|enciende)|dan\w*|fall\w*|reclam\w*|mal\s+estado|descarg\w*)\b/.test(nGar)))
+    const esConsultaChatarraBat = !esIntencionGar && !pidioRubroGar && /\b(llevando|entregando|dejando|con|sin)\s+(?:la\s+|mi\s+|su\s+)?bater[ií]a\s+(?:da[nñ]ada|vieja|usada|anterior)\b/i.test(txtGar)
+    const esReclamoGarBat = sinPrecioNiMed && !esConsultaCompraBat && !esConsultaChatarraBat && ((esIntencionGar && mencionaBat) || (pidioRubroGar && mencionaBat) || (mencionaBat && /\b(no\s+(?:funciona|sirve|carga|prende|enciende)|dan\w*|fall\w*|reclam\w*|mal\s+estado|descarg\w*)\b/.test(nGar)))
     const marcaTiendaBat = /\b(marussi(?:\s+(?:advance|plus|edition|limit))*|moura|pgt(?:\s+edition)?|energon|ac\s*delco)\b/i.test(txtGar)
     if ((esReclamoGarBat || pidioMarcaGarBat) && marcaTiendaBat) {
       const esMaster = /master/i.test(ctx?.marca || '')
@@ -2094,7 +2095,7 @@ async function conversar(payload, ctx, acum) {
     ctx?.tienda && ultimoCliente && estadoBaterias.activo &&
     !estadoBaterias.marca && !estadoBaterias.cambioMarcaEnTurno && !estadoBaterias.marcaNoDisponiblePedida && !estadoBaterias.amperaje &&
     /\b(chatarra|bater[ií]a\s+(?:vieja|usada|anterior|da[nñ]ada))\b/i.test(txtTurnoCliente || '') &&
-    (/\?/.test(txtTurnoCliente || '') || /\b(obligatorio|qu[eé]\s+pasa|si\s+no\s+(?:tengo|llevo|entrego)|ya\s+son\s+entregando|son\s+entregando|incluye\w*|descuent\w*|reciben|aceptan)\b/i.test(txtTurnoCliente || '')) &&
+    (/\?/.test(txtTurnoCliente || '') || /\b(obligatorio|qu[eé]\s+pasa|si\s+no\s+(?:tengo|llevo|entrego)|(?:ya\s+)?son\s+(?:entregando|llevando|dejando)|incluye\w*|descuent\w*|reciben|aceptan)\b/i.test(txtTurnoCliente || '')) &&
     !/\b(cu[aá]nto\s+(?:(?:me|te|le|nos)\s+)?(?:sale|queda|ser[ií]a|cuesta|vale|es)|precio\s+sin\s+chatarra)\b/i.test(txtTurnoCliente || '')
   ) {
     const esMasterChat = /master/i.test(ctx.marca || '')
