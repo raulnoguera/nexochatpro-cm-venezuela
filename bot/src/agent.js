@@ -475,7 +475,7 @@ export function esConsultaHorarioFinDeAnio(texto, ctx = null) {
   const raw = String(texto || '').trim()
   if (!raw) return false
   const n = norm(raw)
-  const verbosHor = /\b(trabaj\w*|abren|abr\w*|cierran|cerr\w*|horari\w*|atienden|atender\w*|labor\w*|abiert\w*|empiez\w*|comienz\w*|inici\w*|retom\w*|vuelv\w*|regres\w*|operativ\w*)\b/.test(n)
+  const verbosHor = /\b(trabaj\w*|abren|abr\w*|cierran|cerr\w*|horari\w*|atienden|atender\w*|labor\w*|elabor\w*|abiert\w*|empiez\w*|comienz\w*|inici\w*|retom\w*|vuelv\w*|regres\w*|operativ\w*)\b/.test(n)
   if (/\b31\s+de\s+diciembre\b|\b31\s*[/\-]\s*(?:12|dic)\b/i.test(raw)) return true
   if (/\b31\b/.test(n) && (/\b(diciembre|dic)\b/.test(n) || verbosHor) && !/\b(?:grupo|rin|r|cauchos?|llantas?|litros?|unidades?|amp\w*)\s*31\b/.test(n) && !/\b31\s*(?:cauchos?|llantas?|litros?|unidades?|amp\w*|\$|bs)\b/.test(n)) return true
   if (/\b(?:1|1ro|1ero|primero|2|3|4)\s+de\s+enero\b/i.test(raw)) return true
@@ -486,7 +486,7 @@ export function esConsultaHorarioFinDeAnio(texto, ctx = null) {
   if (hoyISO === '2026-12-30' && /\bmanana\b/.test(n) && verbosHor) return true
   if (hoyISO === '2026-12-31' && (/\b(hoy|manana)\b/.test(n) || /\b(horari\w*|abiert\w*|abren|cierran|hasta\s+qu[eé]\s+hora)\b/.test(n)) && verbosHor) return true
   if (hoyISO >= '2026-12-29' && hoyISO <= '2027-01-03' && /\b(viernes|sabado|este\s+sabado)\b/.test(n) && verbosHor) return true
-  if (hoyISO >= '2027-01-01' && hoyISO <= '2027-01-03' && (/\b(hoy|manana|lunes)\b/.test(n) || /\b(horari\w*|abiert\w*|abren|trabaj\w*|labor\w*|atienden)\b/.test(n)) && (verbosHor || /\bcuando\b/.test(n))) return true
+  if (hoyISO >= '2027-01-01' && hoyISO <= '2027-01-03' && (/\b(hoy|manana|lunes)\b/.test(n) || /\b(horari\w*|abiert\w*|abren|trabaj\w*|labor\w*|elabor\w*|atienden)\b/.test(n)) && (verbosHor || /\bcuando\b/.test(n))) return true
   return false
 }
 

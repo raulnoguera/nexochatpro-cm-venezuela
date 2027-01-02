@@ -3635,8 +3635,12 @@ try {
     { message_type: 1, content: '🛞 195/60/15\n✨Cashea y tasa dólar BCV✨\n\n-Sportrak SP758 HT = 51$' },
     { message_type: 0, content: 'Gracias' },
   ], { conversationId: 9999343, tienda: 'maracay', marca: 'Master Cauchos', ahoraPrueba: '2026-12-31T15:30:00-04:00' })
-  ok('cierre festivo: chats iniciados antes de las 2pm reciben aviso de cierre hasta 4 de enero al escribir después de las 2pm', () => {
+  const rElaborando = await responder([
+    { message_type: 0, content: 'Buenos días están. Elaborando' },
+  ], { conversationId: 9999347, tienda: 'maracay', marca: 'Master Cauchos', ahoraPrueba: '2027-01-02T09:14:00-04:00' })
+  ok('cierre festivo: chats iniciados antes de las 2pm reciben aviso de cierre hasta 4 de enero al escribir después de las 2pm y reconoce typo "Elaborando" (#12749)', () => {
     assert.match(rCierrePrevio, /¡Feliz Año Nuevo![\s\S]*4 de enero de 2027/i)
+    assert.match(rElaborando, /4 de enero de 2027[\s\S]*8:00 am - 5:30 pm/i)
   })
 
   // Revisión del sistema eléctrico en baterías (#12700 Gabriela) no dispara "¿Qué desea verificar exactamente?"
